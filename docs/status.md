@@ -2,7 +2,9 @@
 
 What's done and what's next. Updated with every requirement. The plan is in [architecture.md](architecture.md); launch gates are in [launch-checklist.md](launch-checklist.md).
 
-Last updated: 21 November 2026 (the UX redesign is built, everything the other line could do is brought into it, and **it is live on the test copy**, https://gaff-test.vercel.app, since 20 November 2026: one project. See "Going live" below). Since then: sign-in with a mobile number, and one account however a person signs in ("Sign-in, joined up" below); and photos to look through on a home's card, the search map whole on the screen, and no banner on the test copy (Q63, in the table below).
+Last updated: 11 December 2026 (the UX redesign is built, everything the other line could do is brought into it, and **it is live on the test copy**, https://gaff-test.vercel.app, since 20 November 2026: one project. See "Going live" below). Since then: sign-in with a mobile number, and one account however a person signs in ("Sign-in, joined up" below); and photos to look through on a home's card, the search map whole on the screen, and no banner on the test copy (Q63, in the table below).
+
+**11 December 2026: the test copy's search was empty.** Nothing was lost: all nine made-up homes had stepped back from Gaff's pages on 9 December, as M49 says a home does when its lister doesn't answer "Still available?". The seed answered for the made-up listers only at a deploy, and the last one was on 21 November. Now the test copy does it once a day as well (`test_copy_upkeep`, `src/server/dev/seed-upkeep.ts`: confirms the seeded homes, brings back any that stepped back, keeps viewing times ahead; it makes nothing and runs only where `GAFF_ENV=staging`). A tester's own home still asks its tester. `tests/integration/ba4-seed.test.ts`
 
 ## Going live (found on 19 November 2026)
 

@@ -10,6 +10,8 @@ import {
 } from 'graphile-worker';
 import { db, pool } from '@/db/client';
 import { dailyAlertsMayGo, nextDailySend } from '@/domain/saved/saved';
+import { env } from '@/lib/env';
+import { upkeepRuns } from '@/server/dev/seed-upkeep';
 import { queueRegisterRefreshIfDue } from '@/server/register/refresh';
 import { taskList } from './tasks';
 
@@ -134,6 +136,12 @@ export async function queueDailyJobs(): Promise<void> {
   await db().execute(sql`
     select graphile_worker.add_job('listing_freshness', '{}'::json, job_key => 'listing_freshness',
       run_at => ${new Date(eight.getTime() + 60 * 60 * 1000).toISOString()}::timestamptz)`);
+  // BA-4: on the test copy alone, the upkeep of its made-up homes. It runs now, hours before the
+  // sweep above, so the sweep never finds one of them waiting on its lister.
+  if (upkeepRuns(env().GAFF_ENV)) {
+    await db().execute(sql`
+      select graphile_worker.add_job('test_copy_upkeep', '{}'::json, job_key => 'test_copy_upkeep')`);
+  }
   // UX-AG-1 (Q39): and, once a week, the refresh of the PSRA register.
   await queueRegisterRefreshIfDue();
 }

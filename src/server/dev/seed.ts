@@ -1,18 +1,9 @@
-import { and, desc, eq, gt, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { registerSource } from '@/adapters/register';
 import { db, withOrg, withPerson } from '@/db/client';
-import {
-  lettings,
-  memberships,
-  organisations,
-  psraRegister,
-  users,
-  viewingSessions,
-} from '@/db/schema';
+import { memberships, organisations, psraRegister, users } from '@/db/schema';
 import { newLettingSchema } from '@/domain/lettings/new-letting';
-import { viewingSessionSchema, type ViewingSession } from '@/domain/viewings/viewing-session';
 import { env } from '@/lib/env';
-import { irishToday } from '@/lib/format';
 import { claimAgency, findRegisterEntryByLicence } from '@/server/accounts/agencies';
 import { ensureOwnHomes, type SignedInPerson } from '@/server/accounts/contexts';
 import { confirmAgency } from '@/server/accounts/staff';
@@ -20,17 +11,16 @@ import { findMember, type Member } from '@/server/auth/member';
 import type { Staff } from '@/server/auth/staff';
 import { keepIdentityIn, keptIdentityIn } from '@/server/identity/kept';
 import { createLetting } from '@/server/lettings/create-letting';
-import { confirmStillAvailable } from '@/server/lettings/freshness';
 import { startTakingEnquiries } from '@/server/lettings/go-live';
 import { setHomePoint } from '@/server/lettings/location';
 import { addPhoto } from '@/server/lettings/photos';
 import { lettingDetailIn } from '@/server/lettings/queries';
 import { recordRentCheck } from '@/server/lettings/rent-check';
 import { setLettingDetails } from '@/server/lettings/set-criteria';
-import { addViewingSession } from '@/server/lettings/viewing-sessions';
 import { refreshRegister } from '@/server/register/refresh';
 import { seedListers, type SeedHome, type SeedLister } from './seed-homes';
 import { seedPhoto } from './seed-photos';
+import { daysFrom, keepFresh, seededLettingOf, topUpViewings } from './seed-upkeep';
 
 /**
  * BA-4: the test copy's made-up agencies, private landlord and homes, so it is useful the moment
@@ -44,11 +34,9 @@ import { seedPhoto } from './seed-photos';
  * Safe to run on every deploy. It adds what is missing and changes nothing a tester made: a
  * seeded home that's there is only finished if an earlier run stopped part way, a photo or pin a
  * tester added stays, a closed letting stays closed, and the only thing each run adds to a live
- * home is viewing times, so there are always some ahead. It never runs in production.
+ * home is viewing times, so there are always some ahead. Between deploys, the daily upkeep
+ * (./seed-upkeep.ts) keeps the homes it made available. It never runs in production.
  */
-
-/** Two sessions ahead is enough; with fewer, each run adds the next two. */
-const VIEWING_SESSIONS_AHEAD = 2;
 
 /**
  * Who confirms the made-up agencies: Gaff's team, as the seed stands in for it on the test copy.
@@ -69,10 +57,6 @@ export interface SeedReport {
 export function shouldSeed(source: Record<string, string | undefined>): boolean {
   if (source.GAFF_ENV !== 'staging') return false;
   return source.VERCEL !== '1' || source.VERCEL_ENV === 'production';
-}
-
-function daysFrom(now: Date, days: number): string {
-  return irishToday(new Date(now.getTime() + days * 86_400_000));
 }
 
 /** A person as Gaff's sign-in makes them: signed in once, with their email confirmed. */
@@ -175,48 +159,6 @@ async function seedPrivateLandlord(lister: SeedLister, now: Date): Promise<Seede
   return member ? { member, created } : null;
 }
 
-/** Two viewing times in the next week: an evening of slots, and a late-morning group viewing. */
-function viewingTimes(now: Date): ViewingSession[] {
-  const schema = viewingSessionSchema(now);
-  return [
-    schema.parse({
-      date: daysFrom(now, 3),
-      start: '18:00',
-      end: '19:00',
-      kind: 'slots',
-      slotMinutes: '15',
-    }),
-    schema.parse({
-      date: daysFrom(now, 6),
-      start: '11:00',
-      end: '12:00',
-      kind: 'group',
-      capacity: '8',
-    }),
-  ];
-}
-
-/** Keeps viewing times ahead: with fewer than two sessions to come, the next two are added. */
-async function topUpViewings(member: Member, lettingId: string, now: Date): Promise<number> {
-  const ahead = await withOrg(member.organisationId, (tx) =>
-    tx
-      .select({ id: viewingSessions.id })
-      .from(viewingSessions)
-      .where(and(eq(viewingSessions.lettingId, lettingId), gt(viewingSessions.startsAt, now))),
-  );
-  if (ahead.length >= VIEWING_SESSIONS_AHEAD) return 0;
-  let added = 0;
-  for (const session of viewingTimes(now)) {
-    try {
-      await addViewingSession(member, lettingId, session);
-      added += 1;
-    } catch {
-      // A time a tester added overlaps it; theirs stays.
-    }
-  }
-  return added;
-}
-
 async function addPhotos(member: Member, lettingId: string, lister: SeedLister, home: SeedHome) {
   let added = 0;
   for (const photo of home.photos) {
@@ -239,23 +181,6 @@ function lettingFor(home: SeedHome, now: Date) {
     description: home.description,
     ...home.letting,
   });
-}
-
-async function seededLettingOf(member: Member, home: SeedHome): Promise<string | null> {
-  const [row] = await withOrg(member.organisationId, (tx) =>
-    tx
-      .select({ id: lettings.id })
-      .from(lettings)
-      .where(
-        and(
-          eq(lettings.organisationId, member.organisationId),
-          eq(lettings.addressLine1, home.letting.addressLine1!),
-        ),
-      )
-      .orderBy(desc(lettings.createdAt))
-      .limit(1),
-  );
-  return row?.id ?? null;
 }
 
 /**
@@ -310,29 +235,6 @@ async function seedHome(
     report.homes.notLive += 1;
   }
   await keepFresh(member, lettingId, now);
-}
-
-/**
- * M49 (BA-13): each run counts as its lister saying the home is still available, so a seeded
- * home never steps back from Gaff's pages because nobody confirmed it. A home that stepped back
- * anyway (the test copy wasn't deployed for a while) comes back through the product's own use
- * case, so what waited is answered; otherwise only the date moves, and the run adds no event.
- */
-async function keepFresh(member: Member, lettingId: string, now: Date): Promise<void> {
-  const [row] = await withOrg(member.organisationId, (tx) =>
-    tx
-      .select({ status: lettings.status, staleAt: lettings.staleAt })
-      .from(lettings)
-      .where(eq(lettings.id, lettingId)),
-  );
-  if (row?.status !== 'live') return;
-  if (row.staleAt) {
-    await confirmStillAvailable(member, lettingId, now);
-    return;
-  }
-  await withOrg(member.organisationId, (tx) =>
-    tx.update(lettings).set({ confirmedAvailableAt: now }).where(eq(lettings.id, lettingId)),
-  );
 }
 
 /** Seeds the test copy. Never runs in production. */

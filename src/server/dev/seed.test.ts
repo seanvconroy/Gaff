@@ -19,6 +19,7 @@ import { photoHash } from '@/server/lettings/photo-pipeline';
 import { shouldSeed } from './seed';
 import { seedListers } from './seed-homes';
 import { seedPhoto, seedPhotoFile } from './seed-photos';
+import { upkeepRuns } from './seed-upkeep';
 
 const homes = seedListers.flatMap((lister) => lister.homes);
 
@@ -147,5 +148,13 @@ describe('BA-4: the test copy’s made-up listers and homes', () => {
     expect(shouldSeed({ GAFF_ENV: 'staging' })).toBe(true);
     expect(shouldSeed({ GAFF_ENV: 'development' })).toBe(false);
     expect(shouldSeed({})).toBe(false);
+  });
+
+  it('BA-4: the daily upkeep of the made-up homes runs on the test copy alone', () => {
+    expect(upkeepRuns('staging')).toBe(true);
+    expect(upkeepRuns('production')).toBe(false);
+    expect(upkeepRuns('development')).toBe(false);
+    expect(upkeepRuns('test')).toBe(false);
+    expect(upkeepRuns(undefined)).toBe(false);
   });
 });

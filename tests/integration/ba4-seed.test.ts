@@ -23,6 +23,7 @@ import { setHomePoint } from '@/server/lettings/location';
 import { addPhoto } from '@/server/lettings/photos';
 import { getLetting } from '@/server/lettings/queries';
 import { seedTestCopy } from '@/server/dev/seed';
+import { keepSeededHomes } from '@/server/dev/seed-upkeep';
 import { sweepFreshness } from '@/server/lettings/freshness';
 import { seedListers } from '@/server/dev/seed-homes';
 import { aPng } from '../fixtures/photos';
@@ -146,6 +147,11 @@ describe('BA-4: the test copy’s seed', () => {
       vi.unstubAllEnvs();
       resetEnvForTests();
     }
+    expect(await db().select().from(users).where(inArray(users.email, emails))).toEqual([]);
+  });
+
+  it('BA-4: the daily upkeep makes nothing where the seed hasn’t run', async () => {
+    expect(await keepSeededHomes()).toEqual({ homes: 0, cameBack: 0, viewingTimesAdded: 0 });
     expect(await db().select().from(users).where(inArray(users.email, emails))).toEqual([]);
   });
 
@@ -353,6 +359,60 @@ describe('BA-4: the test copy’s seed', () => {
         asked: 0,
         steppedBack: 0,
       });
+    }
+  }, 60_000);
+
+  it('BA-4, M49: between deploys, the daily upkeep keeps every seeded home on Gaff', async () => {
+    const members = await seededMembers();
+    const [agency] = members.filter((m) => m.organisationKind === 'agency');
+    const live = await withSystem((tx) =>
+      tx
+        .select({ id: lettings.id, ref: lettings.publicRef, org: lettings.organisationId })
+        .from(lettings)
+        .where(
+          and(
+            inArray(
+              lettings.organisationId,
+              members.map((m) => m.organisationId),
+            ),
+            eq(lettings.status, 'live'),
+          ),
+        ),
+    );
+    // One home was closed by a tester, earlier in this file.
+    expect(live).toHaveLength(8);
+    // Three weeks with no deploy: nobody answered for the made-up listers, and one stepped back.
+    const stale = live.find((home) => home.org === agency!.organisationId)!;
+    await withSystem((tx) =>
+      tx.update(lettings).set({ staleAt: new Date() }).where(eq(lettings.id, stale.id)),
+    );
+    expect(await publicHomePage(stale.ref)).toBeNull();
+    const before = (await footprint())!;
+
+    const day = new Date(Date.now() + 70 * 86_400_000);
+    expect(await keepSeededHomes(day)).toEqual({ homes: 8, cameBack: 1, viewingTimesAdded: 16 });
+    expect(await publicHomePage(stale.ref)).not.toBeNull();
+    const shown = new Set((await publicHomesForSearch()).map((home) => home.home.ref));
+    for (const home of live) expect(shown.has(home.ref), home.ref).toBe(true);
+
+    // It looks after what's there: no organisation, home, photo or decision is made (rule 1),
+    // and the closed home stays closed.
+    const after = (await footprint())!;
+    expect(after).toMatchObject({
+      organisations: before.organisations,
+      lettings: before.lettings,
+      photos: before.photos,
+      decisions: before.decisions,
+      sessions: before.sessions + 16,
+    });
+    // A second run that day adds nothing, and writes no event.
+    expect(await keepSeededHomes(day)).toEqual({ homes: 8, cameBack: 0, viewingTimesAdded: 0 });
+    expect((await footprint())!.events).toBe(after.events);
+    // Run each day, the freshness sweep never has anyone to ask.
+    for (const member of members) {
+      expect(
+        await sweepFreshness(new Date(day.getTime() + 86_400_000), member.organisationId),
+      ).toEqual({ asked: 0, steppedBack: 0 });
     }
   }, 60_000);
 });

@@ -10,6 +10,15 @@ import { findMember, type Member } from '@/server/auth/member';
 export type { Member };
 import { keepIdentityIn } from '@/server/identity/kept';
 import { createOrganisationIn } from '@/server/organisations/create-organisation';
+import { irishToday } from '@/lib/format';
+
+/**
+ * The move-in date these tests offer: three weeks from today, in Ireland. An offer's start date
+ * must be today or later, so a date written out here goes stale the day after it.
+ */
+export const MOVE_IN = irishToday(new Date(Date.now() + 21 * 86_400_000));
+/** When the deposit and first month's rent are asked for by: three days before moving in. */
+export const PAYMENT_DUE = irishToday(new Date(Date.now() + 18 * 86_400_000));
 
 /** A made-up person who has signed in and done nothing else yet. */
 export async function createTestPerson(
@@ -399,7 +408,7 @@ export async function aLetHome(member: Member): Promise<{
   // UX-DC-19: the person goes ahead before the checks are back.
   const made = await makeOffer(member, lettingId, {
     deposit: '1,850',
-    startDate: '2026-12-01',
+    startDate: MOVE_IN,
     deadlineHours: '48',
     withoutChecks: 'yes',
   });

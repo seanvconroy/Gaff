@@ -332,7 +332,7 @@ test('UX-LP-8, UX-LP-9, UX-LP-10: People lists everyone, with the stage’s chip
     const sheet = page.getByRole('dialog', { name: 'Aoife Byrne' });
     await expect(sheet).toBeVisible();
     await expect(sheet.getByText('Daft', { exact: true })).toBeVisible();
-    await expect(sheet.getByText(/^Enquired \w+day \d+ \w+/)).toBeVisible();
+    await expect(sheet.getByText(/^Enquired \w+day \d+ \w+( \d{4})?/)).toBeVisible();
     // Rule 2: before applying, nothing about money or identity has been collected or shown.
     await expect(sheet.getByText(/Income|Checks/)).toHaveCount(0);
     await expect(sheet.getByRole('link', { name: 'Open the conversation' })).toHaveAttribute(

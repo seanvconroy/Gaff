@@ -14,13 +14,14 @@ import {
   queuedJobs,
   threeComparables,
   tokenInMessage,
+  MOVE_IN,
 } from './helpers';
 
 type Member = Awaited<ReturnType<typeof createTestMember>>;
 /** UX-DC-19: the person goes ahead without waiting for the checks, which these tests skip. */
 const terms = {
   deposit: '1,850',
-  startDate: '2026-12-01',
+  startDate: MOVE_IN,
   deadlineHours: '48',
   withoutChecks: 'yes',
 };

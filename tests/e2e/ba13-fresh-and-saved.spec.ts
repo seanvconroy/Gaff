@@ -122,7 +122,7 @@ test('M49, M92: a stale home asks its lister on Today, steps back unanswered, an
   await page.goto('/today');
   const task = page.getByRole('link', { name: /Say if it’s still available · 12 Ranelagh Road/ });
   await expect(task).toBeVisible();
-  await expect(task).toContainText(/Comes off gaff\.ie on \w+day \d+ \w+ unless you do/);
+  await expect(task).toContainText(/Comes off gaff\.ie on \w+day \d+ \w+( \d{4})? unless you do/);
   await atBothWidths(page, 'today-freshness');
   await task.click();
   await expect(

@@ -269,7 +269,7 @@ test('R23: the tenant is asked for the deposit and first month’s rent, paid to
   // The tenant's own page says what to pay; how to pay is one tap away.
   const aoife = await onPhone(browser, offerLink);
   const tenant = aoife.page;
-  await expect(tenant.getByText(/^€3,700 to pay( by \w+day \d+ \w+)?\.$/)).toBeVisible();
+  await expect(tenant.getByText(/^€3,700 to pay( by \w+day \d+ \w+( \d{4})?)?\.$/)).toBeVisible();
   await expect(steps(tenant)).toHaveText([
     /Sign your agreement.*Done/,
     /Pay.*Next/,

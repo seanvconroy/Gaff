@@ -23,6 +23,8 @@ export type TaskName =
   | 'instant_search_alerts'
   /** M49: the daily sweep that keeps live homes fresh. */
   | 'listing_freshness'
+  /** BA-4: the test copy's made-up homes, kept available each day. Nothing anywhere else. */
+  | 'test_copy_upkeep'
   /** P26: Stripe deletes the ID and selfie of a session whose check has gone with a profile. */
   | 'redact_identity_session'
   /** BA-10 (M48): a public home's words, photos or rent changed: check it again. */

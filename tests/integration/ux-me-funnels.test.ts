@@ -53,6 +53,8 @@ import {
   tokenInMessage,
   type Member,
   bookAs,
+  MOVE_IN,
+  PAYMENT_DUE,
 } from './helpers';
 
 const stepsOf = (subjectId: string) =>
@@ -395,7 +397,7 @@ describe('UX-ME-2: the funnels, from the record’s events and the new steps', (
     expect(
       await makeOffer(member, lettingId, {
         deposit: '1,850',
-        startDate: '2026-12-01',
+        startDate: MOVE_IN,
         deadlineHours: '48',
       }),
     ).toEqual({ ok: true });
@@ -412,7 +414,7 @@ describe('UX-ME-2: the funnels, from the record’s events and the new steps', (
       await confirmedAgain(member),
     );
     await setListerPhone(member, '01 234 5678');
-    await requestPayment(member, lettingId, { dueDate: '2026-11-28' });
+    await requestPayment(member, lettingId, { dueDate: PAYMENT_DUE });
     await confirmPayment(member, lettingId);
     await finishLetting(member, lettingId);
 

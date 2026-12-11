@@ -142,7 +142,9 @@ test('UX-VW-1 to UX-VW-3, UX-VW-7, UX-VW-9: every home’s viewing times on one 
     'You have a viewing at 12 Ranelagh Road then, 6pm to 7pm. You can still add this one.',
   );
   await expect(warning).toBeVisible();
-  await expect(sheet.getByText(/^4 places, \w+day \d+ \w+, 6:30pm to 7:30pm$/)).toBeVisible();
+  await expect(
+    sheet.getByText(/^4 places, \w+day \d+ \w+( \d{4})?, 6:30pm to 7:30pm$/),
+  ).toBeVisible();
   await expectAccessible(page);
   await shot(page, 'wp16-overlap-warning-1280');
   await sheet.getByRole('button', { name: 'Add', exact: true }).click();
@@ -179,7 +181,7 @@ test('UX-VW-4: a home with people waiting and no viewing times gets two suggeste
   // Its one time is cancelled: nobody had booked, so it goes at once.
   await page.goto(`${lettingUrl}/viewings?day=${isoDateInDays(7)}`);
   await timeOnCalendar(page, /^6pm to 7pm · 12 Ranelagh Road/).click();
-  const viewing = page.getByRole('dialog', { name: /^\w+day \d+ \w+, 6pm to 7pm$/ });
+  const viewing = page.getByRole('dialog', { name: /^\w+day \d+ \w+( \d{4})?, 6pm to 7pm$/ });
   await expect(viewing).toBeVisible();
   await viewing.getByRole('button', { name: /^More for / }).click();
   await page.getByRole('menuitem', { name: 'Cancel this time' }).click();
@@ -193,8 +195,8 @@ test('UX-VW-4: a home with people waiting and no viewing times gets two suggeste
     await page.goto(`${lettingUrl}/viewings`);
     const suggested = page.getByRole('region', { name: 'Suggested times' });
     await expect(suggested.getByRole('listitem')).toHaveText([
-      /^(Thursday \d+ \w+, 6pm to 7pm|Saturday \d+ \w+, 11am to 12pm)Add/,
-      /^(Thursday \d+ \w+, 6pm to 7pm|Saturday \d+ \w+, 11am to 12pm)Add/,
+      /^(Thursday \d+ \w+( \d{4})?, 6pm to 7pm|Saturday \d+ \w+( \d{4})?, 11am to 12pm)Add/,
+      /^(Thursday \d+ \w+( \d{4})?, 6pm to 7pm|Saturday \d+ \w+( \d{4})?, 11am to 12pm)Add/,
     ]);
     await expectOnePrimary(page);
     await expectAccessible(page);
@@ -234,7 +236,7 @@ test('UX-VW-6, UX-VW-8, UX-VW-10, UX-VW-11, R12 to R15: a viewing’s sheet; its
     await page.setViewportSize(viewport);
     await page.goto(`/calendar?day=${isoDateInDays(7)}`);
     await timeOnCalendar(page, /^6pm to 7pm · 12 Ranelagh Road.*1 of 4 booked/).click();
-    const sheet = page.getByRole('dialog', { name: /^\w+day \d+ \w+, 6pm to 7pm$/ });
+    const sheet = page.getByRole('dialog', { name: /^\w+day \d+ \w+( \d{4})?, 6pm to 7pm$/ });
     await expect(sheet).toBeVisible();
     await expect(sheet.getByText('1 of 4 booked · 3 places left')).toBeVisible();
     await expect(sheet.getByText('Nobody on the waiting list')).toBeVisible();
@@ -251,7 +253,7 @@ test('UX-VW-6, UX-VW-8, UX-VW-10, UX-VW-11, R12 to R15: a viewing’s sheet; its
   // UX-VW-8: "Add to my calendar" is a standard calendar file, with nobody's details in it.
   await page.goto(`/calendar?day=${isoDateInDays(7)}`);
   await timeOnCalendar(page, /^6pm to 7pm · 12 Ranelagh Road/).click();
-  let sheet = page.getByRole('dialog', { name: /^\w+day \d+ \w+, 6pm to 7pm$/ });
+  let sheet = page.getByRole('dialog', { name: /^\w+day \d+ \w+( \d{4})?, 6pm to 7pm$/ });
   const file = await page.request.get(
     (await sheet.getByRole('link', { name: 'Add to my calendar' }).getAttribute('href'))!,
   );
@@ -271,7 +273,7 @@ test('UX-VW-6, UX-VW-8, UX-VW-10, UX-VW-11, R12 to R15: a viewing’s sheet; its
   const moved = isoDateInDays(8);
   await pickDate(page, 'Day', moved, sheet);
   await pickTime(page, 'From', '7pm', sheet);
-  await expect(sheet.getByText(/^4 places, \w+day \d+ \w+, 7pm to 8pm$/)).toBeVisible();
+  await expect(sheet.getByText(/^4 places, \w+day \d+ \w+( \d{4})?, 7pm to 8pm$/)).toBeVisible();
   await expectAccessible(page);
   await shot(page, 'wp16-change-a-time-1280');
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
@@ -295,7 +297,7 @@ test('UX-VW-6, UX-VW-8, UX-VW-10, UX-VW-11, R12 to R15: a viewing’s sheet; its
   await addATime(page, isoDateInDays(10));
   await page.goto(`/calendar?day=${moved}`);
   await timeOnCalendar(page, /^7pm to 8pm · 12 Ranelagh Road.*1 of 4 booked/).click();
-  sheet = page.getByRole('dialog', { name: /^\w+day \d+ \w+, 7pm to 8pm$/ });
+  sheet = page.getByRole('dialog', { name: /^\w+day \d+ \w+( \d{4})?, 7pm to 8pm$/ });
   await sheet.getByRole('button', { name: /^More for / }).click();
   await page.getByRole('menuitem', { name: 'Cancel this time' }).click();
   sheet = page.getByRole('dialog', { name: 'Cancel this time?' });
@@ -332,7 +334,7 @@ test('UX-VW-6, UX-VW-8, UX-VW-10, UX-VW-11, R12 to R15: a viewing’s sheet; its
     .getByRole('region', { name: 'Viewings today' })
     .getByRole('link', { name: /12 Ranelagh Road/ })
     .click();
-  sheet = page.getByRole('dialog', { name: /^\w+day \d+ \w+, / });
+  sheet = page.getByRole('dialog', { name: /^\w+day \d+ \w+( \d{4})?, / });
   await expect(sheet).toBeVisible();
   // It has started: it can't be changed or cancelled now.
   await expect(sheet.getByRole('button', { name: /^More for / })).toHaveCount(0);

@@ -7,10 +7,11 @@ import { loadRenterPage } from '@/server/renter/answers';
 import { confirmPayment, requestPayment, setPaymentAccount } from '@/server/tenancy/payment';
 import { setListerPhone } from '@/server/organisations/phone';
 import { markSignedOnPaper } from '@/server/tenancy/tenancy';
-import { aLetHome, confirmedAgain, createTestMember } from './helpers';
+import { formatDate } from '@/lib/format';
+import { aLetHome, confirmedAgain, createTestMember, PAYMENT_DUE } from './helpers';
 
 const IBAN = 'IE29 AIBK 9311 5212 3456 78';
-const dueDate = '2026-11-28';
+const dueDate = PAYMENT_DUE;
 
 describe('R23: where tenants pay', () => {
   it('is set by an admin, checked, and logged without the IBAN', async () => {
@@ -79,7 +80,7 @@ describe('R23: asking for the deposit and first month’s rent', () => {
         .from(messages)
         .where(and(eq(messages.applicationId, tenantId), eq(messages.kind, 'payment_request'))),
     );
-    expect(email!.body).toContain('please pay €3,700 by Saturday 28 November');
+    expect(email!.body).toContain(`please pay €3,700 by ${formatDate(dueDate)}`);
     expect(email!.body).not.toMatch(/IE29|AIBK|Halcyon client account/);
     const page = await loadRenterPage(tenantToken);
     expect(page!.payTo).toEqual({

@@ -49,7 +49,7 @@ test('R26 (basic): a person closes the letting, everyone hears back, and renters
   await expect(page.getByText('Closed. Everyone who enquired has been told')).toBeVisible();
   await expectOverview(page, {
     says: 'This letting is closed.',
-    next: /Gaff deletes renters’ details on \w+day \d+ \w+\./,
+    next: /Gaff deletes renters’ details on \w+day \d+ \w+( \d{4})?\./,
   });
   await expectAccessible(page);
 
@@ -66,7 +66,7 @@ test('R26 (basic): a person closes the letting, everyone hears back, and renters
   await renter.goto(renterLink);
   await expect(renter.getByRole('heading', { name: '9 Canal View has been let' })).toBeVisible();
   await expect(
-    renter.getByText(/We’ll delete your details from Gaff by \w+day \d+ \w+\./),
+    renter.getByText(/We’ll delete your details from Gaff by \w+day \d+ \w+( \d{4})?\./),
   ).toBeVisible();
   // Nothing is left to do on the page itself; "Talk to a person" stays in the header (rule 6).
   await expect(renter.getByRole('main').getByRole('button')).toHaveCount(0);

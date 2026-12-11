@@ -31,6 +31,8 @@ import { redactIdentitySessions, redactSession } from '@/server/identity/redact'
 import { checkParts } from '@/domain/listings/checks';
 import { checkListing } from '@/server/trust/checks';
 import { purgeListerPauses } from '@/server/trust/pauses';
+import { keepSeededHomes, upkeepRuns } from '@/server/dev/seed-upkeep';
+import { env } from '@/lib/env';
 
 const inboundEmailJob = z.object({ organisationId: z.uuid(), inboundEmailId: z.uuid() });
 const messageJob = z.object({ organisationId: z.uuid(), messageId: z.uuid() });
@@ -51,6 +53,8 @@ export const CRONTAB = [
   '0 7,8 * * * saved_search_alerts ?fill=1d&jobKey=saved_search_alerts',
   // M49: the sweep that keeps live homes fresh, each morning. Running it twice asks nobody twice.
   '0 9 * * * listing_freshness ?fill=1d&jobKey=listing_freshness',
+  // BA-4: the test copy's made-up homes, kept available each day. It does nothing anywhere else.
+  '45 2 * * * test_copy_upkeep ?fill=1d&jobKey=test_copy_upkeep',
 ].join('\n');
 
 /** Every background task. Tasks are thin: they call use cases in src/server. */
@@ -146,6 +150,16 @@ export const taskList: TaskList = {
     const swept = await sweepFreshness();
     console.log(
       `Freshness: ${swept.asked} listers asked; ${swept.steppedBack} homes stepped back.`,
+    );
+  },
+  // BA-4, M49: on the test copy alone, the made-up listers' homes stay available between deploys:
+  // confirmed each day, with viewing times ahead. It makes no home and puts nothing live.
+  test_copy_upkeep: async () => {
+    if (!upkeepRuns(env().GAFF_ENV)) return;
+    const kept = await keepSeededHomes();
+    // Counts only.
+    console.log(
+      `Test copy: ${kept.homes} made-up homes kept available; ${kept.cameBack} came back; ${kept.viewingTimesAdded} viewing times added.`,
     );
   },
   send_saved_search_email: async (payload) => {

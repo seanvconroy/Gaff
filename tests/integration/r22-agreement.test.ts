@@ -11,7 +11,7 @@ import {
   signAsTenant,
   tenancyFor,
 } from '@/server/tenancy/tenancy';
-import { aLetHome, createTestMember } from './helpers';
+import { aLetHome, createTestMember, MOVE_IN } from './helpers';
 
 type Member = Awaited<ReturnType<typeof createTestMember>>;
 
@@ -25,7 +25,7 @@ describe('R22: the tenancy agreement', () => {
     const view = await tenancyFor(member, lettingId);
     expect(view!.tenancy).toMatchObject({
       agreementStatus: 'draft',
-      startDate: '2026-12-01',
+      startDate: MOVE_IN,
       rentCents: 185_000,
       depositCents: 185_000,
       applicationId: tenantId,

@@ -580,7 +580,7 @@ test('R20, R21, UX-DC-15, UX-DC-17 to UX-DC-20: the offer goes out with a deadli
   await page.getByRole('button', { name: 'Send the offer to Aoife' }).click();
   await expect(page.getByRole('heading', { name: 'Offer sent' })).toBeVisible();
   await expect(
-    page.getByText(/^Aoife has until \w+day \d+ \w+, .+\. Gaff will tell you/),
+    page.getByText(/^Aoife has until \w+day \d+ \w+( \d{4})?, .+\. Gaff will tell you/),
   ).toBeVisible();
   await expect(
     page.getByText('If it isn’t accepted in time, it goes to Ciarán, as you decided.'),
@@ -596,7 +596,7 @@ test('R20, R21, UX-DC-15, UX-DC-17 to UX-DC-20: the offer goes out with a deadli
     aoife.page.getByRole('heading', { name: 'An offer for 12 Ranelagh Road' }),
   ).toBeVisible();
   // UX-RN-19: the terms, one total with what makes it up, one line of caution, and the deadline.
-  await expect(aoife.page.getByText(/^Answer by \w+day \d+ \w+, .+\.$/)).toBeVisible();
+  await expect(aoife.page.getByText(/^Answer by \w+day \d+ \w+( \d{4})?, .+\.$/)).toBeVisible();
   await expect(
     aoife.page.getByRole('heading', { name: 'To pay before you move in' }),
   ).toBeVisible();
@@ -643,7 +643,7 @@ test('R20, R21, UX-DC-15, UX-DC-17 to UX-DC-20: the offer goes out with a deadli
     ciaran.page.getByRole('heading', { name: '12 Ranelagh Road has been let' }),
   ).toBeVisible();
   await expect(
-    ciaran.page.getByText(/We’ll delete your details from Gaff by \w+day \d+ \w+\./),
+    ciaran.page.getByText(/We’ll delete your details from Gaff by \w+day \d+ \w+( \d{4})?\./),
   ).toBeVisible();
   await expectAccessible(ciaran.page);
   // UX-PP-6: the one notice on a closed home is when their details will be deleted.

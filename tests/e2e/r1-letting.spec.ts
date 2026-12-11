@@ -89,7 +89,7 @@ test('R1: an operator creates a letting with viewing times', async ({ page }) =>
   ).toBeVisible();
   await addATime(page, daysFromToday(7), async (sheet) => {
     // The common case: pick a day, press Add. The line says what it makes.
-    await expect(sheet.getByText(/^4 places, \w+day \d+ \w+, 6pm to 7pm$/)).toBeVisible();
+    await expect(sheet.getByText(/^4 places, \w+day \d+ \w+( \d{4})?, 6pm to 7pm$/)).toBeVisible();
   });
 
   // Only the setting for the chosen way of viewing shows.
@@ -100,7 +100,9 @@ test('R1: an operator creates a letting with viewing times', async ({ page }) =>
     await sheet.getByRole('radio', { name: 'Open viewing' }).check();
     await expect(sheet.getByLabel('Length of each visit')).toHaveCount(0);
     await sheet.getByLabel('Most people at once').selectOption('10');
-    await expect(sheet.getByText(/^10 places, \w+day \d+ \w+, 11am to 11:30am$/)).toBeVisible();
+    await expect(
+      sheet.getByText(/^10 places, \w+day \d+ \w+( \d{4})?, 11am to 11:30am$/),
+    ).toBeVisible();
     await expectAccessible(page);
   });
   await expect(

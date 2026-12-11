@@ -18,10 +18,11 @@ import {
   shareChecksFor,
   threeComparables,
   tokenInMessage,
+  MOVE_IN,
 } from './helpers';
 
 type Member = Awaited<ReturnType<typeof createTestMember>>;
-const terms = { deposit: '€1,850', startDate: '2026-12-01', deadlineHours: '48' };
+const terms = { deposit: '€1,850', startDate: MOVE_IN, deadlineHours: '48' };
 const DAY = 86_400_000;
 
 async function chosen() {

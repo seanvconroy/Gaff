@@ -11,7 +11,9 @@ import {
   rtbPack,
   sendRtbReminder,
 } from '@/server/tenancy/rtb';
-import { aLetHome, createTestMember, queuedJobs } from './helpers';
+import { rtbDeadline } from '@/domain/tenancy/tenancy';
+import { formatDate } from '@/lib/format';
+import { aLetHome, createTestMember, MOVE_IN, queuedJobs } from './helpers';
 
 type Member = Awaited<ReturnType<typeof createTestMember>>;
 const tenancyOf = async (member: Member, lettingId: string) =>
@@ -34,7 +36,7 @@ describe('R24 (Q24): the PPS number, optional and for the RTB only', () => {
     expect(stored.ppsnSealed).toMatch(/^v1:/);
     expect(stored.ppsnSealed).not.toContain('1234567');
     const pack = await rtbPack(member, lettingId);
-    expect(pack).toMatchObject({ ppsn: '1234567T', deadline: '2027-01-01' });
+    expect(pack).toMatchObject({ ppsn: '1234567T', deadline: rtbDeadline(MOVE_IN) });
     expect(Object.keys(pack!.tenant)).not.toContain('dateOfBirth');
     const [logged] = await withOrg(member.organisationId, (tx) =>
       tx.select().from(events).where(eq(events.type, 'tenancy.ppsn_given')),
@@ -95,7 +97,9 @@ describe('R24: the packs, and the reminder to register', () => {
       .where(and(eq(devOutbox.toAddress, member.email)));
     expect(
       sent.some(
-        (m) => m.subject === 'Register 12 Ranelagh Road with the RTB by Friday 1 January 2027',
+        (m) =>
+          m.subject ===
+          `Register 12 Ranelagh Road with the RTB by ${formatDate(rtbDeadline(MOVE_IN))}`,
       ),
     ).toBe(true);
 

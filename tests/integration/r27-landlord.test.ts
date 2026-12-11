@@ -17,6 +17,7 @@ import {
   peopleWhoApplied,
   tokenInMessage,
   type Member,
+  MOVE_IN,
 } from './helpers';
 
 const OWNER = { name: 'Mary Byrne', email: 'mary.byrne@example.ie' };
@@ -309,7 +310,7 @@ describe('R27 and Q4, UX-OP-1 to UX-OP-5: the owner’s read-only page', () => {
       letting: { status: 'let' },
       standing: { code: 'let' },
       figures: [],
-      summary: { daysToLet: 0, rentCents: 185_000, startDate: '2026-12-01', rtbRegisteredAt: null },
+      summary: { daysToLet: 0, rentCents: 185_000, startDate: MOVE_IN, rtbRegisteredAt: null },
     });
     expect(JSON.stringify(view)).not.toMatch(/Renter \d|@example\.ie/);
   });

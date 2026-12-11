@@ -24,7 +24,7 @@ import { answerUsual } from '@/server/organisations/usual-times';
 import { shareWithOwner } from '@/server/landlord/share';
 import { setListerPhone } from '@/server/organisations/phone';
 import { markSignedOnPaper } from '@/server/tenancy/tenancy';
-import { aLetHome, confirmedAgain, createTestMember } from './helpers';
+import { aLetHome, confirmedAgain, createTestMember, MOVE_IN, PAYMENT_DUE } from './helpers';
 
 type Member = Awaited<ReturnType<typeof createTestMember>>;
 
@@ -38,7 +38,7 @@ async function signedAndPaid() {
     await confirmedAgain(member),
   );
   await setListerPhone(member, '01 234 5678');
-  await requestPayment(member, home.lettingId, { dueDate: '2026-11-28' });
+  await requestPayment(member, home.lettingId, { dueDate: PAYMENT_DUE });
   return { member, ...home };
 }
 
@@ -166,7 +166,7 @@ describe('R26: references, once the tenancy starts', () => {
         .where(and(eq(checks.applicationId, tenantId), eq(checks.kind, 'landlord_reference'))),
     );
     // Before the start date, they stay.
-    await sweepPersonalData(new Date('2026-11-20T12:00:00Z'), member.organisationId);
+    await sweepPersonalData(new Date(), member.organisationId);
     let [reference] = await withOrg(member.organisationId, (tx) =>
       tx
         .select()
@@ -174,8 +174,8 @@ describe('R26: references, once the tenancy starts', () => {
         .where(and(eq(checks.applicationId, tenantId), eq(checks.kind, 'landlord_reference'))),
     );
     expect(reference!.refereeEmail).toBe('mary.kelly@example.ie');
-    // From the start date (1 December), they go.
-    await sweepPersonalData(new Date('2026-12-01T12:00:00Z'), member.organisationId);
+    // From the start date, they go.
+    await sweepPersonalData(new Date(`${MOVE_IN}T12:00:00Z`), member.organisationId);
     [reference] = await withOrg(member.organisationId, (tx) =>
       tx
         .select()

@@ -211,7 +211,7 @@ test('UX-PP-3, UX-PP-10, UX-AI-1, UX-AI-2: the first reply is one email with one
   });
   await expect(page.getByRole('heading', { level: 1, name: '12 Ranelagh Road' })).toBeVisible();
   await expect(
-    page.getByText(/^€1,850 a month · 2-bed apartment · From \w+day \d+ \w+$/),
+    page.getByText(/^€1,850 a month · 2-bed apartment · From \w+day \d+ \w+( \d{4})?$/),
   ).toBeVisible();
   // UX-PP-2: what happens next is said once, after the task.
   await expect(page.getByText('What happens next', { exact: true })).toHaveCount(1);

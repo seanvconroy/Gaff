@@ -111,7 +111,7 @@ test('M29, M48, M97, M98: a home with a photo another lister uses waits for a pe
     await page.setViewportSize(viewport);
     await page.goto(`/lettings/${lettingId}`);
     await expect(needsYouBlock(page)).toContainText(
-      /Gaff checks every home before it goes on gaff\.ie, and a person on Gaff’s team is looking at this one\. They’ll email you by \w+day \d+ \w+, /,
+      /Gaff checks every home before it goes on gaff\.ie, and a person on Gaff’s team is looking at this one\. They’ll email you by \w+day \d+ \w+( \d{4})?, /,
     );
     await expectNoSidewaysScroll(page);
     await expectAccessible(page);

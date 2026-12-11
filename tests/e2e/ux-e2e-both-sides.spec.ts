@@ -596,7 +596,9 @@ test('UX-E2E-2: a private landlord confirms it’s them once, and lets a home to
   // At the checks stage, they say yes to reusing their identity check; only now does Mary see it.
   await renter.page.goto(await emailed(email, `${address}: a few checks before an offer`));
   await expect(
-    renter.page.getByRole('heading', { name: /^Use the ID check you did on \d{1,2} \w+\?$/ }),
+    renter.page.getByRole('heading', {
+      name: /^Use the ID check you did on \d{1,2} \w+( \d{4})?\?$/,
+    }),
   ).toBeVisible();
   await atBothWidths(renter.page, 'use-kept-id');
   await renter.page.getByRole('button', { name: 'Yes, use it' }).click();

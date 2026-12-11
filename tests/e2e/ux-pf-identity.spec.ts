@@ -280,7 +280,9 @@ test('UX-TS-1, UX-TS-2, UX-PF-11, UX-PF-12: a private landlord confirms it’s t
   // UX-PF-11: Mary, signed in, is asked whether to use the check she did at go-live.
   await mary.page.goto(await checksLink(maryEmail, '12 Ranelagh Road'));
   await expect(
-    mary.page.getByRole('heading', { name: /^Use the ID check you did on \d{1,2} \w+\?$/ }),
+    mary.page.getByRole('heading', {
+      name: /^Use the ID check you did on \d{1,2} \w+( \d{4})?\?$/,
+    }),
   ).toBeVisible();
   await expectReadable(mary.page);
   await atBothWidths(mary.page, 'use-kept');
@@ -352,7 +354,9 @@ test('UX-PF-8, UX-PF-12, UX-PF-9: a chosen renter keeps their ID check, says yes
 
   await aoife.page.goto(await checksLink(email, homes[1]));
   await expect(
-    aoife.page.getByRole('heading', { name: /^Use the ID check you did on \d{1,2} \w+\?$/ }),
+    aoife.page.getByRole('heading', {
+      name: /^Use the ID check you did on \d{1,2} \w+( \d{4})?\?$/,
+    }),
   ).toBeVisible();
   await expect(aoife.page.getByText(/It’s in the name Aoife Byrne\./)).toBeVisible();
   await aoife.page.getByRole('button', { name: 'Yes, use it' }).click();

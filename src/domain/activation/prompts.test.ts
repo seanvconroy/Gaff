@@ -38,7 +38,7 @@ const clean = Array.from({ length: 20 }, () => ({ edited: false }));
 describe('UX-GR-5: the table, in section 9’s order', () => {
   it('holds every prompt in the table once, in its order', () => {
     expect(promptTable.map((rule) => rule.code)).toEqual([...promptCodes]);
-    expect(new Set(promptCodes).size).toBe(13);
+    expect(new Set(promptCodes).size).toBe(14);
   });
 
   it('gives each prompt a pure condition', () => {
@@ -267,5 +267,45 @@ describe('UX-GR-5, UX-HM-7: a decline holds for Today’s “all caught up” ac
       'add_viewing_times',
     ]);
     expect(suggestionsAllowed(built, { add_viewing_times: daysAgo(30) }, now)).toEqual(built);
+  });
+});
+
+describe('UX-SR-24: a home on Gaff that leaves out facts renters search on', () => {
+  const facts: PromptFacts = {
+    viewer: admin,
+    homes: [home()],
+    onGaffLeavingOut: ['outdoor', 'appliances'],
+  };
+
+  it('UX-SR-24: its lead is told on the letting’s page, and can say "Not now"', () => {
+    expect(promptFor('letting', facts, {}, now)).toEqual({
+      code: 'add_home_facts',
+      lettingId: 'l1',
+      leftOut: ['outdoor', 'appliances'],
+    });
+    expect(isDeclinablePrompt('add_home_facts')).toBe(true);
+    expect(promptFor('letting', facts, { add_home_facts: daysAgo(3) }, now)).toBeNull();
+    expect(promptFor('letting', facts, { add_home_facts: daysAgo(15) }, now)?.code).toBe(
+      'add_home_facts',
+    );
+  });
+
+  it('UX-SR-24: not for a home that states them all, one that isn’t live, or someone else’s', () => {
+    expect(promptFor('letting', { ...facts, onGaffLeavingOut: [] }, {}, now)).toBeNull();
+    expect(promptFor('letting', { ...facts, onGaffLeavingOut: undefined }, {}, now)).toBeNull();
+    expect(
+      promptFor('letting', { ...facts, homes: [home({ status: 'draft' })] }, {}, now),
+    ).toBeNull();
+    expect(
+      promptFor('letting', { ...facts, homes: [home({ leadUserId: 'ben' })] }, {}, now),
+    ).toBeNull();
+  });
+
+  it('UX-GR-5: viewing times, and the owner’s link, come first', () => {
+    const waiting = { ...facts, homes: [home({ answered: 3, viewingTimesAhead: 0 })] };
+    expect(promptFor('letting', waiting, {}, now)?.code).toBe('add_viewing_times');
+    expect(promptFor('letting', { ...facts, justLiveWithoutOwner: true }, {}, now)?.code).toBe(
+      'owner_follow_along',
+    );
   });
 });

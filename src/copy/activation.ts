@@ -1,3 +1,4 @@
+import type { LeftOut } from '@/domain/search/left-out';
 import type { SetupStepCode } from '@/domain/dashboard/setup-checklist';
 import type { Portal } from '@/domain/lettings/setup';
 import { portals as portalNames } from '@/domain/lettings/setup';
@@ -62,6 +63,23 @@ export const checklistCopy = {
     checklistCopy.step(code === 'see_test' ? 'add_letting' : code, who).name,
 } as const;
 
+/** UX-SR-24: each fact a home can leave out, as a renter asks for it. */
+const leftOutWords: Record<LeftOut, string> = {
+  outdoor: 'outdoor space',
+  appliances: 'a dishwasher',
+  parking: 'parking',
+  bathrooms: 'a second bathroom',
+  furnishing: 'a furnished or an unfurnished home',
+  floor: 'the ground floor or a lift',
+  broadband: 'fibre broadband',
+};
+
+/** "outdoor space, a dishwasher or parking". */
+const anyOf = (words: readonly string[]) =>
+  words.length <= 1
+    ? (words[0] ?? '')
+    : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`;
+
 export const promptCopy = {
   notNow: 'Not now',
   /** Read out with "Not now", so it says which prompt waits. */
@@ -86,6 +104,13 @@ export const promptCopy = {
     title: 'Gaff can answer more if you add a fact',
     text: 'Five or more people have asked the same thing about one home. Add the answer to its facts and Gaff answers it from then on.',
     action: 'Add a fact',
+  },
+  /** UX-SR-24: a home on Gaff that leaves out facts renters search on. */
+  add_home_facts: {
+    title: 'Add what this home has',
+    text: (leftOut: readonly LeftOut[]) =>
+      `Renters who ask for ${anyOf(leftOut.slice(0, 3).map((fact) => leftOutWords[fact]))} see this home after the ones that say so.`,
+    action: 'Add what it has',
   },
   /** "It's just me", in the invite flow when it is opened from the checklist. */
   justMe: 'It’s just me',

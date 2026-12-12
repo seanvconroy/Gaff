@@ -1,3 +1,5 @@
+import type { LeftOut } from '@/domain/search/left-out';
+
 /**
  * Prompts, and when they appear (UX-GR-5, UX-GR-6; section 9, "Prompts, and when they appear").
  *
@@ -27,6 +29,7 @@
  * | 11 | Add your next letting | Everyone running lettings | A letting has just closed | The results screen |
  * | 12 | Keep my details for next time | Renters without a profile | Applying; a letting ends for them | The renter's page (`src/domain/profile`) |
  * | 13 | Tell me when one comes up | Renters | A search finds nothing | Search (`src/domain/saved`) |
+ * | 14 | Add what this home has | The letting's lead | A home on Gaff leaves out facts renters search on | The letting |
  *
  * The two on the results screen follow UX-TN-6's order (`nextAfterLet` in
  * `src/domain/tenancy/results.ts`): the summary first. They are the only pair that meet on one
@@ -48,6 +51,7 @@ export const promptCodes = [
   'add_next_letting',
   'keep_my_details',
   'tell_me_when',
+  'add_home_facts',
 ] as const;
 export type PromptCode = (typeof promptCodes)[number];
 
@@ -86,6 +90,7 @@ export const promptTable: readonly PromptRule[] = [
   { code: 'add_next_letting', places: ['results'], once: false, declinable: false },
   { code: 'keep_my_details', places: ['renter_page'], once: false, declinable: false },
   { code: 'tell_me_when', places: ['search'], once: false, declinable: false },
+  { code: 'add_home_facts', places: ['letting'], once: false, declinable: true },
 ];
 
 export const DECLINE_WAITS_DAYS = 14;
@@ -144,6 +149,11 @@ export interface PromptFacts {
   ownerHasSeenSummary?: boolean;
   /** The results screen is showing: a letting has just closed. */
   justClosed?: boolean;
+  /**
+   * UX-SR-24: the letting's page: the home is on Gaff, and these are the facts renters can
+   * search on that it doesn't state (`factsLeftOut`, src/domain/search/left-out.ts).
+   */
+  onGaffLeavingOut?: readonly LeftOut[];
 }
 
 export type Prompt =
@@ -155,7 +165,8 @@ export type Prompt =
   | { code: 'answer_more'; lettingId: string }
   | { code: 'stop_checking' }
   | { code: 'send_owner_summary' }
-  | { code: 'add_next_letting' };
+  | { code: 'add_next_letting' }
+  | { code: 'add_home_facts'; lettingId: string; leftOut: readonly LeftOut[] };
 
 const isAgency = (v: PromptViewer) => v.organisationKind === 'agency';
 const isAdmin = (v: PromptViewer) => v.role === 'admin';
@@ -218,6 +229,14 @@ export const promptConditions: Record<PromptCode, (facts: PromptFacts) => Prompt
   // "Tell me when one comes up"), and no operator's prompt is ever on them.
   keep_my_details: () => null,
   tell_me_when: () => null,
+  // UX-SR-24: the lead of a home on Gaff that leaves out facts renters search on.
+  add_home_facts: (f) => {
+    const [home] = f.homes ?? [];
+    const leftOut = f.onGaffLeavingOut ?? [];
+    return home && home.status === 'live' && home.leadUserId === f.viewer.userId && leftOut.length
+      ? { code: 'add_home_facts', lettingId: home.id, leftOut }
+      : null;
+  },
 };
 
 /** When each prompt was last declined by this person. */

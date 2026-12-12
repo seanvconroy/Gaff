@@ -1,4 +1,4 @@
-import { CalendarPlus, ListChecks, MessageCircleQuestion, Users } from 'lucide-react';
+import { CalendarPlus, ListChecks, ListPlus, MessageCircleQuestion, Users } from 'lucide-react';
 import { promptCopy } from '@/copy/activation';
 import { type Prompt as PromptShown, ruleFor } from '@/domain/activation/prompts';
 import { withReturn } from '@/domain/navigation/return-to';
@@ -64,6 +64,13 @@ function view(prompt: PromptShown, back: string) {
       return {
         icon: MessageCircleQuestion,
         ...promptCopy.answer_more,
+        href: `/lettings/${prompt.lettingId}?view=home`,
+      };
+    case 'add_home_facts':
+      return {
+        icon: ListPlus,
+        ...promptCopy.add_home_facts,
+        text: promptCopy.add_home_facts.text(prompt.leftOut),
         href: `/lettings/${prompt.lettingId}?view=home`,
       };
     default:

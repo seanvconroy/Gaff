@@ -56,6 +56,7 @@ export function HomeCard({
   photosOf,
   needsYou,
   action,
+  tag,
   headingLevel = 3,
   mapKey,
 }: {
@@ -79,6 +80,8 @@ export function HomeCard({
   needsYou?: string | null;
   /** One small control over the photo's corner (the heart). It sits above the card's link. */
   action?: ReactNode;
+  /** UX-SR-27: two words over the photo's other corner: "New today". It is read with the card. */
+  tag?: string;
   headingLevel?: 2 | 3;
   /**
    * M117: in search beside the map, the home's public reference, so its card and its pin light
@@ -88,12 +91,21 @@ export function HomeCard({
 }) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const id = useId();
-  const described = [line ? `${id}-line` : '', ...(details ?? []).map((_, i) => `${id}-${i}`)]
+  const described = [
+    tag ? `${id}-tag` : '',
+    line ? `${id}-line` : '',
+    ...(details ?? []).map((_, i) => `${id}-${i}`),
+  ]
     .filter(Boolean)
     .join(' ');
   return (
     <li className={styles.card} data-home={mapKey}>
       {action ? <div className={styles.action}>{action}</div> : null}
+      {tag ? (
+        <p id={`${id}-tag`} className={styles.tag}>
+          {tag}
+        </p>
+      ) : null}
       <div className={styles.photo}>
         {photos && photos.length > 1 ? (
           <CardPhotos href={href} photos={photos} label={photosOf} />

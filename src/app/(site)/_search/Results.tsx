@@ -14,7 +14,10 @@ import {
   hasFilters,
   searchHref,
   type SearchFilters,
+  type SearchKeep,
+  type SearchOrder,
 } from '@/domain/search/filters';
+import { ordersFor } from '@/domain/search/order';
 import { homePageHref } from '@/domain/search/links';
 import type { Gazetteer } from '@/domain/search/places';
 import { developmentCopy } from '@/copy/developments';
@@ -25,6 +28,7 @@ import { countSearch } from '@/server/search/search';
 import { EmptyState } from '@/ui/EmptyState';
 import { HomeCard, HomeGrid } from '@/ui/HomeCard';
 import { Skeleton, SkeletonGroup } from '@/ui/Skeleton';
+import { OrderMenu } from './OrderMenu';
 import { SaveHome, TellMeWhen } from './Saving';
 import styles from './search.module.css';
 
@@ -39,21 +43,33 @@ export type Saver =
  *
  * UX-SR-10: a search is saved from "Save search" beside Filters, and from the empty state
  * ("Tell me when one comes up", its one primary action).
+ *
+ * UX-SR-22: the order the renter chose is beside the first heading, with "How results are
+ * ordered" (M59). UX-SR-27: a home listed today says so on its photo.
  */
 export async function Results({
   filters,
   g,
   saver,
+  order = 'newest',
+  near = false,
+  keep = {},
   beside = false,
 }: {
   filters: SearchFilters;
   /** The search's place, looked up (`resolveSearch`). */
   g: Gazetteer;
   saver: Saver;
+  /** UX-SR-22: the order asked for. */
+  order?: SearchOrder;
+  /** The search is near a road or landmark, so "Nearest first" can be offered. */
+  near?: boolean;
+  /** What the search's address carries beside its filters. */
+  keep?: SearchKeep;
   /** M57: the list is beside the map, and each card names its pin. */
   beside?: boolean;
 }) {
-  const { fits, close } = await findHomes(filters, g);
+  const { fits, close } = await findHomes(filters, g, order);
   const searching = hasFilters(filters);
   // UX-SR-15: nothing where they searched: the nearest homes that fit the rest.
   const nearest = fits.length === 0 ? await nearestHomesTo(filters, g) : [];
@@ -89,7 +105,31 @@ export async function Results({
       alikeKey: each.home.alikeKey ? `${each.home.alikeKey}:${missWords(each.miss)}` : null,
     })),
   );
-  const keep = searching ? (
+  // UX-SR-22, M59: the order, and what the order is, at the end of the first heading. With
+  // one home there is nothing to order.
+  const ordering = (
+    <div className={styles.ordering}>
+      {fits.length + close.length > 1 ? (
+        <OrderMenu
+          current={searchCopy.orders[order]}
+          options={ordersFor(near).map((each) => ({
+            label: searchCopy.orders[each],
+            href: searchHref(filters, { ...keep, order: each }),
+            current: each === order,
+          }))}
+        />
+      ) : null}
+      <Link
+        href="/how-results-are-ordered"
+        className={styles.order}
+        aria-label={searchCopy.order}
+        title={searchCopy.order}
+      >
+        <Info size={20} strokeWidth={1.75} aria-hidden="true" />
+      </Link>
+    </div>
+  );
+  const tellMe = searching ? (
     <TellMeWhen
       key={query}
       query={query}
@@ -108,14 +148,7 @@ export async function Results({
               {searching ? fitHeading(fits.length) : searchCopy.homesNow}
             </h2>
             {/* M59: what the order is, and that nobody can pay for it: one tap from the results. */}
-            <Link
-              href="/how-results-are-ordered"
-              className={styles.order}
-              aria-label={searchCopy.order}
-              title={searchCopy.order}
-            >
-              <Info size={20} strokeWidth={1.75} aria-hidden="true" />
-            </Link>
+            {ordering}
           </div>
           <HomeGrid labelledBy="homes-fit" beside={beside}>
             {groupAlike(fits).map((group) => shown(group))}
@@ -125,7 +158,7 @@ export async function Results({
         <EmptyState
           icon={SearchX}
           title={searching ? searchCopy.empty.title : searchCopy.noHomes.title}
-          action={keep}
+          action={tellMe}
         >
           <p>{searching ? searchCopy.empty.text : searchCopy.noHomes.text}</p>
         </EmptyState>
@@ -142,9 +175,12 @@ export async function Results({
       ) : null}
       {close.length > 0 ? (
         <section className={styles.section} aria-labelledby="homes-close">
-          <h2 id="homes-close" className="type-title">
-            {searchCopy.close}
-          </h2>
+          <div className={styles.heading}>
+            <h2 id="homes-close" className="type-title">
+              {searchCopy.close}
+            </h2>
+            {fits.length === 0 ? ordering : null}
+          </div>
           <HomeGrid labelledBy="homes-close" beside={beside}>
             {closeGroups.map((group) =>
               group.kind === 'one'
@@ -192,6 +228,8 @@ function Card({
       title={formatRent(home.rentCents)}
       line={line}
       details={[freeFrom(home.availableFrom, today), ...(note ? [note] : [])]}
+      // UX-SR-27: listed today, in Ireland.
+      tag={irishToday(home.liveAt) === today ? searchCopy.newToday : undefined}
       photo={home.cover}
       photos={home.photos}
       photosOf={line}

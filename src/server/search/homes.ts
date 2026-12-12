@@ -1,16 +1,17 @@
 import type { Tx } from '@/db/client';
 import { CARD_PHOTOS } from '@/domain/lettings/photo-files';
-import type { SearchFilters } from '@/domain/search/filters';
+import type { SearchFilters, SearchOrder } from '@/domain/search/filters';
+import type { SearchCount } from '@/domain/search/count';
 import { nearestHomes, searchCentre } from '@/domain/search/nearest';
 import { type Gazetteer, searchPlace } from '@/domain/search/places';
-import type { SearchableHome, SearchResults } from '@/domain/search/match';
+import { type SearchableHome, type SearchResults, searchFactsOf } from '@/domain/search/match';
 import {
   type PlacedHome,
   publicHomesForSearch,
   publicHomesForSearchIn,
 } from '@/server/homes/public-homes';
 import type { CoverPhoto } from '@/server/lettings/cover-photo';
-import { searchOnGaff } from './query';
+import { countOnGaff, searchOnGaff } from './query';
 
 /**
  * The homes search reads (UX-SR-2, UX-SR-6, UX-SR-7): every home that has a public page, across
@@ -62,8 +63,11 @@ function homeOnGaffOf({ home, addressLine2, eircode, point }: PlacedHome): HomeO
     availableFrom: home.home.availableFrom,
     propertyType: home.home.propertyType,
     bedrooms: home.home.bedrooms,
+    bathrooms: home.home.bathrooms,
     furnished: home.home.furnished,
     parking: home.home.parking,
+    berRating: home.home.berRating,
+    facts: searchFactsOf(home.home.more ?? {}),
     criteria: home.home.criteria,
     liveAt: home.liveAt,
     // The address is beside it on the card, so the picture adds no words.
@@ -88,8 +92,17 @@ function homeOnGaffOf({ home, addressLine2, eircode, point }: PlacedHome): HomeO
 export async function findHomes(
   filters: SearchFilters,
   g: Gazetteer,
+  order: SearchOrder = 'newest',
 ): Promise<SearchResults<HomeOnGaff>> {
-  return searchOnGaff(filters, g);
+  return searchOnGaff(filters, g, { order });
+}
+
+/**
+ * UX-SR-19, UX-SR-20: how many homes a search would show, and how many miss on each one point,
+ * for the Filters sheet's button. Counted and let go, like the search itself (UX-SR-11).
+ */
+export async function countHomes(filters: SearchFilters, g: Gazetteer): Promise<SearchCount> {
+  return countOnGaff(filters, g);
 }
 
 /**

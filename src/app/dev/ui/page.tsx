@@ -941,6 +941,7 @@ export default function ComponentsPage() {
               title="€2,250 a month"
               line="2-bed apartment · Ranelagh, Dublin 6"
               details={['Free from Friday 11 December']}
+              tag="New today"
               photo={{ src: samplePhoto, alt: '' }}
               photos={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ src: `${samplePhoto}#${n}` }))}
               photosOf="2-bed apartment · Ranelagh, Dublin 6"

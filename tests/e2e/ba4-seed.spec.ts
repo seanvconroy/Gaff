@@ -107,7 +107,7 @@ for (const journey of journeys) {
       .getByRole('option', { name: new RegExp(`^${journey.typed}\\b`) })
       .first()
       .click();
-    await sheet.getByRole('button', { name: 'Show homes' }).click();
+    await sheet.getByRole('button', { name: /^Show / }).click();
     await expect(page).toHaveURL(new RegExp(`[?&]where=${journey.slug}(&|$)`));
 
     const results = page.getByRole('list', { name: /fits? what you asked$/ });

@@ -183,7 +183,7 @@ describe('UX-SR-13, UX-SR-15: drawn areas, and the nearest homes', () => {
     expect(searches[0]!.filters).toEqual(search);
     const names = await placeNames([searches[0]!.filters]);
     expect(searchWords(searches[0]!.filters, new Date(), names.get(nameKey(search)))).toBe(
-      'Drawn area near Kinsale · 2 bedrooms',
+      'Drawn area near Kinsale · 2+ bedrooms',
     );
   });
 });

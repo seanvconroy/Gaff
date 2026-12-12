@@ -13,8 +13,9 @@ export const metadata: Metadata = {
 /**
  * M59 (BA-12): what order search puts homes in, in the site's own frame and voice, linked from
  * under the results. It says the redesign's order (UX-SR-7, src/domain/search/match.ts): what
- * fits everything asked first, then what is close, each newest first. Nobody can pay to be
- * higher, and Gaff never recommends a person (rule 1, rule 3, Q36).
+ * fits everything asked first, then what is close, each newest first; the order a renter can
+ * choose inside each (UX-SR-22); and what a home that leaves a fact out is shown as (UX-SR-23).
+ * Nobody can pay to be higher, and Gaff never recommends a person (rule 1, rule 3, Q36).
  */
 export default function HowResultsAreOrderedPage() {
   return (
@@ -30,6 +31,8 @@ export default function HowResultsAreOrderedPage() {
           <p>{copy.order.close}</p>
           <p>{copy.order.nearest}</p>
           <p>{copy.order.nothing}</p>
+          <p>{copy.order.yours}</p>
+          <p>{copy.order.notSaid}</p>
         </section>
         <section className={styles.section} aria-labelledby="never-heading">
           <h2 id="never-heading" className="type-heading">

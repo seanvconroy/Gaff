@@ -5,9 +5,14 @@ import { z } from 'zod';
  * en-suites, the floor area, which floor and whether there is a lift, the heating, outdoor
  * space, the appliances that matter, broadband, the BER's number, and a link to a video or
  * virtual tour. Each is a fact about the home or its building, from a closed list or a number,
- * so nothing here can describe who a home suits or touch a protected ground (rule 3). None is a
- * search filter (Q51: the redesign's short list of filters stays), and none is ever kept in a
- * saved search. A lift is a fact about the building, shown as a fact.
+ * so nothing here can describe who a home suits or touch a protected ground (rule 3).
+ *
+ * Q64 (12 December 2026) reversed "none is a search filter": a renter can ask for outdoor space,
+ * a garden, the three appliances, an en-suite, the ground floor or a lift, fibre and a tour
+ * (UX-SR-16, `src/domain/search/match.ts`). A home fits only when its lister said so, and one
+ * that doesn't say is shown as close (UX-SR-23). "Ground floor or a lift" is never kept in a
+ * saved search (UX-SR-26). The heating, the floor area and the BER's number are still facts to
+ * read, not to search on. A lift is a fact about the building, shown as a fact.
  *
  * A letting keeps them together (`lettings.more_facts`); the steps carry them as flat answers.
  */
@@ -143,6 +148,25 @@ export function readMoreFacts(stored: unknown): MoreFacts {
     if (field.success && field.data !== undefined) kept[key] = field.data;
   }
   return kept as MoreFacts;
+}
+
+/**
+ * BA-14 with BA-15: a development's home takes the floor it is on, and its type's floor area,
+ * where the lister hasn't said otherwise on the home itself. One place, so a home's page and
+ * search read each the same way. `unit`: null for a home on its own.
+ */
+export function withUnitFacts(
+  more: MoreFacts,
+  unit: { floor: number | null; floorAreaSqm: number | null } | null,
+): MoreFacts {
+  if (!unit) return more;
+  return {
+    ...(unit.floor !== null && more.floor === undefined ? { floor: unit.floor } : {}),
+    ...(unit.floorAreaSqm !== null && more.floorAreaSqm === undefined
+      ? { floorAreaSqm: unit.floorAreaSqm }
+      : {}),
+    ...more,
+  };
 }
 
 /** "Ground floor", "Basement", "2nd floor". */

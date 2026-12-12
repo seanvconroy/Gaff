@@ -178,7 +178,8 @@ export async function confirmSearch(token: string, now = new Date()): Promise<Co
         .where(eq(savedSearches.id, found.id));
       await recordFunnelStep(tx, { step: 'saved_search.saved', subjectId: found.id });
     }
-    return { state: 'confirmed', filters: found.filters } as const;
+    // As it reads today: an older search may hold a field in an older shape (one type of home).
+    return { state: 'confirmed', filters: filtersToKeep(found.filters) } as const;
   });
 }
 

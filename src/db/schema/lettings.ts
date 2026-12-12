@@ -91,7 +91,8 @@ export const lettings = pgTable(
     /**
      * M39, M40, M44 (BA-14): more facts renters ask about (en-suites, floor area, floor and
      * lift, heating, outdoor space, appliances, broadband, the BER's number, a tour link), each
-     * offered. Read through `readMoreFacts`. Facts about the home only; never a search filter.
+     * offered. Read through `readMoreFacts`. Facts about the home only. Search can ask for some
+     * of them (UX-SR-16, Q64), and a home that doesn't say is shown as close (UX-SR-23).
      */
     moreFacts: jsonb().$type<MoreFacts>(),
     /** UX-LS-6: the home in the lister's own words. Screened for protected grounds (rule 3). */

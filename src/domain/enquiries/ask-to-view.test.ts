@@ -104,7 +104,7 @@ describe('UX-AV-3: what the renter told search is carried in', () => {
         moveIn: '2027-01-01',
         stay: 'longer',
         furnished: true,
-        type: 'apartment',
+        type: ['apartment'],
       }),
     ).toEqual({ people: 2, pets: true, moveIn: '2027-01-01', stay: 'longer' });
   });

@@ -25,6 +25,18 @@
   border-radius: var(--radius-pill);
 }
 
+/* A button that says what is chosen ("Newest first"): as wide as its words, and still 48px high. */
+.words {
+  gap: var(--space-1);
+  width: auto;
+  padding: 0 var(--space-3);
+  font-family: var(--type-body-family);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  font-weight: var(--type-title-weight);
+  white-space: nowrap;
+}
+
 /* Whose menu this is: above the actions, held off them by a hairline. */
 .header {
   padding: var(--space-2) var(--space-5) var(--space-4);
@@ -61,6 +73,21 @@
 .item svg {
   flex: none;
   color: var(--color-ink-muted);
+}
+
+/* The words take the row, so a tick sits at its end. */
+.label {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The one chosen: heavier, with a tick in ink, so it isn't told by weight alone. */
+.current {
+  font-weight: var(--type-title-weight);
+}
+
+.current svg {
+  color: var(--color-ink);
 }
 
 .item:hover {

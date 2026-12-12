@@ -1,6 +1,6 @@
 'use client';
 
-import { chipLabel, searchCopy } from '@/copy/search';
+import { chipsOf, searchCopy } from '@/copy/search';
 import { gazetteer } from '@/domain/places/gazetteer';
 import { filterKeys } from '@/domain/search/filters';
 import { typingPlace } from '@/domain/search/named';
@@ -27,10 +27,15 @@ const nowhere = gazetteer([]);
 
 /** What the words ask for besides a place, as the chips will say it. */
 function reads(typed: string): string[] {
-  const { filters } = parseSearch(typed, irishToday(), nowhere);
-  return filterKeys
-    .filter((key) => key !== 'where' && filters[key] !== undefined)
-    .map((key) => chipLabel(key, filters));
+  const { filters, order } = parseSearch(typed, irishToday(), nowhere);
+  return [
+    ...chipsOf(
+      filters,
+      filterKeys.filter((key) => key !== 'where'),
+    ).map((chip) => chip.label),
+    // UX-SR-22: "cheapest first" is read as the order of the results.
+    ...(order ? [searchCopy.orders[order]] : []),
+  ];
 }
 
 export function SearchField({

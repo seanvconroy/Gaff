@@ -5,7 +5,12 @@ import { useCallback, useEffect, useState } from 'react';
 import type { MapArea } from '@/domain/map/camera';
 import type { MapEvent } from '@/domain/map/counts';
 import type { BBox } from '@/domain/places/geo';
-import { searchHref, writeBBox, type SearchFilters } from '@/domain/search/filters';
+import {
+  searchHref,
+  writeBBox,
+  type SearchFilters,
+  type SearchKeep,
+} from '@/domain/search/filters';
 import type { Shape } from '@/domain/search/shapes';
 import type { MapSettings } from '@/lib/map';
 import { openPage } from '@/ui/MapBoundary';
@@ -39,14 +44,15 @@ export function ResultsMap({
   area,
   query,
   filters,
-  keepRent,
+  keep,
 }: {
   settings: MapSettings;
   area: MapArea;
   /** The search's own address, as its query string: the filters' values and nothing else. */
   query: string;
   filters: SearchFilters;
-  keepRent: boolean;
+  /** What the search's address carries beside its filters: the order, and `rent=1`. */
+  keep: SearchKeep;
 }) {
   const router = useRouter();
   const [hovered, setHovered] = useState<string | null>(null);
@@ -76,11 +82,13 @@ export function ResultsMap({
   const searchWhere = useCallback(
     (area: { box: BBox } | { shapes: Shape[] }) => {
       const { where, within: _within, box: _box, shapes: _shapes, ...rest } = filters;
-      const href = searchHref({ ...rest, ...area }, { rent: keepRent });
+      // A map area or drawn areas have no road to be nearest to.
+      const order = keep.order === 'nearest' ? 'newest' : keep.order;
+      const href = searchHref({ ...rest, ...area }, { ...keep, order });
       if (where || window.location.pathname !== '/') openPage(router, href);
       else router.replace(href, { scroll: false });
     },
-    [filters, keepRent, router],
+    [filters, keep, router],
   );
   const onSearchArea = useCallback((box: BBox) => searchWhere({ box }), [searchWhere]);
   const onShapes = useCallback((shapes: Shape[]) => searchWhere({ shapes }), [searchWhere]);

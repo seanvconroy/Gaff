@@ -60,6 +60,21 @@
   border-color: var(--color-ink);
 }
 
+/* How many filters are in use: a number on ink, beside "Filters". */
+.count {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--space-6);
+  height: var(--space-6);
+  padding: 0 var(--space-1);
+  background-color: var(--color-primary);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink-inverse);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  font-weight: var(--type-label-weight);
+}
+
 @media (width <= 900px) {
   .scroller {
     margin-inline-start: calc(var(--space-1) * -1);

@@ -652,7 +652,7 @@ test('M113, M137: near a street, the homes whose pin is within the distance, whi
     await expectAccessible(page);
     await screenshot(page, `ba5-within-${viewport.width}`);
     await within.getByRole('radio', { name: 'Within 5 km' }).check();
-    await sheet.getByRole('button', { name: 'Show homes' }).click();
+    await sheet.getByRole('button', { name: /^Show / }).click();
     await page.waitForURL(/km=5/);
     await expect(fits(page).getByRole('listitem')).toHaveCount(4);
     await expect(page.getByRole('list', { name: 'What Gaff understood' })).toContainText(

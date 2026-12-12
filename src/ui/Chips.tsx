@@ -2,7 +2,7 @@ import { Check } from 'lucide-react';
 import Link from 'next/link';
 import type { ChangeEventHandler, ReactNode } from 'react';
 import styles from './Chips.module.css';
-import { describedBy, FieldError, fieldIds } from './Field';
+import { describedBy, FieldError, FieldHint, fieldIds } from './Field';
 
 /**
  * Chips (section 8): filters and quick answers. On a phone they are one row that scrolls
@@ -22,11 +22,14 @@ export function Chips({
   onChange,
   hideLegend,
   optional,
+  hint,
   error,
 }: {
   name: string;
   /** The question the chips answer. */
   legend: ReactNode;
+  /** One line of help under the question: "The BER. A is the cheapest to heat." */
+  hint?: ReactNode;
   type?: 'radio' | 'checkbox';
   options: ReadonlyArray<{ value: string; label: string }>;
   defaultValue?: string | readonly string[];
@@ -40,11 +43,12 @@ export function Chips({
   const chosen = new Set(typeof defaultValue === 'string' ? [defaultValue] : (defaultValue ?? []));
   const ids = fieldIds(name);
   return (
-    <fieldset className={styles.fieldset} aria-describedby={describedBy(name, null, error)}>
+    <fieldset className={styles.fieldset} aria-describedby={describedBy(name, hint, error)}>
       <legend className={hideLegend ? 'visually-hidden' : styles.legend}>
         {legend}
         {optional ? <span className={styles.optional}> (optional)</span> : null}
       </legend>
+      <FieldHint name={name} hint={hint} />
       <div className={styles.scroller}>
         <div className={styles.row}>
           {options.map((option) => (

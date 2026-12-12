@@ -80,7 +80,8 @@ function Label({
   );
 }
 
-function Hint({ name, idScope, hint }: Pick<FieldBase, 'name' | 'idScope' | 'hint'>) {
+/** A line of help, tied to its control by id. For a control built outside this file. */
+export function FieldHint({ name, idScope, hint }: Pick<FieldBase, 'name' | 'idScope' | 'hint'>) {
   return hint ? (
     <p id={ids(name, idScope).hint} className={styles.hint}>
       {hint}
@@ -102,7 +103,7 @@ function Messages({
   return error || hint ? (
     <div className={styles.messages}>
       <ErrorMessage name={name} idScope={idScope} error={error} />
-      <Hint name={name} idScope={idScope} hint={hint} />
+      <FieldHint name={name} idScope={idScope} hint={hint} />
     </div>
   ) : null;
 }
@@ -302,7 +303,7 @@ export function ChoiceGroup({
       aria-describedby={describedBy(name, hint, error, idScope)}
     >
       <legend className={hideLegend ? 'visually-hidden' : styles.legend}>{legend}</legend>
-      <Hint name={name} idScope={idScope} hint={hint} />
+      <FieldHint name={name} idScope={idScope} hint={hint} />
       <ErrorMessage name={name} idScope={idScope} error={error} />
       <div
         className={`${styles.options} ${

@@ -93,6 +93,21 @@
   right: var(--space-2);
 }
 
+/* "New today": two words on the page's own surface, over the photo's top left corner. */
+.tag {
+  position: absolute;
+  z-index: 1;
+  top: var(--space-3);
+  left: var(--space-3);
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  background-color: var(--color-surface-0);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
+  font-weight: var(--type-title-weight);
+  pointer-events: none;
+}
+
 /* "Needs you": a small dot and the words, both in the attention colour. */
 .needs {
   display: flex;

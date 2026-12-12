@@ -3,7 +3,12 @@ import { z } from 'zod';
 import { isArea, type Gazetteer, type Place } from '@/domain/places/gazetteer';
 import { joinSurnames, normaliseQuery, placeQuery } from '@/domain/places/normalise';
 import { rankSuggestions } from '@/domain/places/suggest';
-import { type SearchFilters, searchFiltersSchema, searchHref } from '@/domain/search/filters';
+import {
+  type SearchFilters,
+  searchFiltersSchema,
+  searchHref,
+  type SearchKeep,
+} from '@/domain/search/filters';
 import { placeFragments, placeNamed } from '@/domain/search/named';
 import { parseSearch } from '@/domain/search/parse';
 import { MAX_PLACE_SLUG, searchPlace } from '@/domain/search/places';
@@ -73,11 +78,11 @@ export async function searchFromWords(
   now: Date = new Date(),
 ): Promise<WordsOutcome> {
   const { words, rent, place } = wordsSchema.parse(input);
-  const keep = { rent: rent === '1' };
+  const keep: SearchKeep = { rent: rent === '1' };
   // The index's areas, which a sentence's place is looked for among (ADR-0018), and the place
   // that was picked from the suggestions, whatever kind it is.
   const g: Gazetteer = await loadGazetteer(place ? [place] : []);
-  const { filters, understood, didYouMean } = parseSearch(words, irishToday(now), g);
+  const { filters, order, understood, didYouMean } = parseSearch(words, irishToday(now), g);
   const withPlace = (slug: string): SearchFilters =>
     searchFiltersSchema.parse({ ...filters, where: slug });
 
@@ -125,7 +130,8 @@ export async function searchFromWords(
     });
     return { href: `/?${params.toString()}`, understood };
   }
-  return { href: searchHref(filters, keep), understood };
+  // UX-SR-22: "cheapest first" is the order of the results, beside what was asked.
+  return { href: searchHref(filters, { ...keep, order }), understood };
 }
 
 /**

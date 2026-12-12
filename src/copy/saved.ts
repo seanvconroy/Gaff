@@ -1,6 +1,6 @@
 import { filterKeys, type SearchFilters } from '@/domain/search/filters';
 import type { AccountEmail } from './account-emails';
-import { chipLabel } from './search';
+import { chipsOf } from './search';
 
 /**
  * The words of saved homes, saved searches and their alerts (UX-SR-9, UX-SR-10, UX-RH "Saved",
@@ -14,9 +14,8 @@ import { chipLabel } from './search';
  * bedrooms". `placeName` is its place as the index names it (src/server/places).
  */
 export function searchWords(filters: SearchFilters, now = new Date(), placeName = ''): string {
-  return filterKeys
-    .filter((key) => filters[key] !== undefined)
-    .map((key) => chipLabel(key, filters, now, placeName))
+  return chipsOf(filters, filterKeys, now, placeName)
+    .map((chip) => chip.label)
     .filter(Boolean)
     .join(' · ');
 }

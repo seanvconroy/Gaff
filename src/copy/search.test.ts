@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { filterKeys, type SearchFilters } from '@/domain/search/filters';
+import { searchWords } from './saved';
 import {
   awayWords,
   cardLine,
   chipLabel,
+  chipsOf,
+  dropWords,
   fitHeading,
   freeFrom,
   missWords,
+  rentWords,
   searchCopy,
 } from './search';
 
@@ -22,7 +26,7 @@ describe('UX-SR-3: the chips say what Gaff understood', () => {
       stay: 'year',
       people: 2,
       pets: false,
-      type: 'apartment',
+      type: ['apartment'],
       furnished: true,
       parking: true,
     };
@@ -30,7 +34,7 @@ describe('UX-SR-3: the chips say what Gaff understood', () => {
     const shown = filterKeys.filter((key) => filters[key] !== undefined);
     expect(shown.map((key) => chipLabel(key, filters, NOW, 'Ranelagh, Dublin 6'))).toEqual([
       'Ranelagh, Dublin 6',
-      '2 bedrooms',
+      '2+ bedrooms',
       'Up to €2,400 a month',
       'From Friday 1 January 2027',
       'A year',
@@ -40,7 +44,7 @@ describe('UX-SR-3: the chips say what Gaff understood', () => {
       'Furnished',
       'Parking',
     ]);
-    expect(chipLabel('beds', { beds: 4 })).toBe('4 or more bedrooms');
+    expect(chipLabel('beds', { beds: 4 })).toBe('4+ bedrooms');
     expect(chipLabel('pets', { pets: true })).toBe('With a pet');
   });
 
@@ -94,7 +98,9 @@ describe('UX-SR-7: a close home says what differs, in words', () => {
     expect(missWords({ point: 'maxRent', rentCents: 2_600_00, asked: 2400 })).toBe(
       '€2,600 a month. You asked for up to €2,400.',
     );
-    expect(missWords({ point: 'beds', bedrooms: 1, asked: 2 })).toBe('1 bedroom. You asked for 2.');
+    expect(missWords({ point: 'beds', bedrooms: 1, asked: 2 })).toBe(
+      '1 bedroom. You asked for 2 or more.',
+    );
     expect(
       missWords({ point: 'moveIn', availableFrom: '2027-02-01', asked: '2027-01-15' }, NOW),
     ).toBe('Free from Monday 1 February 2027. You asked for Friday 15 January 2027.');
@@ -104,7 +110,7 @@ describe('UX-SR-7: a close home says what differs, in words', () => {
     expect(missWords({ point: 'pets' })).toBe(
       'No pets (assistance dogs always welcome). You said you have a pet.',
     );
-    expect(missWords({ point: 'type', propertyType: 'house', asked: 'apartment' })).toBe(
+    expect(missWords({ point: 'type', propertyType: 'house', asked: ['apartment'] })).toBe(
       'A house. You asked for an apartment.',
     );
     expect(missWords({ point: 'furnished', furnished: 'unfurnished' })).toBe(
@@ -122,7 +128,8 @@ describe('Voice: search’s words', () => {
   it('rule 3, voice: no exclamation marks and nothing about who a home would suit', () => {
     const words = JSON.stringify(searchCopy);
     expect(words).not.toMatch(/!/);
-    expect(words).not.toMatch(/suit/i);
+    // "Would suit", "suits", "suitable": never. "En-suite" is a bathroom.
+    expect(words).not.toMatch(/\bsuit(?:s|ed|able)?\b/i);
   });
 });
 
@@ -132,5 +139,115 @@ describe('UX-SR-15: how far a nearest home is, in words', () => {
     expect(awayWords(620)).toBe('600 m away');
     expect(awayWords(1380)).toBe('1.4 km away');
     expect(awayWords(12_400)).toBe('12 km away');
+  });
+});
+
+describe('UX-SR-16, UX-SR-17: the new filters as chips', () => {
+  it('UX-SR-17: the rent is one chip, and so are the bedrooms with "exactly"', () => {
+    const filters: SearchFilters = {
+      beds: 2,
+      exactBeds: true,
+      baths: 2,
+      minRent: 1800,
+      maxRent: 2400,
+      moveWhen: 'month',
+      type: ['apartment', 'house', 'duplex'],
+      furnished: false,
+      garden: true,
+      dishwasher: true,
+      access: true,
+      ber: 'B',
+      listed: 3,
+    };
+    expect(chipsOf(filters, filterKeys, NOW).map((chip) => chip.label)).toEqual([
+      '2 bedrooms',
+      '2+ bathrooms',
+      '€1,800 to €2,400 a month',
+      'Move in within a month',
+      'Apartment, house or duplex',
+      'Unfurnished',
+      'Private garden',
+      'Dishwasher',
+      'Ground floor or a lift',
+      'BER B or better',
+      'Listed in the last 3 days',
+    ]);
+    expect(searchWords({ where: 'bray', minRent: 1500 }, NOW, 'Bray, Co. Wicklow')).toBe(
+      'Bray, Co. Wicklow · From €1,500 a month',
+    );
+  });
+
+  it('UX-SR-16: the rent in words', () => {
+    expect(rentWords({ maxRent: 2400 })).toBe('Up to €2,400 a month');
+    expect(rentWords({ minRent: 1800 })).toBe('From €1,800 a month');
+    expect(rentWords({ minRent: 1800, maxRent: 2400 })).toBe('€1,800 to €2,400 a month');
+    expect(chipLabel('moveWhen', { moveWhen: 'now' })).toBe('Move in now');
+    expect(chipLabel('ber', { ber: 'A' })).toBe('BER A');
+    expect(chipLabel('listed', { listed: 1 })).toBe('Listed today');
+  });
+});
+
+describe('UX-SR-23: a home that doesn’t say, in words', () => {
+  it('UX-SR-23: what it doesn’t say, then what was asked', () => {
+    expect(missWords({ point: 'outdoor', said: false })).toBe(
+      'Doesn’t say whether it has outdoor space. You asked for it.',
+    );
+    expect(missWords({ point: 'outdoor', said: true })).toBe('No outdoor space. You asked for it.');
+    expect(missWords({ point: 'dishwasher', said: false })).toBe(
+      'Doesn’t say whether it has a dishwasher. You asked for one.',
+    );
+    expect(missWords({ point: 'garden', said: true })).toBe(
+      'No garden of its own. You asked for one.',
+    );
+    expect(missWords({ point: 'access', said: false })).toBe(
+      'Doesn’t say whether it’s on the ground floor or has a lift. You asked for one of them.',
+    );
+    expect(missWords({ point: 'access', said: true })).toBe(
+      'Upstairs, with no lift. You asked for the ground floor or a lift.',
+    );
+    expect(missWords({ point: 'baths', bathrooms: null, asked: 2 })).toBe(
+      'Doesn’t say how many bathrooms. You asked for 2 or more.',
+    );
+  });
+
+  it('UX-SR-16: the other new points', () => {
+    expect(missWords({ point: 'minRent', rentCents: 900_00, asked: 1200 })).toBe(
+      '€900 a month. You asked for at least €1,200.',
+    );
+    expect(missWords({ point: 'beds', bedrooms: 3, asked: 2, exact: true })).toBe(
+      '3 bedrooms. You asked for exactly 2.',
+    );
+    expect(missWords({ point: 'baths', bathrooms: 1, asked: 2 })).toBe(
+      '1 bathroom. You asked for 2 or more.',
+    );
+    expect(missWords({ point: 'moveWhen', availableFrom: '2027-02-01', asked: 'month' }, NOW)).toBe(
+      'Free from Monday 1 February 2027. You asked for within a month.',
+    );
+    expect(missWords({ point: 'furnished', furnished: 'furnished', asked: 'unfurnished' })).toBe(
+      'Furnished. You asked for unfurnished.',
+    );
+    expect(
+      missWords({ point: 'type', propertyType: 'house', asked: ['apartment', 'duplex'] }),
+    ).toBe('A house. You asked for an apartment or a duplex.');
+    expect(missWords({ point: 'ber', berRating: 'D2', asked: 'B' })).toBe(
+      'BER D2. You asked for B or better.',
+    );
+    expect(missWords({ point: 'ber', berRating: 'exempt', asked: 'A' })).toBe(
+      'Exempt from a BER. You asked for A.',
+    );
+  });
+});
+
+describe('UX-SR-19, UX-SR-20: the count on the button, and what to drop', () => {
+  it('UX-SR-19: "Show 10 homes"', () => {
+    expect(searchCopy.sheet.showCount(1)).toBe('Show 1 home');
+    expect(searchCopy.sheet.showCount(10)).toBe('Show 10 homes');
+    expect(searchCopy.sheet.showCount(1459)).toBe('Show 1,459 homes');
+  });
+
+  it('UX-SR-20: "Without ‘Dryer’: 3 homes"', () => {
+    expect(dropWords({ key: 'dryer', homes: 3 })).toBe('Without ‘Dryer’: 3 homes');
+    expect(dropWords({ key: 'maxRent', homes: 1 })).toBe('Without the most rent: 1 home');
+    expect(dropWords({ key: 'beds', homes: 12 })).toBe('Without bedrooms: 12 homes');
   });
 });

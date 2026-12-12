@@ -274,7 +274,7 @@ test('UX-SR-10, UX-MT-13, UX-MT-16: a search saved with just an email; a matchin
     page.getByRole('heading', { level: 1, name: 'You’ll hear when one comes up' }),
   ).toBeVisible();
   await expect(
-    page.getByText('Westport, Co. Mayo · 2 bedrooms · Up to €1,800 a month'),
+    page.getByText('Westport, Co. Mayo · 2+ bedrooms · Up to €1,800 a month'),
   ).toBeVisible();
   await atBothWidths(page, 'confirmed');
 
@@ -345,11 +345,11 @@ test('UX-SR-10: a renter saves a search, sees it on Profile and Saved, switches 
   ).toHaveAttribute('href', '/saved');
 
   await page.goto('/saved');
-  await expect(page.getByRole('link', { name: 'Dingle, Co. Kerry · 1 bedroom' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Dingle, Co. Kerry · 1+ bedrooms' })).toBeVisible();
 
   await page.goto('/profile');
   const looking = page.getByRole('region', { name: 'What you’re looking for' });
-  const search = looking.getByRole('link', { name: 'Dingle, Co. Kerry · 1 bedroom' });
+  const search = looking.getByRole('link', { name: 'Dingle, Co. Kerry · 1+ bedrooms' });
   await expect(search).toHaveAttribute('href', '/?where=dingle-daingean-ui-chuis&beds=1');
   await atBothWidths(page, 'profile-looking');
 
@@ -358,7 +358,7 @@ test('UX-SR-10: a renter saves a search, sees it on Profile and Saved, switches 
     page.getByRole('status').filter({ hasText: 'Emails about new homes are off' }),
   ).toBeVisible();
 
-  await looking.getByRole('button', { name: 'Remove Dingle, Co. Kerry · 1 bedroom' }).click();
+  await looking.getByRole('button', { name: 'Remove Dingle, Co. Kerry · 1+ bedrooms' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Search removed' })).toBeVisible();
   await expect(looking.getByText('Nothing yet.', { exact: false })).toBeVisible();
 });
@@ -383,7 +383,7 @@ test('UX-SR-10, UX-SR-13: a drawn area is saved with its search, named on Saved,
 
   // Saved names it by the area it is near, and opens the same search, drawn on the map.
   await page.goto('/saved');
-  const saved = page.getByRole('link', { name: 'Drawn area near Dingle · 2 bedrooms' });
+  const saved = page.getByRole('link', { name: 'Drawn area near Dingle · 2+ bedrooms' });
   await expect(saved).toBeVisible();
   await expectAccessible(page);
   await saved.click();

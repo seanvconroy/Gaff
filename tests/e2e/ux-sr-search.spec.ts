@@ -220,12 +220,14 @@ for (const [width, viewport] of widths) {
     await page.goto('/');
     await searchFor(page, SENTENCE);
     await expect(page).toHaveURL(SENT_HREF);
+    // UX-SR-17: Rent, Bedrooms and Move in are always on the bar, set or not.
     await expect(understood(page).getByRole('button')).toHaveText([
-      'Filters',
+      'Filters5 in use',
       'Save search',
       'Greystones, Co. Wicklow',
-      '2 bedrooms',
       'Up to €2,000 a month',
+      '2+ bedrooms',
+      'Move in',
       '2 people',
       'No pets',
     ]);
@@ -253,16 +255,17 @@ test('UX-SR-3: a chip opens its own control, and changing it changes the search'
 }) => {
   await page.setViewportSize(phone);
   await page.goto(SENT_HREF);
-  await understood(page).getByRole('button', { name: '2 bedrooms' }).click();
+  await understood(page).getByRole('button', { name: '2+ bedrooms' }).click();
   const sheet = page.getByRole('dialog', { name: 'Bedrooms' });
   await expect(sheet).toBeVisible();
   await settled(page);
   await screenshot(page, 'ux-sr-chip-sheet-390');
   await expectAccessible(page);
-  await sheet.getByRole('radio', { name: '3', exact: true }).check();
-  await sheet.getByRole('button', { name: 'Show homes' }).click();
+  await sheet.getByRole('radio', { name: '3+', exact: true }).check();
+  // UX-SR-19, UX-SR-20: the button says how many homes fit; here none does.
+  await sheet.getByRole('button', { name: 'Show the closest homes' }).click();
   await expect(page).toHaveURL('/?where=greystones&beds=3&max=2000&people=2&pets=no');
-  await expect(understood(page).getByRole('button', { name: '3 bedrooms' })).toBeVisible();
+  await expect(understood(page).getByRole('button', { name: '3+ bedrooms' })).toBeVisible();
   // Nothing fits now, but one home is close: 3 bedrooms, over the rent.
   await expect(page.getByRole('heading', { name: 'No homes match yet.' })).toBeVisible();
   await expect(
@@ -272,7 +275,7 @@ test('UX-SR-3: a chip opens its own control, and changing it changes the search'
   // "Remove" takes the chip off.
   await understood(page).getByRole('button', { name: 'Up to €2,000 a month' }).click();
   await page
-    .getByRole('dialog', { name: 'Most rent a month' })
+    .getByRole('dialog', { name: 'Rent a month' })
     .getByRole('button', { name: 'Remove' })
     .click();
   await expect(page).toHaveURL('/?where=greystones&beds=3&people=2&pets=no');
@@ -289,15 +292,20 @@ for (const [width, viewport] of widths) {
     const sheet = page.getByRole('dialog', { name: 'Filters' });
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole('combobox', { name: 'Where' })).toBeVisible();
-    for (const label of ['Most rent a month', 'People']) {
+    for (const label of ['At least', 'At most', 'People']) {
       await expect(sheet.getByLabel(label, { exact: true })).toBeVisible();
     }
     for (const group of [
       'Bedrooms',
+      'Bathrooms',
+      'Move in',
       'How long',
       'Do you have a pet?',
       'Type of home',
-      'The home',
+      'Furnishing',
+      'Must have',
+      'Energy rating',
+      'Listed',
     ]) {
       await expect(sheet.getByRole('group', { name: group })).toBeVisible();
     }
@@ -309,11 +317,12 @@ for (const [width, viewport] of widths) {
     await sheet.getByRole('combobox', { name: 'Where' }).fill('Kinsa');
     await sheet.getByRole('option', { name: /^Kinsale Town in County Cork/ }).click();
     await expect(sheet.getByRole('combobox', { name: 'Where' })).toHaveValue('Kinsale, Co. Cork');
-    await sheet.getByLabel('Most rent a month').fill('1,600');
+    await sheet.getByLabel('At most').fill('1,600');
     await settled(page);
     await screenshot(page, `ux-sr-filters-${width}`);
     await expectAccessible(page);
-    await sheet.getByRole('button', { name: 'Show homes' }).click();
+    // UX-SR-19: the button says how many homes fit what the sheet holds now.
+    await sheet.getByRole('button', { name: 'Show 1 home' }).click();
     await expect(page).toHaveURL('/?where=kinsale&max=1600');
     await expect(fits(page).getByRole('heading')).toHaveText(['€1,500 a month']);
     expect(outside).toEqual([]);
@@ -325,9 +334,9 @@ test('UX-SR-3: a rent that isn’t a number is said at the field', async ({ page
   await page.goto('/');
   await understood(page).getByRole('button', { name: 'Filters' }).click();
   const sheet = page.getByRole('dialog', { name: 'Filters' });
-  await sheet.getByLabel('Most rent a month').fill('lots');
-  await sheet.getByRole('button', { name: 'Show homes' }).click();
-  await expect(sheet.getByText('Enter the most rent a month in euro, like 2,400.')).toBeVisible();
+  await sheet.getByLabel('At most').fill('lots');
+  await sheet.getByRole('button', { name: /^Show / }).click();
+  await expect(sheet.getByText('Enter the rent a month in euro, like 2,400.')).toBeVisible();
   await expect(page).toHaveURL('/');
 });
 
@@ -363,11 +372,12 @@ test('UX-SR-12: a shared address reopens the same search, with no account', asyn
   const page = await context.newPage();
   await page.goto(SENT_HREF);
   await expect(understood(page).getByRole('button')).toHaveText([
-    'Filters',
+    'Filters5 in use',
     'Save search',
     'Greystones, Co. Wicklow',
-    '2 bedrooms',
     'Up to €2,000 a month',
+    '2+ bedrooms',
+    'Move in',
     '2 people',
     'No pets',
   ]);
@@ -456,7 +466,7 @@ test('M56, M113: a street opens a search near it, chosen with the keys', async (
   await expect(whereBox(page)).toHaveValue('Near Highfield Road, Rathgar');
   await page
     .getByRole('dialog', { name: 'Filters' })
-    .getByRole('button', { name: 'Show homes' })
+    .getByRole('button', { name: /^Show / })
     .click();
   await expect(page).toHaveURL('/?where=highfield-road-rathgar-dublin-6');
   await expect(
@@ -568,16 +578,19 @@ for (const [width, viewport] of widths) {
     await box(page).press('Enter');
     await expect(page).toHaveURL('/?where=highfield-road-rathgar-dublin-6');
     await expect(understood(page).getByRole('button')).toHaveText([
-      'Filters',
+      'Filters1 in use',
       'Save search',
       'Near Highfield Road, Rathgar',
+      'Rent',
+      'Bedrooms',
+      'Move in',
     ]);
     await expect(box(page)).toHaveValue('');
 
     // A sentence: what Gaff reads in it is shown as it's typed, and the road is suggested by
     // the part of it that could be a place. Picking it searches there, with the rest.
     await box(page).fill('2 bed near highfield r');
-    await expect(page.getByRole('option', { name: 'Search for 2 bedrooms' })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'Search for 2+ bedrooms' })).toBeVisible();
     await page.getByRole('option', { name: /^Highfield Road County Cavan/ }).click();
     await expect(page).toHaveURL('/?where=highfield-road-county-cavan&beds=2');
     await expect(understood(page)).toContainText('Near Highfield Road, Co. Cavan');

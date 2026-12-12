@@ -21,7 +21,7 @@ import {
   publicLister,
 } from '@/domain/homes/home-page';
 import { enquiriesClosed } from '@/domain/lettings/enquiries-close';
-import { type MoreFacts, readMoreFacts } from '@/domain/lettings/more-facts';
+import { type MoreFacts, readMoreFacts, withUnitFacts } from '@/domain/lettings/more-facts';
 import { placedPoint, publicPoint } from '@/domain/map/pin';
 import type { Point } from '@/domain/places/geo';
 import { COVER_WIDTH, SHOWN_WIDTH } from '@/domain/lettings/photo-files';
@@ -314,15 +314,10 @@ function factsOf({ row, facts }: Loaded): HomeFacts {
  * place, so a home's page says each once.
  */
 function moreFactsOf(row: Loaded['row']): MoreFacts {
-  const more = readMoreFacts(row.moreFacts);
-  if (!row.typeRef) return more;
-  return {
-    ...(row.unitFloor !== null && more.floor === undefined ? { floor: row.unitFloor } : {}),
-    ...(row.floorAreaSqm !== null && more.floorAreaSqm === undefined
-      ? { floorAreaSqm: row.floorAreaSqm }
-      : {}),
-    ...more,
-  };
+  return withUnitFacts(
+    readMoreFacts(row.moreFacts),
+    row.typeRef ? { floor: row.unitFloor, floorAreaSqm: row.floorAreaSqm } : null,
+  );
 }
 
 function toPublicHome(loaded: Loaded): PublicHome {

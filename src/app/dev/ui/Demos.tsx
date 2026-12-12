@@ -1,6 +1,6 @@
 'use client';
 
-import { Bell, Copy, Pencil, Share2, Trash2 } from 'lucide-react';
+import { Bell, ChevronDown, Copy, Pencil, Share2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { AccountMenu as AccountMenuRows } from '@/domain/navigation/account-menu';
 import { AccountMenu } from '@/ui/AccountMenu';
@@ -91,6 +91,7 @@ export function SheetDemo() {
 
 export function MenuDemo() {
   const [chosen, setChosen] = useState('');
+  const [order, setOrder] = useState('Newest first');
   return (
     <div className={styles.row}>
       <Menu label="More for 12 Ranelagh Road" align="start">
@@ -106,6 +107,25 @@ export function MenuDemo() {
         <MenuItem icon={Trash2} destructive onSelect={() => setChosen('Withdraw this letting')}>
           Withdraw this letting
         </MenuItem>
+      </Menu>
+      {/* UX-SR-22: a choice of one from a few, where the button says the one chosen. */}
+      <Menu
+        label="Order"
+        triggerLabel={`Order: ${order}`}
+        words
+        align="start"
+        trigger={
+          <>
+            <span>{order}</span>
+            <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+          </>
+        }
+      >
+        {['Newest first', 'Lowest rent first', 'Soonest to move into'].map((each) => (
+          <MenuItem key={each} current={each === order} onSelect={() => setOrder(each)}>
+            {each}
+          </MenuItem>
+        ))}
       </Menu>
       {chosen ? <p role="status">You chose: {chosen}.</p> : null}
     </div>
@@ -473,7 +493,7 @@ function SearchBoxParts() {
         primary={false}
         suggest={findDemoPlaces}
         placeIn={(typed) => (/\d/.test(typed) ? null : typed.trim().toLowerCase())}
-        reads={(typed) => (/2.?bed/i.test(typed) ? ['2 bedrooms'] : [])}
+        reads={(typed) => (/2.?bed/i.test(typed) ? ['2+ bedrooms'] : [])}
         words={{
           tip: 'Type an area, a road or an Eircode. Or say what you want.',
           searchFor: 'Search for',
@@ -497,10 +517,13 @@ function SearchBoxParts() {
             <span>Save search</span>
           </button>
         }
+        count={4}
+        countSuffix="in use"
         chips={[
           { key: 'where', label: 'Ranelagh, Dublin 6' },
-          { key: 'beds', label: '2 bedrooms' },
           { key: 'maxRent', label: 'Up to €2,400 a month' },
+          { key: 'beds', label: '2+ bedrooms' },
+          { key: 'moveIn', label: 'Move in', applied: false },
           { key: 'pets', label: 'No pets' },
         ]}
         onFilters={() => toast.show({ message: 'Filters pressed' })}

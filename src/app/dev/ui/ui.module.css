@@ -304,3 +304,10 @@
 .mapDemo {
   height: 420px;
 }
+
+/* Marked controls, in the narrow column they are used in. */
+.marked {
+  display: grid;
+  gap: var(--space-6);
+  max-width: 400px;
+}

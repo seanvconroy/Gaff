@@ -5,20 +5,24 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { signInCopy } from '@/copy/sign-in';
 import { CODE_LENGTH, secondsUntilResend } from '@/domain/auth/codes';
+import { GOOGLE_CREDENTIAL_MAX } from '@/domain/auth/google-prompt';
 import {
   signInProviderSchema,
   type SignInMethod,
   type SignInProvider,
 } from '@/domain/auth/methods';
 import { safeNextPath } from '@/domain/auth/next-path';
+import { env } from '@/lib/env';
 import { invalid, type FormState } from '@/lib/forms';
 import { auth, signInProviderModes } from '@/server/auth/auth';
 import { refusal } from '@/server/auth/limits';
+import { currentUser } from '@/server/auth/member';
 import {
   finishSignIn,
   keepBrowserKey,
   requestSignInCode,
   resendSignInCode,
+  signInWithGooglePrompt,
 } from '@/server/auth/sign-in';
 import {
   noteSignInMethodChosen,
@@ -114,6 +118,48 @@ export async function continueWithProvider(
   }
   if (!started.url) return providerFailed(provider.data);
   redirect(started.url);
+}
+
+const promptSchema = z.object({
+  credential: z.string().min(1).max(GOOGLE_CREDENTIAL_MAX),
+  attempt: z.string().max(200),
+  next: z.string().max(2000).nullable(),
+});
+
+/**
+ * UX-SI-18: "Continue as …" was pressed on Google's own prompt, and the browser handed the
+ * sign-in screen Google's credential. Whatever it comes to, the answer is somewhere to go:
+ * on, signed in; to the code screen, if Google can't vouch for the address (UX-SI-15); or back
+ * to the sign-in screen, which says what went wrong in the words it uses for the button.
+ */
+export async function continueWithGooglePrompt(input: {
+  credential: string;
+  attempt: string;
+  next: string | null;
+}): Promise<never> {
+  const parsed = promptSchema.safeParse(input);
+  const offered = signInProviderModes().google !== 'off' && env().GOOGLE_SIGN_IN_PROMPT === 'on';
+  if (!parsed.success || !offered) redirect('/sign-in');
+  const next = safeNextPath(parsed.data.next);
+  // The prompt signs people in. Someone already signed in connects Google from "How you sign
+  // in", where they confirm it's them first (UX-SI-10).
+  if (await currentUser()) redirect(next ?? '/');
+  const outcome = await signInWithGooglePrompt({
+    credential: parsed.data.credential,
+    attempt: parsed.data.attempt,
+    nextPath: next,
+  });
+  if (outcome.result === 'signed_in') redirect(outcome.path);
+  if (outcome.result === 'code_sent') redirect('/sign-in/code');
+  const back = new URLSearchParams();
+  if (outcome.result === 'refused') {
+    back.set('from', 'google');
+    back.set('error', outcome.error.slice(0, 64));
+    if (outcome.wait) back.set('wait', String(outcome.wait));
+  }
+  if (next) back.set('next', next);
+  const query = back.toString();
+  redirect(query ? `/sign-in?${query}` : '/sign-in');
 }
 
 function providerFailed(provider: SignInProvider): FormState {

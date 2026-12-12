@@ -4,6 +4,13 @@
   gap: var(--space-8);
 }
 
+/* The sign-in screen fills the page under the wordmark, so its last line sits at the foot. */
+.signIn {
+  flex: 1;
+  align-content: start;
+  grid-template-rows: auto auto 1fr;
+}
+
 .title {
   display: grid;
   gap: var(--space-3);
@@ -13,6 +20,33 @@
   color: var(--color-ink-muted);
 }
 
+/* The terms and the privacy notice: two quiet links at the foot of the page (Q64). */
+.legal {
+  display: flex;
+  gap: var(--space-2);
+  align-self: end;
+  justify-content: center;
+}
+
+.legal a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--size-target);
+  min-height: var(--size-target);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-ink-muted);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-line);
+  text-decoration: none;
+}
+
+.legal a:hover {
+  color: var(--color-ink);
+  text-decoration: underline;
+}
+
 .methods {
   display: grid;
   gap: var(--space-6);
@@ -20,7 +54,7 @@
 
 .providers {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
 /* "or": a hairline either side of the word. */
@@ -89,4 +123,36 @@
   line-height: var(--type-display-line);
   font-weight: var(--type-display-weight);
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Development only: the stand-in for Google's prompt (UX-SI-18). On a laptop it sits where the
+ * browser draws the real one, at the top corner of the screen.
+ */
+.standIn {
+  position: fixed;
+  top: var(--space-6);
+  right: var(--space-6);
+  z-index: 1;
+  display: grid;
+  gap: var(--space-4);
+  width: 360px;
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-1);
+  box-shadow: var(--shadow-overlay);
+}
+
+.standInTitle {
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* On a phone it follows the screen, so it never lies over a control. */
+@media (width <= 900px) {
+  .standIn {
+    position: static;
+    width: auto;
+  }
 }

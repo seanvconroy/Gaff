@@ -172,7 +172,12 @@ export function TextField({
       name={name}
       className={`${styles.control} ${prefix ? '' : widthClass(width)}`}
       aria-invalid={error ? true : undefined}
-      aria-describedby={describedBy(name, hint, error, idScope)}
+      // The error and the hint, then anything else the caller says describes it (a mark on it).
+      aria-describedby={
+        [describedBy(name, hint, error, idScope), input['aria-describedby']]
+          .filter(Boolean)
+          .join(' ') || undefined
+      }
     />
   );
   return (

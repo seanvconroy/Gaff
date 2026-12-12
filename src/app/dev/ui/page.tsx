@@ -34,6 +34,7 @@ import { FormActions, formClass } from '@/ui/Form';
 import { Gallery } from '@/ui/Gallery';
 import { HomeCard, HomeGrid } from '@/ui/HomeCard';
 import { Card, CardHeader } from '@/ui/Layout';
+import { Marked } from '@/ui/Marked';
 import { Notice } from '@/ui/Notice';
 import { MessagePreview } from '@/ui/MessagePreview';
 import { Outcome } from '@/ui/Outcome';
@@ -311,6 +312,24 @@ export default function ComponentsPage() {
                 <Send size={20} strokeWidth={1.75} aria-hidden="true" />
                 Book this time
               </Button>
+            </div>
+          </Example>
+          <Example label="Marked: a word on the control that sets it apart, on a button’s top edge or a field’s label. One on a screen">
+            <div className={styles.marked}>
+              <Marked on="edge" id="marked-button" mark="Last used">
+                <Button fullWidth aria-describedby="marked-button">
+                  Continue with Google
+                </Button>
+              </Marked>
+              <Marked on="label" id="marked-field" mark="Last used">
+                <TextField
+                  name="markedEmail"
+                  label="Email"
+                  type="email"
+                  autoComplete="off"
+                  aria-describedby="marked-field"
+                />
+              </Marked>
             </div>
           </Example>
         </Section>

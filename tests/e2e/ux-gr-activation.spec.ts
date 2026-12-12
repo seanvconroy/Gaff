@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { loadTokens } from '../../scripts/tokens/lib';
 import { daftEnquiry } from '../fixtures/emails';
-import { forwardingNowWorks, setupFinishedLongAgo } from './activation';
+import { aPhotoOf, forwardingNowWorks, setupFinishedLongAgo } from './activation';
 import {
   addHomeThroughUi,
   createLettingThroughUi,
@@ -259,22 +259,53 @@ test('UX-GR-5, UX-GR-6: with two prompts due, only the higher shows; "Not now" m
     .first()
     .click();
   await expect(page.getByRole('heading', { level: 1, name: '12 Ranelagh Road' })).toBeVisible();
-  await expect(page.getByRole('complementary', { name: 'Add viewing times' })).toHaveCount(0);
-  // UX-SR-24: the next one due on the letting takes its place: the home is on Gaff and leaves
-  // out facts renters search on. Still one prompt, and it can wait.
-  const facts = page.getByRole('complementary', { name: 'Add what this home has' });
-  await expect(facts).toBeVisible();
-  await expect(
-    facts.getByText(/^Renters who ask for .+ see this home after the ones that say so\.$/),
-  ).toBeVisible();
-  await expect(facts.getByRole('link', { name: 'Add what it has' })).toHaveAttribute(
-    'href',
-    /\/lettings\/[0-9a-f-]+\?view=home$/,
-  );
-  await expect(main(page).locator('[data-prompt]')).toHaveCount(1);
-  await expectAccessible(page);
-  await screenshot(page, 'ux-sr-24-home-facts-prompt-390');
+  await expect(main(page).locator('[data-prompt]')).toHaveCount(0);
+});
+
+test('UX-SR-24: the lead of a home on Gaff that leaves out facts renters search on is told, and can say "Not now"', async ({
+  page,
+}) => {
+  test.slow();
+  const admin = await signUpOperator(page);
+  await createLettingThroughUi(page);
+  await goLiveThroughUi(page);
+  await setupFinishedLongAgo(admin);
+  const openLetting = async () => {
+    await page.goto('/lettings');
+    await page
+      .getByRole('link', { name: /12 Ranelagh Road/ })
+      .first()
+      .click();
+    await expect(page.getByRole('heading', { level: 1, name: '12 Ranelagh Road' })).toBeVisible();
+  };
+  // Live, but with no photo it has no page on Gaff, so no renter's search reaches it.
+  await openLetting();
+  await expect(main(page).locator('[data-prompt]')).toHaveCount(0);
+
+  // With a photo it is on Gaff, and it doesn't state its outdoor space, appliances or parking.
+  await aPhotoOf('12 Ranelagh Road', admin);
+  for (const [width, viewport] of widths) {
+    await page.setViewportSize(viewport);
+    await openLetting();
+    const facts = page.getByRole('complementary', { name: 'Add what this home has' });
+    await expect(facts).toBeVisible();
+    await expect(
+      facts.getByText(
+        'Renters who ask for outdoor space, a dishwasher or parking see this home after the ones that say so.',
+      ),
+    ).toBeVisible();
+    await expect(facts.getByRole('link', { name: 'Add what it has' })).toHaveAttribute(
+      'href',
+      /\/lettings\/[0-9a-f-]+\?view=home$/,
+    );
+    // UX-GR-5, UX-GR-6: one prompt, in the page's flow, and never the primary button.
+    await expect(main(page).locator('[data-prompt]')).toHaveCount(1);
+    expect(await facts.evaluate((el) => getComputedStyle(el).position)).toBe('static');
+    await expectAccessible(page);
+    await screenshot(page, `ux-sr-24-home-facts-prompt-${width}`);
+  }
   await page.getByRole('button', { name: 'Not now (Add what this home has)' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '12 Ranelagh Road' })).toBeVisible();
   await expect(main(page).locator('[data-prompt]')).toHaveCount(0);
 });
 

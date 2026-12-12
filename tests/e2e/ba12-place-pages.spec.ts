@@ -302,7 +302,14 @@ for (const [width, viewport] of widths) {
       page.getByRole('heading', { level: 1, name: 'How results are ordered' }),
     ).toBeVisible();
     await expect(
-      page.getByText('Homes that fit everything you asked come first, newest first.'),
+      page.getByText(
+        'Homes that fit everything you asked come first, newest first unless you choose another order.',
+      ),
+    ).toBeVisible();
+    // UX-SR-22, UX-SR-23 (Q64): the order a renter can choose, and a home that doesn't say.
+    await expect(page.getByText(/^You can choose another order beside the results/)).toBeVisible();
+    await expect(
+      page.getByText(/A home that doesn’t say is never hidden for that alone/),
     ).toBeVisible();
     await expect(page.getByText(/^Nobody can pay to be higher/)).toBeVisible();
     await expect(

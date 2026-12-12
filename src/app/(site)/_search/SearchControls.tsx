@@ -351,7 +351,12 @@ function FilterForm({
   const words = searchCopy.labels;
 
   /** The search as the controls hold it, with what isn't in this sheet kept as it was. */
-  function read(place: string, problems?: { min?: string; max?: string }): SearchFilters | null {
+  function read(
+    place: string,
+    problems?: { min?: string; max?: string },
+    /** A date just chosen, before the form holds it. */
+    date?: string,
+  ): SearchFilters | null {
     if (!form.current) return null;
     const data = new FormData(form.current);
     const text = (name: string) => {
@@ -382,7 +387,7 @@ function FilterForm({
       beds: text('beds'),
       exact: text('exact'),
       baths: text('baths'),
-      from: text('when') === 'date' ? text('from') : undefined,
+      from: text('when') === 'date' ? (date ?? text('from')) : undefined,
       when: text('when'),
       stay: text('stay'),
       people: text('people'),
@@ -416,7 +421,7 @@ function FilterForm({
     return wholeSearch({ ...rest, ...(mine as SearchFilters) });
   }
 
-  const changed = (place = where) => onChange(read(place));
+  const changed = (place = where, date?: string) => onChange(read(place, undefined, date));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -552,7 +557,7 @@ function FilterForm({
                   width="medium"
                   defaultValue={base.moveIn ?? ''}
                   placeholder="Any date"
-                  onChange={() => queueMicrotask(() => changed())}
+                  onChange={(date) => changed(where, date)}
                 />
               ) : null}
             </>

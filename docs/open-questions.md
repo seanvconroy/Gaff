@@ -580,3 +580,23 @@ Sean looked at search on the test copy on 21 November 2026 beside Airbnb, "the g
 
 - **Nothing on the test copy's pages now says to use made-up details.** The banner did. The testing guide still does, and the address is how a tester tells the test copy from the real Gaff. If texts are ever switched on there, a made-up mobile number would text a stranger: tell testers to use their own.
 - **Not yet seen on Google's map with a real key** (Q58, as Q60). The layout and the card's place are the same code on the stand-in, where they are tested end to end.
+
+### Q64. Sign-in: "Last used" on the method, Google's own prompt, and the small print (**Decided**, with three calls to confirm)
+
+Sean, on 12 December 2026, looking at Lovable's sign-in beside Gaff's: "I really like the Lovable auth UX, particularly the 'last used' aspect. We do similar, but it's less obvious as copy. I also want to make sure we're prompting to sign in via Google like you'd expect on the top right hand corner of Lovable. [...] If we can compliantly kill the terms and privacy notice here, let's."
+
+**Decision (Sean, 12 December 2026), built the same day:**
+
+- **"Last used" is a mark on the method**, not a sentence under the title (UX-SI-6): on the top edge of the Google or Apple button, or at the right of the email field's label.
+- **Google's own prompt, "Continue as …", on the sign-in screen** (UX-SI-18, [ADR-0034](adr/0034-googles-prompt-on-the-sign-in-screen.md)).
+- **The small print goes, as far as it lawfully can.** "By continuing, you agree to Gaff's terms and privacy notice." is removed. Two quiet links, "Terms" and "Privacy", sit at the foot of the page.
+
+**Why the two links stay.** The sign-in screen is where Gaff first collects a person's email address. GDPR Article 13 says the information in the privacy notice is given at the time personal data is collected, and the regulators' guidance is that a link to it is plainly visible on the page that collects. So the link can't go. Nobody "agrees" to a privacy notice, though: it is information, not a contract, and asking for agreement to it is poor practice. The sentence did nothing the link doesn't. The terms are linked beside it so that a person signing up has notice of them.
+
+**Calls made while building it, for Sean and the solicitor to confirm.**
+
+- **Where a person agrees to the terms.** No law requires the sentence, but it is what made continuing count as agreeing. Without it the terms rest on notice alone (a link at sign-up), which is weaker if Gaff ever has to rely on them against someone. The terms page is still a stub, so today the sentence had people agree to a placeholder. Renters never pay and sign nothing with Gaff; listers are the ones the terms will bind in practice. **Recommendation:** take a lister's agreement where it matters, at their first go-live (and at checkout once Gaff charges), when the solicitor's terms exist. If the solicitor wants agreement at sign-up as well, the sentence is one line to put back (`signInCopy.legal`, `SignInScreen`). On the launch checklist.
+- **Google now sees that a browser opened the sign-in screen**, whether or not the person uses Google: its script is fetched as the screen opens. Before, Google saw a person only when they pressed its button. Gaff still learns nothing until "Continue as …" is pressed. The privacy notice says so. Google is approved for sign-in (Q30), and this is sign-in, but it is more than Q30 had in mind. `GOOGLE_SIGN_IN_PROMPT=off` takes it away without a code change.
+- **Google's script may keep a cookie of its own on Gaff's address** (`g_state`), in browsers that don't draw the prompt themselves, to remember that the prompt was closed. Whether that needs consent under the ePrivacy rules is the solicitor's question. Gaff has no cookie banner, because until now every cookie was needed for signing in. On the launch checklist.
+
+**Not done, on purpose.** The prompt is on the sign-in screen alone, not on Search or a home's page: that would run Google's script for everyone who never signs in. Nobody is signed in without a press. The method used last isn't moved to the top: the order stays the one people learn (Q61).

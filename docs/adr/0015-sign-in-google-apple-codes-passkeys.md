@@ -3,6 +3,7 @@
 - Status: Accepted (Sean, 14 November 2026, open question Q30). Supersedes the "Operators" part of [ADR-0013](0013-sign-in-operators-links-for-renters.md): the one-time email link. The "Renters and landlords" part of ADR-0013 is unchanged: private links, no accounts.
 - Date: 2026-11-16
 - Added to by [ADR-0033](0033-mobile-sign-in-and-one-person-across-methods.md) (20 November 2026): the email address joins every way in. Its fourth method, a mobile number with a code by text, was taken out on 21 November 2026.
+- Added to by [ADR-0034](0034-googles-prompt-on-the-sign-in-screen.md) (12 December 2026): Google's own prompt on the sign-in screen, which changes what Google sees ("Consequences" below is about the buttons alone).
 
 ## Context
 

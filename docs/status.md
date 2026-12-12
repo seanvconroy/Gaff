@@ -66,6 +66,23 @@ Left open, on purpose:
 - **Google and Apple are live on the test copy** since 21 November 2026: its sign-in screen has the email field, "Continue with Google" and "Continue with Apple", and Sean has been through both. Google's consent screen is in Testing, so only the test users listed there can sign in with Google. A production Google client and Apple Services ID, with their own keys, are still to be made (launch checklist).
 - **The test copy's email reaches only the Resend account's owner** until a sending domain is verified (`docs/deploy.md`). Until then "Hide My Email" addresses can't be reached either: the sending domain is registered with Apple once it exists.
 
+
+## Sign-in: "Last used", Google's prompt, no small print (12 December 2026)
+
+Sean, on seeing Lovable's sign-in beside Gaff's (Q64, [ADR-0034](adr/0034-googles-prompt-on-the-sign-in-screen.md)).
+
+| Requirement | What | Proven by |
+| --- | --- | --- |
+| UX-SI-6: "Last used", on the method | The method used last on this device is marked on the method itself: on the top edge of the Google or Apple button, or at the right of the email field's label ("Last used: passkey" for a passkey). It was a sentence under the title. A new component, `src/ui/Marked`, on `/dev/ui` | `src/copy/sign-in.test.ts`, `tests/e2e/ux-si-sign-in.spec.ts` |
+| UX-SI-18: Google's own prompt | Where Google sign-in is on, the sign-in screen shows Google's prompt, "Continue as …". One press signs the person in by the rules of "Continue with Google": Google's credential is tied to the screen by a nonce and read on the server, and an address Google doesn't host is sent a code first. Google's script loads on that screen alone and signs nobody in without a press. `GOOGLE_SIGN_IN_PROMPT=off` takes it away | `src/domain/auth/google-prompt.test.ts`, `src/adapters/sign-in/google-prompt.test.ts`, `tests/compliance/google-prompt.test.ts`, `tests/integration/ux-si-google-prompt.test.ts`, `tests/e2e/ux-si-sign-in.spec.ts` |
+| Q64: no small print | "By continuing, you agree to Gaff's terms and privacy notice." is gone. "Terms" and "Privacy" are two quiet links at the foot of the page: the privacy notice has to be a press away from where an email address is collected | `src/copy/sign-in.test.ts`, `tests/e2e/ux-si-sign-in.spec.ts` |
+
+Left open, on purpose:
+
+- **Google's real prompt has not been run.** This environment has no Google credentials. The screen, the action and the server are tested through the stand-in (`/sign-in?prompt=google`); the reader's refusals are tested without a network. The first check on real credentials is on the launch checklist, with the one set-up step it needs: Gaff's address as an authorised JavaScript origin on the Google OAuth client.
+- **For Sean and the solicitor (Q64):** where a person agrees to the terms now that sign-in doesn't say so; that Google sees a browser opened the sign-in screen; and whether the cookie Google's script may keep needs consent.
+- The privacy notice's new paragraph about Google's prompt is draft wording, like the rest of it.
+
 ## Sign-in, joined up (20 November 2026; mobile taken out 21 November 2026)
 
 Sean asked for Airbnb's standard: a phone number or an email with a one-time code, or Google or Apple, all reaching the same account (Q61, [ADR-0033](adr/0033-mobile-sign-in-and-one-person-across-methods.md)).

@@ -199,6 +199,7 @@ Every component adapts between phone and desktop. "Status" says whether it exist
 | **Prompt** | One suggestion at the moment it's useful (section 9): "Invite your team", "Add viewing times" | A line between hairlines: an icon, the words, then its one button and "Not now" under them | The same, with the buttons beside the words | Built (`src/ui/Prompt`, WP-27). Never a banner, never a pop-up; a screen shows one at most (`promptFor`) |
 | **Summary list** | Terms, facts, payment details | Label above value | Label beside value | Exists |
 | **Status pill** | A state, in words with an icon | Body size on private pages | 14px in the workspace | Exists |
+| **Marked** | A word or two on a control that sets it apart from the ones beside it: "Last used" on the way a person signed in last time (UX-SI-6) | On a button, the mark sits on its top edge at the right, and the button takes the brand's edge; on a field, it sits at the right of the label's line | Same | Built (`src/ui/Marked`, Q64). The brand's tint with the brand's words, so it is the screen's one brand emphasis and a screen marks one control at most. It never takes a press from the control, and is read with it (`aria-describedby`) |
 | **Notice** | Something to know before acting | | | Exists; used far less |
 | **Outcome** | The result of a task, or a status with nothing to do | | | Exists |
 | **Empty state** | Nothing here yet | | | Exists |

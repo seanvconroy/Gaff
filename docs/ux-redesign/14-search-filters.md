@@ -4,7 +4,7 @@ Part of the [UX redesign PRD](README.md). Sean asked on 12 December 2026 for a r
 
 Requirement IDs: `UX-SR-16` to `UX-SR-27`, carrying on from search in [section 5](05-renter-owner-referee-flows.md#search).
 
-**Status: proposed, not built** (Q64 in [`docs/open-questions.md`](../open-questions.md)). It reverses one earlier call, "the short list of filters stays" (Q51), so it is Sean's to decide. The screens are drawn on the design canvas "Gaff search filters": results on a phone, the Filters sheet (it works: the count on its button is live), and results on a desktop.
+**Status: the first stage is built** (Sean, 12 December 2026: "Yes, build the first stage"; Q64 in [`docs/open-questions.md`](../open-questions.md)). It reverses one earlier call, "the short list of filters stays" (Q51). The second stage is not built. What was built, and where it differs from what is written below, is under ["What was built"](#what-was-built). The screens were drawn first on the design canvas "Gaff search filters".
 
 ## In short
 
@@ -119,17 +119,17 @@ That is 25 filters against today's 11. Daft has about the same number and Zillow
 
 ### The bar
 
-**UX-SR-17.** Under the search box, one row: "Filters", "Save search", then Rent, Bedrooms and Move in, which are always there, then a chip for each other filter in use. A chip that is set carries its value ("Up to €2,400") in the selected tint; one that isn't is plain ("Move in"). Each opens its own control, as today. "Filters" carries the number in use. On a phone the row scrolls sideways; on a desktop it wraps. `[P6, P10]`
+**UX-SR-17.** Under the search box, one row: "Filters", "Save search", where the search looks, then Rent, Bedrooms and Move in, which are always there, then a chip for each other filter in use. A chip that is set carries its value ("Up to €2,400") in the selected tint; one that isn't is plain ("Move in"). Each opens its own control, as today. "Filters" carries the number in use. On a phone the row scrolls sideways; on a desktop it wraps. `[P6, P10]`
 
 ### The Filters sheet
 
-**UX-SR-18.** "Filters" opens every filter in one sheet, in the order of the table: Where, Rent a month, Rooms, Your move, Type of home, Furnishing, Must have, Energy rating, Near a station, Listed. Choices are chips, not dropdowns. "Must have" shows its five most used and "Show 5 more". It is the same sheet at both widths. `[P4, P12]`
+**UX-SR-18.** "Filters" opens every filter in one sheet, in the order of the table: Where, Rent a month, Rooms, Your move, Type of home, Furnishing, Must have, Energy rating, Near a station, Listed. Choices are chips, not dropdowns. "Must have" is ten tick boxes, two across, all in view: a row of ten chips would hide half of them off the side of a phone. It is the same sheet at both widths. `[P4, P12]`
 
 **UX-SR-19.** The sheet's button says how many homes fit as each choice is made: "Show 10 homes". The count is one read of the search and is not recorded (UX-SR-11). `[P9]`
 
 **UX-SR-20.** When the choices leave no home, the button says "Show the closest homes", and above it Gaff offers up to two filters to drop, each with what dropping it gives: "Without 'Dryer': 3 homes". One tap drops it. The results still end with "Close to what you asked" (UX-SR-7). `[P9, P14]`
 
-**UX-SR-21.** Under the rent fields, one line says what homes there cost: "Most homes here are €2,000 to €2,600 a month." It is shown only where there are at least twenty homes to go on. It is words, not a chart with a slider: it reads the same on a phone and to a screen reader, and needs no new control. `[P4]`
+**UX-SR-21 (not built: second stage).** Under the rent fields, one line says what homes there cost: "Most homes here are €2,000 to €2,600 a month." It is shown only where there are at least twenty homes to go on. It is words, not a chart with a slider: it reads the same on a phone and to a screen reader, and needs no new control. `[P4]`
 
 ### The order
 
@@ -187,7 +187,39 @@ Each filter is a field in `searchFiltersSchema`, a point in `missesOf`, the same
 
 **Later: search by travel time.** Zoopla and Zillow have it and Daft doesn't. It needs a routing engine. Because nothing a renter types may go to a map provider, that means running one on Gaff's own copy of OpenStreetMap, which is a project of its own. "Near a station" gives most of the value for a small part of the cost.
 
+## What was built
+
+The first stage, on 12 December 2026, by the rules a build session follows: the rule's tests, then the rule, then the screen with its journey.
+
+| Requirement | Where |
+| --- | --- |
+| UX-SR-16, the filters | `searchFiltersSchema` (`src/domain/search/filters.ts`); `missesOf` (`match.ts`); its twin in the query (`src/server/search/query.ts`), held to it by the generated test (ADR-0030) |
+| UX-SR-17, the bar | `src/ui/FilterChips`, `SearchControls` |
+| UX-SR-18, the sheet | `SearchControls` |
+| UX-SR-19, UX-SR-20, the count and what to drop | `src/domain/search/count.ts`; `/api/search/count`, which answers two numbers and the names of filters |
+| UX-SR-22, the order | `src/domain/search/order.ts`; `OrderMenu`; "How results are ordered" says it |
+| UX-SR-23, "Doesn't say" | `saysOf` in `match.ts`; the words in `src/copy/search.ts` |
+| UX-SR-24, the lister's prompt | The fourteenth prompt, "Add what this home has" (`src/domain/activation/prompts.ts`, `src/domain/search/left-out.ts`) |
+| UX-SR-25, the search box | `src/domain/search/parse.ts` |
+| UX-SR-26, saving | `KEPT_FILTER_KEYS` and `NEVER_KEPT` (`src/domain/saved/saved.ts`) |
+| UX-SR-27, "New today" | `src/ui/HomeCard`'s `tag` |
+
+**Calls made in the build. Sean's to overrule:**
+
+- **A chip says "2+ bedrooms" for two or more, and "2 bedrooms" for exactly two.** Before, "2 bedrooms" meant two or more. With "Exactly this many" on offer, the same words can't mean both. Saved searches and their emails say it the same way.
+- **"Must have" is tick boxes, two across, with no "Show 5 more"** (UX-SR-18, changed above).
+- **"Listed" is never a point a home is close on.** A home listed last month isn't close to "listed today"; it is left out, as a home in another town is.
+- **Pets is as it was**: Any, Yes, No (choice 5 below is still open).
+- **"asap" in a sentence is now "Now"**, not today's date, so a saved search for "now" stays now.
+- **"A garden" in a sentence is a garden of its own**; "a shared garden" or "a balcony" is outdoor space. A road or a park called "Gardens" is not read as either.
+- **The lister's prompt is the last in the table**, so "Add viewing times" and the owner's link come first, and it can wait fourteen days with "Not now".
+- **Choosing an order on a place's page** (`/to-rent/…`) opens the search's own address with that order, since a place's page has one address.
+
+**Not built, from the first stage's list:** nothing. **Left for the second stage:** UX-SR-21 (the line under the rent fields), and everything under "Second" below.
+
 ## For Sean to decide
+
+Choices 2, 3, 4, 7 and 8 were built as recommended, with the go-ahead for the first stage. They are still Sean's to overrule. Choices 5, 6 and 9 are open.
 
 1. **Go ahead with the first stage as listed?** It replaces "the short list of filters stays" (Q51).
 2. **Rent: a line of words, or Airbnb's chart and slider?** Recommended: the line (UX-SR-21). The chart needs a new control and has little to show while Gaff has few homes.

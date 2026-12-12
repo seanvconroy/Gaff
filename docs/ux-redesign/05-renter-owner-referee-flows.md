@@ -43,7 +43,7 @@ Anyone can open gaff.ie and search. Nothing needs a sign-in until the renter wan
 
 **UX-SR-3.** The search box takes plain words and turns them into filter chips. Every chip can be tapped to change it, and "Filters" opens all of them as ordinary controls. A renter never has to type a sentence, and never has to use a form. `[P13, P6, P10]`
 
-**UX-SR-4.** A search can use these and nothing else:
+**UX-SR-4.** A search can use these and nothing else. Since 12 December 2026 (Q64) the list is longer, and [UX-SR-16 in section 14](14-search-filters.md#the-filters-gaff-should-have) is the one to build from: the least rent, bathrooms, "exactly" so many bedrooms, several types of home, unfurnished, what a home must have, its energy rating and when it was listed. The rule is unchanged: a fact about the home or a term of the let, and nothing about the renter. The first list was:
 
 | Filter | Control | Matched against |
 | --- | --- | --- |
@@ -68,9 +68,9 @@ Anything else a renter writes is ignored and not kept ([UX-MT-12](06-matching-an
 
 **UX-SR-5.** "Where" is matched against Gaff's own list of Irish places, built from open data. No search is sent to a map or address provider. `[rule 10]`
 
-**UX-SR-6.** A result is a photo-led card: the cover photo, the rent, one line ("2-bed apartment · Ranelagh, Dublin 6"), the date it's free, and a heart to save it. Nothing else. A home's photos can be looked through on its card without opening it (Q63): a swipe, or Previous and Next, with dots for where it has come to; a press on a photo opens the home. The card carries the home's first eight photos and never a floor plan; the rest are on its page. Only the cover loads with the page. `[P4, P12]`
+**UX-SR-6.** A result is a photo-led card: the cover photo, the rent, one line ("2-bed apartment · Ranelagh, Dublin 6"), the date it's free, and a heart to save it. Nothing else. A home's photos can be looked through on its card without opening it (Q63): a swipe, or Previous and Next, with dots for where it has come to; a press on a photo opens the home. The card carries the home's first eight photos and never a floor plan; the rest are on its page. Only the cover loads with the page. A home listed today says "New today" on its photo, and that is the one thing added (UX-SR-27, Q64). `[P4, P12]`
 
-**UX-SR-7.** Homes that fit everything the renter asked come first, newest first. Homes that miss on one point follow under "Close to what you asked", each saying what differs in words: "Up to 2 people. You asked for 3." Gaff never orders homes by anything about the renter except what they asked for, and nobody can pay for position. `[rule 3; P10]`
+**UX-SR-7.** Homes that fit everything the renter asked come first, newest first unless the renter chooses another order (UX-SR-22). Homes that miss on one point follow under "Close to what you asked", each saying what differs in words: "Up to 2 people. You asked for 3." Gaff never orders homes by anything about the renter except what they asked for, and nobody can pay for position. `[rule 3; P10]`
 
 **UX-SR-8.** On a desktop a map sits beside the list. On a phone a "Map" button swaps the list for it. The list is complete without the map. The whole map is always on the screen (Q63): on a desktop it starts under the navigation, beside the search bar, at exactly the height the screen has left, and stays there as the list scrolls; on a phone it fills the screen under the search, with "List" over its foot and nothing to scroll. A pin's card has the home's photos to look through; on a desktop it sits beside its pin, whole inside the map. The map uses Gaff's own copy of OpenStreetMap ([OQ-7](12-phasing-and-decisions.md#still-open)). When the renter moves the map, the search follows it: the list shows the homes in view, with no button to press, and Back returns to the place they searched (Q60). `[P6, P11]`
 

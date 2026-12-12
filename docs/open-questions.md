@@ -581,17 +581,33 @@ Sean looked at search on the test copy on 21 November 2026 beside Airbnb, "the g
 - **Nothing on the test copy's pages now says to use made-up details.** The banner did. The testing guide still does, and the address is how a tester tells the test copy from the real Gaff. If texts are ever switched on there, a made-up mobile number would text a stranger: tell testers to use their own.
 - **Not yet seen on Google's map with a real key** (Q58, as Q60). The layout and the card's place are the same code on the stand-in, where they are tested end to end.
 
-### Q64. Search filters, beside Airbnb, Daft, Zillow, Rightmove and Zoopla (**Open**: proposed, for Sean to decide)
+### Q64. Search filters, beside Airbnb, Daft, Zillow, Rightmove and Zoopla (**Decided**: first stage built; three choices open)
 
 Sean, on 12 December 2026: review the competitors' search filters, find the filters and features Gaff needs, and design an excellent search around them.
 
-**Proposed** ([section 14 of the redesign](ux-redesign/14-search-filters.md), UX-SR-16 to UX-SR-27; drawn on the design canvas "Gaff search filters"). Nothing is built.
+**Decision (Sean, 12 December 2026):** "Yes, build the first stage." It is built ([section 14 of the redesign](ux-redesign/14-search-filters.md), UX-SR-16 to UX-SR-27, under "What was built"). The second stage is not.
 
 - **Gaff is ahead on the hard parts** (one box that reads a sentence, the list following the map, drawn areas, the move-in date, "Close to what you asked") **and behind on the plain ones**: no choice of order, no least rent, no bathrooms, one type of home at a time, and ten facts listers already give that can't be searched on.
 - **First stage, with no new data and no new vendor:** the count on the button ("Show 10 homes"), which Daft already has; a choice of order; least rent, bathrooms, "Exactly this many" bedrooms, several types, unfurnished; "Must have" filters from the facts homes hold; the energy rating, which nobody else filters on; "Listed"; "Now" and "Within a month" beside the move-in date; an honest "Doesn't say" for a fact a home leaves out; Rent, Bedrooms and Move in always on the bar.
 - **Second stage:** up to five places in one search; near a Luas, DART or train station, from Gaff's own place index; bills included; hiding a home.
 - **Not copied, on purpose:** words searched in descriptions; any filter on who a home suits, gender, age or housing assistance; paid position; a second "AI" search.
 
-**This reverses "the short list of filters stays" (Q51)**, and the note in `src/domain/lettings/more-facts.ts` that none of those facts is a search filter. Sean's to decide, with the nine choices at the foot of section 14. One is for the **solicitor**: "Ground floor or a lift" is never saved, but it is in a search's address, and so in the request log.
+**This reverses "the short list of filters stays" (Q51)**, and the note in `src/domain/lettings/more-facts.ts` that none of those facts is a search filter (now changed).
+
+**Calls made while building it, for Sean to confirm** (each is set out in section 14):
+
+- A chip says "2+ bedrooms" for two or more and "2 bedrooms" for exactly two. Saved searches and their emails say it the same way.
+- "Must have" is ten tick boxes, two across, with no "Show 5 more".
+- "Listed" leaves older homes out; they are never shown as close.
+- A lister whose home leaves out facts renters search on is told on the letting's page ("Add what this home has"), after viewing times and the owner's link, and can say "Not now".
+- "asap" in the search box is "Now", not today's date.
+
+**Open:**
+
+- **Pets as one choice, "I have a pet".** Not changed: it is still Any, Yes or No.
+- **"Ground floor or a lift" in a search's address.** It is never kept with a saved search, but it is in the address, and so in the request log. **Solicitor**, with how long that log is kept.
+- **The second stage**: up to five places, near a Luas, DART or train station, the line under the rent fields, bills included, hiding a home.
+- **Zillow's column of the comparison** was not read live.
+- **"How results are ordered" has two new paragraphs** (the order a renter can choose; a home that doesn't say). **Solicitor**, with the page's other words (Q60).
 
 **How it was checked.** Daft and Zoopla were read live in Sean's own browser on 12 December 2026 (the bar, the whole Filters panel, the order, the map and a search with no results), and Rightmove and Airbnb live from the build session. Zillow showed a captcha and then covered its page, even in a person's browser, so its column is from its help pages and from memory, and is the one to treat with care. Daft, Zoopla and Zillow refuse anything that isn't a person in a browser, which is why a build session can't read them.

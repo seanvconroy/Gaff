@@ -122,7 +122,7 @@ This is the founder's renter example: "two-bed flat in Ranelagh for me and my pa
 | 2 | **What Gaff understood** | Chips under the box, each one editable: "Ranelagh · 2 bedrooms · 2 people · A year · No pets · Up to €2,400 a month" |
 | 3 | **Homes** | Homes that fit first. Then homes that are close, each saying what differs in words |
 
-**UX-MT-12.** Gaff turns the renter's words into these fields only: area, bedrooms, most rent, move-in date, length of stay, number of people, pets, and home facts (furnished, parking, outdoor space, type). Everything else in what they wrote is discarded and never stored. "Me and my partner" becomes "2 people". "I'm a nurse", "we have a baby", "I'm on HAP" become nothing. Searches for step-free access or a lift are used for that search and not saved. `[rule 3, P13]`
+**UX-MT-12.** Gaff turns the renter's words into these fields only: area, bedrooms, most rent, move-in date, length of stay, number of people, pets, and home facts (furnished, parking, outdoor space, type). Everything else in what they wrote is discarded and never stored. "Me and my partner" becomes "2 people". "I'm a nurse", "we have a baby", "I'm on HAP" become nothing. Searches for step-free access or a lift are used for that search and not saved. The fields are now those of [UX-SR-16](14-search-filters.md#the-filters-gaff-should-have) (Q64): the same kinds of thing, more of them. "Ground floor" and "a lift" are read as facts about a home; "I use a wheelchair" is not read at all. `[rule 3, P13]`
 
 **UX-MT-13.** What's saved on a profile is the chips, never the sentence, and only when the renter saves the search or has a profile. `[rule 3, rule 9]`
 

@@ -79,3 +79,40 @@ describe('BA-6, P17: the ID check’s form may send the browser on to Stripe Ide
     ).toBe("form-action 'self'");
   });
 });
+
+describe('UX-SI-18: Google’s prompt on the sign-in screen', () => {
+  const directive = (policy: string, name: string) =>
+    policy.split('; ').find((part) => part.startsWith(`${name} `));
+
+  it('allows Google’s sign-in script, frame, requests and style sheet once Google is configured', () => {
+    const policy = contentSecurityPolicy({ google: true, apple: false });
+    expect(directive(policy, 'script-src')).toBe(
+      "script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client",
+    );
+    expect(directive(policy, 'style-src')).toBe(
+      "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
+    );
+    expect(directive(policy, 'connect-src')).toBe(
+      "connect-src 'self' https://accounts.google.com/gsi/",
+    );
+    expect(directive(policy, 'frame-src')).toBe(
+      "frame-src 'self' https://accounts.google.com/gsi/",
+    );
+    // Nobody may frame Gaff, as before.
+    expect(directive(policy, 'frame-ancestors')).toBe("frame-ancestors 'none'");
+  });
+
+  it('allows nothing of Google’s without Google sign-in', () => {
+    const policy = contentSecurityPolicy({ google: false, apple: true });
+    expect(policy).not.toContain('google');
+    expect(directive(policy, 'script-src')).toBe("script-src 'self' 'unsafe-inline'");
+    expect(directive(policy, 'frame-src')).toBeUndefined();
+  });
+
+  it('the map’s pages already allow it, with the map’s own hosts', () => {
+    const policy = contentSecurityPolicy({ google: true, apple: false }, { maps: true });
+    expect(directive(policy, 'frame-src')).toBe('frame-src *.google.com');
+    expect(directive(policy, 'connect-src')).not.toContain('accounts.google.com');
+    expect(directive(policy, 'script-src')).not.toContain('accounts.google.com');
+  });
+});

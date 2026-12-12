@@ -125,6 +125,12 @@ const schema = z
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
     /**
+     * UX-SI-18 (ADR-0034): Google's own prompt on the sign-in screen ("Continue as …"), shown
+     * wherever Google sign-in is on. "off" takes it away without a code change, and with it
+     * Google's script: the button still works.
+     */
+    GOOGLE_SIGN_IN_PROMPT: z.enum(['on', 'off']).default('on'),
+    /**
      * Apple's Services ID, and what its client secret is made from (BA-8): the team ID, the
      * Sign in with Apple key's ID, and the key itself (the .p8 file's text). Gaff makes the
      * secret on the server, so it never lapses. A static APPLE_CLIENT_SECRET (a signed token

@@ -60,6 +60,9 @@ export function isProviderCancel(error: string): boolean {
   return ['access_denied', 'user_cancelled_authorize', 'user_cancelled_login'].includes(error);
 }
 
+/** UX-SI-18: Gaff's own endpoint for Google's prompt on the sign-in screen (ADR-0034). */
+export const GOOGLE_PROMPT_PATH = '/gaff/sign-in/google';
+
 /**
  * BA-8 (M5, AU8): the method a session began with, from the sign-in call that's making it, so
  * the session can keep it. Null for anything that isn't a sign-in.
@@ -67,6 +70,8 @@ export function isProviderCancel(error: string): boolean {
 export function methodForPath(path: string, providerId?: string): SignInMethod | null {
   if (path === '/gaff/sign-in/code' || path === '/gaff/sign-in/link') return 'email_code';
   if (path === '/passkey/verify-authentication') return 'passkey';
+  // UX-SI-18: Google's own prompt on the sign-in screen. The same way in as its button.
+  if (path === GOOGLE_PROMPT_PATH) return 'google';
   // Coming back from Google or Apple: the route is "/callback/:id", or the path with its name.
   if (!path.startsWith('/callback/')) return null;
   const id = providerId ?? path.slice('/callback/'.length);

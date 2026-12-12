@@ -33,17 +33,41 @@ export function newSignInAttempt(now = Date.now()): string {
   return signedSignInAttempt(randomUUID(), now);
 }
 
-/** The ID of a try at signing in, if what came back from the browser is one the server signed. */
-export function readSignInAttempt(value: unknown, now = Date.now()): string | null {
+/** What the browser carried, if the server signed it: the try's ID, and when it runs out. */
+function signedAttempt(value: unknown): { id: string; expires: number } | null {
   if (typeof value !== 'string' || value.length > 200) return null;
   const [id, expiresText, given, ...rest] = value.split('.');
   if (!id || !expiresText || !given || rest.length > 0) return null;
   const expires = Number(expiresText);
-  if (!Number.isSafeInteger(expires) || expires < now) return null;
+  if (!Number.isSafeInteger(expires)) return null;
   const expected = signature(id, expires);
   const actual = Buffer.from(given, 'base64url');
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
-  return signInAttempt(id);
+  const checked = signInAttempt(id);
+  return checked ? { id: checked, expires } : null;
+}
+
+/** The ID of a try at signing in, if what came back from the browser is one the server signed. */
+export function readSignInAttempt(value: unknown, now = Date.now()): string | null {
+  const signed = signedAttempt(value);
+  return signed && signed.expires >= now ? signed.id : null;
+}
+
+/**
+ * UX-SI-18 (ADR-0034): the nonce Google's prompt is given for one try at signing in, and puts
+ * in the credential it hands back. It is made from the try's ID with Gaff's secret, so a
+ * credential is good for the screen that asked for it and no other, and Google never sees
+ * Gaff's own ID for the try. Null for a try the server didn't sign.
+ *
+ * A screen left open past the hour a try is counted for still has its nonce: how fresh a
+ * credential is, is Google's own date on it, which the reader checks.
+ */
+export function googlePromptNonce(attempt: unknown): string | null {
+  const signed = signedAttempt(attempt);
+  if (!signed) return null;
+  return createHmac('sha256', env().AUTH_SECRET)
+    .update(`gaff:google-prompt:${signed.id}`)
+    .digest('base64url');
 }
 
 /** A try's ID, if it is one. For IDs the server already holds, such as the one kept with a code. */

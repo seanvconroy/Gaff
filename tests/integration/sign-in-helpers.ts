@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
-import { sealStandInPerson } from '@/adapters/sign-in/stand-in';
+import { sealStandInCredential, sealStandInPerson } from '@/adapters/sign-in/stand-in';
 import { desc, eq } from 'drizzle-orm';
 import { signInCodeEmail } from '@/copy/sign-in';
 import { db } from '@/db/client';
@@ -147,6 +147,25 @@ export async function continueWith(
     cookie: after,
     signedIn: /session_token=[^;]+/.test(after),
   };
+}
+
+/**
+ * UX-SI-18: "Continue as …" on Google's prompt, with the stand-in answering as Google: a
+ * credential for this person and this try's nonce, read by Gaff's own endpoint as the sign-in
+ * screen's action calls it. `credential` overrides what the browser hands over.
+ */
+export async function continueAsOnPrompt(
+  person: ProviderPerson,
+  options: { cookie?: string; nonce?: string; credential?: string } = {},
+) {
+  const nonce = options.nonce ?? randomUUID();
+  const { headers, response } = await auth().api.signInWithGooglePrompt({
+    body: { credential: options.credential ?? sealStandInCredential(person, nonce), nonce },
+    headers: from(options.cookie ?? ''),
+    returnHeaders: true,
+  });
+  const after = cookiesFrom(headers);
+  return { response, cookie: after, signedIn: /session_token=[^;]+/.test(after) };
 }
 
 export async function whoIs(cookie: string) {

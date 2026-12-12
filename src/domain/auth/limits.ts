@@ -19,7 +19,7 @@ export const limitedSteps = [
   'send_code',
   /** One try at a sign-in code, typed or by the email's button. */
   'check_code',
-  /** "Continue with Google" or "Continue with Apple", connecting one, and coming back. */
+  /** "Continue with Google" or "Continue with Apple", Google's prompt, connecting one, and coming back. */
   'provider',
   /** The challenge for a passkey sign-in. The sign-in screen asks for one as it loads. */
   'passkey_options',
@@ -62,6 +62,8 @@ export const INVITES_PER_ORGANISATION: Limit = { max: 30, windowSeconds: 60 * 60
 const steps: Record<string, LimitedStep> = {
   '/gaff/sign-in/code': 'check_code',
   '/gaff/sign-in/link': 'check_code',
+  // UX-SI-18: Google's prompt on the sign-in screen, counted with its button.
+  '/gaff/sign-in/google': 'provider',
   '/sign-in/social': 'provider',
   '/link-social': 'provider',
   '/passkey/generate-authenticate-options': 'passkey_options',

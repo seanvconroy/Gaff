@@ -2,13 +2,16 @@ import type { BetterAuthPlugin, GenericEndpointContext } from 'better-auth';
 import { APIError, createAuthEndpoint, getSessionFromCtx } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
 import { revokeUnprovenAccountAccess } from 'better-auth/db';
+import { handleOAuthUserInfo } from 'better-auth/oauth2';
 import { and, eq, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db/client';
 import { accounts } from '@/db/schema';
 import { sensitiveActionSchema } from '@/domain/auth/confirm';
+import { GOOGLE_CREDENTIAL_MAX } from '@/domain/auth/google-prompt';
 import { foundAccount, methodChosen, type Joined, type Joining } from '@/domain/auth/joining';
-import type { SignInMethod } from '@/domain/auth/methods';
+import { GOOGLE_PROMPT_PATH, type SignInMethod } from '@/domain/auth/methods';
+import type { GooglePromptReader, ProviderPerson } from '@/ports/sign-in-providers';
 import { openCodeLink, tryCode, type UsedCode } from './codes';
 import { grantConfirmation } from './confirm';
 import { cookieLifetimes, cookieNames, cookieOptions } from './cookies';
@@ -123,14 +126,79 @@ async function signInWith(ctx: GenericEndpointContext, used: UsedCode): Promise<
   };
 }
 
+/** What Google's prompt came to: signed in, or why not, as a code the screen puts into words. */
+export type PromptSignIn =
+  { result: 'signed_in'; userId: string } | { result: 'refused'; error: string };
+
+/** The answer for a credential that names nobody. The screen says "We couldn't sign you in". */
+export const PROMPT_NOT_READ = 'credential_not_read';
+
+/** The code in a refusal the sign-in library threw: the joining rule's answer (./identity). */
+function refusalCode(error: unknown): string | null {
+  const code = (error as { body?: { code?: unknown } } | null)?.body?.code;
+  return typeof code === 'string' && code ? code : null;
+}
+
 /**
- * Gaff's own sign-in endpoints, on Better Auth (ADR-0015). Each proves the email itself before
- * it creates a session: it reads the code or the button's token, and the key in the asking
- * browser's cookie. The screens call them from the server (`auth().api.signInWithCode`,
- * `auth().api.signInWithCodeLink`); over HTTP they answer "not found" (AU12, ADR-0019), and
+ * UX-SI-18 (ADR-0034): the person Google's prompt named, signed in by the sign-in library's own
+ * step for a provider's person. It is the step "Continue with Google" ends in, so the rules are
+ * the same ones, and are asked in the same place (./identity): someone Google already signs in
+ * is signed in; an address Google hosts joins its owner or makes a person; any other address is
+ * sent a code first, and nobody is joined before the mailbox says yes.
+ *
+ * The profile is given as Google's own token names its parts, which is what the rule reads.
+ */
+async function signInGooglePerson(
+  ctx: GenericEndpointContext,
+  person: ProviderPerson,
+): Promise<PromptSignIn> {
+  let outcome: Awaited<ReturnType<typeof handleOAuthUserInfo>>;
+  try {
+    outcome = await handleOAuthUserInfo(ctx, {
+      userInfo: {
+        id: person.id,
+        email: person.email,
+        emailVerified: person.emailVerified,
+        name: person.name,
+      },
+      // Q30: who it is, and nothing else. No token of Google's is passed on to be kept.
+      account: { providerId: 'google', accountId: person.id },
+      source: {
+        method: 'oauth',
+        oauth: {
+          providerId: 'google',
+          profile: {
+            sub: person.id,
+            email: person.email,
+            email_verified: person.emailVerified,
+            name: person.name,
+            ...(person.hostedDomain ? { hd: person.hostedDomain } : {}),
+          },
+        },
+      },
+    });
+  } catch (error) {
+    const code = refusalCode(error);
+    if (!code) throw error;
+    return { result: 'refused', error: code };
+  }
+  if (outcome.error !== null || !outcome.data) {
+    // The library's own words for it ("account not linked"), as its callback writes them.
+    return { result: 'refused', error: String(outcome.error).split(' ').join('_') };
+  }
+  await setSessionCookie(ctx, outcome.data);
+  return { result: 'signed_in', userId: outcome.data.user.id };
+}
+
+/**
+ * Gaff's own sign-in endpoints, on Better Auth (ADR-0015). Each proves who is signing in before
+ * it creates a session: the code or the button's token, with the key in the asking browser's
+ * cookie, or the credential Google's prompt handed over. The screens call them from the server
+ * (`auth().api.signInWithCode`, `auth().api.signInWithCodeLink`,
+ * `auth().api.signInWithGooglePrompt`); over HTTP they answer "not found" (AU12, ADR-0019), and
  * every call is counted against the limits by network address (src/server/auth/limits.ts).
  */
-export const gaffSignIn = () =>
+export const gaffSignIn = (options: { googlePrompt: GooglePromptReader | null }) =>
   ({
     id: 'gaff-sign-in',
     endpoints: {
@@ -163,6 +231,28 @@ export const gaffSignIn = () =>
           });
           if (opened.where !== 'here') return ctx.json(opened);
           return ctx.json({ where: 'here' as const, ...(await signInWith(ctx, opened)) });
+        },
+      ),
+      /**
+       * UX-SI-18: Google's prompt on the sign-in screen. The credential is read for this try's
+       * nonce, and whoever it names is signed in by the rules of "Continue with Google".
+       */
+      signInWithGooglePrompt: createAuthEndpoint(
+        GOOGLE_PROMPT_PATH,
+        {
+          method: 'POST',
+          body: z.object({
+            credential: z.string().min(1).max(GOOGLE_CREDENTIAL_MAX),
+            nonce: z.string().min(1).max(128),
+          }),
+          requireHeaders: true,
+        },
+        async (ctx): Promise<PromptSignIn> => {
+          const reader = options.googlePrompt;
+          if (!reader) return ctx.json({ result: 'refused', error: 'provider_not_offered' });
+          const person = await reader.read(ctx.body.credential, ctx.body.nonce).catch(() => null);
+          if (!person) return ctx.json({ result: 'refused', error: PROMPT_NOT_READ });
+          return ctx.json(await signInGooglePerson(ctx, person));
         },
       ),
     },

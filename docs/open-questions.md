@@ -580,3 +580,18 @@ Sean looked at search on the test copy on 21 November 2026 beside Airbnb, "the g
 
 - **Nothing on the test copy's pages now says to use made-up details.** The banner did. The testing guide still does, and the address is how a tester tells the test copy from the real Gaff. If texts are ever switched on there, a made-up mobile number would text a stranger: tell testers to use their own.
 - **Not yet seen on Google's map with a real key** (Q58, as Q60). The layout and the card's place are the same code on the stand-in, where they are tested end to end.
+
+### Q64. Search filters, beside Airbnb, Daft, Zillow, Rightmove and Zoopla (**Open**: proposed, for Sean to decide)
+
+Sean, on 12 December 2026: review the competitors' search filters, find the filters and features Gaff needs, and design an excellent search around them.
+
+**Proposed** ([section 14 of the redesign](ux-redesign/14-search-filters.md), UX-SR-16 to UX-SR-27; drawn on the design canvas "Gaff search filters"). Nothing is built.
+
+- **Gaff is ahead on the hard parts** (one box that reads a sentence, the list following the map, drawn areas, the move-in date, "Close to what you asked") **and behind on the plain ones**: no choice of order, no least rent, no bathrooms, one type of home at a time, and ten facts listers already give that can't be searched on.
+- **First stage, with no new data and no new vendor:** the count on the button ("Show 10 homes"); a choice of order; least rent, bathrooms, "Exactly this many" bedrooms, several types, unfurnished; "Must have" filters from the facts homes hold; the energy rating, which nobody else filters on; "Listed"; an honest "Doesn't say" for a fact a home leaves out; Rent, Bedrooms and Move in always on the bar.
+- **Second stage:** up to five places in one search; near a Luas, DART or train station, from Gaff's own place index; bills included; hiding a home.
+- **Not copied, on purpose:** words searched in descriptions; any filter on who a home suits, gender, age or housing assistance; paid position; a second "AI" search.
+
+**This reverses "the short list of filters stays" (Q51)**, and the note in `src/domain/lettings/more-facts.ts` that none of those facts is a search filter. Sean's to decide, with the eight choices at the foot of section 14. One is for the **solicitor**: "Ground floor or a lift" is never saved, but it is in a search's address, and so in the request log.
+
+**How it was checked.** Daft was read live. The other four can't be reached from a build session, so they were read through their own help pages and announcements in search results, and from memory of 2024 and 2025. Section 14 marks what couldn't be confirmed.

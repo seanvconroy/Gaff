@@ -15,7 +15,14 @@ Requirement IDs: `UX-SR-16` to `UX-SR-27`, carrying on from search in [section 5
 
 ## How this was checked
 
-Daft was read live on 12 December 2026: about thirty searches with different values in the address, to see which ones change the count. Its Filters panel itself could not be opened, so its labels are from memory. Rightmove, Zoopla, Zillow and Airbnb can't be reached from where this was written. For those, each company's own help pages and announcements were read through search results, and the rest is recalled from how the sites worked in 2024 and 2025. A cell marked **?** could not be confirmed either way. Check the exact wording on a live site before copying any of it.
+| Site | How it was read, 12 December 2026 |
+| --- | --- |
+| Rightmove | **Live.** Its rental search page, and about ten searches with different values in the address, to see which ones it accepts |
+| Airbnb | **Live.** Its search for homes in Dublin, with the whole Filters panel as the page carries it |
+| Daft | **Partly live.** About thirty searches with different values in the address. Its Filters panel could not be opened, so that panel's labels are from memory |
+| Zoopla, Zillow | **Not live.** Both turn away anything that isn't a person in a browser. Their own help pages and announcements were read through search results, and the rest is recalled from 2024 and 2025 |
+
+A cell marked **?** could not be confirmed either way. For Zoopla, Zillow and Daft's panel, check the wording on the live site, or from screenshots, before copying any of it.
 
 ## What each one has
 
@@ -32,25 +39,25 @@ Daft was read live on 12 December 2026: about thirty searches with different val
 | Bedrooms | From and to | From and to | From and to | At least, or exactly | At least | At least |
 | Bathrooms | Yes | Yes | ? | Yes | Yes | No |
 | **The let** | | | | | | |
-| Move-in date | No | Yes | ? | Yes | Dates | Yes |
+| Move-in date | No | Yes, "move in by" | ? | Yes | Dates | Yes |
 | Length of stay | In months | Long or short | ? | ? | Months | Yes |
 | Number of people | No | No | No | No | Yes | Yes |
-| Pets | A tick box few listers tick | Not confirmed | Yes | Dogs by size, cats | Yes | Yes, from the letting details |
+| Pets | A tick box few listers tick | No. Keywords only | Yes | Dogs by size, cats | Yes | Yes, from the letting details |
 | **The home** | | | | | | |
 | Several types of home | Yes | Yes | Yes | Yes | Yes | One at a time |
 | Furnished or unfurnished | Both | Three choices | Three choices | Furnished | No | Furnished only |
 | Parking | Yes | Yes | Yes | Yes | Yes | Yes |
-| Outdoor space | One tick box | Garden | Garden, balcony | Yes | Yes | No |
+| Outdoor space | One tick box | Garden | Garden, balcony | Yes | No | No |
 | Washing machine, dryer, dishwasher | Yes | No | No | Laundry | Yes | No |
 | Step-free, or a lift | Wheelchair access | No | No | Yes | Yes | No |
 | Energy rating | No | No | No | No | No | No |
 | Video or virtual tour | Yes | No | No | Yes | No | No |
-| Bills included | No | Not confirmed | Yes | Yes | No | No |
+| Bills included | No | No | Yes | Yes | No | No |
 | Listed lately | Yes | Yes | Yes | Yes | No | No |
-| Words searched in the description | Yes | Yes | Yes | Yes | Finds a filter | No, on purpose |
+| Words searched in the description | Yes | Yes, three, read by AI | Yes | Yes | Finds a filter | No, on purpose |
 | **The results** | | | | | | |
 | A choice of order | 4 | 4 | 3 | 8 | No | No |
-| Paid homes come first | Yes, by default | ? | ? | ? | No | Never |
+| Paid homes come first | Yes, by default | Yes | ? | ? | No | Never |
 | The count on the button as filters change | ? | Yes | ? | Yes | Yes | No |
 | Filters in use | A number | ? | ? | On each pill | A number | A chip each |
 | When nothing fits | Nothing | Nothing | Nothing | Nothing | Offers a filter to drop | "Close to what you asked" |
@@ -62,13 +69,14 @@ Every lister on Gaff already answers these, and none can be searched on: bathroo
 ## What the review found
 
 1. **The count on the button matters more than any one filter.** Rightmove, Zillow and Airbnb all show how many homes are left as each choice is made. It stops the search that ends in nothing, and Gaff has few homes, so it matters more here than there.
-2. **Everybody but Airbnb lets the renter choose the order.** Lowest rent first is the one renters reach for. Daft's default, "Best Match", opens with paid listings, and its lowest-rent order opens with a €1 commercial unit. Gaff can offer the same choice cleanly: no home is ever paid for, and only real homes are listed.
+2. **Everybody but Airbnb lets the renter choose the order.** Lowest rent first is the one renters reach for. Daft's default, "Best Match", opens with paid listings, and its lowest-rent order opens with a €1 commercial unit. Rightmove's list for London opens with a "Featured new home" at £8,706 a month, above the newest homes. Gaff can offer the same choice cleanly: no home is ever paid for, and only real homes are listed.
 3. **A filter is only as good as the facts under it.** On Daft, 254 of 3,225 homes are marked "pets allowed" and 189 "wheelchair access", because a tick box left empty reads as "no". A reviewer of Rightmove says its "no house shares" filter still left mostly house shares. Gaff's pets answer comes from the letting details and its energy rating is needed to publish, so those two are whole. For the rest, see ["When a home doesn't say"](#when-a-home-doesnt-say).
-4. **Words searched in descriptions are a stand-in for missing facts, and a poor one.** Zoopla's help page warns that searching "pets" finds "no pets allowed". Rightmove told renters in 2018 to search the words instead, because it had no pets filter. Gaff holds the facts as facts, so it doesn't need this.
+4. **Words searched in descriptions are a stand-in for missing facts, and a poor one.** Zoopla's help page warns that searching "pets" finds "no pets allowed". Rightmove told renters in 2018 to search the words instead, because it had no pets filter, and it still has none: its "Must haves" are a garden, parking and built-to-rent. Gaff holds the facts as facts, so it doesn't need this.
 5. **Nobody in Ireland or Britain filters on the energy rating.** Daft prints the BER on every card and has no filter for it. Heating is a large part of what a home costs.
 6. **Rightmove, Zillow and Airbnb each launched an "AI" search in 2026.** Rightmove and Zillow run it beside the ordinary search, as a second mode, and Zillow had to add a check on every question and answer for fair-housing law. Gaff's one box, read by plain code, was the right call (Q60) and stays.
 7. **Daft's filters cross lines Gaff has drawn.** Its room-share search filters by gender. "Professional" is still in 245 of its adverts. It once had a rent allowance filter, and lost at the Workplace Relations Commission in 2019 over adverts it carried. None of this comes across.
-8. **Only one in five searchers opens the filters at all**, by Zoopla's own figures, and they are the ones most likely to enquire. So the three most used filters should be on the screen, not behind a button.
+8. **Only one in five searchers opens the filters at all**, by Zoopla's own figures, and they are the ones most likely to enquire. Airbnb answers this with a row of its most used filters above the results (in Dublin: Kitchen, Wifi, Washing machine, Free parking, Allows pets), and Rightmove keeps distance, rent, bedrooms and type on the bar. So Gaff's three most used filters should be on the screen, not behind a button.
+9. **Airbnb's panel is short and in the order people decide.** For Dublin it runs: Recommended for you, Type of place, Price, Rooms and beds, Amenities (six shown, then "Show more"), Popular neighbourhoods, Booking options, Standout stays, Property type, Accessibility features, Host language. The design below follows the same shape: the common choices first, the long lists folded, and the rare ones last.
 
 ## The filters Gaff should have
 
@@ -167,7 +175,7 @@ Each filter is a field in `searchFiltersSchema`, a point in `missesOf`, the same
 
 **Second: what needs data or index work.**
 
-6. Up to five places. A saved search holds one place today, so its shape changes.
+6. Up to five places. A saved search holds one place today, so its shape changes. As Airbnb does with "Popular neighbourhoods", the sheet can then offer the areas inside the place searched that have homes: "In Dublin 6: Ranelagh, Rathmines, Rathgar".
 7. Near a Luas, DART or train station. The stations are already landmarks in the place index (ADR-0018). The distance is worked out from the home's pin when it's placed, and kept as a fact on the home. Nothing goes to a map provider.
 8. Bills included, which listers aren't asked today.
 9. Hide a home, for a signed-in renter. It is their own data (`withPerson()`).
@@ -187,6 +195,6 @@ Each filter is a field in `searchFiltersSchema`, a point in `missesOf`, the same
 
 ## Sources
 
-Read live, 12 December 2026: daft.ie, its rental, room-share and student searches.
+Read live, 12 December 2026: rightmove.co.uk, its rental search for London; airbnb.ie, its search for homes in Dublin; daft.ie, its rental, room-share and student searches.
 
-Read through search results: Rightmove's help pages on rental filters, hiding a home, alerts and "AI search", and its 2025 and 2026 announcements; Zoopla's help pages on rental filters, keywords, the map and alerts, its travel-time page and its September 2025 and April 2026 announcements; Zillow's pages on advanced search, the commute filter and price display, and its announcements of January 2023, September 2024 and March 2026; Airbnb's help pages on filters and flexible dates, and its April 2025 and September 2026 announcements; the Irish Human Rights and Equality Commission's account of the 2019 ruling on Daft's adverts.
+Read through search results: Rightmove's help pages on rental filters, hiding a home, alerts and "AI search", and its 2025 and 2026 announcements; Zoopla's help pages on rental filters, keywords, the map and alerts, its travel-time page and its September 2025 and April 2026 announcements; Zillow's pages on advanced search, the commute filter and price display, and its announcements of January 2023, September 2024 and March 2026; Airbnb's help pages on flexible dates, and its April 2025 and September 2026 announcements; the Irish Human Rights and Equality Commission's account of the 2019 ruling on Daft's adverts.

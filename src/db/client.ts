@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { env } from '@/lib/env';
+import { coldMark } from '@/server/ops/cold';
 import { poolConfig } from './connection';
 import * as schema from './schema';
 
@@ -18,6 +19,7 @@ const onVercel = process.env.VERCEL === '1';
 
 export function pool(): pg.Pool {
   if (!cache.gaffPool) {
+    coldMark('db_asked');
     const config = env();
     cache.gaffPool = new pg.Pool({
       ...poolConfig(config.DATABASE_URL, config.DATABASE_CA_CERT),
@@ -26,9 +28,10 @@ export function pool(): pg.Pool {
     });
     // An idle client can lose its connection; log it rather than crash the process.
     cache.gaffPool.on('error', (error) => console.error('Postgres pool error', error));
-    cache.gaffPool.on('connect', (client) =>
-      client.on('error', (error) => console.error('Postgres client error', error)),
-    );
+    cache.gaffPool.on('connect', (client) => {
+      coldMark('db_connected');
+      client.on('error', (error) => console.error('Postgres client error', error));
+    });
   }
   return cache.gaffPool;
 }

@@ -18,6 +18,7 @@ import { currentPerson } from '@/server/context/current-person';
 import { enquiriesNeedingThem } from '@/server/renter/enquiries';
 import { savedHomeRefs } from '@/server/saved/homes';
 import { keepsSearch } from '@/server/saved/searches';
+import { coldMark } from '@/server/ops/cold';
 import { nearbyForRequest } from '@/server/search/nearby';
 import { resolveSearch } from '@/server/search/where';
 import type { Saver } from '../(site)/_search/Results';
@@ -25,6 +26,8 @@ import { SearchView } from '../(site)/_search/SearchView';
 import styles from '../(site)/_search/search.module.css';
 
 type Query = Record<string, string | string[] | undefined>;
+
+coldMark('page_code');
 
 /**
  * M58, as far as places' pages go (BA-12): a search for a place alone has that place's page as
@@ -55,7 +58,9 @@ export async function generateMetadata({
  * There is no map for robots (M132), or where the map is switched off (M135).
  */
 export default async function FirstScreen({ searchParams }: { searchParams: Promise<Query> }) {
+  coldMark('page');
   const [person, query] = await Promise.all([currentPerson(), searchParams]);
+  coldMark('person');
   // UX-RH-2: a renter opening Gaff (arriving from outside it, or signing in) opens on Enquiries
   // when a home needs them. Tapping Search in the bar comes from one of Gaff's own pages.
   const opening =
@@ -68,6 +73,7 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
 
   // A place the index doesn't know is left out of the search (UX-SR-12).
   const { filters, g, placeName, where } = await resolveSearch(filtersFromParams(query));
+  coldMark('search');
   const searching = hasFilters(filters);
   const unclear = query.unclear === '1' && !searching;
   // States table: the words were nearly a place's name, so its name is offered.

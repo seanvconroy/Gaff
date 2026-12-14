@@ -27,6 +27,7 @@ import { developmentCopy } from '@/copy/developments';
 import { type Alike, developmentHref, groupAlike } from '@/domain/developments/development';
 import { formatRent, irishToday } from '@/lib/format';
 import { findHomes, type HomeOnGaff, nearestHomesTo } from '@/server/search/homes';
+import { coldMark, coldSay } from '@/server/ops/cold';
 import { countSearch } from '@/server/search/search';
 import { EmptyState } from '@/ui/EmptyState';
 import { HomeCard, HomeGrid } from '@/ui/HomeCard';
@@ -83,6 +84,9 @@ export async function Results({
   // What is looked for: the search, in the box the map opened on when it names no place.
   const asked = nearby ? { ...filters, box: nearby } : filters;
   const { fits, close } = await findHomes(asked, g, order);
+  // Q68: a server's first answer says, once, what it spent its time on.
+  coldMark('homes');
+  coldSay();
   const searching = hasFilters(filters);
   // UX-SR-15: nothing where they searched: the nearest homes that fit the rest.
   const nearest = fits.length === 0 ? await nearestHomesTo(asked, g) : [];

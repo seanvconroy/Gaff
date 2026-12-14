@@ -691,7 +691,7 @@ Sean, on 14 December 2026, with Airbnb's search beside the test copy's at both w
 - **The heading counts the homes** (UX-SR-2): "9 homes", and "Over 1,000 homes" past a thousand. With filters on a home's facts it is still "3 homes fit what you asked", because that pairs with "Close to what you asked".
 - **Zoom in, Zoom out and a bigger map** are Gaff's own buttons, in the map's top right corner, the same on every map (UX-SR-8). Google's own control is off.
 - **"9 homes on the map." is gone.** The map says something only when some of the list's homes have no pin: "4 of 5 homes on the map. The others are in the list."
-- **Every pin is a rent** (UX-SR-8, M117). Where two would overlap, the home further down the list is a dot until there is room for its price. There are no counts on the map and no pin over another.
+- **Every pin is a rent** (UX-SR-8, M117). Where two would overlap, the home further down the list is a dot until there is room for its price. There are no counts on the map and no pin over another. (The dot became a small pin the same day: Q70.)
 - **Speed.** What was measured, what was changed and what is left is below.
 
 **What was slow, measured on the test copy on 14 December 2026:**
@@ -729,4 +729,26 @@ Sean, on 14 December 2026, with Airbnb's search beside the test copy's at both w
 - **Not seen on Google's map with a real key** (Q58, as Q60 and Q63). The pins' layout and the controls are the same code on the stand-in, where they are tested end to end; `tests/google/map.spec.ts` was changed to match and has not run.
 - **For the solicitor:** the privacy notice's new paragraph, "Searching for a home"; and whether a search that opens near the person changes the answer to Q67, since the first list is no longer the same for everyone (its order is unchanged, and nobody can pay to be higher).
 - **Moving the map without dragging** (M128). Google's own control had pan buttons; Gaff's has zoom alone. The arrow keys still pan the map, a double press goes in on the place pressed, and the search bar goes anywhere. If that isn't enough for someone who can't drag, four pan buttons are a small addition to the same control.
+
+### Q70. The map's dots: a small pin, and no flicker (**Decided**, with calls to confirm)
+
+Sean, on 14 December 2026, with a recording of the test copy's map and one of Airbnb's: "I don't like the black circles for certain properties, just looks strange, inconsistent with design system, and isn't clear it represents a property. Much prefer something like Airbnb have." And of pointing at one: the circles "just flicker and are clearly broken, it must be cleaner and smoother, like Airbnb."
+
+**Built from that, the same day ([ADR-0035](adr/0035-search-near-you-prices-on-the-map-and-speed.md), "Changed the same day"):**
+
+- **A home whose price has no room is a small pin**, not an ink dot (UX-SR-8): the price pill itself, small, white and edged, without its words. It is plainly one of the map's pins.
+- **Pointed at, it opens into its price**, where it is, and closes when the pointer leaves. The keyboard's focus does the same, and so does pointing at the home's card in the list.
+- **It doesn't flicker.** What was wrong: the price shown for a dot being pointed at was a second pin drawn over the dot. It came up under the pointer and took the pointer from the dot, so it was taken away, so the pointer was on the dot again, and round it went. Each pin is now one element for as long as it is in view, and it changes its own look.
+
+**Chosen in the build. Sean's to overrule:**
+
+- **20 by 12px.** Airbnb's is a little smaller. It is as easy to press as a price: 44px each way.
+- **Prices still never overlap.** Airbnb lets one price lie over part of another. Gaff's rule from Q69 stands: a price is whole, and the home with no room is the small pin. With four homes near each other that can be one price and three small pins.
+- **A small pin of several homes** (too close to tell apart) opens into the first one's price, drawn as a stack, and pressing it goes in on them, as a stack does.
+- **A pin fades in** as the map comes to rest on it, and opens and closes in 120ms; with reduced motion, neither moves.
+- **Also found and fixed:** on the test map, the pins were laid out for the view before the last move, so prices could touch after zooming out. Whether Google's map did the same was never seen; both now lay pins out for the view they are in.
+
+**Open:**
+
+- **Not seen on Google's map.** There is no Google key where this was built, so the new pins and the fix were tried on the test map only, which now draws the very same pins. The cause is the same on both by the code; the launch checklist's line for the real-map run covers it.
 

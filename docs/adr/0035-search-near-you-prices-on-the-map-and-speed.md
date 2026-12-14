@@ -36,13 +36,22 @@ Measured on the test copy that day:
 
 Considered and not done: the browser's Geolocation API (a prompt before anything is shown, and exact where rough is enough); a redirect to a map-area address (a second request on the first visit, and a place for the person in the address).
 
-### Every pin is a rent; the rest are dots (M117)
+### Every pin is a rent; the rest are small pins (M117)
 
 - `layoutPins` (`src/domain/map/layout.ts`) decides, from where the pins are on the screen and the order of the list: a pin gets its price if the pill fits clear of those already placed; if not it is a dot; dots within 18px share one; and a pin whose point is under a price, where a dot couldn't be seen, makes that price a stack.
 - It runs in `SearchMap` each time the map comes to rest, for the pins within half a screen of the view. Both providers draw what it says, so Google's map and the stand-in behave the same and the rule is tested once, as a pure function.
 - The home being looked at (hovered, focused or chosen) always shows its price, over whatever stands for it.
 - A dot of one home opens its card. A dot of several, and a stack, open the map onto the homes they stand for, all of them, by the map's one move (`showBox`, from the fix for M127).
 - `@googlemaps/markerclusterer` is removed. A pin on Google's map is anchored on its point, as the layout counts it.
+
+**Changed the same day (Q70).** Sean, of the first build: the ink dots look strange, don't read as a home, and flicker under the pointer.
+
+- **A dot is drawn as a small pin**: the price pill itself, 20 by 12px, white and edged, without its words. Pointed at, focused, or with its home looked at in the list, it opens into its price in place, in `motion-fast`. The layout's rule is unchanged, and still calls it a dot.
+- **One mark for each pin** (`marksOf`, `MapMark`). A pin has the same key whether there is room for its price or not, so a map keeps one element for it and changes its look. Before, a pin was one component as a dot and another as a price, and the home being looked at was a third, drawn over the first: that third one came up under the pointer, took it from the dot, and was taken away again for it, over and over. Nothing is added or removed now when a pin is pointed at.
+- **One face on both maps** (`src/ui/MapPinFace`). The stand-in drew its own pins in SVG; it now lays the real ones over its drawing, so what the journeys see is what a renter sees. Opening is done by the stylesheet (`:hover`, `:focus-visible`), so it doesn't wait on the page.
+- **A small pin of several homes** opens into its first home's price, drawn as a stack, and goes in when pressed, as a stack does. It has the stack's name.
+- **The pins are laid out for the view the map is in.** A map hands over its projection with each move as it comes to rest (`onMoved`). The stand-in used to lay its pins out for the view before the last move, so prices could touch after zooming out.
+- **A pin's place is essential** (WCAG 2.5.8): the journeys' accessibility check lets two pins sit closer than two buttons may, for an element that says it is a map pin, and for nothing else.
 
 ### The map's own controls
 

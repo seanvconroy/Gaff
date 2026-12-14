@@ -232,7 +232,9 @@ describe('UX-AG-8 to UX-AG-10: the permissions table, row by row, for each role'
       tx
         .select({ data: events.data })
         .from(events)
-        .where(and(eq(events.lettingId, agentsHome), eq(events.type, 'letting.lead_changed'))),
+        .where(and(eq(events.lettingId, agentsHome), eq(events.type, 'letting.lead_changed')))
+        // In the order they were written: without one, the database may give them either way.
+        .orderBy(events.id),
     );
     expect(changes.map((row) => row.data)).toEqual([
       { leadUserId: other.userId, reason: 'changed' },

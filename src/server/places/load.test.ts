@@ -7,7 +7,7 @@ import { curatedPlaces } from '@/domain/places/curated';
 import { placeToLine } from '@/domain/places/file';
 import { fixturePlaces } from '@/domain/places/fixture';
 import { otherNames, otherNamesWithoutPlace } from '@/domain/places/other-names';
-import { PLACE_FILE, readPlaceFile, readPlaceFileHeader, withCurated } from './load';
+import { PLACE_FILE, areasFirst, readPlaceFile, readPlaceFileHeader, withCurated } from './load';
 import { rowFromPlace } from './places';
 
 describe('ADR-0018: reading the built place index', () => {
@@ -63,6 +63,23 @@ describe('ADR-0018: reading the built place index', () => {
     // A row that finds nothing means OpenStreetMap renamed the landmark: fix its name in the list.
     expect(otherNamesWithoutPlace(rows.map((r) => r.place)).map((entry) => entry.name)).toEqual([]);
     expect(otherNames.length).toBeGreaterThan(40);
+  });
+
+  it('Q69: a load writes the areas first, side by side, each in the order it came', () => {
+    const of = (slug: string) => ({
+      place: fixturePlaces.find((p) => p.slug === slug)!,
+      src: 'osm',
+    });
+    const street = { place: fixturePlaces.find((p) => p.kind === 'street')!, src: 'osm' };
+    const landmark = { place: fixturePlaces.find((p) => p.kind === 'landmark')!, src: 'osm' };
+    const ordered = areasFirst([street, of('kinsale'), landmark, of('ranelagh'), of('cork')]);
+    expect(ordered.map((r) => r.place.slug)).toEqual([
+      'kinsale',
+      'ranelagh',
+      'cork',
+      street.place.slug,
+      landmark.place.slug,
+    ]);
   });
 
   it('M56: the curated base goes over the file’s copies of the same places', () => {

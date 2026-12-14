@@ -44,6 +44,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   serverExternalPackages: ['graphile-worker', 'pg'],
+  // CI builds the app once for each part of the journeys, and checks the types once for the
+  // whole run (`pnpm typecheck`, in its own job), so those builds skip the check. Only
+  // .github/workflows/ci.yml sets this. Every other build checks its types, a deployment's too.
+  typescript: { ignoreBuildErrors: process.env.BUILD_SKIP_TYPECHECK === '1' },
   // R25: inventory photos are uploaded through a server action, each under 4 MB, inside
   // Vercel's 4.5 MB limit for a whole request (ADR-0014). So are homes' photos with the local
   // store; with Supabase Storage they go straight to it (M43, ADR-0023).

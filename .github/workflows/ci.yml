@@ -1,5 +1,13 @@
 name: CI
 
+# Every check, once for each commit, in ten jobs side by side: the types, lint and unit tests;
+# the integration tests; and the journeys in eight parts (ADR-0012).
+# - A pull request from a branch of this repository is already checked by that branch's push,
+#   so its own run does nothing. One from a fork has no push here, so its run does the work.
+# - A branch that differs from the default branch only in Markdown under docs/ isn't checked:
+#   Prettier leaves docs/ alone and no test reads a Markdown file there. Everything else is,
+#   docs/design-tokens.json included.
+
 on:
   push:
   pull_request:
@@ -11,10 +19,73 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+
 jobs:
-  check:
+  # Decides whether there is anything to check. In doubt, there is.
+  changes:
+    name: what changed
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 3
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+    steps:
+      - name: Is anything changed but documents?
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          BRANCH: ${{ github.ref_name }}
+          BEFORE: ${{ github.event.before }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          # What this branch changes: for a pull request, its files; for the default branch, the
+          # push; for any other branch, everything since it left the default branch.
+          # A file that was moved counts under both of its names.
+          names='[] | .filename, (.previous_filename // empty)'
+          if [ -n "$PULL_REQUEST" ]; then
+            files=$(gh api "repos/$REPO/pulls/$PULL_REQUEST/files?per_page=100" --jq ".$names") || files=unknown
+          elif [ "$BRANCH" = "$DEFAULT_BRANCH" ]; then
+            files=$(gh api "repos/$REPO/compare/$BEFORE...$GITHUB_SHA" --jq ".files$names") || files=unknown
+          else
+            files=$(gh api "repos/$REPO/compare/$DEFAULT_BRANCH...$GITHUB_SHA" --jq ".files$names") || files=unknown
+          fi
+          # A long list comes a page at a time: 100 or more files are taken as code.
+          if [ "$(printf '%s\n' "$files" | grep -c .)" -lt 100 ] && ! printf '%s\n' "$files" | grep -qvE '^docs/.*\.md$|^$'; then
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "Only Markdown under docs/ differs from $DEFAULT_BRANCH, so there is nothing to check." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  static:
+    name: types, lint and unit tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tokens:check
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+
+  integration:
+    name: integration tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     services:
       postgres:
         image: postgres:16
@@ -31,7 +102,6 @@ jobs:
     env:
       # Synthetic data only. The app role is not a superuser, so row-level security applies.
       TEST_DATABASE_URL: postgres://gaff:gaff@localhost:5432/gaff_test
-      NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -42,23 +112,22 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Create the app database role
         run: psql postgres://postgres:postgres@localhost:5432/postgres -c "create role gaff login password 'gaff' createdb nosuperuser nobypassrls"
-      - run: pnpm tokens:check
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm test
       - run: pnpm test:int
-      - run: pnpm build
 
-  # The journeys take about 25 minutes on one machine, so they run as four parts side by side,
-  # each with its own database. Every part must pass.
+  # The journeys take about half an hour on one machine, so they run as eight parts side by
+  # side, each with its own database. Every part must pass. A file goes to a part by how long it
+  # took last time (tests/e2e/timings.json, scripts/ci/shards.ts), so the parts are the same
+  # length: `pnpm exec tsx scripts/ci/e2e-shard.ts 8` prints them.
   e2e:
-    name: e2e (${{ matrix.shard }} of 4)
+    name: e2e (${{ matrix.shard }} of 8)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     services:
       postgres:
         image: postgres:16
@@ -75,7 +144,6 @@ jobs:
     env:
       # Synthetic data only. The app role is not a superuser, so row-level security applies.
       E2E_DATABASE_URL: postgres://gaff:gaff@localhost:5432/gaff_e2e
-      NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -86,13 +154,42 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Create the app database role
         run: psql postgres://postgres:postgres@localhost:5432/postgres -c "create role gaff login password 'gaff' createdb nosuperuser nobypassrls"
+      # The types are checked once, in the job above, not again in each of these eight builds.
       - run: pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
+        env:
+          BUILD_SKIP_TYPECHECK: '1'
+      # The browser is kept between runs, by Playwright's version. The journeys run headless, so
+      # only the headless shell is fetched.
+      - name: Which Playwright
+        id: playwright
+        run: echo "version=$(pnpm exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: browser
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-headless-shell
+      - name: Fetch the browser
+        if: steps.browser.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --only-shell chromium
       # Jobs run as on Vercel (ADR-0014): no worker, runs after requests and a frequent tick.
       # A trace is kept only for a journey that failed once and is being tried again.
-      - run: pnpm test:e2e --shard=${{ matrix.shard }}/4 --trace on-first-retry
+      - name: Run this part's journeys
         env:
           E2E_JOBS: vercel
+        run: |
+          files=$(pnpm --silent exec tsx scripts/ci/e2e-shard.ts ${{ matrix.shard }}/8)
+          pnpm test:e2e $files --trace on-first-retry
+      # How long each file took, on the run's page, and kept so the timings can be brought up to
+      # date (scripts/ci/e2e-timings.ts).
+      - name: Say how long they took
+        if: always() && hashFiles('test-results/results.json') != ''
+        run: pnpm --silent exec tsx scripts/ci/e2e-timings.ts summary test-results/results.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('test-results/results.json') != ''
+        with:
+          name: e2e-timings-${{ matrix.shard }}
+          path: test-results/results.json
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

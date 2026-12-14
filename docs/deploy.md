@@ -165,7 +165,12 @@ Renters see homes on Google's map beside the list (behind "Map" below 900px), an
 
    The key is in every page that shows the map, so these restrictions and the cap are what protect it. Preview copies have no key: they show the stand-in map, whatever their settings say.
 
-3. **Map IDs and styles.** Under **Map management**, create a **JavaScript**, **Vector** Map ID in each project, and attach a style made from Gaff's tokens (`docs/design-tokens.json`; when they change, change the style by hand). A second Map ID with the dark column is optional: without it, the map and its pins stay light in both themes.
+3. **The style, then a Map ID.** Gaff's style is two files, made from Gaff's tokens: `docs/map-style/gaff-light.json` and `docs/map-style/gaff-dark.json`. In each project:
+   - Under **Map styles**, press **Create style**, choose the **JSON** tab, upload `gaff-light.json`, then **Customize** and **Save**. Name it "Gaff light".
+   - Under **Map management**, create a Map ID of type **JavaScript**, **Vector**, and attach "Gaff light" to it.
+   - The dark map is optional: the same two steps with `gaff-dark.json` and a second Map ID. Without it, the map and its pins stay light in both themes.
+
+   Google keeps its own copy of a style. When a token below changes, change the file (`scripts/tokens/map-style.test.ts` fails until it matches) and import it again.
 
    | Map feature | Token | Light | Dark |
    | --- | --- | --- | --- |
@@ -174,7 +179,7 @@ Renters see homes on Google's map beside the list (behind "Map" below 900px), an
    | Roads | `border` | `#e2e5ea` | `#2b3241` |
    | Labels | `ink-muted` | `#566074` | `#aab3c2` |
    | Label outlines | `surface-0` | `#ffffff` | `#0e1219` |
-   | Businesses and other points of interest | hidden | | |
+   | Businesses and other points of interest | their pins and names hidden | | |
    | Transport lines and stations | shown, in Google's colours | | |
 
 4. **Caps and budget.** In each project, under **Quotas**, cap the Maps JavaScript API's map loads per day: 100 for the test run, 300 for the test copy, and the production figure the founders set. On the billing account, set budget alerts at 50%, 80% and 100% of the monthly budget, to both founders.

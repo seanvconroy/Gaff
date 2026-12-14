@@ -54,11 +54,23 @@ test('R28: Today shows what needs a person, Lettings shows each letting’s stag
   // onboarding (UX-ST-3: it isn't in Settings).
   await page.clock.install();
   await page.goto(lettingUrl);
-  await page.mouse.move(200, 200);
-  const heartbeat = page.waitForResponse(
-    (response) => response.url().endsWith('/api/activity') && response.status() === 204,
-  );
-  await page.clock.runFor(61_000);
+  let reported = false;
+  const heartbeat = page
+    .waitForResponse(
+      (response) => response.url().endsWith('/api/activity') && response.status() === 204,
+    )
+    .then(() => {
+      reported = true;
+    });
+  // The page starts counting its minute once it has come to life, which on a busy machine can
+  // be after the clock is first run on: then the minute it is counting hasn't passed yet. So the
+  // clock is run on until the one report arrives, with the pointer moved each time, as someone
+  // using the page would. It never reports twice: the wait ends at the first.
+  for (let tries = 0; tries < 4 && !reported; tries++) {
+    await page.mouse.move(200 + tries, 200);
+    await page.clock.runFor(61_000);
+    await Promise.race([heartbeat, new Promise((resolve) => setTimeout(resolve, 10_000))]);
+  }
   await heartbeat;
 
   await page.goto('/settings');

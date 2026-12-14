@@ -139,7 +139,11 @@ describe('UX-AC-4, UX-AC-7: a private landlord’s organisation of one, made sil
       .where(eq(memberships.organisationId, organisationId));
     expect(members).toEqual([{ userId: person.id, role: 'admin' }]);
     const record = await withOrg(organisationId, (tx) =>
-      tx.select({ type: events.type, data: events.data, actor: events.actorType }).from(events),
+      tx
+        .select({ type: events.type, data: events.data, actor: events.actorType })
+        .from(events)
+        // In the order they were written: without one, the database may give them either way.
+        .orderBy(events.id),
     );
     expect(record).toEqual([
       { type: 'organisation.created', data: { kind: 'private_landlord' }, actor: 'person' },

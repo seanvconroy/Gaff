@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { FullConfig } from '@playwright/test';
 import pg from 'pg';
 import { E2E_DATABASE_URL } from '../../playwright.config';
 import e2eSetup from '../e2e/global-setup';
@@ -9,8 +10,8 @@ import { aPng } from '../fixtures/photos';
  * its lister placed (M125), so Google's map has pins to show. The addresses are made up; each
  * point is on a public street, never a real person's home.
  */
-export default async function globalSetup(): Promise<() => Promise<void>> {
-  const teardown = await e2eSetup();
+export default async function globalSetup(config: FullConfig): Promise<() => Promise<void>> {
+  const teardown = await e2eSetup(config);
   try {
     await liveHomes();
   } catch (error) {

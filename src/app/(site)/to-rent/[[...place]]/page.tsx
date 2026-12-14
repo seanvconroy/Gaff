@@ -6,6 +6,7 @@ import { cache } from 'react';
 import { placePageCopy as copy } from '@/copy/place-pages';
 import { homesCount } from '@/copy/search';
 import { isLikelyBot } from '@/domain/map/robots';
+import { orderFromParams } from '@/domain/search/filters';
 import {
   type CountedPlace,
   placePageName,
@@ -97,6 +98,7 @@ export default async function PlacePage(props: Props) {
       saver={saver}
       map={map}
       keepRent={false}
+      order={orderFromParams(await props.searchParams)}
       intro={<p className={styles.free}>{copy.free(homes, page.placeName)}</p>}
       after={
         homes > 0 ? (

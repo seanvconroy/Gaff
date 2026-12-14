@@ -1,0 +1,241 @@
+# 14. Search filters: what the others have, and what Gaff should have
+
+Part of the [UX redesign PRD](README.md). Sean asked on 12 December 2026 for a review of the search filters on Airbnb, Daft, Zillow, Rightmove and Zoopla, the filters and features Gaff needs, and a search designed around them.
+
+Requirement IDs: `UX-SR-16` to `UX-SR-27`, carrying on from search in [section 5](05-renter-owner-referee-flows.md#search).
+
+**Status: the first stage is built** (Sean, 12 December 2026: "Yes, build the first stage"; Q65 in [`docs/open-questions.md`](../open-questions.md)). It reverses one earlier call, "the short list of filters stays" (Q51). The second stage is not built. What was built, and where it differs from what is written below, is under ["What was built"](#what-was-built). The screens were drawn first on the design canvas "Gaff search filters".
+
+## In short
+
+- **Gaff's search is ahead in three places and behind on the plain things.** The one box that reads a sentence, a real move-in date and "Close to what you asked" are ahead of all five. The list that follows the map and drawn areas match the best of them, Daft included. But there is no way to order the results, no least rent, no bathrooms, one type of home at a time, and ten facts every lister is already asked for that a renter can't search on.
+- **Twelve changes close the gap, and none needs new data or a new vendor.** The largest are a live count on the button ("Show 10 homes"), which Daft already has, a choice of order, and "Must have" filters built from the facts homes already hold.
+- **Three things would put Gaff ahead in Ireland.** A filter on the energy rating, which Daft shows on every card but can't filter by. An honest answer when a home doesn't state a fact. And a search by Luas, DART or train station, worked out from Gaff's own place index.
+- **Six things the others have that Gaff should not copy**, most because of rule 3. They are listed [below](#what-gaff-wont-have-and-why).
+
+## How this was checked
+
+| Site | How it was read, 12 December 2026 |
+| --- | --- |
+| Daft | **Live, in Sean's browser**, signed out, at desktop and phone width: the bar, the whole Filters panel, the order menu, the map, and a search with no results. Before that, about thirty searches with different values in the address |
+| Zoopla | **Live, in Sean's browser**, the same way |
+| Rightmove | **Live.** Its rental search page, and about ten searches with different values in the address, to see which ones it accepts. Its Filters panel was not opened |
+| Airbnb | **Live.** Its search for homes in Dublin, with the whole Filters panel as the page carries it |
+| Zillow | **Mostly not.** It showed a captcha, then covered the page so nothing could be opened, even in a person's browser. Only the bar, the default order and the cards were read. The rest is from its help pages and announcements, through search results, and from memory of 2024 and 2025 |
+
+A cell marked **?** could not be confirmed either way. Zillow's column is the one to treat with care.
+
+## What each one has
+
+| | Daft | Rightmove | Zoopla | Zillow | Airbnb | Gaff today |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Where** | | | | | | |
+| Several places in one search | Yes | No | No | Yes, five | No | No. Five drawn areas |
+| A distance around the place | 0 to 20 km | ¼ to 40 miles | ¼ to 40 miles | No | No | 0.5 to 5 km, around a road or landmark |
+| Draw an area on the map | Yes | Yes | Yes | Yes | No | Yes |
+| The list follows the map | Yes, in its map view | ? | No. "Search this area" | Yes | Yes | Yes |
+| Search by travel time | No | On a home's page only | Yes, on a page of its own | In the app | No | No |
+| **Rent and rooms** | | | | | | |
+| Least and most rent | Yes | Yes | Yes | Yes | Yes, with a chart | Most only |
+| Bedrooms | From and to | From and to | From and to | At least, or exactly | At least | At least |
+| Bathrooms | Yes | Yes | Yes | Yes | Yes | No |
+| **The let** | | | | | | |
+| Move-in date | No | Yes, "move in by" | Now, or within 1, 3, 6 or 12 months | Yes | Dates | Yes |
+| Length of stay | 3 months to 3 years | Long or short | No | ? | Months | Yes |
+| Number of people | No | No | No | No | Yes | Yes |
+| Pets | A tick box few listers tick | No. Keywords only | Yes | Dogs by size, cats | Yes | Yes, from the letting details |
+| **The home** | | | | | | |
+| Several types of home | Yes | Yes | Yes | Yes | Yes | One at a time |
+| Furnished or unfurnished | Both | Three choices | Three choices | Furnished | No | Furnished only |
+| Parking | Yes | Yes | Yes | Yes | Yes | Yes |
+| Outdoor space | One tick box | Garden | Garden, balcony, patio | Yes | No | No |
+| Washing machine, dryer, dishwasher | Yes | No | No | Laundry | Yes | No |
+| Step-free, or a lift | Wheelchair access | No | No | Yes | Yes | No |
+| Energy rating | No | No | No | No | No | No |
+| Video or virtual tour | Yes | No | No | Yes | No | No |
+| Bills included | No | No | Yes | Yes | No | No |
+| Listed lately | Yes | Yes | Yes | Yes | No | No |
+| Words searched in the description | Yes | Yes, three, read by AI | Yes, in two boxes | Yes | Finds a filter | No, on purpose |
+| Filters on who a home is for | Gender, on rooms | House share, student, retirement | House share, student, retirement | ? | No | Never |
+| **The results** | | | | | | |
+| A choice of order | 4 | 4 | 5 | 8 | No | No |
+| What comes first by default | Branded developments, some outside the area, not marked as paid | A "Featured" home | "Property of the week" | A "Sponsored" home in the first four | Its own ranking | The newest |
+| The count on the button as filters change | Yes | Yes | No | Yes | Yes | No |
+| Filters in use | A number | ? | A number | On each pill | A number | A chip each |
+| When nothing fits | Offers a filter to drop | ? | Nothing, not even a message | ? | Offers a filter to drop | "Close to what you asked" |
+| Rent and bedrooms stay on the bar on a phone | Yes | ? | No. Only "Filters" | Rent only | No | No |
+| Alerts for a saved search | Yes | Yes | Yes | Yes | No | Yes, within minutes |
+| Hide a home | ? | Yes | ? | Yes | No | No |
+
+Every lister on Gaff already answers these, and none can be searched on: bathrooms, part furnished or unfurnished, outdoor space, the three appliances, en-suites, the floor and whether there is a lift, the heating, broadband, a tour link and the energy rating (`src/domain/lettings/more-facts.ts`).
+
+## What the review found
+
+1. **The count on the button matters more than any one filter, and renters in Ireland already have it.** Daft's button reads "SHOW 1,459 RESULTS" and changes with each choice. Rightmove, Zillow and Airbnb do the same. Zoopla alone makes the renter apply first and look after. It stops the search that ends in nothing, and Gaff has few homes, so it matters more here than there.
+2. **Everybody but Airbnb lets the renter choose the order, and nobody's default is clean.** Lowest rent first is the one renters reach for. Daft's default, "Best Match", opens a Dublin City search with large branded cards for new developments, several of them in Cherrywood, Howth and Dún Laoghaire, and none marked as paid. Its lowest-rent order opens with a €1 commercial unit. Rightmove's London list opens with a "Featured new home" at £8,706 a month, Zoopla's with a "Property of the week", and Zillow's has a "Sponsored" home in the first four. Gaff can offer the same choice cleanly: no home is ever paid for, and only real homes are listed.
+3. **A filter is only as good as the facts under it.** On Daft, 156 of 1,459 homes in Dublin City are marked "Pets Allowed", and 189 of 3,225 in the country "Wheelchair Access", because a tick box left empty reads as "no". A reviewer of Rightmove says its "no house shares" filter still left mostly house shares. Gaff's pets answer comes from the letting details and its energy rating is needed to publish, so those two are whole. For the rest, see ["When a home doesn't say"](#when-a-home-doesnt-say).
+4. **Words searched in descriptions are a stand-in for missing facts, and a poor one.** Zoopla now has two such boxes, "Ideal features" and "Keywords", the second with quotation marks for a phrase and a minus sign to leave a word out, and its help page warns that searching "pets" finds "no pets allowed". Rightmove told renters in 2018 to search the words instead, because it had no pets filter, and it still has none: its "Must haves" are a garden, parking and built-to-rent. Gaff holds the facts as facts, so it doesn't need this.
+5. **Nobody in Ireland or Britain filters on the energy rating.** Daft prints the BER on every card and has no filter for it. Zoopla and Rightmove have none for the EPC. Heating is a large part of what a home costs.
+6. **Rightmove, Zillow and Airbnb each launched an "AI" search in 2026.** Rightmove and Zillow run it beside the ordinary search, as a second mode, and Zillow had to add a check on every question and answer for fair-housing law. Gaff's one box, read by plain code, was the right call (Q60) and stays.
+7. **All three property sites on these islands filter on who a home is for.** Daft's room-share search filters by gender, and "professional" is still in 245 of its adverts; it once had a rent allowance filter, and lost at the Workplace Relations Commission in 2019 over adverts it carried. Zoopla and Rightmove each let a renter include or leave out house shares, student homes and retirement homes. Daft also has "Smoking" as a facility. None of this comes across.
+8. **Only one in five searchers opens the filters at all**, by Zoopla's own figures, and they are the ones most likely to enquire. Airbnb answers this with a row of its most used filters above the results (in Dublin: Kitchen, Wifi, Washing machine, Free parking, Allows pets). On a phone Daft keeps Price and Beds on the bar beside "Filters"; Zoopla drops everything but "Filters". So Gaff's three most used filters should be on the screen, not behind a button.
+9. **Airbnb's panel is short and in the order people decide.** For Dublin it runs: Recommended for you, Type of place, Price, Rooms and beds, Amenities (six shown, then "Show more"), Popular neighbourhoods, Booking options, Standout stays, Property type, Accessibility features, Host language. Daft's and Zoopla's are one long drawer of dropdowns with nothing folded. The design below follows Airbnb's shape: the common choices first, the long lists folded, and the rare ones last.
+10. **When nothing fits, the others leave the renter alone or nearly.** Zoopla shows no message at all, only an advert for new builds. Daft says "Try removing some filters" and gives a button for each kind of filter in use ("PRICE", "TYPE", "FACILITIES"), without saying what removing it would give. Gaff's "Close to what you asked" already does more, and the offer in UX-SR-20 says how many homes each change brings back.
+11. **Most renters don't have a date, they have "soon".** Zoopla asks "Immediately", or within one, three, six or twelve months. Rightmove and Gaff ask for a date. Daft asks nothing: a home is "Available" or "Let Agreed". Gaff's date is the more exact, and two quick answers beside it would serve the renter who has no date in mind.
+
+## The filters Gaff should have
+
+Every one is a fact about the home or a term of the let. None is about the renter (rule 3, UX-MT-12). "Today" means it exists now and stays as it is.
+
+| Group | Filter | Control | Matched against | When |
+| --- | --- | --- | --- | --- |
+| Where | A place, a map area or drawn areas | The search box; the map | Where the home is | Today |
+| | Up to five places | Places as chips in the box | The home's address | Second |
+| | Near a Luas, DART or train station | Luas · DART · Train | The home's pin and Gaff's place index | Second |
+| Rent a month | At least, at most | Two short fields, in euro | The rent | First ("at most" is today's) |
+| Rooms | Bedrooms | Any · 1+ · 2+ · 3+ · 4+, and "Exactly this many" | Bedrooms | First ("exactly" is new) |
+| | Bathrooms | Any · 1+ · 2+ · 3+ | Bathrooms | First |
+| Your move | Move in | Any · Now · Within a month · a date | Available from | First (the two quick answers are new) |
+| | How long | Any · Under a year · A year · Longer | Length of stay | Today |
+| | People | A number | Most people | Today |
+| | Pets | "I have a pet" | Pets | Today |
+| Type of home | Apartment · House · Duplex · Studio | Any number of them | The type | First (one at a time today) |
+| Furnishing | Any · Furnished · Unfurnished | One of them | Furnishing. Part furnished fits "Unfurnished" | First |
+| Must have | Parking | A tick each | Parking | Today |
+| | Outdoor space; Private garden | | Outdoor space | First |
+| | Washing machine; Dishwasher; Dryer | | Appliances | First |
+| | En-suite | | En-suites | First |
+| | Ground floor or a lift | | Floor and lift. Never saved (UX-MT-12) | First |
+| | Fibre broadband; Video tour | | Broadband; a tour link | First |
+| | Bills included | | A new fact, asked of listers | Second |
+| Energy rating | Any · A · B or better · C or better | One of them | The BER. A home that is exempt has none, and is shown as close | First |
+| Listed | Any time · Today · Last 3 days · Last 7 days | One of them | When the home went live | First |
+
+**UX-SR-16.** A search can use the filters in this table and nothing else. Each is matched against a fact the home's lister gave or a term of its let. The table replaces the one in UX-SR-4. `[rule 3]`
+
+That is 25 filters against today's 11. Daft has about the same number and Zillow more than 30; most of theirs that are missing here are either for selling a house (the size of the site, the year it was built) or are ones Gaff won't have.
+
+## The design
+
+### The bar
+
+**UX-SR-17.** Under the search box, one row: "Filters", "Save search", where the search looks, then Rent, Bedrooms and Move in, which are always there, then a chip for each other filter in use. A chip that is set carries its value ("Up to €2,400") in the selected tint; one that isn't is plain ("Move in"). Each opens its own control, as today. "Filters" carries the number in use. On a phone the row scrolls sideways; on a desktop it wraps. `[P6, P10]`
+
+### The Filters sheet
+
+**UX-SR-18.** "Filters" opens every filter in one sheet, in the order of the table: Where, Rent a month, Rooms, Your move, Type of home, Furnishing, Must have, Energy rating, Near a station, Listed. Choices are chips, not dropdowns. "Must have" is ten tick boxes, two across, all in view: a row of ten chips would hide half of them off the side of a phone. It is the same sheet at both widths. `[P4, P12]`
+
+**UX-SR-19.** The sheet's button says how many homes fit as each choice is made: "Show 10 homes". The count is one read of the search and is not recorded (UX-SR-11). `[P9]`
+
+**UX-SR-20.** When the choices leave no home, the button says "Show the closest homes", and above it Gaff offers up to two filters to drop, each with what dropping it gives: "Without 'Dryer': 3 homes". One tap drops it. The results still end with "Close to what you asked" (UX-SR-7). `[P9, P14]`
+
+**UX-SR-21 (not built: second stage).** Under the rent fields, one line says what homes there cost: "Most homes here are €2,000 to €2,600 a month." It is shown only where there are at least twenty homes to go on. It is words, not a chart with a slider: it reads the same on a phone and to a screen reader, and needs no new control. `[P4]`
+
+### The order
+
+**UX-SR-22.** Beside the results' heading, a menu sets the order: Newest first (as today, and the default), Lowest rent first, Highest rent first, Soonest to move into. A search near a road or landmark adds Nearest first. Homes that fit everything still come before homes that are close. The order is in the search's address. "How results are ordered" says all of this, and that no one can pay for a place. `[rule 1, rule 3]`
+
+### When a home doesn't say
+
+**UX-SR-23.** A home fits a "Must have" only when its lister said it has it. A home that doesn't say is never hidden: where it's the only thing in doubt, the home is shown under "Close to what you asked" with "Doesn't say whether it has outdoor space. You asked for it." `[P10]`
+
+**UX-SR-24.** A lister whose live home leaves these facts out is told what it costs them, on the letting's page: "Renters who ask for outdoor space or a dishwasher see this home after the ones that say so. Add what it has." It is one of the prompts in [section 9](09-activation-growth-measures.md), and never a second one on a screen (UX-GR-5). This is how the filters stay honest as homes are added. `[P7]`
+
+### The search box
+
+**UX-SR-25.** The box reads the new filters in a sentence, by the same plain code and never a model (ADR-0032): "2 bed with a garden near the Luas, between €1,800 and €2,400, B rated, cheapest first". Words it has no filter for go nowhere, as today. `[P13, rule 3]`
+
+### Saving
+
+**UX-SR-26.** A saved search keeps every filter except three: "Ground floor or a lift" (UX-MT-12), "Listed" and the order, which mean nothing to an alert. `[rule 3, rule 9]`
+
+### The card
+
+**UX-SR-27.** A home listed today says "New today" on its photo. Nothing else is added to the card (UX-SR-6). `[P4]`
+
+## What Gaff won't have, and why
+
+| What | Who has it | Why not |
+| --- | --- | --- |
+| Words searched in the description | Daft, Rightmove, Zoopla, Zillow | It finds "no pets" for "pets". What a renter types could name a protected ground, and would sit in the search's address. Gaff's facts are facts; the box reads words for those and drops the rest |
+| Filters on who a home is for: students, house shares, retirement, gender, over-55s | Daft (gender, in room shares), Rightmove, Zoopla, Zillow | Rule 3. These are the words the 2019 ruling was about |
+| Rent allowance, HAP, housing voucher or "income restricted" | Zillow; Daft until it was taken down | Rule 3. HAP is accepted on every home on Gaff, so there is nothing to filter |
+| "Best match", "Recommended", or any paid or featured position | Daft, Rightmove, Zoopla, Zillow | Rule 1 and UX-SR-7. Gaff orders by what the renter asked and nothing else |
+| A second, chat or "AI" search | Rightmove, Zillow, Airbnb | Two ways to search is one too many. The one box already reads a sentence, costs nothing a search and sends no renter's words to a model (Q60) |
+| Filters for selling a house: site size, year built, floor area | Zillow | Few rentals state them, so the filter would hide homes that fit |
+
+Also left out: "include let agreed" and Daft's "Let Agreed" (Gaff lists only homes that are free), "Smoking" as a thing to search for ("No smoking indoors" is a house rule a renter reads on the home's page, UX-MT-5), agent or private landlord (every lister on Gaff is confirmed), and a rent chart with a slider (UX-SR-21 does the job in a line).
+
+## The order of work
+
+**First: what Gaff's facts already allow.** No new data, no new vendor, no change to what listers are asked.
+
+1. The count on the button, and the offer to drop a filter (UX-SR-19, UX-SR-20).
+2. The order (UX-SR-22), with the "How results are ordered" page.
+3. Least rent; bathrooms; "Exactly this many"; several types; furnishing; the "Must have" facts; the energy rating; "Listed" (UX-SR-16).
+4. "Doesn't say", and the lister's prompt (UX-SR-23, UX-SR-24).
+5. The bar, the sheet in its new order, the box's new words, "New today" (UX-SR-17, UX-SR-18, UX-SR-25, UX-SR-27).
+
+Each filter is a field in `searchFiltersSchema`, a point in `missesOf`, the same point in the query, and a row in the property test that holds the two together (ADR-0030).
+
+**Second: what needs data or index work.**
+
+6. Up to five places. A saved search holds one place today, so its shape changes. As Airbnb does with "Popular neighbourhoods", the sheet can then offer the areas inside the place searched that have homes: "In Dublin 6: Ranelagh, Rathmines, Rathgar".
+7. Near a Luas, DART or train station. The stations are already landmarks in the place index (ADR-0018). The distance is worked out from the home's pin when it's placed, and kept as a fact on the home. Nothing goes to a map provider.
+8. Bills included, which listers aren't asked today.
+9. Hide a home, for a signed-in renter. It is their own data (`withPerson()`).
+
+**Later: search by travel time.** Zoopla and Zillow have it and Daft doesn't. It needs a routing engine. Because nothing a renter types may go to a map provider, that means running one on Gaff's own copy of OpenStreetMap, which is a project of its own. "Near a station" gives most of the value for a small part of the cost.
+
+## What was built
+
+The first stage, on 12 December 2026, by the rules a build session follows: the rule's tests, then the rule, then the screen with its journey.
+
+| Requirement | Where |
+| --- | --- |
+| UX-SR-16, the filters | `searchFiltersSchema` (`src/domain/search/filters.ts`); `missesOf` (`match.ts`); its twin in the query (`src/server/search/query.ts`), held to it by the generated test (ADR-0030) |
+| UX-SR-17, the bar | `src/ui/FilterChips`, `SearchControls` |
+| UX-SR-18, the sheet | `SearchControls` |
+| UX-SR-19, UX-SR-20, the count and what to drop | `src/domain/search/count.ts`; `/api/search/count`, which answers two numbers and the names of filters |
+| UX-SR-22, the order | `src/domain/search/order.ts`; `OrderMenu`; "How results are ordered" says it |
+| UX-SR-23, "Doesn't say" | `saysOf` in `match.ts`; the words in `src/copy/search.ts` |
+| UX-SR-24, the lister's prompt | The fourteenth prompt, "Add what this home has" (`src/domain/activation/prompts.ts`, `src/domain/search/left-out.ts`) |
+| UX-SR-25, the search box | `src/domain/search/parse.ts` |
+| UX-SR-26, saving | `KEPT_FILTER_KEYS` and `NEVER_KEPT` (`src/domain/saved/saved.ts`) |
+| UX-SR-27, "New today" | `src/ui/HomeCard`'s `tag` |
+
+**Calls made in the build. Sean's to overrule:**
+
+- **A chip says "2+ bedrooms" for two or more, and "2 bedrooms" for exactly two.** Before, "2 bedrooms" meant two or more. With "Exactly this many" on offer, the same words can't mean both. Saved searches and their emails say it the same way.
+- **"Must have" is tick boxes, two across, with no "Show 5 more"** (UX-SR-18, changed above).
+- **"Listed" is never a point a home is close on.** A home listed last month isn't close to "listed today"; it is left out, as a home in another town is.
+- **Pets is as it was**: Any, Yes, No (choice 5 below is still open).
+- **"asap" in a sentence is now "Now"**, not today's date, so a saved search for "now" stays now.
+- **"A garden" in a sentence is a garden of its own**; "a shared garden" or "a balcony" is outdoor space. A road or a park called "Gardens" is not read as either.
+- **The lister's prompt is the last in the table**, so "Add viewing times" and the owner's link come first, and it can wait fourteen days with "Not now".
+- **Choosing an order on a place's page** (`/to-rent/…`) opens the search's own address with that order, since a place's page has one address.
+
+**Not built, from the first stage's list:** nothing. **Left for the second stage:** UX-SR-21 (the line under the rent fields), and everything under "Second" below.
+
+## For Sean to decide
+
+Choices 2, 3, 4, 7 and 8 were built as recommended, with the go-ahead for the first stage. They are still Sean's to overrule. Choices 5, 6 and 9 are open.
+
+1. **Go ahead with the first stage as listed?** It replaces "the short list of filters stays" (Q51).
+2. **Rent: a line of words, or Airbnb's chart and slider?** Recommended: the line (UX-SR-21). The chart needs a new control and has little to show while Gaff has few homes.
+3. **Bedrooms: "at least" with "Exactly this many", or from and to?** Recommended: the first, as Zillow and Airbnb have it. It is one tap for most searches.
+4. **A home that doesn't state a fact: shown as close, or hidden?** Recommended: shown as close (UX-SR-23). Hiding it is what makes Daft's filters under-report.
+5. **Pets as one choice, "I have a pet".** Today it is Any, Yes or No, and "No" asks nothing of a home.
+6. **"Ground floor or a lift" in a search's address.** It has to be there for the search to be shared or reopened, and it is never saved. But a web address is also written to the request log. **Solicitor**, with how long that log is kept.
+7. **"New today" on the card** (UX-SR-27). It is one more thing on a card that was agreed to carry nothing else (Q63).
+8. **Move in: "Now" and "Within a month" beside the date.** Recommended, from Zoopla's way of asking. "Now" is a home free today; "Within a month" is one free by a month from today.
+9. **What comes first in the second stage.** Recommended: several places, because it is what a renter coming from Daft will miss first.
+
+## Sources
+
+Read live, 12 December 2026:
+
+- In Sean's browser, signed out, at 1366px and 390px: daft.ie, its rental search for Dublin City; zoopla.co.uk, its rental search for London; zillow.com, its rental search for Seattle, as far as its captcha allowed.
+- From the build session: rightmove.co.uk, its rental search for London; airbnb.ie, its search for homes in Dublin; daft.ie, its rental, room-share and student searches, by the values in the address.
+
+Read through search results: Rightmove's help pages on rental filters, hiding a home, alerts and "AI search", and its 2025 and 2026 announcements; Zoopla's help pages on keywords and alerts, and its September 2025 and April 2026 announcements; Zillow's pages on advanced search, the commute filter and price display, and its announcements of January 2023, September 2024 and March 2026; Airbnb's help pages on flexible dates, and its April 2025 and September 2026 announcements; the Irish Human Rights and Equality Commission's account of the 2019 ruling on Daft's adverts.

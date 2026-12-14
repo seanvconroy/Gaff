@@ -351,7 +351,7 @@ describe('UX-SR-10: saving a search', () => {
     await sendQueuedEmails();
     const [confirm] = await mailTo(email);
     expect(confirm!.subject).toBe('Confirm your search on Gaff');
-    expect(confirm!.text).toContain('Westport, Co. Mayo · 2 bedrooms · Up to €2,000 a month');
+    expect(confirm!.text).toContain('Westport, Co. Mayo · 2+ bedrooms · Up to €2,000 a month');
     // The job's payload held an ID only; the token and the address are read when it's sent.
     const [row] = await withSystem((tx) =>
       tx.select().from(savedSearches).where(eq(savedSearches.email, email)),

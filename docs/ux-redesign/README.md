@@ -80,6 +80,7 @@ The full set of funnels and targets is in [section 9](09-activation-growth-measu
 | 11 | [Compliance and vendors](11-compliance-and-vendors.md) | How each constraint is kept; every vendor and where its approval stands; what must be true before real users |
 | 12 | [Decisions, scope and what's still open](12-phasing-and-decisions.md) | What the founder decided; what the MVP is; what comes later; nine open questions, none blocking the build |
 | 13 | [Work packages](13-work-packages.md) | The MVP in 28 packages and five waves, with the rules a build session follows |
+| 14 | [Search filters](14-search-filters.md) | The first stage is built (12 December 2026): the filters on Airbnb, Daft, Zillow, Rightmove and Zoopla, the ones Gaff should have, and the search designed around them (Q65) |
 
 ### Where to start
 

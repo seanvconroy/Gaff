@@ -37,8 +37,11 @@ function aHome(over: Partial<AlertableHome> = {}): SearchableHome & AlertableHom
     availableFrom: '2026-12-01',
     propertyType: 'apartment',
     bedrooms: 2,
+    bathrooms: 1,
     furnished: 'furnished',
     parking: 'street',
+    berRating: 'B2',
+    facts: { tour: false },
     criteria: { maxOccupants: 3, noPets: true },
     liveAt: new Date('2026-11-20T12:00:00Z'),
     ...over,
@@ -50,15 +53,23 @@ const SAVED = new Date('2026-11-17T12:00:00Z');
 const g = fixtureGazetteer();
 
 describe('UX-MT-12, UX-MT-13: a saved search keeps the chips, never the sentence', () => {
-  it('UX-MT-13: what a saved search keeps is exactly the chips search has', () => {
-    expect([...KEPT_FILTER_KEYS].sort()).toEqual([...filterKeys].sort());
+  it('UX-MT-13, UX-SR-26: a saved search keeps every chip search has but the two never kept', () => {
+    expect([...KEPT_FILTER_KEYS, ...NEVER_KEPT].sort()).toEqual([...filterKeys].sort());
   });
 
-  it('UX-MT-12: step-free access and a lift are never kept with a search', () => {
+  it('UX-MT-12, UX-SR-26: "Ground floor or a lift" and "Listed" are never kept with a search', () => {
+    expect(NEVER_KEPT).toEqual(['access', 'listed']);
     for (const fact of NEVER_KEPT) {
       expect(KEPT_FILTER_KEYS as readonly string[]).not.toContain(fact);
-      expect(filtersToKeep({ beds: 2, [fact]: true })).toEqual({ beds: 2 });
     }
+    expect(filtersToKeep({ beds: 2, access: true, listed: 3, garden: true })).toEqual({
+      beds: 2,
+      garden: true,
+    });
+    // A search that asked only for those has nothing left to keep.
+    expect(worthKeeping(filtersToKeep({ access: true, listed: 1 }))).toBe(false);
+    // One kind of home, as an older saved search holds it, is still kept.
+    expect(filtersToKeep({ type: 'house' })).toEqual({ type: ['house'] });
   });
 
   it('UX-MT-12: a sentence becomes the allowed values, and only those are kept', () => {

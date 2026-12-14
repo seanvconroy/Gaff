@@ -5,7 +5,12 @@ import { redirect } from 'next/navigation';
 import { searchCopy } from '@/copy/search';
 import { firstScreenRedirect } from '@/domain/navigation/context';
 import { isLikelyBot } from '@/domain/map/robots';
-import { filtersFromParams, hasFilters, searchHref } from '@/domain/search/filters';
+import {
+  filtersFromParams,
+  hasFilters,
+  orderFromParams,
+  searchHref,
+} from '@/domain/search/filters';
 import { canonicalSearchPath } from '@/domain/search/place-pages';
 import { mapSettings } from '@/lib/map';
 import { currentPerson } from '@/server/context/current-person';
@@ -85,6 +90,7 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
       saver={saver}
       map={map}
       keepRent={rent === '1'}
+      order={orderFromParams(query)}
       understood={
         unclear ? (
           <p className={styles.unclear} role="status">

@@ -45,6 +45,7 @@ One prompt at a time. A prompt is a single card or line with one action, shown a
 | Send Mary the summary | Agency members | A letting has just closed and the owner hasn't seen it | The results screen |
 | Keep my details for next time | Renters without a profile | Applying; and when a letting ends for them | The renter's page |
 | Tell me when one comes up | Renters | A search finds nothing, or they've searched the same thing twice | Search |
+| Add what this home has | The letting's lead | A home on Gaff leaves out facts renters search on ([UX-SR-24](14-search-filters.md#when-a-home-doesnt-say)) | The letting |
 
 **UX-GR-5.** No screen shows more than one prompt. If two apply, the one higher in this table wins. `[P2, P9]`
 

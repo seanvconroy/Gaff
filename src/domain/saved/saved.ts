@@ -30,9 +30,11 @@ export const savedHomeRefSchema = z.string().refine(isPublicRef);
  * UX-MT-12, UX-MT-13: what a saved search may hold. The chips' values, and nothing else: never
  * the sentence that was typed. Every field here is a fact about a home or the terms of its let.
  *
- * A search for step-free access or a lift is used for that search and never kept, because it may
- * reveal a disability (rule 3). Search can't ask for either yet (src/domain/search/filters.ts);
- * when it can, those fields are left off this list, and the test beside this file holds that.
+ * UX-SR-26: three things a search can hold are never kept with it. "Ground floor or a lift"
+ * is used for that search alone, because asking for it may reveal a disability (rule 3). And
+ * "Listed" means nothing to an alert, which only ever tells of homes listed since it was saved.
+ * (The order of the results isn't a filter at all.) The test beside this file holds that the
+ * two lists together are every filter search has.
  */
 export const KEPT_FILTER_KEYS = [
   'where',
@@ -40,18 +42,33 @@ export const KEPT_FILTER_KEYS = [
   'box',
   'shapes',
   'beds',
+  'exactBeds',
+  'baths',
+  'minRent',
   'maxRent',
   'moveIn',
+  'moveWhen',
   'stay',
   'people',
   'pets',
   'type',
   'furnished',
   'parking',
+  'outdoor',
+  'garden',
+  'washer',
+  'dishwasher',
+  'dryer',
+  'ensuite',
+  'fibre',
+  'tour',
+  'ber',
 ] as const satisfies ReadonlyArray<(typeof filterKeys)[number]>;
 
-/** Facts a renter may search for that are never kept with a search (UX-MT-12). */
-export const NEVER_KEPT = ['stepFree', 'lift'] as const;
+/** What a renter may search for that is never kept with a search (UX-MT-12, UX-SR-26). */
+export const NEVER_KEPT = ['access', 'listed'] as const satisfies ReadonlyArray<
+  (typeof filterKeys)[number]
+>;
 
 /**
  * The filters as a saved search keeps them: only the allowed fields, each checked. Anything else

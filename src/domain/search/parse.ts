@@ -1,16 +1,24 @@
 import {
+  type BerBand,
+  MAX_BATHS,
   MAX_BEDS,
   MAX_PEOPLE,
+  type MoveWhen,
+  type Must,
   searchFiltersSchema,
   type SearchFilters,
+  type SearchOrder,
+  type SearchType,
+  searchTypes,
   type Stay,
+  wholeSearch,
 } from './filters';
 import { type Gazetteer, guessPlace, normalise, placeInSentence } from './places';
 
 /**
- * UX-SR-3, UX-MT-12: a renter's own words, turned into filters. This is plain code, not the
- * model, so search works the same with the reader switched off (UX-AI-12), and it can only ever
- * produce the fields in `searchFiltersSchema`.
+ * UX-SR-3, UX-SR-25, UX-MT-12: a renter's own words, turned into filters. This is plain code,
+ * not the model, so search works the same with the reader switched off (UX-AI-12), and it can
+ * only ever produce the fields in `searchFiltersSchema`, and the order of the results.
  *
  * It looks for what a search can hold and takes nothing else. "Me and my partner" becomes 2
  * people. "I'm a nurse", "we have a baby", "I'm on HAP" become nothing. Instructions inside the
@@ -77,6 +85,8 @@ const DATE_CUE = '(?:from|in|starting|start|for|by|on|after|move in|moving in|av
 
 export interface ParsedSearch {
   filters: SearchFilters;
+  /** UX-SR-22: the order the words ask for ("cheapest first"), if they ask for one. */
+  order?: SearchOrder;
   /** Whether anything in the words was understood. */
   understood: boolean;
   /**
@@ -101,25 +111,42 @@ function prepare(sentence: string): string {
     .trim()} `;
 }
 
-function rent(text: string): number | undefined {
+/** What follows a number that isn't a rent: "2-bed", "3 people", "6 months". */
+const NOT_RENT =
+  '(?!\\s*(?:-?\\s*bed|-?\\s*bath|people|person|month|months|year|years|sq|m2|days?|km))';
+
+function rent(text: string): { min?: number; max?: number } {
   // Thousands commas are already gone: "2,400" is "2400". "2.4k" is 2,400.
   const amount = '(\\d+(?:\\.\\d+)?k?)(?![\\d.k])';
   const euros = (value: string): number =>
     value.endsWith('k') ? Math.round(Number(value.slice(0, -1)) * 1000) : Math.round(Number(value));
-  // A range: "€1,800 to €2,400", "1800-2400 euro". The top of it is the most.
+  // A range: "€1,800 to €2,400", "1800-2400 euro", "between 1800 and 2400".
   const range = new RegExp(
-    `€\\s*${amount}\\s*(?:-|to)\\s*€?\\s*${amount}|${amount}\\s*(?:-|to)\\s*${amount}\\s*(?:euro|eur|€)`,
+    `€\\s*${amount}\\s*(?:-|to|and)\\s*€?\\s*${amount}|${amount}\\s*(?:-|to)\\s*${amount}\\s*(?:euro|eur|€)|between\\s+${amount}\\s+and\\s+${amount}${NOT_RENT}`,
   ).exec(text);
-  if (range) return euros((range[2] ?? range[4])!);
+  if (range) {
+    const [low, high] = [
+      euros((range[1] ?? range[3] ?? range[5])!),
+      euros((range[2] ?? range[4] ?? range[6])!),
+    ];
+    return { min: Math.min(low, high), max: Math.max(low, high) };
+  }
+  // The least: "over €1,500", "at least 1500 euro", "min 1500".
+  const least = new RegExp(
+    `(?:over|above|more than|at least|from|min|minimum)(?: of)?\\s*€\\s*${amount}|(?:over|above|more than|at least|from|min|minimum)(?: of)?\\s*${amount}\\s*(?:euro|eur|€)|(?:min|minimum|at least)(?: of)?\\s*${amount}${NOT_RENT}`,
+  ).exec(text);
+  const min = least ? euros((least[1] ?? least[2] ?? least[3])!) : undefined;
+  // What is left is looked at for the most, so "over €1,500" isn't read as a budget too.
+  const rest = least ? text.replace(least[0], ' ') : text;
   const cued = new RegExp(
-    `(?:under|below|less than|max|maximum|up to|upto|no more than|at most|budget(?: of| is)?|around|about|<)\\s*€?\\s*${amount}(?!\\s*(?:-?\\s*bed|people|person|month|months|year|years|sq|m2))`,
-  ).exec(text);
-  if (cued) return euros(cued[1]!);
+    `(?:under|below|less than|max|maximum|up to|upto|no more than|at most|budget(?: of| is)?|around|about|<)\\s*€?\\s*${amount}${NOT_RENT}`,
+  ).exec(rest);
+  if (cued) return { min, max: euros(cued[1]!) };
   const marked = new RegExp(
     `€\\s*${amount}|${amount}\\s*(?:euro|eur|€|a month|per month|pm|p\\/m|monthly)\\b`,
-  ).exec(text);
-  if (marked) return euros((marked[1] ?? marked[2])!);
-  return undefined;
+  ).exec(rest);
+  if (marked) return { min, max: euros((marked[1] ?? marked[2])!) };
+  return { min };
 }
 
 function bedrooms(text: string): number | undefined {
@@ -129,6 +156,23 @@ function bedrooms(text: string): number | undefined {
   if (!match) return undefined;
   const beds = toNumber(match[1]!);
   return beds >= 1 ? Math.min(beds, MAX_BEDS) : undefined;
+}
+
+function bathrooms(text: string): number | undefined {
+  const match = new RegExp(`\\b${NUMBER}\\s*-?\\s*(?:bath|baths|bathroom|bathrooms)\\b`).exec(text);
+  if (!match) return undefined;
+  const baths = toNumber(match[1]!);
+  return baths >= 1 ? Math.min(baths, MAX_BATHS) : undefined;
+}
+
+/** "Exactly 2 bedrooms", "2-bed only": that many, and no more. */
+function exactly(text: string): true | undefined {
+  const bed = '(?:bed|beds|bedroom|bedrooms|bedroomed)';
+  return new RegExp(
+    `\\b(?:exactly|only|just)\\s+${NUMBER}\\s*-?\\s*${bed}\\b|\\b${NUMBER}\\s*-?\\s*${bed}\\s+(?:only|exactly)\\b`,
+  ).test(text)
+    ? true
+    : undefined;
 }
 
 function people(text: string): number | undefined {
@@ -210,16 +254,25 @@ function next(today: string, month: number, day: number, year?: number): string 
   return date < today ? today : date;
 }
 
-function moveIn(text: string, today: string): string | undefined {
-  const [thisYear, thisMonth] = today.split('-').map(Number) as [number, number];
+/** UX-SR-16: no date in mind: "asap" is now, "in the next month" is within a month. */
+function moveWhen(text: string): MoveWhen | undefined {
+  if (/\b(?:asap|now|immediately|straight away|right away|as soon as possible)\b/.test(text)) {
+    return 'now';
+  }
   if (
-    /\b(?:asap|now|immediately|straight away|right away|as soon as possible|this month)\b/.test(
+    /\b(?:within (?:a|the|one|1) month|in the next month|within the next month|this month|in the next few weeks)\b/.test(
       text,
     )
   ) {
-    return today;
+    return 'month';
   }
-  if (/\bnext month\b/.test(text)) {
+  return undefined;
+}
+
+function moveIn(text: string, today: string): string | undefined {
+  const [thisYear, thisMonth] = today.split('-').map(Number) as [number, number];
+  // "In the next month" is within a month (`moveWhen`); "next month" is its first day.
+  if (/\b(?<!(?:in|within) the )next month\b/.test(text)) {
     return thisMonth === 12 ? iso(thisYear + 1, 1, 1) : iso(thisYear, thisMonth + 1, 1);
   }
   const yearPart = '(?:\\s+(20\\d{2}))?';
@@ -258,27 +311,28 @@ function moveIn(text: string, today: string): string | undefined {
 
 const yearOf = (text: string | undefined): number | undefined => (text ? Number(text) : undefined);
 
-function homeType(text: string): SearchFilters['type'] {
+/** Every kind of home the words name: "a house or an apartment" is both. */
+function homeTypes(text: string): SearchType[] | undefined {
   // A room in a shared house isn't a kind of home a lister offers: it's left out.
   const plain = text.replace(
     /\b(?:house ?share|room in a (?:house|flat|apartment)|flat ?share)\b/g,
     ' ',
   );
-  if (/\b(?:studio|bedsit)s?\b/.test(plain)) return 'studio';
-  if (/\bduplex(?:es)?\b/.test(plain)) return 'duplex';
-  if (/\b(?:apartments?|flats?|apt)\b/.test(plain)) return 'apartment';
-  if (
-    /\b(?:houses?|bungalow|cottage|townhouse|terraced|semi[- ]detached|semi[- ]d|detached)\b/.test(
-      plain,
-    )
-  ) {
-    return 'house';
-  }
-  return undefined;
+  const named: Record<SearchType, RegExp> = {
+    apartment: /\b(?:apartments?|flats?|apt)\b/,
+    house:
+      /\b(?:houses?|bungalow|cottage|townhouse|terraced|semi[- ]detached|semi[- ]d|detached)\b/,
+    duplex: /\bduplex(?:es)?\b/,
+    studio: /\b(?:studio|bedsit)s?\b/,
+  };
+  const found = searchTypes.filter((type) => named[type].test(plain));
+  return found.length > 0 ? found : undefined;
 }
 
-function furnished(text: string): true | undefined {
+/** True: furnished. False: unfurnished. Part furnished is neither asked for nor refused. */
+function furnished(text: string): boolean | undefined {
   if (/\b(?:part|partly|partially|semi)[- ]?furnished\b/.test(text)) return undefined;
+  if (/\b(?:unfurnished|not furnished|no furniture)\b/.test(text)) return false;
   return /(?<![a-z-])furnished\b/.test(text) ? true : undefined;
 }
 
@@ -290,6 +344,78 @@ function parking(text: string): true | undefined {
 }
 
 /**
+ * UX-SR-25: the facts about a home the words ask for. Each is a word for a thing a home has,
+ * never for who is asking: "ground floor" and "a lift" are read; "I use a wheelchair" is not.
+ * A road or a park called "Gardens" isn't a garden.
+ */
+const FACT_WORDS: Record<Exclude<Must, 'parking'>, RegExp> = {
+  outdoor:
+    /\b(?:balcony|patio|outdoor space|outside space|roof terrace|back ?yard|(?:shared|communal) gardens?)\b/,
+  garden:
+    /\b(?<!(?:shared|communal|botanic) )garden\b(?! (?:road|street|avenue|ave|court|view|lane|city|centre|center|hill|vale|park|terrace|square|place))/,
+  washer: /\b(?:washing machine|washer)\b/,
+  dishwasher: /\bdish ?washer\b/,
+  dryer: /\b(?:tumble )?dr[iy]er\b/,
+  ensuite: /\ben[- ]?suite\b/,
+  access:
+    /\b(?:ground[- ]floor|lift|elevator|step[- ]free|no stairs|no steps|wheelchair[- ]access(?:ible)?)\b/,
+  fibre: /\bfib(?:re|er)\b/,
+  tour: /\b(?:video|virtual|3d) (?:tour|viewing)s?\b/,
+};
+
+function facts(text: string): Partial<Record<Exclude<Must, 'parking'>, true>> {
+  const found: Partial<Record<Exclude<Must, 'parking'>, true>> = {};
+  for (const [fact, words] of Object.entries(FACT_WORDS) as Array<
+    [Exclude<Must, 'parking'>, RegExp]
+  >) {
+    if (words.test(text)) found[fact] = true;
+  }
+  return found;
+}
+
+/** "BER B2", "B rated", "A-rated": that rating's letter, which a search reads as "or better". */
+function ber(text: string): BerBand | undefined {
+  const match =
+    /\bber(?: of| rating)?\s*([abc])[1-3]?\b/.exec(text) ?? /\b([abc])[1-3]?[- ]rated\b/.exec(text);
+  return match ? (match[1]!.toUpperCase() as BerBand) : undefined;
+}
+
+/** "Listed today", "new this week", "added in the last 3 days". */
+function listed(text: string): number | undefined {
+  const cue = '(?:new|newly listed|just listed|just added|listed|added|posted)';
+  if (
+    new RegExp(
+      `\\b${cue} (?:today|in the (?:last|past) 24 hours)\\b|\\bjust (?:listed|added)\\b`,
+    ).test(text)
+  ) {
+    return 1;
+  }
+  if (
+    new RegExp(`\\b${cue} (?:in |within )?(?:the )?(?:last|past) (?:3|three) days\\b`).test(text)
+  ) {
+    return 3;
+  }
+  if (
+    new RegExp(
+      `\\b${cue} (?:this week|(?:in |within )?(?:the )?(?:last|past) (?:week|7 days|seven days))\\b`,
+    ).test(text)
+  ) {
+    return 7;
+  }
+  return undefined;
+}
+
+/** UX-SR-22: "cheapest first", "nearest first". */
+function order(text: string): SearchOrder | undefined {
+  if (/\b(?:cheapest|lowest (?:rent|price)|cheap first)\b/.test(text)) return 'rent';
+  if (/\b(?:dearest|most expensive|highest (?:rent|price)) first\b/.test(text)) return 'rent_desc';
+  if (/\b(?:nearest|closest) first\b/.test(text)) return 'nearest';
+  if (/\bsoonest\b/.test(text)) return 'soonest';
+  if (/\bnewest first\b/.test(text)) return 'newest';
+  return undefined;
+}
+
+/**
  * The filters a renter's sentence asks for. `today` is today in Ireland ("2026-11-17"), so
  * "from January" can be given its year. `g` holds the index's areas (src/server/places). What comes back has been through the strict schema, so
  * nothing outside the allowed fields can ever be in it.
@@ -297,26 +423,39 @@ function parking(text: string): true | undefined {
 export function parseSearch(sentence: string, today: string, g: Gazetteer): ParsedSearch {
   const text = prepare(sentence.slice(0, 500));
   const place = placeInSentence(text, g);
+  const asked = rent(text);
   const candidate: Record<string, unknown> = {
     where: place?.slug,
-    maxRent: rent(text),
+    minRent: asked.min,
+    maxRent: asked.max,
     beds: bedrooms(text),
+    exactBeds: exactly(text),
+    baths: bathrooms(text),
     moveIn: moveIn(text, today),
+    moveWhen: moveWhen(text),
     stay: stay(text),
     people: people(text),
     pets: pets(text),
     furnished: furnished(text),
     parking: parking(text),
-    type: homeType(text),
+    type: homeTypes(text),
+    ...facts(text),
+    ber: ber(text),
+    listed: listed(text),
   };
+  const sorted = order(text);
   const filters: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(candidate)) {
     if (value === undefined) continue;
     const checked = searchFiltersSchema.shape[key as keyof SearchFilters].safeParse(value);
     if (checked.success) filters[key] = checked.data;
   }
-  if (Object.keys(filters).length > 0) {
-    return { filters: searchFiltersSchema.parse(filters), understood: true };
+  if (Object.keys(filters).length > 0 || sorted) {
+    return {
+      filters: wholeSearch(searchFiltersSchema.parse(filters)),
+      ...(sorted ? { order: sorted } : {}),
+      understood: true,
+    };
   }
   // States table, "Gaff didn't understand the words": the words are tried as a place search.
   const typed = normalise(sentence.slice(0, 60));

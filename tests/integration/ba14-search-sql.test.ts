@@ -5,7 +5,14 @@ import { lettingPhotos, lettings } from '@/db/schema';
 import type { Criteria } from '@/domain/criteria/criteria';
 import { fixtureGazetteer } from '@/domain/places/fixture';
 import type { Place } from '@/domain/places/gazetteer';
+import type { MoreFacts } from '@/domain/lettings/more-facts';
+import { countOf } from '@/domain/search/count';
 import {
+  berBands,
+  LISTED_DAYS,
+  moveWhens,
+  musts,
+  orders,
   type SearchFilters,
   searchFiltersSchema,
   searchTypes,
@@ -14,9 +21,10 @@ import {
   WITHIN_KM,
 } from '@/domain/search/filters';
 import { type SearchResults, searchHomes } from '@/domain/search/match';
+import { orderHomes } from '@/domain/search/order';
 import { addressWordsOf, placeHasHome, searchPlace } from '@/domain/search/places';
 import { type HomeOnGaff, liveHomesOnGaffIn } from '@/server/search/homes';
-import { countHomesInTx, searchIn } from '@/server/search/query';
+import { countHomesInTx, countIn, searchIn } from '@/server/search/query';
 import { createTestMember, type Member } from './helpers';
 
 /**
@@ -49,6 +57,8 @@ type Random = ReturnType<typeof random>;
 
 const g = fixtureGazetteer();
 const TODAY = new Date();
+/** One moment for both answers: "Now", "Within a month" and "Listed" are counted from it. */
+const NOW = TODAY;
 const day = (offset: number) =>
   new Date(TODAY.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
 
@@ -135,6 +145,39 @@ function aHome(r: Random, place: Place, members: { agency: Member; private: Memb
         ...(r.chance(0.4) ? { minStayMonths: r.pick([6, 12, 24] as const) } : {}),
         ...(r.chance(0.4) ? { maxOccupants: r.int(1, 6) } : {}),
       };
+  // UX-SR-16: the facts a lister may give, each given or left out; some as a lister can't
+  // have written them, which both answers must read as not said.
+  const moreFacts: MoreFacts | null = r.chance(0.25)
+    ? null
+    : {
+        ...(r.chance(0.6)
+          ? { outdoorSpace: r.pick(['none', 'balcony', 'patio', 'garden', 'shared_garden']) }
+          : {}),
+        ...(r.chance(0.6)
+          ? {
+              appliances: (['washing_machine', 'dryer', 'dishwasher'] as const).filter(() =>
+                r.chance(0.5),
+              ),
+            }
+          : {}),
+        ...(r.chance(0.3) ? { ensuites: r.int(1, 3) } : {}),
+        ...(r.chance(0.5) ? { floor: r.int(-1, 6) } : {}),
+        ...(r.chance(0.5) ? { lift: r.chance(0.5) } : {}),
+        ...(r.chance(0.5) ? { broadband: r.pick(['fibre', 'other']) } : {}),
+        ...(r.chance(0.2) ? { tourUrl: 'https://youtu.be/abcdefghijk' } : {}),
+      };
+  const odd = r.chance(0.04)
+    ? r.pick([
+        { outdoorSpace: 'roof' },
+        { appliances: 'dryer' },
+        { appliances: ['dryer', 'kettle'] },
+        { floor: 2.5 },
+        { floor: 'top' },
+        { lift: 'yes' },
+        { ensuites: 0 },
+        { broadband: 'dial-up' },
+      ])
+    : null;
   const row: typeof lettings.$inferInsert = {
     organisationId: lister.organisationId,
     createdBy: lister.userId,
@@ -155,13 +198,16 @@ function aHome(r: Random, place: Place, members: { agency: Member; private: Memb
     availableFrom: day(r.int(0, 120)),
     propertyType: r.pick(['apartment', 'house', 'duplex', 'studio', 'other']),
     bedrooms: r.int(0, 5),
+    bathrooms: r.pick([null, 1, 1, 2, 3]),
     furnished: r.pick([null, 'furnished', 'part_furnished', 'unfurnished']),
     parking: r.pick([null, 'none', 'street', 'space']),
-    berRating: 'C1',
+    berRating: r.pick(['A2', 'A3', 'B1', 'B3', 'C1', 'C3', 'D2', 'G', 'exempt']),
+    moreFacts: (odd ?? moreFacts) as MoreFacts | null,
     criteria,
     status: 'live',
     // Ties on purpose: homes that went live at the same moment are ordered by reference.
-    liveAt: new Date(TODAY.getTime() - r.int(0, 40) * 3_600_000),
+    // Up to nine days back, so "Listed" has homes on both sides of each of its answers.
+    liveAt: new Date(TODAY.getTime() - r.int(0, 220) * 3_600_000),
   };
   return { row, words: addressWordsOf({ addressLine1, addressLine2, area }) };
 }
@@ -201,14 +247,22 @@ function aSearch(r: Random): SearchFilters {
     });
   }
   if (r.chance(0.35)) raw.maxRent = r.int(10, 30) * 100;
+  if (r.chance(0.15)) raw.minRent = r.int(8, 25) * 100;
   if (r.chance(0.35)) raw.beds = r.int(1, 4);
-  if (r.chance(0.3)) raw.moveIn = day(r.int(0, 100));
+  if (r.chance(0.3)) raw.exactBeds = true;
+  if (r.chance(0.15)) raw.baths = r.int(1, 3);
+  if (r.chance(0.25)) raw.moveIn = day(r.int(0, 100));
+  if (r.chance(0.15)) raw.moveWhen = r.pick(moveWhens);
   if (r.chance(0.25)) raw.stay = r.pick(stays);
   if (r.chance(0.25)) raw.people = r.int(1, 6);
   if (r.chance(0.25)) raw.pets = r.chance(0.6);
-  if (r.chance(0.2)) raw.furnished = true;
-  if (r.chance(0.2)) raw.parking = true;
-  if (r.chance(0.2)) raw.type = r.pick(searchTypes);
+  if (r.chance(0.2)) raw.furnished = r.chance(0.6);
+  if (r.chance(0.2)) raw.type = searchTypes.filter(() => r.chance(0.4));
+  if (Array.isArray(raw.type) && raw.type.length === 0) delete raw.type;
+  // UX-SR-16: usually no fact is asked for; sometimes one, now and then two.
+  for (const must of musts) if (r.chance(0.07)) raw[must] = true;
+  if (r.chance(0.12)) raw.ber = r.pick(berBands);
+  if (r.chance(0.12)) raw.listed = r.pick(LISTED_DAYS);
   return wholeSearch(searchFiltersSchema.parse(raw));
 }
 
@@ -286,6 +340,13 @@ describe('M58, M59, M61: search answered by the database', () => {
       aHome(r, r.pick(g.places), { agency, private: landlord }),
     );
     const searches = Array.from({ length: 250 }, () => aSearch(r));
+    // UX-SR-16: each fact on its own, each energy rating and each "Listed", always.
+    for (const must of musts) searches.push({ [must]: true });
+    for (const ber of berBands) searches.push({ ber });
+    for (const listed of LISTED_DAYS) searches.push({ listed });
+    for (const moveWhen of moveWhens) searches.push({ moveWhen });
+    searches.push({ furnished: false }, { baths: 2 }, { beds: 2, exactBeds: true });
+    searches.push({ type: ['house', 'duplex'] }, { minRent: 1500, maxRent: 2500 });
     // The searches that ask nothing, a place alone, and "near" with each "Within", always.
     for (const place of g.places) searches.push({ where: place.slug });
     for (const within of WITHIN_KM) {
@@ -304,14 +365,46 @@ describe('M58, M59, M61: search answered by the database', () => {
         .where(eq(lettings.publicRef, closed!));
       const all = await liveHomesOnGaffIn(tx);
       const compared: Array<{ filters: SearchFilters; sql: unknown; memory: unknown }> = [];
+      const counted: Array<{ filters: SearchFilters; sql: unknown; memory: unknown }> = [];
       let found = 0;
       let close = 0;
-      for (const filters of searches) {
-        const sql = ours(await searchIn(tx, filters, g), refs);
-        const memory = ours(searchHomes(all, filters, g), refs);
+      const others = all.filter((h) => !refs.has(h.id));
+      for (const [i, filters] of searches.entries()) {
+        // UX-SR-22: every order in turn, so each is held to the domain's own.
+        const order = orders[i % orders.length]!;
+        const where = filters.where ? searchPlace(filters.where, g, filters.within) : null;
+        const centre = where?.kind === 'near' ? where.place.centre : null;
+        const sql = ours(await searchIn(tx, filters, g, { now: NOW, order }), refs);
+        const inMemory = searchHomes(all, filters, g, NOW);
+        const memory = ours(orderHomes(inMemory, order, centre, NOW), refs);
         found += sql.fits.length;
         close += sql.close.length;
         compared.push({ filters, sql, memory });
+        // UX-SR-19: the count is the same answer, counted. Other tests' homes are in the
+        // database too, so compare what this test's homes add to each.
+        const all2 = await countIn(tx, filters, g, NOW);
+        const without = countOf(searchHomes(others, filters, g, NOW));
+        const mine = countOf(
+          searchHomes(
+            all.filter((h) => refs.has(h.id)),
+            filters,
+            g,
+            NOW,
+          ),
+        );
+        const points = new Set([...Object.keys(all2.close), ...Object.keys(without.close)]);
+        const added: Record<string, number> = {};
+        for (const point of points) {
+          const n =
+            (all2.close[point as keyof typeof all2.close] ?? 0) -
+            (without.close[point as keyof typeof without.close] ?? 0);
+          if (n !== 0) added[point] = n;
+        }
+        counted.push({
+          filters,
+          sql: { fits: all2.fits - without.fits, close: added },
+          memory: mine,
+        });
       }
       const areas = g.places.filter((p) => searchPlace(p.slug, g)?.kind === 'area');
       const counts = await countHomesInTx(tx, areas, g);
@@ -327,11 +420,14 @@ describe('M58, M59, M61: search answered by the database', () => {
           memory: mine.filter((h) => placeHasHome(where, h)).length,
         };
       });
-      return { compared, found, close, closed: closed!, all, countDiffs };
+      return { compared, counted, found, close, closed: closed!, all, countDiffs };
     });
 
     for (const { filters, sql, memory } of outcome.compared) {
       expect(sql, JSON.stringify(filters)).toEqual(memory);
+    }
+    for (const { filters, sql, memory } of outcome.counted) {
+      expect(sql, `count ${JSON.stringify(filters)}`).toEqual(memory);
     }
     for (const count of outcome.countDiffs) expect(count.sql, count.slug).toBe(count.memory);
     // The searches found plenty, of both kinds, so the comparison means something.

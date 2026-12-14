@@ -31,7 +31,7 @@ import { MAP_HOMES } from './global-setup';
 
 test.skip(!hasKey, NEEDS_KEY);
 
-/** Q69: a price with other homes right under it, or a dot of several: pressing it goes in. */
+/** Q69: a price with other homes right under it, or a small pin of several: pressing it goes in. */
 const CROWD = /homes? here: zoom in$/;
 
 /** The map has stopped moving and the page has caught up with it. */
@@ -151,7 +151,7 @@ test('M127, M117: from a map of all of Ireland, a search for a place moves the m
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.waitForURL(/[?&]where=ranelagh/);
   await expect.poll(() => closeOn(view(), ranelagh), { timeout: 15_000 }).toBe(true);
-  // Its homes are on the map: as their prices, or as dots.
+  // Its homes are on the map: as their prices, or as small pins.
   await expect.poll(async () => Object.keys(await pinsInMap(page)).length).toBeGreaterThan(0);
   await screenshot(page, 'google/map-place-from-ireland');
 
@@ -164,6 +164,57 @@ test('M127, M117: from a map of all of Ireland, a search for a place moves the m
   await expect.poll(() => closeOn(view(), [...MAP_HOMES]), { timeout: 15_000 }).toBe(true);
   // The renter's own move is the search (Q60).
   await page.waitForURL(/[?&]area=/);
+});
+
+test('Q70: on the real map, a home whose price has no room is a small pin, and pointing at it opens it and keeps it open', async ({
+  page,
+}) => {
+  test.slow();
+  await page.goto(SEARCH);
+  await expectMapReady(page);
+  await settled(page);
+  // The two homes on Elmwood Avenue share a pin, about 300 metres from Ranelagh Road's. Coming
+  // out, there is a zoom where both prices no longer fit and they aren't yet under the other:
+  // there they are a small pin.
+  const elmwood = mapStage(page).getByRole('button', {
+    name: /^2 homes here, from €1,950 a month/,
+  });
+  const pill = elmwood.locator('span').first();
+  const isSmall = async () =>
+    (await elmwood.count()) === 1 && (await elmwood.locator('[data-small]').count()) === 1;
+  for (let i = 0; i < 6 && !(await isSmall()); i++) {
+    await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
+    await settled(page);
+  }
+  expect(await isSmall(), 'Elmwood Avenue’s homes are a small pin at some zoom').toBe(true);
+  const closed = (await pill.boundingBox())!;
+  expect(closed.height).toBeLessThanOrEqual(12);
+  await screenshot(page, 'google/map-small-pin');
+
+  // Pointed at, it opens into its price and stays open while the pointer rests and moves on
+  // it. No marker is added to the map or taken off it: one put over the pin under the pointer
+  // is what used to make it flicker.
+  const markers = () => mapStage(page).locator('gmp-advanced-marker').count();
+  const before = await markers();
+  const middle = { x: closed.x + closed.width / 2, y: closed.y + closed.height / 2 };
+  await page.mouse.move(middle.x - 80, middle.y + 80);
+  await page.mouse.move(middle.x, middle.y, { steps: 6 });
+  await expect.poll(async () => (await pill.boundingBox())?.height).toBe(32);
+  await expect(pill).toHaveText('From €1,950');
+  // It opened about its own point: Google keeps the marker's middle on the home as it grows.
+  const open = (await pill.boundingBox())!;
+  expect(Math.abs(open.x + open.width / 2 - middle.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(open.y + open.height / 2 - middle.y)).toBeLessThanOrEqual(2);
+  for (let move = 0; move < 12; move++) {
+    await page.mouse.move(middle.x + (move % 3) - 1, middle.y + (move % 2));
+    await page.waitForTimeout(60);
+    expect((await pill.boundingBox())?.height, `still its price after move ${move + 1}`).toBe(32);
+    expect(await markers(), `the same markers after move ${move + 1}`).toBe(before);
+  }
+  await screenshot(page, 'google/map-small-pin-open');
+  // Pointed away from, it closes again.
+  await page.mouse.move(middle.x - 200, middle.y + 160, { steps: 4 });
+  await expect.poll(async () => (await pill.boundingBox())?.height).toBe(12);
 });
 
 test.describe('on a phone', () => {

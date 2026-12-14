@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { groupByPoint, type MapPin } from '@/domain/map/points';
 import {
-  dotName,
+  markName,
   homesInView,
   mapWords,
   notAllOnTheMap,
@@ -35,12 +35,17 @@ describe('M117 (Q69): every pin is a rent, never a count', () => {
     expect(pinName(shared!)).toBe('3 homes here, from €1,650 a month');
   });
 
-  it('says what pressing a stack or a dot of several homes does', () => {
+  it('says what pressing a pin that stands for several homes does', () => {
     expect(stackName(one!, 3)).toBe(
       '€2,250 a month, 2-bed apartment · Ranelagh, Dublin 6, and 3 more homes here: zoom in',
     );
     expect(stackName(one!, 1)).toMatch(/and 1 more home here: zoom in$/);
-    expect(dotName(4)).toBe('4 homes here: zoom in');
+  });
+
+  it('Q70: names a pin the same whether its price is showing or it is a small pin', () => {
+    expect(markName({ group: one!, more: [] })).toBe(pinName(one!));
+    // The homes it stands for are counted, not the pins: three share the second pin.
+    expect(markName({ group: one!, more: [shared!] })).toBe(stackName(one!, 3));
   });
 });
 

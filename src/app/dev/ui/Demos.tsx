@@ -604,12 +604,32 @@ const demoPins: MapPins = {
       title: '1-bed apartment',
     },
     { id: 'cccccccccccc', lat: 53.3238, lng: -6.2585, rentCents: 210_000, title: '2-bed duplex' },
+    // Too close to the first for both prices: a small pin, until it is pointed at (Q70).
+    { id: 'dddddddddddd', lat: 53.3254, lng: -6.2561, rentCents: 175_000, title: 'Studio' },
   ],
-  pinned: 3,
-  listed: 4,
+  pinned: 4,
+  listed: 5,
   complete: true,
 };
 const demoFirstPins = Promise.resolve(demoPins);
+
+// What the map asks of its page, made once: the map takes each as the same from draw to draw.
+const demoArea = {
+  kind: 'place',
+  slug: 'example',
+  box: { minLat: 53.32, minLng: -6.265, maxLat: 53.33, maxLng: -6.25 },
+} as const;
+const demoLoadPins = async () => demoPins;
+const demoLoadCard = async (id: string) => ({
+  id,
+  href: '#',
+  title: '€2,250 a month',
+  line: '2-bed apartment · Example, Dublin',
+  free: 'Free now',
+  photos: [],
+});
+const demoNothing = () => undefined;
+const demoOpenKind = () => 'larger' as const;
 
 /** The map in a `ListAndMap`, with the control that gives it the list's space. */
 function DemoMap() {
@@ -618,28 +638,17 @@ function DemoMap() {
   return (
     <SearchMap
       settings={{ provider: 'static' }}
-      area={{
-        kind: 'place',
-        slug: 'example',
-        box: { minLat: 53.32, minLng: -6.265, maxLat: 53.33, maxLng: -6.25 },
-      }}
+      area={demoArea}
       pinsKey="demo"
       firstPins={demoFirstPins}
-      loadPins={async () => demoPins}
-      loadCard={async (id) => ({
-        id,
-        href: '#',
-        title: '€2,250 a month',
-        line: '2-bed apartment · Example, Dublin',
-        free: 'Free now',
-        photos: [],
-      })}
-      onSearchArea={() => undefined}
-      onShapes={() => undefined}
+      loadPins={demoLoadPins}
+      loadCard={demoLoadCard}
+      onSearchArea={demoNothing}
+      onShapes={demoNothing}
       hovered={hovered}
       onHover={setHovered}
-      count={() => undefined}
-      openKind={() => 'larger'}
+      count={demoNothing}
+      openKind={demoOpenKind}
       expanded={expanded}
       onExpand={toggleExpanded}
     />

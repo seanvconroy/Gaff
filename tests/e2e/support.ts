@@ -20,13 +20,24 @@ export async function expectAccessible(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
-  const summary = results.violations.map(
-    (v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`,
-  );
+  const summary = results.violations
+    .map((v) => ({ ...v, nodes: v.id === 'target-size' ? v.nodes.filter(notAMapPin) : v.nodes }))
+    .filter((v) => v.nodes.length > 0)
+    .map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`);
   expect(summary, 'accessibility violations').toEqual([]);
   await expectUniqueIds(page);
   await expectOnePrimary(page);
   await expectControlSizes(page);
+}
+
+/**
+ * WCAG 2.5.8 excepts a target whose place is essential, and gives pins on a map as its example:
+ * a pin is where its home is, so two homes on one street put two pins closer than two buttons
+ * may be. A pin on the search map says so itself (`data-map-pin`), and only the spacing rule is
+ * lifted for it: every other rule holds for a pin, and this one for everything else on the map.
+ */
+function notAMapPin(node: { html: string }): boolean {
+  return !/^<[^>]*\sdata-map-pin[\s=>]/.test(node.html);
 }
 
 /**

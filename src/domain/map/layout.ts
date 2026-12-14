@@ -1,14 +1,16 @@
 import type { MapPin, PinGroup } from './points';
 
 /**
- * M117 (Q69): how the homes in view are drawn. Every pin is a price. Where two prices would sit
- * on top of each other, the one further down the list is a dot instead, and dots too close to
- * tell apart share one. So a price is always whole and readable, and nothing on the map is a
- * count beside a price. Zooming in gives the dots room, and they become prices.
+ * M117 (Q69, Q70): how the homes in view are drawn. Every pin is a price. Where two prices would
+ * sit on top of each other, the one further down the list is a small pin instead: the same white
+ * pill with no words, which opens into its price when it is pointed at (Q70: it was an ink dot).
+ * Small pins too close to tell apart share one. So a price is always whole and readable, and
+ * nothing on the map is a count beside a price. Zooming in gives the small pins room, and they
+ * become prices. The layout calls a small pin a dot.
  *
- * A home that would sit right under another's price can't be seen as a dot either. Its price
- * pill is drawn as a stack instead, which says there is more than one home there, and pressing a
- * stack goes in on it.
+ * A home that would sit right under another's price can't be seen as a small pin either. Its
+ * price pill is drawn as a stack instead, which says there is more than one home there, and
+ * pressing a stack goes in on it.
  *
  * It is worked out from where the pins are on the screen, so it is the same for every map
  * provider, and from the order of the search's results, so the homes at the top of the list are
@@ -135,4 +137,64 @@ export function layoutPins(
 /** Whether a pin's own price is showing. */
 export function showsPrice(layout: PinLayout, group: PinGroup): boolean {
   return layout.pills.some((pill) => pill.group === group);
+}
+
+/**
+ * Q70: one pin as a map draws it. A home has the same mark whether there is room for its price or
+ * not, so a map keeps the one element and changes its look: nothing is taken away and put back as
+ * the map moves or a home is pointed at, which is what made pins flicker.
+ */
+export interface MapMark {
+  /** The pin's own key: the same while this pin is the one drawn here. */
+  key: string;
+  group: PinGroup;
+  /** The other pins it stands for, in the order of the list: pressing it goes in on them all. */
+  more: PinGroup[];
+  /** There is room for its price. Without it, it is a small pin until it is looked at. */
+  price: boolean;
+  /** The home being looked at: pointed at, in the list or on the map, or chosen. */
+  on: boolean;
+}
+
+/**
+ * What a map draws for a layout: one mark for each price and each small pin. A home being looked
+ * at that has no mark of its own (it is under a price, or shares a small pin it doesn't lead)
+ * gets one, showing its price over whatever stands for it. In the order of their keys, which
+ * never changes, so a map never has to move one mark past another.
+ */
+export function marksOf(layout: PinLayout, lit: readonly PinGroup[]): MapMark[] {
+  const marks: MapMark[] = [
+    ...layout.pills.map((pill) => ({
+      key: pill.group.key,
+      group: pill.group,
+      more: pill.under,
+      price: true,
+      on: lit.includes(pill.group),
+    })),
+    ...layout.dots.map((dot) => ({
+      key: dot.key,
+      group: dot.groups[0]!,
+      more: dot.groups.slice(1),
+      price: false,
+      on: lit.includes(dot.groups[0]!),
+    })),
+  ];
+  const drawn = new Set(marks.map((mark) => mark.group));
+  for (const group of lit) {
+    if (drawn.has(group)) continue;
+    drawn.add(group);
+    marks.push({ key: group.key, group, more: [], price: true, on: true });
+  }
+  return marks.sort((a, b) => a.key.localeCompare(b.key));
+}
+
+/** Whether two marks are drawn the same, so a map can leave the one it has alone. */
+export function sameMark(a: MapMark, b: MapMark): boolean {
+  return (
+    a.group === b.group &&
+    a.price === b.price &&
+    a.on === b.on &&
+    a.more.length === b.more.length &&
+    a.more.every((group, i) => group === b.more[i])
+  );
 }

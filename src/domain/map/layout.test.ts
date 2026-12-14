@@ -3,9 +3,11 @@ import {
   DOT_CELL,
   inListOrder,
   layoutPins,
+  marksOf,
   PILL_GAP,
   PILL_HEIGHT,
   pillWidth,
+  sameMark,
   showsPrice,
 } from './layout';
 import { groupByPoint, type MapPin, type PinGroup } from './points';
@@ -131,6 +133,68 @@ describe('M117 (Q69): prices never overlap, and the rest are dots', () => {
     const groups = inListOrder(groupByPoint(pins), pins);
     const layout = layoutPins(groups, view);
     expect(groups.map((group) => showsPrice(layout, group))).toEqual([true, false, false]);
+  });
+});
+
+describe('Q70: one mark for each pin, whether or not its price is showing', () => {
+  const pins = [
+    pin('price', 300, 300),
+    pin('under', 302, 300),
+    pin('small', 350, 301),
+    pin('small-too', 351, 302),
+    pin('apart', 600, 300),
+  ];
+  const groups = inListOrder(groupByPoint(pins), pins);
+  const layout = layoutPins(groups, view);
+  const group = (key: string) => groups.find((each) => each.key === key)!;
+  const drawn = (lit: PinGroup[]) =>
+    marksOf(layout, lit).map((mark) => [
+      mark.key,
+      mark.price ? 'price' : 'small',
+      keys(mark.more).join(','),
+      mark.on,
+    ]);
+
+  it('draws a price and a small pin as one kind of mark, in an order that never changes', () => {
+    expect(drawn([])).toEqual([
+      ['apart', 'price', '', false],
+      ['price', 'price', 'under', false],
+      ['small', 'small', 'small-too', false],
+    ]);
+  });
+
+  it('keeps a pin’s key when it stops having room for its price, so a map changes it in place', () => {
+    const roomy = marksOf(layoutPins([group('small')], view), []);
+    expect(roomy.map((mark) => [mark.key, mark.price])).toEqual([['small', true]]);
+    expect(marksOf(layout, []).find((mark) => mark.key === 'small')!.price).toBe(false);
+  });
+
+  it('lights the mark of the home being looked at, and adds nothing', () => {
+    expect(drawn([group('small')])).toEqual([
+      ['apart', 'price', '', false],
+      ['price', 'price', 'under', false],
+      ['small', 'small', 'small-too', true],
+    ]);
+  });
+
+  it('gives a home with no mark of its own one, with its price, while it is looked at', () => {
+    expect(drawn([group('under'), group('small-too'), group('under')])).toEqual([
+      ['apart', 'price', '', false],
+      ['price', 'price', 'under', false],
+      ['small', 'small', 'small-too', false],
+      ['small-too', 'price', '', true],
+      ['under', 'price', '', true],
+    ]);
+  });
+
+  it('says when a mark is drawn the same as before', () => {
+    const [before] = marksOf(layout, []);
+    const [again] = marksOf(layoutPins(groups, view), []);
+    const [lit] = marksOf(layout, [group('apart')]);
+    expect(sameMark(before!, again!)).toBe(true);
+    expect(sameMark(before!, lit!)).toBe(false);
+    const stack = marksOf(layout, []).find((mark) => mark.key === 'price')!;
+    expect(sameMark(stack, { ...stack, more: [] })).toBe(false);
   });
 });
 

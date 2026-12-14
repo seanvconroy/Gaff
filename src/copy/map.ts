@@ -39,9 +39,13 @@ export function stackName(group: PinGroup, more: number): string {
   return `${pinName(group)}, and ${more === 1 ? '1 more home' : `${more} more homes`} here: zoom in`;
 }
 
-/** A dot that stands for several homes too close together to show apart. */
-export function dotName(homes: number): string {
-  return `${homes} homes here: zoom in`;
+/**
+ * What a pin on the map is called, whether its price is showing or it is a small pin (Q70): its
+ * own name, and when it stands for other homes too, how many and what pressing it does.
+ */
+export function markName(mark: { group: PinGroup; more: readonly PinGroup[] }): string {
+  const others = mark.more.reduce((sum, group) => sum + group.homes.length, 0);
+  return others === 0 ? pinName(mark.group) : stackName(mark.group, others);
 }
 
 /**

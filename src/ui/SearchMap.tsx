@@ -26,13 +26,7 @@ import {
 import { cameraKey, clampToIreland, shouldFit, startBox, type MapArea } from '@/domain/map/camera';
 import { placeCard } from '@/domain/map/card-place';
 import type { MapEvent, MapFailure } from '@/domain/map/counts';
-import {
-  inListOrder,
-  layoutPins,
-  type MapDot,
-  type MapPill,
-  type PinLayout,
-} from '@/domain/map/layout';
+import { inListOrder, layoutPins, marksOf, type PinLayout } from '@/domain/map/layout';
 import { groupByPoint, groupOf, homesIn, type MapPin, type PinGroup } from '@/domain/map/points';
 import { MAX_SHAPES, sameShapes, type Shape } from '@/domain/search/shapes';
 import { mapScheme } from '@/domain/map/theme';
@@ -88,10 +82,12 @@ export interface MapCardData {
  * (Q60). If the map can't load, for any reason, Gaff's own sentence takes its place and the list
  * carries on (M120).
  *
- * Every pin is a rent. Where two would overlap, the one further down the list is a dot until
- * there is room for it (`layoutPins`): nothing on the map is a count. A pin opens its home's
- * card, with the home's photos to look through, and homes at one point share a pin that lists
- * them. Below 900px the card is at the foot of the map; above, it sits beside its pin, whole
+ * Every pin is a rent. Where two would overlap, the one further down the list is a small pin, the
+ * same white pill without its words, until there is room for its price or it is pointed at
+ * (`layoutPins`, Q70): nothing on the map is a count. Each pin is one mark for as long as it is in
+ * view (`marksOf`), so it changes where it is and is never swapped for another. A pin opens its
+ * home's card, with the home's photos to look through, and homes at one point share a pin that
+ * lists them. Below 900px the card is at the foot of the map; above, it sits beside its pin, whole
  * inside the map (`placeCard`), and moves with it.
  *
  * The pins come with the page and are the search's homes wherever the map looks, so moving the
@@ -182,7 +178,7 @@ export function SearchMap({
     view: BBox | null;
   } | null>(null);
   const latest = useRef<MapProjection | null>(null);
-  /** The zoom buttons, and a dot of several homes: the renter's move, made by Gaff's controls. */
+  /** The zoom buttons, and a pin of several homes: the renter's move, made by Gaff's controls. */
   const [move, setMove] = useState<MapMove | null>(null);
   const draw = useRef<MapDrawHandle>(null);
   /** What a move of the map may do, read as the map comes to rest. */
@@ -212,6 +208,13 @@ export function SearchMap({
       label: pinLabel,
     });
   }, [groups, rest]);
+  // The home being looked at: chosen, or pointed at in the list or on the map.
+  const marks = useMemo(() => {
+    const lit = [groupOf(groups, chosen), groupOf(groups, hovered)].filter(
+      (group, i, all): group is PinGroup => group !== null && all.indexOf(group) === i,
+    );
+    return marksOf(layout, lit);
+  }, [groups, layout, chosen, hovered]);
   /** How many homes are on the part of the map in view, for a screen reader. */
   const inView = useMemo(() => {
     const box = rest?.view;
@@ -339,9 +342,12 @@ export function SearchMap({
    * was), unless they have drawn areas: then the map only looks around.
    */
   const onMoved = useCallback(
-    (box: BBox, byRenter: boolean) => {
+    (box: BBox, byRenter: boolean, settled: MapProjection | null) => {
       view.current = box;
       const element = container.current;
+      // The pins are laid out for the view the map has come to rest on, by that view's own
+      // projection: the last one heard of can be a frame, or a whole move, behind.
+      if (settled) latest.current = settled;
       if (latest.current && element) {
         setRest({
           projection: latest.current,
@@ -428,28 +434,14 @@ export function SearchMap({
   }, []);
 
   /**
-   * A dot was chosen. One home: its card, as its price would open. Several, too close to tell
-   * apart: the map opens onto them, where they have room.
+   * A pin that stands for several was chosen: a price with other homes right under it, or a
+   * small pin of homes too close to tell apart. The map opens onto them all, where they have
+   * room.
    */
-  const onDot = useCallback(
-    (dot: MapDot) => {
-      if (dot.groups.length === 1) {
-        const [group] = dot.groups;
-        count(group!.homes.length > 1 ? 'group_opened' : 'pin_opened');
-        setChosen(group!.homes[0]!.id);
-        return;
-      }
+  const onCrowd = useCallback(
+    (pins: PinGroup[]) => {
       setChosen(null);
-      openOnto(dot.groups);
-    },
-    [count, openOnto],
-  );
-
-  /** A price with other homes right under it: the map opens onto them all. */
-  const onStack = useCallback(
-    (pill: MapPill) => {
-      setChosen(null);
-      openOnto([pill.group, ...pill.under]);
+      openOnto(pins);
     },
     [openOnto],
   );
@@ -552,14 +544,11 @@ export function SearchMap({
   const shown = stage === 'loading' || stage === 'ready';
   const providerProps: MapProviderProps = {
     fit,
-    groups,
-    layout,
-    hovered,
+    marks,
     chosen,
     onHover: onPinHover,
     onChoose,
-    onDot,
-    onStack,
+    onCrowd,
     move,
     onMoved,
     onProjection,

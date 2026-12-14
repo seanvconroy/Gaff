@@ -1,6 +1,6 @@
 import type { MapArea } from '@/domain/map/camera';
 import type { MapFailure } from '@/domain/map/counts';
-import type { MapDot, MapPill, PinLayout } from '@/domain/map/layout';
+import type { MapMark } from '@/domain/map/layout';
 import type { PinGroup } from '@/domain/map/points';
 import type { Scheme } from '@/domain/map/theme';
 import type { BBox, Point } from '@/domain/places/geo';
@@ -18,7 +18,7 @@ export interface MapProjection {
 
 /**
  * A move asked for from outside the map: the zoom buttons go in or out a level (`zoomBy`), and
- * a price or dot that stands for several homes opens onto those homes (`box`).
+ * a pin that stands for several homes opens onto those homes (`box`).
  */
 export interface MapMove {
   id: number;
@@ -34,26 +34,30 @@ export interface MapMove {
 export interface MapProviderProps {
   /** The box to show. A new `id` asks the map to fit it; nothing else moves the map (M127). */
   fit: { id: number; box: BBox };
-  /** One pin for each home, or for the homes that share a point (M117). */
-  groups: PinGroup[];
-  /** How the pins in view are drawn: which show their price, and which are dots (Q69). */
-  layout: PinLayout;
-  /** A dot was chosen. */
-  onDot: (dot: MapDot) => void;
-  /** A price with other homes right under it was chosen. */
-  onStack: (pill: MapPill) => void;
+  /**
+   * What to draw (Q69, Q70): one mark for each pin in view, saying whether there is room for its
+   * price and whether its home is being looked at. A pin keeps its mark as that changes, so a map
+   * changes the mark it has and never swaps one for another.
+   */
+  marks: MapMark[];
+  /** A pin that stands for several was chosen: these are the pins to open the map onto. */
+  onCrowd: (pins: PinGroup[]) => void;
   /**
    * The renter's move from Gaff's own controls: a new `id` zooms the map by `zoomBy` levels, or
    * shows the whole of `box`. It is their move, as a pinch or a scroll is (M127).
    */
   move: MapMove | null;
-  /** The home a card or pin is pointing at, and the home that's chosen. */
-  hovered: string | null;
+  /** The home whose card is open. */
   chosen: string | null;
+  /** A pin is pointed at, or has the keyboard's focus; and no longer. */
   onHover: (homeId: string | null) => void;
   onChoose: (group: PinGroup) => void;
-  /** The view changed; `byRenter` only when the renter moved it themselves (M127). */
-  onMoved: (view: BBox, byRenter: boolean) => void;
+  /**
+   * The view changed and has come to rest; `byRenter` only when the renter moved it themselves
+   * (M127). With it, how the map turns places into positions in that view: the pins are laid out
+   * for exactly what is on the screen.
+   */
+  onMoved: (view: BBox, byRenter: boolean, projection: MapProjection | null) => void;
   /** The search's area, drawn on the map: a street and the distance around it. */
   area: MapArea;
   /** M129, M130: the map's own scheme, which its pins follow. */

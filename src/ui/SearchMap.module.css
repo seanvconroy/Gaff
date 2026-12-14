@@ -173,12 +173,20 @@
   color: var(--color-brand-text);
 }
 
-/* A price pin: a white pill, edged so it stands out from the map; the home being looked at is
-   ink. Its box is the one the layout counts on (`PILL_HEIGHT`, `pillWidth`). */
+/*
+ * A pin (Q69, Q70): a white pill with the home's rent, edged so it stands out from the map; the
+ * home being looked at is ink. Its box is the one the layout counts on (`PILL_HEIGHT`,
+ * `pillWidth`). It is one column that holds the rent, so the pill can close to nothing and open
+ * again without its width being known.
+ */
 .pin {
   position: relative;
-  display: inline-block;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: 1fr;
   box-sizing: border-box;
+  width: max-content;
+  min-width: var(--space-5);
   height: var(--space-8);
   padding: 0 var(--space-3);
   background-color: var(--color-surface-0);
@@ -192,17 +200,51 @@
   line-height: calc(var(--space-8) - 2px);
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    grid-template-columns var(--motion-fast) var(--ease-standard),
+    height var(--motion-fast) var(--ease-standard),
+    padding var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+  animation: pin-in var(--motion-fast) var(--ease-enter);
 }
 
-/* M117: 44px to tap, though the pill looks smaller. */
+/* A pin arrives once, as the map comes to rest on it. */
+@keyframes pin-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.pinLabel {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
+/* M117: 44px to tap, across and down, though the pin looks smaller. */
 .pin::before {
   position: absolute;
   top: 50%;
-  right: 0;
-  left: 0;
+  left: 50%;
+  width: 100%;
+  min-width: var(--size-target);
   height: var(--size-target);
   content: '';
-  transform: translateY(-50%);
+  transform: translate(-50%, -50%);
+}
+
+/*
+ * With a mouse, a price is pressed where it is seen: reaching 44px, it would take the pointer
+ * from a small pin lying just under it. A small pin keeps its 44px open or closed, so opening
+ * one never moves the pointer off it.
+ */
+@media (hover: hover) {
+  .pin[data-price]::before {
+    height: 100%;
+  }
 }
 
 .pin[data-on] {
@@ -224,47 +266,54 @@
   border-radius: var(--radius-pill);
   content: '';
   translate: var(--space-1) var(--space-1);
-}
-
-/* The home being looked at, shown over the price or dot that stands for it: a picture, not a
-   second button. */
-.pin[data-raised] {
-  pointer-events: none;
-}
-
-:global(gmp-advanced-marker):focus-visible .pin {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
+  transition: translate var(--motion-fast) var(--ease-standard);
 }
 
 /*
- * Q69: a home whose price has no room at this zoom: a small ink dot, ringed so it reads on any
- * map. 44px to tap. Going in gives it room, and it becomes its price.
+ * Q70: a home whose price has no room at this zoom: the same pill, small and without its words.
+ * Pointing at it, or reaching it with the keyboard, opens it into its price, where it is and at
+ * once: the stylesheet does it, so nothing waits on the page. Going in gives it room, and it
+ * stays open.
  */
-.dot {
-  position: relative;
-  display: block;
-  box-sizing: border-box;
-  width: var(--space-4);
-  height: var(--space-4);
-  background-color: var(--color-primary);
-  border: 2px solid var(--color-surface-0);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-raised);
-  cursor: pointer;
+.pin[data-small] {
+  grid-template-columns: 0fr;
+  height: var(--space-3);
+  padding: 0;
 }
 
-.dot::before {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: var(--size-target);
-  height: var(--size-target);
-  content: '';
-  transform: translate(-50%, -50%);
+.pin[data-small] .pinLabel {
+  opacity: 0;
 }
 
-:global(gmp-advanced-marker):focus-visible .dot {
+.pin[data-small][data-stack]::after {
+  translate: calc(var(--space-1) / 2) calc(var(--space-1) / 2);
+}
+
+:global(gmp-advanced-marker):hover .pin[data-small],
+:global(gmp-advanced-marker):focus-visible .pin[data-small],
+.mark:hover .pin[data-small],
+.mark:focus-visible .pin[data-small] {
+  grid-template-columns: 1fr;
+  height: var(--space-8);
+  padding: 0 var(--space-3);
+}
+
+:global(gmp-advanced-marker):hover .pin[data-small] .pinLabel,
+:global(gmp-advanced-marker):focus-visible .pin[data-small] .pinLabel,
+.mark:hover .pin[data-small] .pinLabel,
+.mark:focus-visible .pin[data-small] .pinLabel {
+  opacity: 1;
+}
+
+:global(gmp-advanced-marker):hover .pin[data-small][data-stack]::after,
+:global(gmp-advanced-marker):focus-visible .pin[data-small][data-stack]::after,
+.mark:hover .pin[data-small][data-stack]::after,
+.mark:focus-visible .pin[data-small][data-stack]::after {
+  translate: var(--space-1) var(--space-1);
+}
+
+:global(gmp-advanced-marker):focus-visible .pin,
+.mark:focus-visible .pin {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -307,53 +356,35 @@
   stroke-linecap: round;
 }
 
-.staticPin {
-  cursor: pointer;
+/*
+ * The stand-in's pins: the real map's own, over the drawing, each with its middle on its point
+ * (StaticMap gives the place). A price is over a small pin, and the pin being looked at is over
+ * both. The layer lets a drag through to the map.
+ */
+.marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
-.staticDot {
-  cursor: pointer;
-}
-
-.staticDot circle:not(.hitArea) {
-  fill: var(--color-primary);
-  stroke: var(--color-surface-0);
-  stroke-width: 2;
-}
-
-.staticDot:focus {
+.mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: block;
   outline: none;
+  pointer-events: auto;
 }
 
-.staticPin rect:not(.hitArea) {
-  fill: var(--color-surface-0);
-  stroke: var(--color-border-strong);
-  stroke-width: 1;
+.mark[data-price] {
+  z-index: 2;
 }
 
-.staticPin text {
-  fill: var(--color-ink);
-  font-family: var(--type-label-family);
-  font-size: var(--type-label-size);
-  font-weight: var(--type-label-weight);
-}
-
-.staticPin[data-on] rect:not(.hitArea) {
-  fill: var(--color-primary);
-  stroke: var(--color-primary);
-}
-
-.staticPin[data-on] text {
-  fill: var(--color-ink-inverse);
-}
-
-.staticPin:focus {
-  outline: none;
-}
-
-.hitArea {
-  fill: transparent;
-  stroke: none;
+.mark[data-on],
+.mark:hover,
+.mark:focus-visible {
+  z-index: 3;
 }
 
 .standIn {
@@ -564,11 +595,4 @@
     right: var(--space-1);
     left: auto;
   }
-}
-
-/* Gaff's focus ring on the stand-in's pins and dots. */
-.staticPin:focus-visible rect:not(.hitArea),
-.staticDot:focus-visible circle:not(.hitArea) {
-  stroke: var(--color-focus);
-  stroke-width: 3;
 }

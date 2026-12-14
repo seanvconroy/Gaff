@@ -14,19 +14,19 @@ import {
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { MAP_UNAVAILABLE, homesHere, homesInView, mapWords, pinLabel, pinPrice } from '@/copy/map';
-import { cameraKey, clampToIreland, shouldFit, startBox, type MapArea } from '@/domain/map/camera';
-import { placeCard } from '@/domain/map/card-place';
-import type { MapEvent, MapFailure } from '@/domain/map/counts';
-import { inListOrder, layoutPins, marksOf, placeOf, type PinLayout } from '@/domain/map/layout';
 import {
-  groupByPoint,
-  groupOf,
-  homesIn,
-  ownPins,
-  type MapPin,
-  type PinGroup,
-} from '@/domain/map/points';
+  MAP_UNAVAILABLE,
+  homesHere,
+  homesInView,
+  listedRent,
+  mapWords,
+  markLabel,
+} from '@/copy/map';
+import { cameraKey, clampToIreland, shouldFit, startBox, type MapArea } from '@/domain/map/camera';
+import { liftFor, placeCard } from '@/domain/map/card-place';
+import type { MapEvent, MapFailure } from '@/domain/map/counts';
+import { inListOrder, layoutPins, marksOf, middleOf, type PinLayout } from '@/domain/map/layout';
+import { groupByPoint, groupOf, homesIn, type MapPin, type PinGroup } from '@/domain/map/points';
 import { MAX_SHAPES, sameShapes, type Shape } from '@/domain/search/shapes';
 import { mapScheme } from '@/domain/map/theme';
 import { bboxOf, inBBox, type BBox } from '@/domain/places/geo';
@@ -51,8 +51,13 @@ const POINTS_DELAY_MS = 120;
 const AREA_DELAY_MS = 250;
 /** A pin pointed at for this long has its card asked for, ahead of the press. */
 const CARD_WARM_MS = 120;
+/**
+ * The clear space round the homes a count opens onto: half a pin's width and Gaff's controls in
+ * the corners, so the pin of the home at the edge is whole and can be pressed.
+ */
+const OPEN_PADDING = 72;
 const NO_SHAPES: Shape[] = [];
-const NO_PINS: PinLayout = { pills: [], dots: [] };
+const NO_PINS: PinLayout = { sites: [] };
 
 /** What the map asks of the page: the pins in a view, and a home's mini card. */
 export interface MapPins {
@@ -79,15 +84,14 @@ export interface MapCardData {
  * (Q60). If the map can't load, for any reason, Gaff's own sentence takes its place and the list
  * carries on (M120).
  *
- * Every pin is a home's rent, and a rent is all a pin says: the map carries no sentence about
- * its homes (Q71). Prices may lie partly over each other, the home nearer the top of the list in
- * front, and pointing at one brings it forward. A home with too little room for its price is a
- * small pin, the same white pill without its words, until there is room or it is pointed at
- * (`layoutPins`, Q70): nothing on the map is a count. Each pin is one mark for as long as it is in
- * view (`marksOf`), so it changes where it is and is never swapped for another. A pin opens its
- * home's card, with the home's photos to look through. Two or three homes at one point each have
- * their own pin, set one under the other; more share a pin that lists them (`ownPins`). Below 900px the card is at the foot of the map; above, it sits beside its pin, whole
- * inside the map (`placeCard`), and moves with it.
+ * A pin says what it stands for, and the map carries no sentence about its homes (Q71, Q72): a
+ * home's rent; the lowest rent of the homes at one place, with a plus; or how many homes are too
+ * close to show apart (`layoutPins`). Rents may lie partly over each other, the home nearer the
+ * top of the list in front, and pointing at one brings it forward. A home's pin opens its card,
+ * with the home's photos to look through; a place's lists its homes; a count goes in on its
+ * homes. Each pin is one mark for as long as it is in view (`marksOf`, Q70), so it changes where
+ * it is and is never swapped for another. Below 900px the card is at the foot of the map; above,
+ * it sits beside its pin, whole inside the map (`placeCard`), and moves with it.
  *
  * The pins come with the page and are the search's homes wherever the map looks, so moving the
  * map shows them at once and asks the server for nothing (past 2,000, a view at a time).
@@ -149,7 +153,8 @@ export function SearchMap({
   const [stage, setStage] = useState<'waiting' | 'loading' | 'ready' | 'failed'>('waiting');
   /** The pins, and the search they are for. */
   const [answer, setAnswer] = useState<(MapPins & { key: string }) | null>(null);
-  const [chosen, setChosen] = useState<string | null>(null);
+  /** The pins whose card or list is open, by their keys: a home's, or a place's. */
+  const [chosen, setChosen] = useState<string[] | null>(null);
   const [cards, setCards] = useState<Record<string, MapCardData | null>>({});
   const requested = useRef(new Set<string>());
   const pointsRequest = useRef<AbortController | null>(null);
@@ -193,11 +198,11 @@ export function SearchMap({
     pageScheme,
     settings.provider !== 'google' || Boolean(settings.mapIdDark),
   );
-  // The pins, in the order of the list: the homes at its top are the first to show their price,
+  // The pins, in the order of the list: the homes at its top are the first to show their rent,
   // and are in front.
   const groups = useMemo(() => {
     const points = answer?.points ?? [];
-    return ownPins(inListOrder(groupByPoint(points), points));
+    return inListOrder(groupByPoint(points), points);
   }, [answer]);
   const layout = useMemo(() => {
     if (!rest) return NO_PINS;
@@ -205,16 +210,19 @@ export function SearchMap({
       toPixel: rest.projection.toPixel,
       width: rest.width,
       height: rest.height,
-      label: pinLabel,
+      label: markLabel,
     });
   }, [groups, rest]);
-  // The home being looked at: chosen, or pointed at in the list or on the map.
+  // The pins whose card or list is open: found again by their keys when the pins are new.
+  const open = useMemo(() => {
+    const found = (chosen ?? []).flatMap((key) => groups.find((group) => group.key === key) ?? []);
+    return found.length > 0 ? found : null;
+  }, [groups, chosen]);
+  // The home being looked at: pointed at in the list or on the map, or open.
   const marks = useMemo(() => {
-    const lit = [groupOf(groups, chosen), groupOf(groups, hovered)].filter(
-      (group, i, all): group is PinGroup => group !== null && all.indexOf(group) === i,
-    );
-    return marksOf(layout, lit);
-  }, [groups, layout, chosen, hovered]);
+    const pointed = groupOf(groups, hovered);
+    return marksOf(layout, { at: pointed ? [pointed] : [], open });
+  }, [groups, layout, open, hovered]);
   /** How many homes are on the part of the map in view, for a screen reader. */
   const inView = useMemo(() => {
     const box = rest?.view;
@@ -428,15 +436,18 @@ export function SearchMap({
   const zoomBy = useCallback((levels: number) => {
     setMove((current) => ({ id: (current?.id ?? 0) + 1, zoomBy: levels }));
   }, []);
-  /** Opens the map onto these pins, all of them: what a price or dot of several stood for. */
+  /** Opens the map onto these pins, all of them and whole: what a count stood for. */
   const openOnto = useCallback((pins: readonly PinGroup[]) => {
-    setMove((current) => ({ id: (current?.id ?? 0) + 1, box: bboxOf(pins) }));
+    setMove((current) => ({
+      id: (current?.id ?? 0) + 1,
+      box: bboxOf(pins),
+      padding: OPEN_PADDING,
+    }));
   }, []);
 
   /**
-   * A pin that stands for several was chosen: a price with other homes right under it, or a
-   * small pin of homes too close to tell apart. The map opens onto them all, where they have
-   * room.
+   * A count was chosen: homes too close to show apart. The map opens onto them all, where they
+   * have room and come apart into their own pins.
    */
   const onCrowd = useCallback(
     (pins: PinGroup[]) => {
@@ -455,7 +466,7 @@ export function SearchMap({
     (id: string | null) => {
       onHover(id);
       clearTimeout(warming.current);
-      // Homes that share a pin are listed by it: there is no card to fetch.
+      // The homes at one place are listed by its pin: there is no card to fetch.
       if (id && groupOf(groups, id)?.homes.length === 1) {
         warming.current = setTimeout(() => requestCard(id), CARD_WARM_MS);
       }
@@ -464,11 +475,12 @@ export function SearchMap({
   );
   useEffect(() => () => clearTimeout(warming.current), []);
 
-  /** A pin was chosen: its home, or the first of the homes that share its point (M117). */
+  /** A home's pin was chosen, or a place's: its card opens, or the list of its homes (M117). */
   const onChoose = useCallback(
-    (group: PinGroup) => {
-      count(group.homes.length > 1 ? 'group_opened' : 'pin_opened');
-      setChosen(group.homes[0]!.id);
+    (pins: PinGroup[]) => {
+      const one = pins.length === 1 && pins[0]!.homes.length === 1;
+      count(one ? 'pin_opened' : 'group_opened');
+      setChosen(pins.map((pin) => pin.key));
     },
     [count],
   );
@@ -493,8 +505,9 @@ export function SearchMap({
   /** Something inside the map threw: the same sentence, and the list carries on. */
   const onError = useCallback(() => onFailed('error'), [onFailed]);
 
-  const chosenGroup = groupOf(groups, chosen);
-  const alone = chosenGroup?.homes.length === 1 ? chosenGroup.homes[0]! : null;
+  /** What is open: one home, whose card it is, or the homes at a place, listed. */
+  const openHomes = useMemo(() => open?.flatMap((pin) => pin.homes) ?? [], [open]);
+  const alone = openHomes.length === 1 ? openHomes[0]! : null;
   useEffect(() => {
     if (alone) requestCard(alone.id);
   }, [alone, requestCard]);
@@ -511,11 +524,22 @@ export function SearchMap({
     const box = container.current;
     if (!element || !box) return;
     const place =
-      projection && chosenGroup && window.matchMedia('(width > 900px)').matches
+      projection && open && window.matchMedia('(width > 900px)').matches
         ? placeCard(
-            placeOf(chosenGroup, projection.toPixel),
+            projection.toPixel(middleOf(open)),
             { width: box.clientWidth, height: box.clientHeight },
             { width: element.offsetWidth, height: element.offsetHeight },
+            // Gaff's own controls, in the map's top corners: the card keeps off them.
+            [...box.querySelectorAll('[data-map-controls]')].map((controls) => {
+              const at = controls.getBoundingClientRect();
+              const from = box.getBoundingClientRect();
+              return {
+                left: at.left - from.left,
+                top: at.top - from.top,
+                right: at.right - from.left,
+                bottom: at.bottom - from.top,
+              };
+            }),
           )
         : null;
     if (place) {
@@ -529,12 +553,32 @@ export function SearchMap({
     }
   });
 
+  /**
+   * Q72: at the map's foot, the card can lie over the pin that was pressed. Once for each card
+   * that opens there, the map slides up by as much as brings that pin into view above it. It is
+   * the page's move: the search stays as it is.
+   */
+  const lifted = useRef<string | null>(null);
+  const openKey = chosen?.join(' ') ?? null;
+  const hasCard = stage === 'ready' && !drawing && (openHomes.length > 1 || card !== null);
+  useEffect(() => {
+    if (!openKey || !hasCard) {
+      if (!openKey) lifted.current = null;
+      return;
+    }
+    const element = cardBox.current;
+    if (!element || !open || !latest.current || lifted.current === openKey) return;
+    lifted.current = openKey;
+    if (element.dataset.placed) return;
+    const y = liftFor(latest.current.toPixel(middleOf(open)), element.offsetTop);
+    if (y > 0) setMove((current) => ({ id: (current?.id ?? 0) + 1, panBy: { x: 0, y } }));
+  }, [openKey, hasCard, open]);
+
   const failed = stage === 'failed';
   const shown = stage === 'loading' || stage === 'ready';
   const providerProps: MapProviderProps = {
     fit,
     marks,
-    chosen,
     onHover: onPinHover,
     onChoose,
     onCrowd,
@@ -613,7 +657,7 @@ export function SearchMap({
       </p>
 
       {stage === 'ready' ? (
-        <div className={styles.moves}>
+        <div className={styles.moves} data-map-controls>
           {onExpand ? (
             <button
               type="button"
@@ -655,7 +699,7 @@ export function SearchMap({
 
       {stage === 'ready' ? (
         <div className={styles.controls}>
-          <div className={styles.tools}>
+          <div className={styles.tools} data-map-controls>
             {drawing ? (
               <>
                 {taps >= 3 ? (
@@ -743,19 +787,15 @@ export function SearchMap({
         </div>
       ) : null}
 
-      {stage !== 'ready' || drawing ? null : chosenGroup && chosenGroup.homes.length > 1 ? (
-        <article
-          ref={cardBox}
-          className={styles.miniCard}
-          aria-label={homesHere(chosenGroup.homes.length)}
-        >
+      {stage !== 'ready' || drawing ? null : open && openHomes.length > 1 ? (
+        <article ref={cardBox} className={styles.miniCard} aria-label={homesHere(homesIn(open))}>
           <div className={styles.miniBody}>
-            <h2 className={styles.miniTitle}>{homesHere(chosenGroup.homes.length)}</h2>
+            <h2 className={styles.miniTitle}>{homesHere(homesIn(open))}</h2>
             <ul className={styles.miniList}>
-              {chosenGroup.homes.map((home) => (
+              {openHomes.map((home) => (
                 <li key={home.id}>
                   <Link href={`/homes/${home.id}`} className={styles.miniRow} prefetch={false}>
-                    <span>{pinPrice(home.rentCents)} a month</span>
+                    <span>{listedRent(home)}</span>
                     <span className={styles.miniLine}>{home.title}</span>
                   </Link>
                 </li>

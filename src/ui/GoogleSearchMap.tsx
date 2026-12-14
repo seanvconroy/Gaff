@@ -1,17 +1,17 @@
 /// <reference types="google.maps" />
 'use client';
 
-import { AdvancedMarker, Map, useMap } from '@vis.gl/react-google-maps';
+import { AdvancedMarker, AdvancedMarkerAnchorPoint, Map, useMap } from '@vis.gl/react-google-maps';
 import { memo, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { markName } from '@/copy/map';
-import { fitCamera, MAP_BOUNDS } from '@/domain/map/camera';
+import { fitCamera, fitPadding, MAP_BOUNDS } from '@/domain/map/camera';
 import { movedByRenter } from '@/domain/map/gestures';
 import { type MapMark, sameMark } from '@/domain/map/layout';
 import type { PinGroup } from '@/domain/map/points';
 import type { BBox } from '@/domain/places/geo';
 import { GoogleLoader, MapWatch, literal, type GoogleSettings } from './GoogleLoader';
 import { MapPinFace } from './MapPinFace';
-import type { MapProjection, MapProviderProps } from './map-types';
+import { besideTheList, type MapProjection, type MapProviderProps } from './map-types';
 import styles from './SearchMap.module.css';
 
 /**
@@ -24,7 +24,6 @@ import styles from './SearchMap.module.css';
 
 type Marker = google.maps.marker.AdvancedMarkerElement;
 
-const FIT_PADDING = 24;
 /** Where the map is when nothing has said: all of Ireland. */
 const DEFAULT_ZOOM = 7;
 
@@ -44,11 +43,11 @@ function boxOf(bounds: google.maps.LatLngBounds | undefined): BBox | null {
  * (`fitCamera` says how). False when the map has no size to work a view out for: it is hidden
  * behind the list.
  */
-function showBox(map: google.maps.Map, box: BBox): boolean {
+function showBox(map: google.maps.Map, box: BBox, padding = fitPadding(besideTheList())): boolean {
   const element = map.getDiv();
   const size = { width: element.clientWidth, height: element.clientHeight };
   if (size.width === 0 || size.height === 0) return false;
-  const { centre, zoom } = fitCamera(box, size, FIT_PADDING);
+  const { centre, zoom } = fitCamera(box, size, padding);
   map.moveCamera({ center: centre, zoom });
   return true;
 }
@@ -56,25 +55,26 @@ function showBox(map: google.maps.Map, box: BBox): boolean {
 interface MarkProps {
   mark: MapMark;
   onHover: (homeId: string | null) => void;
-  onChoose: (group: PinGroup) => void;
+  onChoose: (pins: PinGroup[]) => void;
   onCrowd: (pins: PinGroup[]) => void;
 }
 
 /**
- * Q70: one pin, for as long as it is in view. Google's marker stays the same marker whether the
- * pin shows its price or is small, and its face changes in place (`MapPinFace`): pointing at a
- * pin never adds a marker over it or takes one away, which is what made a pin flicker under the
- * pointer. Memoised, so pointing at a home redraws its pin and no other.
+ * Q70, Q72: one pin, for as long as it is in view. Google's marker stays the same marker
+ * whatever the pin says, and its face changes in place (`MapPinFace`): pointing at a pin never
+ * adds a marker over it or takes one away, which is what made a pin flicker under the pointer.
+ * Memoised, so pointing at a home redraws its pin and no other.
  */
 const Mark = memo(
   function Mark({ mark, onHover, onChoose, onCrowd }: MarkProps) {
-    const { group, more } = mark;
-    const first = group.homes[0]!.id;
+    const { pins, kind } = mark;
+    // A count isn't one home: nothing in the list lights with it.
+    const home = kind === 'count' ? null : pins[0]!.homes[0]!.id;
     const [marker, setMarker] = useState<Marker | null>(null);
     // The keyboard lights up a home's card as the mouse does (M117).
     useEffect(() => {
-      if (!marker) return;
-      const focus = () => onHover(first);
+      if (!marker || !home) return;
+      const focus = () => onHover(home);
       const blur = () => onHover(null);
       marker.addEventListener('focusin', focus);
       marker.addEventListener('focusout', blur);
@@ -82,23 +82,19 @@ const Mark = memo(
         marker.removeEventListener('focusin', focus);
         marker.removeEventListener('focusout', blur);
       };
-    }, [marker, first, onHover]);
+    }, [marker, home, onHover]);
     return (
       <AdvancedMarker
         ref={setMarker}
-        position={{ lat: group.lat, lng: group.lng }}
-        // Its middle on the point itself, or as far from it as the layout set it (`placeOf`):
-        // what is given is how far the point is from the pin's top left corner.
-        anchorPoint={[
-          `calc(50% - ${group.shift?.x ?? 0}px)`,
-          `calc(50% - ${group.shift?.y ?? 0}px)`,
-        ]}
+        position={{ lat: mark.lat, lng: mark.lng }}
+        // On the point itself, as the layout counts it (`layoutPins`).
+        anchorPoint={AdvancedMarkerAnchorPoint.CENTER}
         title={markName(mark)}
         // Which pin is in front is the layout's to say: the top of the list, then the rest.
         zIndex={mark.z}
-        onClick={() => (more.length > 0 ? onCrowd([group, ...more]) : onChoose(group))}
-        onMouseEnter={() => onHover(first)}
-        onMouseLeave={() => onHover(null)}
+        onClick={() => (kind === 'count' ? onCrowd(pins) : onChoose(pins))}
+        onMouseEnter={home ? () => onHover(home) : undefined}
+        onMouseLeave={home ? () => onHover(null) : undefined}
       >
         <MapPinFace mark={mark} />
       </AdvancedMarker>
@@ -159,15 +155,21 @@ function Camera({
   const gestureAt = useRef<number | null>(null);
   const pageMoveAt = useRef<number | null>(null);
 
-  // Gaff's own zoom controls, and a pin of several homes: the renter's move, as a scroll is.
+  // Gaff's own zoom controls, and a count going in on its homes: the renter's move, as a scroll is.
   // One that was made before this map was drawn isn't made again.
   const moved = useRef(move?.id ?? 0);
   useEffect(() => {
     if (!map || !move || move.id === moved.current) return;
     moved.current = move.id;
+    // The page keeping a pressed pin in view: its own move, which the search doesn't follow.
+    if (move.panBy) {
+      pageMoveAt.current = performance.now();
+      map.panBy(move.panBy.x, move.panBy.y);
+      return;
+    }
     gestureAt.current = performance.now();
-    // Onto the homes a pin stood for, by Gaff's own one move (`showBox`); or a level.
-    if (move.box) showBox(map, move.box);
+    // Onto the homes a count stood for, by Gaff's own one move (`showBox`); or a level.
+    if (move.box) showBox(map, move.box, move.padding);
     else map.setZoom((map.getZoom() ?? DEFAULT_ZOOM) + (move.zoomBy ?? 0));
   }, [map, move]);
 
@@ -323,7 +325,7 @@ export function GoogleSearchMap({
         className={styles.google}
         mapId={dark ? settings.mapIdDark : settings.mapId}
         colorScheme={dark ? 'DARK' : 'LIGHT'}
-        defaultBounds={{ ...literal(props.fit.box), padding: FIT_PADDING }}
+        defaultBounds={{ ...literal(props.fit.box), padding: fitPadding(besideTheList()) }}
         restriction={{ latLngBounds: literal(MAP_BOUNDS), strictBounds: false }}
         gestureHandling="greedy"
         // Google's own buttons are off: Zoom in and Zoom out are Gaff's (SearchMap). The map

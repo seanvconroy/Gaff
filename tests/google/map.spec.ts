@@ -31,8 +31,8 @@ import { MAP_HOMES } from './global-setup';
 
 test.skip(!hasKey, NEEDS_KEY);
 
-/** Q69: a price with other homes right under it, or a small pin of several: pressing it goes in. */
-const CROWD = /homes? here: zoom in$/;
+/** Q72: a count, homes too close to show apart: pressing it goes in on them. */
+const CROWD = /^\d+ homes: zoom in$/;
 
 /** The map has stopped moving and the page has caught up with it. */
 async function settled(page: Page): Promise<void> {
@@ -151,12 +151,12 @@ test('M127, M117: from a map of all of Ireland, a search for a place moves the m
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.waitForURL(/[?&]where=ranelagh/);
   await expect.poll(() => closeOn(view(), ranelagh), { timeout: 15_000 }).toBe(true);
-  // Its homes are on the map: as their prices, or as small pins.
+  // Its homes are on the map: as their rents, or in a count.
   await expect.poll(async () => Object.keys(await pinsInMap(page)).length).toBeGreaterThan(0);
   await screenshot(page, 'google/map-place-from-ireland');
 
-  // M117 (Q69): and a price that stands for several homes, chosen on the whole island, opens
-  // onto its own homes, all of them.
+  // M117 (Q72): and a count, chosen on the whole island, opens onto its own homes, all of
+  // them.
   await page.goto('/');
   await expectMapReady(page);
   await expect.poll(wholeIsland).toBe(true);
@@ -166,66 +166,62 @@ test('M127, M117: from a map of all of Ireland, a search for a place moves the m
   await page.waitForURL(/[?&]area=/);
 });
 
-test('Q70, Q71: on the real map, two homes at one point each have their own price, one under the other, and pointing at the one behind brings it forward and keeps it there', async ({
+test('Q70, Q72: on the real map, the homes at one point are one pin with a plus that lists them, and pointing at a pin lights it and adds no marker', async ({
   page,
 }) => {
   test.slow();
   await page.goto(SEARCH);
   await expectMapReady(page);
   await settled(page);
-  // The two homes on Elmwood Avenue are at one point. Going in gives each its own price.
-  const cheaper = mapStage(page).getByRole('button', { name: /^€1,950 a month/ });
-  const dearer = mapStage(page).getByRole('button', { name: /^€2,100 a month/ });
-  const showsPrice = async (pin: typeof cheaper) =>
-    (await pin.count()) === 1 && (await pin.locator('[data-price]').count()) === 1;
-  for (let i = 0; i < 6 && !((await showsPrice(cheaper)) && (await showsPrice(dearer))); i++) {
-    await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+  // The two homes on Elmwood Avenue are at one point: one pin, the lower rent and a plus.
+  // Going in brings it out of any count it is in.
+  const elmwood = mapStage(page).getByRole('button', {
+    name: '2 homes here, from €1,950 a month',
+    exact: true,
+  });
+  for (let i = 0; i < 6 && !(await elmwood.isVisible()); i++) {
+    const together = mapStage(page).getByRole('button', { name: CROWD }).first();
+    if (await together.isVisible()) await together.click();
+    else await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
     await settled(page);
   }
-  expect(await showsPrice(cheaper), 'the cheaper home shows its price').toBe(true);
-  expect(await showsPrice(dearer), 'the dearer home shows its price').toBe(true);
+  await expect(elmwood).toBeVisible();
+  const pill = elmwood.locator('span').first();
+  await expect(pill).toHaveText('€1,950+');
   await expect(mapStage(page).getByText(/^From/)).toHaveCount(0);
-  // The dearer is straight under the cheaper, three quarters of a pin down: Google's marker
-  // is set from its point by as much as the layout counted.
-  const over = (await cheaper.locator('span').first().boundingBox())!;
-  const under = (await dearer.locator('span').first().boundingBox())!;
-  expect(Math.abs(under.x + under.width / 2 - (over.x + over.width / 2))).toBeLessThanOrEqual(2);
-  expect(Math.abs(under.y - over.y - 24)).toBeLessThanOrEqual(2);
-  await screenshot(page, 'google/map-own-pins');
+  await screenshot(page, 'google/map-place');
 
-  // Pointed at, the one behind comes to the front and stays there while the pointer rests and
-  // moves on it. No marker is added to the map or taken off it: one put over a pin under the
-  // pointer is what used to make it flicker (Q70).
+  // Pointed at, it is lit and stays lit while the pointer rests and moves on it. No marker is
+  // added to the map or taken off it: one put over a pin under the pointer is what used to make
+  // it flicker (Q70).
   const markers = () => mapStage(page).locator('gmp-advanced-marker').count();
   const before = await markers();
-  // Where the two overlap: the cheaper is in front here until the dearer is pointed at.
-  const shared = { x: under.x + under.width / 2, y: under.y + 4 };
-  const onTop = () =>
-    page.evaluate(
-      ({ x, y }) =>
-        document
-          .elementFromPoint(x, y)
-          ?.closest('gmp-advanced-marker')
-          ?.getAttribute('aria-label') ?? '',
-      shared,
-    );
-  expect(await onTop()).toMatch(/^€1,950 a month/);
-  const clear = { x: under.x + under.width / 2, y: under.y + under.height - 6 };
-  await page.mouse.move(clear.x, clear.y + 80);
-  await page.mouse.move(clear.x, clear.y, { steps: 6 });
-  await expect(dearer.locator('[data-on]')).toHaveCount(1);
+  const box = (await pill.boundingBox())!;
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(middle.x, middle.y + 90);
+  await page.mouse.move(middle.x, middle.y, { steps: 6 });
+  await expect(elmwood.locator('[data-on]')).toHaveCount(1);
   for (let move = 0; move < 12; move++) {
-    await page.mouse.move(clear.x + (move % 3) - 1, clear.y - (move % 2));
+    await page.mouse.move(middle.x + (move % 3) - 1, middle.y + (move % 2));
     await page.waitForTimeout(60);
-    expect(await dearer.locator('[data-on]').count(), `still lit after move ${move + 1}`).toBe(1);
-    expect(await onTop(), `still in front after move ${move + 1}`).toMatch(/^€2,100 a month/);
+    expect(await elmwood.locator('[data-on]').count(), `still lit after move ${move + 1}`).toBe(1);
     expect(await markers(), `the same markers after move ${move + 1}`).toBe(before);
   }
-  await screenshot(page, 'google/map-own-pins-pointed-at');
-  // Pointed away from, it goes back behind.
-  await page.mouse.move(clear.x, clear.y + 120, { steps: 4 });
-  await expect(dearer.locator('[data-on]')).toHaveCount(0);
-  expect(await onTop()).toMatch(/^€1,950 a month/);
+  // Pressed, it lists its homes.
+  await elmwood.click();
+  const list = page.getByRole('article', { name: '2 homes here' });
+  await expect(list.getByRole('link')).toHaveText([/^€1,950 a month/, /^€2,100 a month/]);
+  await expectAttributionClear(page, mapStage(page));
+  await screenshot(page, 'google/map-place-listed');
+  await list.getByRole('button', { name: 'Close' }).click();
+
+  // On the whole island the homes are counts: bare numbers, in round pills.
+  await page.goto('/');
+  await expectMapReady(page);
+  await settled(page);
+  const count = mapStage(page).getByRole('button', { name: CROWD }).first();
+  await expect(count.locator('span').first()).toHaveText(/^\d+$/);
+  await screenshot(page, 'google/map-counts');
 });
 
 test.describe('on a phone', () => {

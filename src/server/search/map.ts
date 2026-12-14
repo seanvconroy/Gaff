@@ -64,6 +64,8 @@ export async function mapPins(
           home: group.homes[0]!,
           rentCents: Math.min(...group.homes.map((home) => home.rentCents)),
           title: `${developmentCopy.search.alike(group.homes.length)} · ${cardLine(group.homes[0]!)}`,
+          // Q72: the pin says it is more than one home, and a count on the map counts them all.
+          alike: group.homes.length,
         },
   );
   const complete = pins.length <= most;
@@ -71,12 +73,13 @@ export async function mapPins(
     ? pins
     : pins.filter(({ home }) => inBBox(home.point!, view ?? IRELAND)).slice(0, MAX_PINS);
   return {
-    points: shown.map(({ home, rentCents, title }) => ({
+    points: shown.map(({ home, rentCents, title, ...more }) => ({
       id: home.id,
       lat: home.point!.lat,
       lng: home.point!.lng,
       rentCents,
       title,
+      ...('alike' in more ? { alike: more.alike } : {}),
     })),
     complete,
   };

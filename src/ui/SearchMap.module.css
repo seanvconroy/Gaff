@@ -176,19 +176,16 @@
 }
 
 /*
- * A pin (Q69, Q70): a white pill with the home's rent, edged so it stands out from the map; the
- * home being looked at is ink. Its box is the one the layout counts on (`PILL_HEIGHT`,
- * `pillWidth`). It is one column that holds the rent, so the pill can close to nothing and open
- * again without its width being known.
+ * A pin (Q69, Q70, Q72): a white pill, edged so it stands out from the map. It says a home's
+ * rent, the lowest rent at a place with a plus, or how many homes are too close to show apart;
+ * the home being looked at is ink. Its box is the one the layout counts on (`PILL_HEIGHT`,
+ * `pillWidth`).
  */
 .pin {
   position: relative;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
-  grid-template-columns: 1fr;
+  display: block;
   box-sizing: border-box;
   width: max-content;
-  min-width: var(--space-5);
   height: var(--space-8);
   padding: 0 var(--space-3);
   background-color: var(--color-surface-0);
@@ -200,12 +197,10 @@
   font-size: var(--type-label-size);
   font-weight: var(--type-label-weight);
   line-height: calc(var(--space-8) - 2px);
+  text-align: center;
   white-space: nowrap;
   cursor: pointer;
   transition:
-    grid-template-columns var(--motion-fast) var(--ease-standard),
-    height var(--motion-fast) var(--ease-standard),
-    padding var(--motion-fast) var(--ease-standard),
     background-color var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
@@ -219,11 +214,10 @@
   }
 }
 
-.pinLabel {
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  transition: opacity var(--motion-fast) var(--ease-standard);
+/* A count is a figure or two: as wide as it is high, so it is round. */
+.pin[data-kind='count'] {
+  min-width: var(--space-8);
+  padding: 0 var(--space-2);
 }
 
 /* M117: 44px to tap, across and down, though the pin looks smaller. */
@@ -239,13 +233,18 @@
 }
 
 /*
- * With a mouse, a price is pressed where it is seen: reaching 44px, it would take the pointer
- * from a small pin lying just under it. A small pin keeps its 44px open or closed, so opening
- * one never moves the pointer off it.
+ * With a mouse, a pin is pressed where it is seen: reaching 44px, it would take the pointer from
+ * a pin lying partly under it. A count answers the pointer by itself: it isn't one home, so
+ * nothing in the list lights with it.
  */
 @media (hover: hover) {
-  .pin[data-price]::before {
+  .pin::before {
+    min-width: 0;
     height: 100%;
+  }
+
+  .pin[data-kind='count']:hover {
+    background-color: var(--color-surface-2);
   }
 }
 
@@ -253,65 +252,6 @@
   background-color: var(--color-primary);
   border-color: var(--color-primary);
   color: var(--color-ink-inverse);
-}
-
-/*
- * Q69: a price with other homes right under it: a second pill showing behind, so it reads as
- * more than one home. Pressing it goes in on them.
- */
-.pin[data-stack]::after {
-  position: absolute;
-  inset: -1px;
-  z-index: -1;
-  background-color: var(--color-surface-0);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-pill);
-  content: '';
-  translate: var(--space-1) var(--space-1);
-  transition: translate var(--motion-fast) var(--ease-standard);
-}
-
-/*
- * Q70: a home whose price has no room at this zoom: the same pill, small and without its words.
- * Pointing at it, or reaching it with the keyboard, opens it into its price, where it is and at
- * once: the stylesheet does it, so nothing waits on the page. Going in gives it room, and it
- * stays open.
- */
-.pin[data-small] {
-  grid-template-columns: 0fr;
-  height: var(--space-3);
-  padding: 0;
-}
-
-.pin[data-small] .pinLabel {
-  opacity: 0;
-}
-
-.pin[data-small][data-stack]::after {
-  translate: calc(var(--space-1) / 2) calc(var(--space-1) / 2);
-}
-
-:global(gmp-advanced-marker):hover .pin[data-small],
-:global(gmp-advanced-marker):focus-visible .pin[data-small],
-.mark:hover .pin[data-small],
-.mark:focus-visible .pin[data-small] {
-  grid-template-columns: 1fr;
-  height: var(--space-8);
-  padding: 0 var(--space-3);
-}
-
-:global(gmp-advanced-marker):hover .pin[data-small] .pinLabel,
-:global(gmp-advanced-marker):focus-visible .pin[data-small] .pinLabel,
-.mark:hover .pin[data-small] .pinLabel,
-.mark:focus-visible .pin[data-small] .pinLabel {
-  opacity: 1;
-}
-
-:global(gmp-advanced-marker):hover .pin[data-small][data-stack]::after,
-:global(gmp-advanced-marker):focus-visible .pin[data-small][data-stack]::after,
-.mark:hover .pin[data-small][data-stack]::after,
-.mark:focus-visible .pin[data-small][data-stack]::after {
-  translate: var(--space-1) var(--space-1);
 }
 
 :global(gmp-advanced-marker):focus-visible .pin,

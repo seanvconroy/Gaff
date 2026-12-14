@@ -115,6 +115,15 @@ export function startBox(area: MapArea): BBox {
   return area.kind === 'everywhere' ? IRELAND : area.box;
 }
 
+/**
+ * The clear space, in pixels, between what a map is fitted to and its edges. Beside the list it
+ * is a little, so a pin at the edge is whole. Below 900px the map has the screen, with Gaff's
+ * controls over its top corners and "List" over its foot: more, so no pin opens under them.
+ */
+export function fitPadding(besideTheList: boolean): number {
+  return besideTheList ? 24 : 72;
+}
+
 /** A view of the map: its middle, and its zoom as web maps count it (a whole number). */
 export interface MapCamera {
   centre: Point;

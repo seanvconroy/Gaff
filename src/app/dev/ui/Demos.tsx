@@ -2,7 +2,7 @@
 
 import { Bell, ChevronDown, Copy, Pencil, Share2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { pinPrice } from '@/copy/map';
+import { listedRent } from '@/copy/map';
 import type { AccountMenu as AccountMenuRows } from '@/domain/navigation/account-menu';
 import { AccountMenu } from '@/ui/AccountMenu';
 import { type AddressOption, AddressSearch } from '@/ui/AddressSearch';
@@ -589,23 +589,32 @@ export function PinPickerDemo() {
 }
 
 /**
- * Made-up homes, placed so the map shows each thing a pin can be at the size it opens at: two
- * prices with a home squeezed between them (a small pin), two homes at one point (a price each,
- * one under the other), one price partly over another, and four homes at one point (one pin,
- * drawn as a stack, that lists them). In the order of a list: the first is in front.
+ * Made-up homes, placed so the map shows each thing a pin can be at the size it opens at (Q72):
+ * a home's rent; one rent partly over another; the homes at one place, with a plus (two flats in
+ * one house, four in another, and a development's twelve alike homes); and homes too close to
+ * show apart, as a count. In the order of a list: the first is in front.
  */
-const demoHome = (id: string, lat: number, lng: number, rent: number, title: string) => ({
+const demoHome = (
+  id: string,
+  lat: number,
+  lng: number,
+  rent: number,
+  title: string,
+  alike?: number,
+) => ({
   id: id.repeat(12),
   lat,
   lng,
   rentCents: rent * 100,
   title,
+  ...(alike ? { alike } : {}),
 });
 const demoPins: MapPins = {
   points: [
     demoHome('a', 53.32796, -6.26425, 2250, '2-bed apartment'),
     demoHome('b', 53.32796, -6.25975, 1850, '1-bed apartment'),
-    demoHome('c', 53.32793, -6.262, 1750, 'Studio'),
+    demoHome('c', 53.32793, -6.2629, 1750, 'Studio'),
+    demoHome('9', 53.32775, -6.2637, 1800, '1-bed apartment'),
     demoHome('d', 53.32661, -6.25255, 1950, '1-bed apartment'),
     demoHome('e', 53.32661, -6.25255, 2100, '2-bed duplex'),
     demoHome('f', 53.32392, -6.26245, 1700, '1-bed apartment'),
@@ -614,6 +623,7 @@ const demoPins: MapPins = {
     demoHome('2', 53.32285, -6.25345, 1550, 'Studio'),
     demoHome('3', 53.32285, -6.25345, 1650, '1-bed apartment'),
     demoHome('4', 53.32285, -6.25345, 1900, '2-bed apartment'),
+    demoHome('5', 53.32204, -6.25795, 2650, '12 alike homes · 2-bed apartment', 12),
   ],
   complete: true,
 };
@@ -631,7 +641,7 @@ const demoLoadCard = async (id: string) => {
   return {
     id,
     href: '#',
-    title: home ? `${pinPrice(home.rentCents)} a month` : '',
+    title: home ? listedRent(home) : '',
     line: `${home?.title ?? ''} · Example, Dublin`,
     free: 'Free now',
     photos: [],

@@ -5,6 +5,7 @@ import {
   fileSeconds,
   flakyTests,
   mergeTimings,
+  partSeconds,
   secondsFor,
   type Report,
 } from './shards';
@@ -48,9 +49,58 @@ describe('CI: the journeys are split into parts by how long each file takes', ()
     expect(parts.map((part) => part.length)).toEqual([2, 2]);
   });
 
-  it('CI: a number of parts that is not a whole number above zero is refused', () => {
+  it('CI: a number of parts or of workers that is not a whole number above zero is refused', () => {
     expect(() => assignShards(['a.spec.ts'], {}, 0)).toThrow();
     expect(() => assignShards(['a.spec.ts'], {}, 1.5)).toThrow();
+    expect(() => assignShards(['a.spec.ts'], {}, 2, 0)).toThrow();
+  });
+
+  it('CI: with two at a time, files start in order of name, each on the worker free first', () => {
+    const seconds = new Map([
+      ['a.spec.ts', 15],
+      ['b.spec.ts', 5],
+      ['c.spec.ts', 10],
+      ['z-long.spec.ts', 150],
+    ]);
+    // a and b start together; c follows b at 5s; the long one follows a or c at 15s.
+    expect(partSeconds([...seconds.keys()], seconds, 2)).toBe(165);
+    // One at a time, a part takes the sum of its files.
+    expect(partSeconds([...seconds.keys()], seconds, 1)).toBe(180);
+  });
+
+  it('CI: with two at a time, a long file shares its part only with what fits beside it', () => {
+    const timings = {
+      'slice.spec.ts': 150,
+      'a.spec.ts': 100,
+      'b.spec.ts': 50,
+      'c.spec.ts': 50,
+      'd.spec.ts': 50,
+    };
+    const files = Object.keys(timings);
+    const seconds = secondsFor(files, timings);
+    const parts = assignShards(files, timings, 2, 2);
+    // The long file runs on one worker and a short one beside it; the rest fill the other part.
+    expect(parts).toEqual([
+      ['d.spec.ts', 'slice.spec.ts'],
+      ['a.spec.ts', 'b.spec.ts', 'c.spec.ts'],
+    ]);
+    expect(parts.map((part) => partSeconds(part, seconds, 2))).toEqual([150, 100]);
+  });
+
+  it("CI: two at a time, today's eight parts stay within a quarter of the best there could be", () => {
+    const files = readdirSync('tests/e2e').filter((name) => name.endsWith('.spec.ts'));
+    const timings = JSON.parse(readFileSync('tests/e2e/timings.json', 'utf8')) as Record<
+      string,
+      number
+    >;
+    const seconds = secondsFor(files, timings);
+    const parts = assignShards(files, timings, 8, 2);
+    expect(parts.flat().sort()).toEqual([...files].sort());
+    const all = [...seconds.values()];
+    const even = all.reduce((sum, n) => sum + n, 0) / 16;
+    const longest = Math.max(...parts.map((part) => partSeconds(part, seconds, 2)));
+    // No part can beat its longest file, nor an even share of all the work.
+    expect(longest).toBeLessThanOrEqual(Math.max(Math.max(...all), even) * 1.25);
   });
 
   it("CI: the committed timings split today's journeys into eight parts within 15% of even", () => {

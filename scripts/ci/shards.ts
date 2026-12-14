@@ -2,7 +2,8 @@
  * How CI splits the end-to-end journeys into parts that run side by side
  * (.github/workflows/ci.yml). Playwright's own `--shard` splits by the number of tests, and the
  * journeys differ a great deal in length, so one part took three minutes and another twelve.
- * Here each file goes to a part by how long it took last time (tests/e2e/timings.json).
+ * Here each file goes to a part by how long it took last time (tests/e2e/timings.json), and by
+ * how many journeys run at a time in a part (E2E_WORKERS, playwright.config.ts).
  *
  * Pure rules: no I/O. `e2e-shard.ts` and `e2e-timings.ts` are the commands.
  */
@@ -32,17 +33,42 @@ export function secondsFor(files: readonly string[], timings: Timings): Map<stri
 }
 
 /**
- * Splits the files into `count` parts of about the same length: the longest file first, each to
- * the part that is shortest so far. Every file lands in exactly one part, and the answer depends
- * only on the names and the timings, so every runner works out the same split.
+ * How long a part takes with `workers` journeys at a time. Playwright starts a part's files in
+ * order of name, each on the worker that is free first, so a long file late in the alphabet
+ * starts late: this follows that order, where a plain sum divided by the workers would not.
+ */
+export function partSeconds(
+  files: readonly string[],
+  seconds: ReadonlyMap<string, number>,
+  workers: number,
+): number {
+  const busyUntil = Array.from({ length: workers }, () => 0);
+  for (const file of [...files].sort()) {
+    const next = busyUntil.indexOf(Math.min(...busyUntil));
+    busyUntil[next]! += seconds.get(file)!;
+  }
+  return Math.max(...busyUntil);
+}
+
+/**
+ * Splits the files into `count` parts that take about the same time, with `workers` journeys at
+ * a time in each: the longest file first, each to the part that would finish soonest with it.
+ * Every file lands in exactly one part, and the answer depends only on the names, the timings
+ * and the two numbers, so every runner works out the same split.
  */
 export function assignShards(
   files: readonly string[],
   timings: Timings,
   count: number,
+  workers = 1,
 ): string[][] {
-  if (!Number.isInteger(count) || count < 1) {
-    throw new Error(`The number of parts must be a whole number above zero, not ${count}`);
+  for (const [what, n] of [
+    ['parts', count],
+    ['workers', workers],
+  ] as const) {
+    if (!Number.isInteger(n) || n < 1) {
+      throw new Error(`The number of ${what} must be a whole number above zero, not ${n}`);
+    }
   }
   const names = [...new Set(files)].sort();
   const seconds = secondsFor(names, timings);
@@ -51,10 +77,19 @@ export function assignShards(
   );
   const parts = Array.from({ length: count }, () => ({ total: 0, files: [] as string[] }));
   for (const file of longestFirst) {
-    // The shortest part so far; of two as short, the earlier.
-    const shortest = parts.reduce((least, part) => (part.total < least.total ? part : least));
-    shortest.files.push(file);
-    shortest.total += seconds.get(file)!;
+    // The part that would finish soonest with this file in it; of two alike, the one with less
+    // to do in all; of two still alike, the earlier.
+    let best = parts[0]!;
+    let bestEnd = Infinity;
+    for (const part of parts) {
+      const end = partSeconds([...part.files, file], seconds, workers);
+      if (end < bestEnd || (end === bestEnd && part.total < best.total)) {
+        best = part;
+        bestEnd = end;
+      }
+    }
+    best.files.push(file);
+    best.total += seconds.get(file)!;
   }
   return parts.map((part) => part.files.sort());
 }

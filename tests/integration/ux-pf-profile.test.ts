@@ -268,7 +268,11 @@ describe('UX-PF-2: keeping what a renter enters', () => {
       'renting',
     ]);
     const record = await withPerson(renter.id, (tx) =>
-      tx.select({ type: profileEvents.type, data: profileEvents.data }).from(profileEvents),
+      tx
+        .select({ type: profileEvents.type, data: profileEvents.data })
+        .from(profileEvents)
+        // In the order they were written: without one, the database may give them either way.
+        .orderBy(profileEvents.id),
     );
     expect(record).toEqual([
       { type: 'profile.enquiry_added', data: { applicationId } },

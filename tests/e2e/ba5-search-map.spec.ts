@@ -108,7 +108,7 @@ test.beforeAll(async () => {
 });
 
 const map = (page: Page) => page.getByRole('group', { name: 'Map of the homes in this search' });
-/** A home's price on the map (Q68): never a dot, and never a price with other homes under it. */
+/** A home's price on the map (Q69): never a dot, and never a price with other homes under it. */
 const pin = (page: Page, name: RegExp) =>
   map(page).getByRole('button', { name }).and(page.locator('[aria-pressed]'));
 /** A price with other homes right under it, or a dot of several: pressing it goes in on them. */
@@ -130,7 +130,7 @@ async function expectMapOnScreen(page: Page, screen: { width: number; height: nu
 }
 
 /**
- * M117 (Q68): homes too close to show apart are a price with the others under it, or dots.
+ * M117 (Q69): homes too close to show apart are a price with the others under it, or dots.
  * Pressing one goes in on them, until the pin asked for shows its own price.
  */
 async function zoomInTo(page: Page, name: RegExp): Promise<void> {
@@ -171,7 +171,7 @@ test('M57, M117, M125, M127, Q60: beside the list at 1280px, a pin and its card 
   const before = await mapCounts();
   await page.goto('/?where=kenmare');
   await expect(fits(page).getByRole('listitem')).toHaveCount(5);
-  // The map is beside the list, and loads with the page (M119, Q68).
+  // The map is beside the list, and loads with the page (M119, Q69).
   await expect(map(page)).toBeVisible();
   await expect(page.getByText('Test map: not Google Maps')).toBeVisible();
   const listBox = (await fits(page).boundingBox())!;
@@ -184,7 +184,7 @@ test('M57, M117, M125, M127, Q60: beside the list at 1280px, a pin and its card 
   expect(mapBox.y).toBeGreaterThanOrEqual(bar.y + bar.height);
   const heading = (await page.getByRole('heading', { name: '5 homes' }).boundingBox())!;
   expect(Math.abs(mapBox.y - heading.y)).toBeLessThan(16);
-  // UX-SR-1 (Q68): the search and its filters are the header: over the homes and the map alike.
+  // UX-SR-1 (Q69): the search and its filters are the header: over the homes and the map alike.
   const banner = page.getByRole('banner');
   await expect(banner.getByRole('combobox')).toBeVisible();
   await expect(banner.getByRole('list', { name: 'What Gaff understood' })).toBeVisible();
@@ -213,7 +213,7 @@ test('M57, M117, M125, M127, Q60: beside the list at 1280px, a pin and its card 
   await page.waitForTimeout(900);
   await expect(page).toHaveURL('/?where=kenmare');
 
-  // M117 (Q68): every pin is a price or a dot, never a count. At first the town's homes are too
+  // M117 (Q69): every pin is a price or a dot, never a count. At first the town's homes are too
   // close to show apart: one price with the others under it. Pressing it goes in on them. That
   // is the renter's own move, so the search becomes the homes in view (Q60): only homes with a
   // pin can be in it.
@@ -600,7 +600,7 @@ test('M57, M119: below 900px the list comes first, complete, and "Map" swaps it 
   await expect(page.getByText('Test map: not Google Maps')).toHaveCount(0);
   const show = page.getByRole('button', { name: 'Map', exact: true });
   await expect(show).toBeVisible();
-  // UX-SR-1 (Q68): the search and its filters are in the header here too, over the homes.
+  // UX-SR-1 (Q69): the search and its filters are in the header here too, over the homes.
   const banner = page.getByRole('banner');
   await expect(banner.getByRole('combobox')).toBeVisible();
   await expect(banner.getByRole('list', { name: 'What Gaff understood' })).toBeVisible();
@@ -693,7 +693,7 @@ const connectionAt = (lat: number, lng: number) => ({
   'x-vercel-ip-longitude': String(lng),
 });
 
-test('UX-SR-28 (Q68): with no place asked for, Search opens on the homes near the renter, and on all of Ireland when it can’t tell', async ({
+test('UX-SR-28 (Q69): with no place asked for, Search opens on the homes near the renter, and on all of Ireland when it can’t tell', async ({
   browser,
 }) => {
   // Someone whose connection is in Kenmare: the list and the map are the homes round the town.
@@ -747,7 +747,7 @@ test('UX-SR-28 (Q68): with no place asked for, Search opens on the homes near th
   await abroad.close();
 });
 
-test('Q68: the map’s own controls are always there: Zoom in, Zoom out, and beside the list a bigger map; and its pins come with the page', async ({
+test('Q69: the map’s own controls are always there: Zoom in, Zoom out, and beside the list a bigger map; and its pins come with the page', async ({
   browser,
 }) => {
   const context = await browser.newContext({ viewport: desktop, locale: 'en-IE' });

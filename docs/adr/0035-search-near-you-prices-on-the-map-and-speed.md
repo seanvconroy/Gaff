@@ -1,11 +1,11 @@
 # ADR-0035: Search in the header, opening near the renter, with prices on the map and pins sent with the page
 
-- Status: Accepted (Sean, 14 December 2026, open question Q68). Changes parts of [ADR-0021](0021-search-map-on-google-maps.md) (clusters, Google's own control, when the map loads) and [ADR-0032](0032-live-map-search-drawn-areas-one-search-bar.md) (where the search bar is, how pins are fetched). [ADR-0022](0022-google-script-only-on-map-pages.md) is unchanged.
+- Status: Accepted (Sean, 14 December 2026, open question Q69). Changes parts of [ADR-0021](0021-search-map-on-google-maps.md) (clusters, Google's own control, when the map loads) and [ADR-0032](0032-live-map-search-drawn-areas-one-search-bar.md) (where the search bar is, how pins are fetched). [ADR-0022](0022-google-script-only-on-map-pages.md) is unchanged.
 - Date: 2026-12-14
 
 ## Context
 
-Sean compared search on the test copy with Airbnb's, at both widths (Q68). Seven things, in short: the search belongs in the header; the map should open near the person; the heading should count the homes; the map's controls should be plain and always there; "9 homes on the map." is noise; the first load is far too slow and the map lags; and a count beside a rent on the map overlaps and looks wrong.
+Sean compared search on the test copy with Airbnb's, at both widths (Q69). Seven things, in short: the search belongs in the header; the map should open near the person; the heading should count the homes; the map's controls should be plain and always there; "9 homes on the map." is noise; the first load is far too slow and the map lags; and a count beside a rent on the map overlaps and looks wrong.
 
 Measured on the test copy that day:
 
@@ -75,4 +75,4 @@ Considered and not done: the browser's Geolocation API (a prompt before anything
 - M131 ("the map never competes with the page's own content") is given up beside the list, on purpose: the map is half the screen there.
 - The header on Search is 125px at 900px and up. The map is 61px shorter than it was.
 - A search with more than 2,000 homes sends 2,000 pins' worth of JSON with the page. At about 110 bytes a pin before compression, that is the size of two photos.
-- Not addressed: the server's cold start (Q68, "Open").
+- Not addressed: the server's cold start (Q69, "Open").

@@ -20,7 +20,7 @@ const pin = (id: string, rentCents: number, lat = 53.3225): MapPin => ({
 const [one] = groupByPoint([pin('a', 225_000)]);
 const [shared] = groupByPoint([pin('a', 225_000), pin('b', 165_000), pin('c', 190_000)]);
 
-describe('M117 (Q68): every pin is a rent, never a count', () => {
+describe('M117 (Q69): every pin is a rent, never a count', () => {
   it('shows a home’s rent in whole euro', () => {
     expect(pinLabel(one!)).toBe('€2,250');
   });
@@ -44,7 +44,7 @@ describe('M117 (Q68): every pin is a rent, never a count', () => {
   });
 });
 
-describe('M57 (Q68): the map says how many homes it shows only when the list has more', () => {
+describe('M57 (Q69): the map says how many homes it shows only when the list has more', () => {
   it('says nothing when every home in the list has its pin', () => {
     expect(notAllOnTheMap(9, 9)).toBeNull();
     expect(notAllOnTheMap(1, 1)).toBeNull();
@@ -62,7 +62,7 @@ describe('M57 (Q68): the map says how many homes it shows only when the list has
   });
 });
 
-describe('Q68: the map’s own controls are named for what they do', () => {
+describe('Q69: the map’s own controls are named for what they do', () => {
   it('has a name for each, with no jargon', () => {
     expect(mapWords.zoomIn).toBe('Zoom in');
     expect(mapWords.zoomOut).toBe('Zoom out');

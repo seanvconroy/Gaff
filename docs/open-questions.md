@@ -657,7 +657,7 @@ Sean, on 14 December 2026: "Let's kill /how-results-are-ordered and all entry po
 
 **Open, for the solicitor.** Q60 kept the page because EU consumer law (the Omnibus Directive, in the Consumer Rights Act 2022) asks a marketplace to say the main things that decide its ranking, somewhere "directly and easily accessible from the page where the results are presented". The question is whether the menu and the headings are that, on their own. Two things the page said are now said nowhere a renter can read: that nobody can pay to be higher, and that the order reads nothing about the person searching. If the solicitor wants them said, a line in the terms or a sentence under the order menu would do it. On the launch checklist.
 
-### Q68. Search beside Airbnb again: the search in the header, the map near you, prices on the map, and speed (**Decided**, with calls to confirm)
+### Q69. Search beside Airbnb again: the search in the header, the map near you, prices on the map, and speed (**Decided**, with calls to confirm)
 
 Sean, on 14 December 2026, with Airbnb's search beside the test copy's at both widths: the map should open near the person, not on the whole island; "Over 1,000 homes" is a better heading than "Homes on Gaff now"; Airbnb's map controls (zoom in, zoom out, full screen, in the top right corner, always there) are easier to find; the search belongs in the header, above the homes and the map; "9 homes on the map." is redundant; Gaff "takes far too long to load initially" and lags when the map is moved; and a count ("3") beside a rent on the map overlaps and looks inconsistent.
 

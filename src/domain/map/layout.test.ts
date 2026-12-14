@@ -30,7 +30,7 @@ const keys = (groups: readonly PinGroup[]) => groups.map((group) => group.key);
 const prices = (layout: { pills: Array<{ group: PinGroup }> }) =>
   layout.pills.map((pill) => pill.group.key);
 
-describe('M117 (Q68): prices never overlap, and the rest are dots', () => {
+describe('M117 (Q69): prices never overlap, and the rest are dots', () => {
   it('shows every home as its price when there is room', () => {
     const layout = lay([pin('a', 100, 100), pin('b', 400, 300), pin('c', 700, 500)]);
     expect(prices(layout)).toEqual(['a', 'b', 'c']);

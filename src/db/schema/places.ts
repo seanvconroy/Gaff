@@ -64,7 +64,7 @@ export const places = pgTable(
     index('places_search_trgm_idx').using('gin', t.searchText.op('gin_trgm_ops')),
     index('places_search_prefix_idx').using('btree', t.searchText.op('text_pattern_ops')),
     index('places_area_idx').on(t.isArea),
-    // Q68: "which index is loaded?" is asked once a minute by every server: answered from this,
+    // Q69: "which index is loaded?" is asked once a minute by every server: answered from this,
     // not by reading all hundred thousand rows.
     index('places_version_idx').on(t.version),
   ],

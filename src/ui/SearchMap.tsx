@@ -83,7 +83,7 @@ export interface MapCardData {
 /**
  * M57, M117, M119, M120, M127, M131: the map of a search's homes. It loads only once it's on
  * screen, so renters' devices don't call Google otherwise: at once beside the list, and on a
- * phone when the renter opens it (Q68). It fits the search's area when the area changes and at
+ * phone when the renter opens it (Q69). It fits the search's area when the area changes and at
  * no other time. When the renter moves it, the search follows: the list shows the homes in view
  * (Q60). If the map can't load, for any reason, Gaff's own sentence takes its place and the list
  * carries on (M120).
@@ -98,7 +98,7 @@ export interface MapCardData {
  * map shows them at once and asks the server for nothing (past 2,000, a view at a time).
  *
  * Zoom in, Zoom out and, beside the list, a control that gives the map the list's space are
- * Gaff's own, in the top right corner on every map (Q68).
+ * Gaff's own, in the top right corner on every map (Q69).
  *
  * UX-SR-13: "Draw" lets the renter draw up to five areas to search instead, and reshape each by
  * its corners (`MapDraw`). While there are drawn areas, moving the map looks around and doesn't

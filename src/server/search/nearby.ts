@@ -5,7 +5,7 @@ import { env } from '@/lib/env';
 import { nearestHomeMetres } from './query';
 
 /**
- * UX-SR-28 (Q68): the box Search opens on for this request when the renter hasn't said where,
+ * UX-SR-28 (Q69): the box Search opens on for this request when the renter hasn't said where,
  * or null for all of Ireland (`nearbyBox`).
  *
  * Where the renter is comes from the host: Vercel works out a town or city from the connection

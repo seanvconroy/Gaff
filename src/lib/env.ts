@@ -172,7 +172,7 @@ const schema = z
      */
     SEARCH_INDEXING: z.enum(['on', 'off']).default('off'),
     /**
-     * UX-SR-28 (Q68): Search opens on the homes near the renter, from the rough place the host
+     * UX-SR-28 (Q69): Search opens on the homes near the renter, from the rough place the host
      * gives for their connection (Vercel's own headers; nothing is kept). "off" opens it on all
      * of Ireland for everyone.
      */

@@ -1,5 +1,5 @@
 /**
- * Q68: what a server's first answer spends its time on. A new server (after a deployment, or
+ * Q69: what a server's first answer spends its time on. A new server (after a deployment, or
  * when the host starts another) has to start, load the page's code and connect to the database
  * before it can answer, and the person who asked waits for all of it. Each server says once, in
  * one line of its log, how long each part took: milliseconds since the process began, by a

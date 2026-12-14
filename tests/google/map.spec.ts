@@ -28,7 +28,7 @@ import {
 
 test.skip(!hasKey, NEEDS_KEY);
 
-/** Q68: a price with other homes right under it, or a dot of several: pressing it goes in. */
+/** Q69: a price with other homes right under it, or a dot of several: pressing it goes in. */
 const CROWD = /homes? here: zoom in$/;
 
 /** The map has stopped moving and the page has caught up with it. */
@@ -57,14 +57,14 @@ test('M136, M117, M127: on a computer, the real map draws with the page, shows i
   await expectMapReady(page);
   await expect.poll(() => seen.counted).toEqual(['opened:larger', 'shown:larger']);
 
-  // Q68: beside the list the map starts with the page, not after it: Google's script is asked
+  // Q69: beside the list the map starts with the page, not after it: Google's script is asked
   // for once the page's own scripts are running, and its buttons are Gaff's own.
   await expect(page.getByRole('button', { name: 'Zoom in', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Zoom out', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Make the map bigger' })).toBeVisible();
   await screenshot(page, 'google/map-county');
 
-  // M117 (Q68): homes too close to show apart go in when pressed, until the Ranelagh pin
+  // M117 (Q69): homes too close to show apart go in when pressed, until the Ranelagh pin
   // shows its own price.
   const ranelagh = mapStage(page).getByRole('button', { name: RANELAGH_PIN, exact: true });
   for (let i = 0; i < 6 && !(await ranelagh.isVisible()); i++) {

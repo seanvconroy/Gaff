@@ -253,7 +253,7 @@ describe('UX-SR-19, UX-SR-20: the count on the button, and what to drop', () => 
   });
 });
 
-describe('UX-SR-2 (Q68): the heading over the homes says how many there are', () => {
+describe('UX-SR-2 (Q69): the heading over the homes says how many there are', () => {
   it('counts them, in words that fit one home or many', () => {
     expect(homesHeading(1)).toBe('1 home');
     expect(homesHeading(9)).toBe('9 homes');

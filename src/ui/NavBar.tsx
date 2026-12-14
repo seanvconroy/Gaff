@@ -51,7 +51,7 @@ export interface NavDestination extends Destination {
  * is a header alone. The page you're on is marked for screen readers as well as by colour, and a
  * count is read out in words ("Today 3 things need you").
  *
- * UX-SR-1 (Q68): on Search the header holds the search. `search` (the search bar) is in the top
+ * UX-SR-1 (Q69): on Search the header holds the search. `search` (the search bar) is in the top
  * bar's middle at 900px and up, with the destinations beside the avatar, and on a row of its own
  * under the wordmark below that. `under` (the filters) is one more row of the header, so the
  * homes and the map start together beneath it.

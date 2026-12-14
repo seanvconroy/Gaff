@@ -1,7 +1,7 @@
 import type { MapPin, PinGroup } from './points';
 
 /**
- * M117 (Q68): how the homes in view are drawn. Every pin is a price. Where two prices would sit
+ * M117 (Q69): how the homes in view are drawn. Every pin is a price. Where two prices would sit
  * on top of each other, the one further down the list is a dot instead, and dots too close to
  * tell apart share one. So a price is always whole and readable, and nothing on the map is a
  * count beside a price. Zooming in gives the dots room, and they become prices.

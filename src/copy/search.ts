@@ -263,7 +263,7 @@ export function fitHeading(count: number): string {
 
 /**
  * The heading over the homes when the search asks nothing of a home but where it is: how many
- * there are (Q68). "9 homes", "1 home", and past a thousand, "Over 1,000 homes".
+ * there are (Q69). "9 homes", "1 home", and past a thousand, "Over 1,000 homes".
  */
 export function homesHeading(count: number): string {
   return count > 1000 ? 'Over 1,000 homes' : homesCount(count);

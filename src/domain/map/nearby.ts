@@ -2,7 +2,7 @@ import { bboxAround, inIreland, type BBox, type Point } from '@/domain/places/ge
 import { clampToIreland } from './camera';
 
 /**
- * UX-SR-28 (Q68): where Search opens when the renter hasn't said where. The map and the list
+ * UX-SR-28 (Q69): where Search opens when the renter hasn't said where. The map and the list
  * start on the homes near them, not on the whole island: round about where their connection is
  * (a town or a city, never an address), wide enough to hold the nearest home on Gaff.
  *

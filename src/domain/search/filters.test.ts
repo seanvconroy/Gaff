@@ -207,7 +207,7 @@ describe('UX-SR-16: the new filters in a search’s address', () => {
   });
 });
 
-describe('UX-SR-2, UX-SR-28 (Q68): what a search says about where, and what it asks of a home', () => {
+describe('UX-SR-2, UX-SR-28 (Q69): what a search says about where, and what it asks of a home', () => {
   const box = { minLat: 53.3, minLng: -6.3, maxLat: 53.34, maxLng: -6.22 };
 
   it('says where with a place, a map area or drawn areas, and with nothing else', () => {

@@ -84,7 +84,7 @@ export async function Results({
   // What is looked for: the search, in the box the map opened on when it names no place.
   const asked = nearby ? { ...filters, box: nearby } : filters;
   const { fits, close } = await findHomes(asked, g, order);
-  // Q68: a server's first answer says, once, what it spent its time on.
+  // Q69: a server's first answer says, once, what it spent its time on.
   coldMark('homes');
   coldSay();
   const searching = hasFilters(filters);

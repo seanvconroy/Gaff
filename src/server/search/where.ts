@@ -46,7 +46,7 @@ export function nameKey(filters: SearchFilters): string {
 /**
  * A search with its place looked up. A page asks more than once while it is drawn (its title,
  * its homes, its map's pins): within one page's drawing the same search is looked up once
- * (Q68). Outside a page (a job, a test) each call looks it up.
+ * (Q69). Outside a page (a job, a test) each call looks it up.
  */
 export function resolveSearch(filters: SearchFilters): Promise<ResolvedSearch> {
   return resolvedOnce(JSON.stringify(filters));

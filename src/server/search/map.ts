@@ -27,7 +27,7 @@ export interface MapAnswer {
   listed: number;
   /**
    * Every pin of the search is here, wherever the map looks: moving the map asks for nothing
-   * more (Q68). False past `MAX_PINS`: then these are the pins of one view.
+   * more (Q69). False past `MAX_PINS`: then these are the pins of one view.
    */
   complete: boolean;
 }

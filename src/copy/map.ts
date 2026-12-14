@@ -13,7 +13,7 @@ export function pinPrice(rentCents: number): string {
 }
 
 /**
- * What a pin shows: always a rent (Q68). Homes that share a point show the lowest of theirs,
+ * What a pin shows: always a rent (Q69). Homes that share a point show the lowest of theirs,
  * as "From €1,450": the pin's card lists them.
  */
 export function pinLabel(group: PinGroup): string {
@@ -46,7 +46,7 @@ export function dotName(homes: number): string {
 
 /**
  * M57: said on the map only when some of the list's homes have no pin yet, so nobody looks for
- * them there. When every home has its pin there is nothing to say (Q68).
+ * them there. When every home has its pin there is nothing to say (Q69).
  */
 export function notAllOnTheMap(pinned: number, listed: number): string | null {
   if (listed === 0 || pinned >= listed) return null;

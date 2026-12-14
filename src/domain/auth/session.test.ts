@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hasSessionCookie } from './session';
 
-describe('Q68: a visitor with no session cookie is signed out, without asking anything', () => {
+describe('Q69: a visitor with no session cookie is signed out, without asking anything', () => {
   it('sees the session cookie, with and without the https prefix', () => {
     expect(hasSessionCookie('better-auth.session_token=abc.def')).toBe(true);
     expect(hasSessionCookie('__Secure-better-auth.session_token=abc.def')).toBe(true);

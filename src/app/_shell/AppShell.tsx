@@ -48,7 +48,7 @@ async function destinationsFor(person: CurrentPerson, side: Side): Promise<NavDe
  * Focused tasks don't use it: they open full screen in `FlowShell`, from the `(task)` routes
  * (UX-NV-6). Toasts are mounted here, once.
  *
- * UX-SR-1 (Q68): Search puts its bar and its filters in the header (`search`, `under`). A layout
+ * UX-SR-1 (Q69): Search puts its bar and its filters in the header (`search`, `under`). A layout
  * can't know its page, so Search's pages (the `(search)` routes) draw the shell themselves.
  */
 export async function AppShell({

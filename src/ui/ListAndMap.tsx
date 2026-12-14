@@ -31,7 +31,7 @@ export function useListAndMap(): ListAndMapState {
  * the left one, and scroll with the page. The map is the right one: it starts under the header
  * and is exactly as tall as the screen has left, so it is whole from the first moment and never
  * moves as the list scrolls. The map can ask for the list's space as well (`useListAndMap`,
- * Q68): the list steps aside until the map gives it back.
+ * Q69): the list steps aside until the map gives it back.
  *
  * Below 900px one control switches between the two: the list first, complete without the map,
  * and the map only when asked for (so it loads only then: M119). The map then takes the list's

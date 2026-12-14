@@ -121,7 +121,7 @@ const CHECK_EVERY_MS = 60_000;
 
 /**
  * The areas, from memory when the index hasn't changed. Kept areas are handed over without a
- * word to the database (Q68): most searches name no street, and need nothing else from it.
+ * word to the database (Q69): most searches name no street, and need nothing else from it.
  * Once a minute the index's version is looked at again, and only a new index is read in. However
  * many requests arrive at a new server together, the index is read once.
  */

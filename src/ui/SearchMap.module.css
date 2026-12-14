@@ -62,7 +62,7 @@
 }
 
 /*
- * Q68: the map's own moves, always there, on every map: beside the list, the control that gives
+ * Q69: the map's own moves, always there, on every map: beside the list, the control that gives
  * the map the list's space, and under it Zoom in over Zoom out. Each is 48px.
  */
 .moves {
@@ -212,7 +212,7 @@
 }
 
 /*
- * Q68: a price with other homes right under it: a second pill showing behind, so it reads as
+ * Q69: a price with other homes right under it: a second pill showing behind, so it reads as
  * more than one home. Pressing it goes in on them.
  */
 .pin[data-stack]::after {
@@ -238,7 +238,7 @@
 }
 
 /*
- * Q68: a home whose price has no room at this zoom: a small ink dot, ringed so it reads on any
+ * Q69: a home whose price has no room at this zoom: a small ink dot, ringed so it reads on any
  * map. 44px to tap. Going in gives it room, and it becomes its price.
  */
 .dot {

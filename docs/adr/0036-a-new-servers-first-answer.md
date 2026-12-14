@@ -1,11 +1,11 @@
 # ADR-0036: A new server's first answer: what was measured, what was kept, and what is the host's to solve
 
-- Status: Accepted (Sean, 14 December 2026, open question Q68). Adds to [ADR-0014](0014-vercel-supabase-approved-vendors.md) and [ADR-0035](0035-search-near-you-prices-on-the-map-and-speed.md).
+- Status: Accepted (Sean, 14 December 2026, open question Q69). Adds to [ADR-0014](0014-vercel-supabase-approved-vendors.md) and [ADR-0035](0035-search-near-you-prices-on-the-map-and-speed.md).
 - Date: 2026-12-14
 
 ## Context
 
-On the test copy the first request to a new server took 6.7 seconds to answer once, and between 0.6 and 1.4 after a few quiet minutes; a warm one takes 0.3 (Q68). With one visitor at a time, most visits meet a new or idle server.
+On the test copy the first request to a new server took 6.7 seconds to answer once, and between 0.6 and 1.4 after a few quiet minutes; a warm one takes 0.3 (Q69). With one visitor at a time, most visits meet a new or idle server.
 
 Sean, the same day, after a first round of changes: "I'm hesitant to make a bunch of short-sighted changes for the sake of it, I want to optimise following best practices. If that means getting Vercel Pro, then I'm happy to do that." So this records what was tried, what the measurements said, and which changes stayed.
 

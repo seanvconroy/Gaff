@@ -68,7 +68,7 @@ describe('M57, M125: the pins are the homes that fit and have a pin', () => {
     expect(mine).toBeDefined();
     expect(Object.keys(mine).sort()).toEqual(['id', 'lat', 'lng', 'rentCents', 'title']);
     expect(mine.id).toMatch(/^[0-9a-f]{12}$/);
-    // Q68: every pin of the search is sent, wherever the map looks, so moving it asks for
+    // Q69: every pin of the search is sent, wherever the map looks, so moving it asks for
     // nothing. Only past the most a map holds are they cut to the view.
     const elsewhere = { minLat: 53.3, minLng: -6.3, maxLat: 53.34, maxLng: -6.2 };
     expect(answer.complete).toBe(true);

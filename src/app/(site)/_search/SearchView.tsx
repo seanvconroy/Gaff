@@ -29,7 +29,7 @@ const PINS_WITH_THE_PAGE = 300;
 
 /**
  * Search, as one view (UX-SR-1 to UX-SR-14): the search bar and, under it, what was understood
- * as chips with "Save search" beside them, both in the header (Q68); then the homes, beside the
+ * as chips with "Save search" beside them, both in the header (Q69); then the homes, beside the
  * map where there is one (M57). Nothing else: every line on this screen is the search or its
  * results (Q60). The first screen (`/`) and a place's page (`/to-rent/…`, M62) are both this
  * view: a place's page is the search for that place, already answered, under its own heading.
@@ -163,7 +163,7 @@ export function SearchView({
       </div>
     ) : null;
   return (
-    // UX-SR-1 (Q68): the search and its filters are the header; the homes and the map start
+    // UX-SR-1 (Q69): the search and its filters are the header; the homes and the map start
     // together under it.
     <AppShell search={searchBar} under={controls}>
       <div className={styles.page} data-wide-page={map ? '' : undefined}>

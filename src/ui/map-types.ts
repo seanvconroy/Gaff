@@ -33,7 +33,7 @@ export interface MapProviderProps {
   fit: { id: number; box: BBox };
   /** One pin for each home, or for the homes that share a point (M117). */
   groups: PinGroup[];
-  /** How the pins in view are drawn: which show their price, and which are dots (Q68). */
+  /** How the pins in view are drawn: which show their price, and which are dots (Q69). */
   layout: PinLayout;
   /** A dot was chosen. */
   onDot: (dot: MapDot) => void;

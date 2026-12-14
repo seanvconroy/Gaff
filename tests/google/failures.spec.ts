@@ -171,7 +171,7 @@ test('M120: a key refused while the pins wait to go on the map takes the map awa
   await sendAKeyGoogleRefuses(page);
   await holdBack(page, GOOGLE_MAP_CONFIG, 8000);
   await holdBack(page, GOOGLE_VIEWPORT, 3000);
-  // The pins come with the page (Q68): they are there before the map has finished starting.
+  // The pins come with the page (Q69): they are there before the map has finished starting.
   await page.goto(COUNTY);
   await expect(fits(page).getByRole('listitem')).toHaveCount(4);
   expect(seen.counted.filter((count) => count.startsWith('failed'))).toEqual([]);

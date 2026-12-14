@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: 'Privacy notice' };
  * Gaff's own privacy notice, for people with an account: the one the sign-in screen links to
  * (UX-SI-1). DRAFT wording for the solicitor to review before launch (section 11). It covers
  * what signing in keeps, and names Google and Apple, as Q30 asks, and Google's own prompt on the
- * sign-in screen (Q64, ADR-0034). It also says how Search opens near a renter (UX-SR-28, Q68,
+ * sign-in screen (Q64, ADR-0034). It also says how Search opens near a renter (UX-SR-28, Q69,
  * ADR-0035). A renter's notice for one letting is the operator's, at /privacy/[slug], and is
  * unchanged.
  */

@@ -245,7 +245,7 @@ describe('M56: suggestions from the place index in Postgres', () => {
   });
 });
 
-describe('Q68: the areas are read once for a server, however many ask at once', () => {
+describe('Q69: the areas are read once for a server, however many ask at once', () => {
   it('gives every request that arrives together the one reading, and keeps it', async () => {
     forgetCachedPlaces();
     const together = await Promise.all([loadGazetteer(), loadGazetteer(), loadGazetteer()]);

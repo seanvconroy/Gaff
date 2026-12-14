@@ -172,6 +172,12 @@ const schema = z
      */
     SEARCH_INDEXING: z.enum(['on', 'off']).default('off'),
     /**
+     * UX-SR-28 (Q68): Search opens on the homes near the renter, from the rough place the host
+     * gives for their connection (Vercel's own headers; nothing is kept). "off" opens it on all
+     * of Ireland for everyone.
+     */
+    SEARCH_NEARBY: z.enum(['on', 'off']).default('on'),
+    /**
      * BA-5 (the live line's ADR-0027, Q51 here): the map on search, and the lister's pin.
      * "google" is Google Maps (the Maps JavaScript API only, with a key restricted to Gaff's
      * addresses); "static" is the stand-in drawn from Gaff's own data, for tests, development and

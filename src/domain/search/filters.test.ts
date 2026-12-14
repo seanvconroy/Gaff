@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   aMonthFrom,
+  asksOfHomes,
   filtersFromParams,
   filtersToParams,
   hasFilters,
   orderFromParams,
+  saysWhere,
   searchFiltersSchema,
   searchHref,
   without,
@@ -202,5 +204,30 @@ describe('UX-SR-16: the new filters in a search’s address', () => {
     expect(aMonthFrom('2026-12-12')).toBe('2027-01-12');
     expect(aMonthFrom('2027-01-31')).toBe('2027-02-28');
     expect(aMonthFrom('2026-11-30')).toBe('2026-12-30');
+  });
+});
+
+describe('UX-SR-2, UX-SR-28 (Q68): what a search says about where, and what it asks of a home', () => {
+  const box = { minLat: 53.3, minLng: -6.3, maxLat: 53.34, maxLng: -6.22 };
+
+  it('says where with a place, a map area or drawn areas, and with nothing else', () => {
+    expect(saysWhere({})).toBe(false);
+    expect(saysWhere({ beds: 2, maxRent: 2000, pets: true })).toBe(false);
+    expect(saysWhere({ where: 'ranelagh' })).toBe(true);
+    expect(saysWhere({ box })).toBe(true);
+    const triangle = [
+      { lat: 53.3, lng: -6.3 },
+      { lat: 53.3, lng: -6.2 },
+      { lat: 53.34, lng: -6.25 },
+    ];
+    expect(saysWhere({ shapes: [triangle] })).toBe(true);
+  });
+
+  it('asks something of a home only with a filter a home could miss', () => {
+    expect(asksOfHomes({})).toBe(false);
+    expect(asksOfHomes({ where: 'ranelagh', within: 2 })).toBe(false);
+    expect(asksOfHomes({ box })).toBe(false);
+    expect(asksOfHomes({ where: 'ranelagh', beds: 2 })).toBe(true);
+    expect(asksOfHomes({ listed: 7 })).toBe(true);
   });
 });

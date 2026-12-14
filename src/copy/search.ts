@@ -41,7 +41,6 @@ export const searchCopy = {
   understood: 'What Gaff understood',
   /** States table: the words weren't understood. */
   unclear: 'Gaff didn’t understand that. Try an area or a road, like Ranelagh or Highfield Road.',
-  homesNow: 'Homes on Gaff now',
   close: 'Close to what you asked',
   /** UX-SR-15: no home is where they searched: the nearest that fit the rest. */
   nearest: 'The nearest homes',
@@ -260,6 +259,14 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 /** "3 homes fit what you asked". */
 export function fitHeading(count: number): string {
   return `${plural(count, 'home fits', 'homes fit')} what you asked`;
+}
+
+/**
+ * The heading over the homes when the search asks nothing of a home but where it is: how many
+ * there are (Q68). "9 homes", "1 home", and past a thousand, "Over 1,000 homes".
+ */
+export function homesHeading(count: number): string {
+  return count > 1000 ? 'Over 1,000 homes' : homesCount(count);
 }
 
 /** "2+ bedrooms" is two or more; "2 bedrooms" is exactly two. "4+" is four or more either way. */

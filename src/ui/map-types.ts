@@ -1,5 +1,6 @@
 import type { MapArea } from '@/domain/map/camera';
 import type { MapFailure } from '@/domain/map/counts';
+import type { MapDot, MapPill, PinLayout } from '@/domain/map/layout';
 import type { PinGroup } from '@/domain/map/points';
 import type { Scheme } from '@/domain/map/theme';
 import type { BBox, Point } from '@/domain/places/geo';
@@ -15,6 +16,13 @@ export interface MapProjection {
   toPoint: (x: number, y: number) => Point;
 }
 
+/** A zoom asked for from outside the map: the zoom buttons, or a dot of several homes. */
+export interface MapMove {
+  id: number;
+  zoomBy: number;
+  around?: Point;
+}
+
 /**
  * What every search map provider (Google, or the stand-in) is given. Plain data down and events
  * up, so the two behave the same and the page's rules (when to fit, whose move it was) live in
@@ -25,6 +33,17 @@ export interface MapProviderProps {
   fit: { id: number; box: BBox };
   /** One pin for each home, or for the homes that share a point (M117). */
   groups: PinGroup[];
+  /** How the pins in view are drawn: which show their price, and which are dots (Q68). */
+  layout: PinLayout;
+  /** A dot was chosen. */
+  onDot: (dot: MapDot) => void;
+  /** A price with other homes right under it was chosen. */
+  onStack: (pill: MapPill) => void;
+  /**
+   * The renter's move from Gaff's own controls: a new `id` zooms the map by `zoomBy` levels,
+   * round `around` when given. It is their move, as a pinch or a scroll is (M127).
+   */
+  move: MapMove | null;
   /** The home a card or pin is pointing at, and the home that's chosen. */
   hovered: string | null;
   chosen: string | null;

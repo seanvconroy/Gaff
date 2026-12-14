@@ -66,6 +66,9 @@
   right: 0;
   left: 0;
   z-index: 20;
+
+  /* In a header's middle the box can be narrow: the list keeps a width it can be read at. */
+  min-width: min(360px, calc(100vw - 2 * var(--space-4)));
   max-height: min(70dvh, 560px);
   overflow-y: auto;
   background-color: var(--color-surface-0);

@@ -59,6 +59,7 @@ export function HomeCard({
   tag,
   headingLevel = 3,
   mapKey,
+  first = false,
 }: {
   href: string;
   /** The home's address, or in search its rent. */
@@ -88,6 +89,11 @@ export function HomeCard({
    * each other up (`data-lit`, set by the map).
    */
   mapKey?: string;
+  /**
+   * One of the first cards on the page: its cover is asked for with the page, ahead of
+   * everything further down, not when it is found to be in view.
+   */
+  first?: boolean;
 }) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const id = useId();
@@ -108,18 +114,30 @@ export function HomeCard({
       ) : null}
       <div className={styles.photo}>
         {photos && photos.length > 1 ? (
-          <CardPhotos href={href} photos={photos} label={photosOf} />
+          <CardPhotos href={href} photos={photos} label={photosOf} first={first} />
         ) : photo ? (
           // A home's own photo, already sized where it is stored: nothing for Next to resize.
           // eslint-disable-next-line @next/next/no-img-element
-          <img className={styles.image} src={photo.src} alt={photo.alt} loading="lazy" />
+          <img
+            className={styles.image}
+            src={photo.src}
+            alt={photo.alt}
+            loading={first ? 'eager' : 'lazy'}
+            fetchPriority={first ? 'high' : undefined}
+          />
         ) : (
           <House size={24} strokeWidth={1.75} aria-hidden="true" />
         )}
       </div>
       <div className={styles.text}>
         <Heading className={styles.heading}>
-          <Link href={href} className={styles.title} aria-describedby={described || undefined}>
+          <Link
+            href={href}
+            className={styles.title}
+            aria-describedby={described || undefined}
+            // A list can hold a hundred homes: none is fetched until it is asked for.
+            prefetch={false}
+          >
             {title}
             {/*
               The link's reach over the whole card. It is an element, not `::after`, so that

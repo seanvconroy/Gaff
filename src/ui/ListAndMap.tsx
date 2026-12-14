@@ -1,16 +1,37 @@
 'use client';
 
 import { List, Map as MapIcon } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 import styles from './ListAndMap.module.css';
+
+/** What the map inside a `ListAndMap` may know of it, and ask of it. */
+interface ListAndMapState {
+  /** At 900px and up: the map has the list's space too. */
+  expanded: boolean;
+  toggleExpanded: () => void;
+  /** The list is catching up with the map: it is dimmed until it has. */
+  setPending: (pending: boolean) => void;
+}
+
+const State = createContext<ListAndMapState>({
+  expanded: false,
+  toggleExpanded: () => {},
+  setPending: () => {},
+});
+
+/** For the map in a `ListAndMap`: whether it is the bigger one, and the way to say so. */
+export function useListAndMap(): ListAndMapState {
+  return useContext(State);
+}
 
 /**
  * M57, UX-SR-8: a list and its map, and the screen's two layouts for them.
  *
- * At 900px and up the screen is two columns. What's above the list (`head`: the search) and the
- * list are the left one, and scroll with the page. The map is the right one: it starts under the
- * navigation and is exactly as tall as the screen has left, so it is whole from the first moment
- * and never moves as the list scrolls.
+ * At 900px and up the screen is two columns. What's above the list (`head`) and the list are
+ * the left one, and scroll with the page. The map is the right one: it starts under the header
+ * and is exactly as tall as the screen has left, so it is whole from the first moment and never
+ * moves as the list scrolls. The map can ask for the list's space as well (`useListAndMap`,
+ * Q68): the list steps aside until the map gives it back.
  *
  * Below 900px one control switches between the two: the list first, complete without the map,
  * and the map only when asked for (so it loads only then: M119). The map then takes the list's
@@ -24,36 +45,52 @@ export function ListAndMap({
   map,
   words,
 }: {
-  /** What stays above the list and the map alike: the search bar and its chips. */
+  /** What stays above the list: a place's heading, say. */
   head?: ReactNode;
   list: ReactNode;
   map: ReactNode;
   words: { showMap: string; showList: string };
 }) {
   const [view, setView] = useState<'list' | 'map'>('list');
+  const [expanded, setExpanded] = useState(false);
+  const [pending, setPending] = useState(false);
+  const toggleExpanded = useCallback(() => setExpanded((on) => !on), []);
+  const state = useMemo(
+    () => ({ expanded, toggleExpanded, setPending }),
+    [expanded, toggleExpanded],
+  );
   const toMap = view === 'list';
   return (
-    <div className={styles.layout} data-view={view} data-map-open={toMap ? undefined : ''}>
-      <div className={styles.side}>
-        {head ? <div className={styles.head}>{head}</div> : null}
-        <div className={styles.list}>{list}</div>
-      </div>
-      <div className={styles.map}>{map}</div>
-      <button
-        type="button"
-        className={styles.toggle}
-        onClick={() => {
-          setView(toMap ? 'map' : 'list');
-          window.scrollTo({ top: 0 });
-        }}
+    <State.Provider value={state}>
+      <div
+        className={styles.layout}
+        data-view={view}
+        data-map-open={toMap ? undefined : ''}
+        data-expanded={expanded ? '' : undefined}
       >
-        {toMap ? (
-          <MapIcon size={20} strokeWidth={2} aria-hidden="true" />
-        ) : (
-          <List size={20} strokeWidth={2} aria-hidden="true" />
-        )}
-        {toMap ? words.showMap : words.showList}
-      </button>
-    </div>
+        <div className={styles.side}>
+          {head ? <div className={styles.head}>{head}</div> : null}
+          <div className={styles.list} data-pending={pending ? '' : undefined} aria-busy={pending}>
+            {list}
+          </div>
+        </div>
+        <div className={styles.map}>{map}</div>
+        <button
+          type="button"
+          className={styles.toggle}
+          onClick={() => {
+            setView(toMap ? 'map' : 'list');
+            window.scrollTo({ top: 0 });
+          }}
+        >
+          {toMap ? (
+            <MapIcon size={20} strokeWidth={2} aria-hidden="true" />
+          ) : (
+            <List size={20} strokeWidth={2} aria-hidden="true" />
+          )}
+          {toMap ? words.showMap : words.showList}
+        </button>
+      </div>
+    </State.Provider>
   );
 }

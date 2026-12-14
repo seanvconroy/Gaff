@@ -110,7 +110,9 @@ for (const journey of journeys) {
     await sheet.getByRole('button', { name: /^Show / }).click();
     await expect(page).toHaveURL(new RegExp(`[?&]where=${journey.slug}(&|$)`));
 
-    const results = page.getByRole('list', { name: /fits? what you asked$/ });
+    const results = page.getByRole('list', {
+      name: /fits? what you asked$|^(\d+|Over 1,000) homes?$/,
+    });
     const link = results.getByRole('link', { name: journey.rent });
     await expect(link).toBeVisible();
     await expectNoSidewaysScroll(page);

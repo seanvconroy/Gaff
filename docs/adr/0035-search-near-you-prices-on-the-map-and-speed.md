@@ -1,0 +1,78 @@
+# ADR-0035: Search in the header, opening near the renter, with prices on the map and pins sent with the page
+
+- Status: Accepted (Sean, 14 December 2026, open question Q68). Changes parts of [ADR-0021](0021-search-map-on-google-maps.md) (clusters, Google's own control, when the map loads) and [ADR-0032](0032-live-map-search-drawn-areas-one-search-bar.md) (where the search bar is, how pins are fetched). [ADR-0022](0022-google-script-only-on-map-pages.md) is unchanged.
+- Date: 2026-12-14
+
+## Context
+
+Sean compared search on the test copy with Airbnb's, at both widths (Q68). Seven things, in short: the search belongs in the header; the map should open near the person; the heading should count the homes; the map's controls should be plain and always there; "9 homes on the map." is noise; the first load is far too slow and the map lags; and a count beside a rent on the map overlaps and looks wrong.
+
+Measured on the test copy that day:
+
+- The first request after a deployment answered in 6.7 seconds, a warm one in 0.3, and the first after a few quiet minutes in 0.6 to 1.4.
+- The map waited for the window's `load` (every photo) and then for an idle moment before asking for Google's script. Ready at 3.1 seconds on a fast line.
+- Each rest of the map made a request for pins that took 0.2 to 1.2 seconds, and a second one to redraw the list.
+- The page prefetched a dozen pages as it opened. Every one is rendered on demand, so each woke a function and brought back nothing.
+- Every card's cover was `loading="lazy"`, the first ones included.
+- The font was served with `max-age=0`.
+
+## Decision
+
+### The header holds the search (UX-SR-1)
+
+- `NavBar` takes two more slots: `search`, the search bar, and `under`, a second row. At 900px and up the bar is `wordmark | search | destinations | account`, and the row under it holds the filter chips, in the middle. Below 900px: the wordmark's row, the search's row, the chips' row.
+- A layout can't know its page's search, so Search's pages draw the shell themselves. They moved to a route group of their own, `src/app/(search)` (`/` and `/to-rent/…`), whose layout is empty, and `SearchView` wraps what it draws in `AppShell` with the two slots. Nothing about their addresses changed.
+- The filter chips are one row that scrolls sideways at every width. They used to wrap at 900px and up; a header's height can't depend on how many filters are set, because the map is held under it (`ListAndMap`).
+- The map is its own stacking context, so what floats on it never covers what opens from the header.
+
+### Search opens near the renter (UX-SR-28)
+
+- **Where from.** Vercel sets `x-vercel-ip-latitude` and `x-vercel-ip-longitude` on every request: a town or city for the connection. `nearbyForRequest` (`src/server/search/nearby.ts`) reads them, rounds them to two decimal places and passes them to the rule.
+- **The rule** is `nearbyBox` (`src/domain/map/nearby.ts`): a box round the place, 8 km each way or far enough to hold the nearest home with a pin and a quarter more, up to 40 km. Outside Ireland, or with no home within 40 km, there is no box and Search opens on all of Ireland. The nearest home's distance is one query that returns one number (`nearestHomeMetres`).
+- **What it changes.** For a search with no place, map area or drawn area: the list is the homes in the box, the map starts on it, and the pins are unchanged (see below). It is never a filter in the address: `SearchView` is given `nearby` beside the search's own filters, and the chips, the links and "is this a search?" read the filters alone. Moving the map makes an ordinary map-area search.
+- **What it never is.** Stored, logged, in an event, in an address, or part of how homes are matched or ordered within the list. No vendor is added: Vercel already carries every request. The browser's own location is never asked for (`Permissions-Policy: geolocation=()` stays).
+- **Switch:** `SEARCH_NEARBY=off`. Locally and in tests there are no such headers; a journey sends them to try it.
+- A robot gets no box: the list it reads is every home.
+
+Considered and not done: the browser's Geolocation API (a prompt before anything is shown, and exact where rough is enough); a redirect to a map-area address (a second request on the first visit, and a place for the person in the address).
+
+### Every pin is a rent; the rest are dots (M117)
+
+- `layoutPins` (`src/domain/map/layout.ts`) decides, from where the pins are on the screen and the order of the list: a pin gets its price if the pill fits clear of those already placed; if not it is a dot; dots within 18px share one; and a pin whose point is under a price, where a dot couldn't be seen, makes that price a stack.
+- It runs in `SearchMap` each time the map comes to rest, for the pins within half a screen of the view. Both providers draw what it says, so Google's map and the stand-in behave the same and the rule is tested once, as a pure function.
+- The home being looked at (hovered, focused or chosen) always shows its price, over whatever stands for it.
+- A dot of one home opens its card. A dot of several, and a stack, go in two levels on it.
+- `@googlemaps/markerclusterer` is removed. A pin on Google's map is anchored on its point, as the layout counts it.
+
+### The map's own controls
+
+- Zoom in, Zoom out and "Make the map bigger" are Gaff's buttons in `SearchMap`, top right. A provider is told of a zoom by a `move` it is handed; it counts as the renter's move (M127).
+- "Make the map bigger" is state in `ListAndMap` (`useListAndMap`): the list's column steps aside. It is not the browser's full screen.
+- Google's map has `disableDefaultUI` and no control of its own.
+
+### Pins come with the page
+
+- The map's pins are the homes of the search without its map area (`pinsSearch`). A map area is only what the map showed when it last stopped, so the homes round it are the ones the list will show next.
+- On a first load, `SearchView` starts `mapPins` and hands the promise to the map as a prop. They arrive in the page's own stream.
+- A page redrawn in place (the list following the map, a filter changed) doesn't carry them again: the request says it is one (`RSC: 1`), and the map keeps the pins it has. If the redrawn page is a new search (a filter, or the first move away from a place), the map asks once for that search's pins, with no view (`/api/search/points`, which the CDN may keep for a moment).
+- Up to 2,000 pins are all sent, marked `complete`, and the map never asks again for that search. Past 2,000 the map asks for the pins in view as it comes to rest, as before.
+- The pins query no longer reads photos.
+- A pin pointed at for a moment has its card asked for, so it is there when the pin is pressed.
+
+### Other speed changes
+
+- The map starts as soon as it is on screen. `whenQuiet` is gone. Below 900px that is still only when the renter opens the map (M119).
+- Home cards and map cards don't prefetch.
+- The first four cards' covers are `loading="eager"` with `fetchPriority="high"`.
+- `/fonts/*` is served `immutable` in production.
+- The list follows the map after 250 ms (it was 450), inside a transition, and is dimmed while it catches up.
+- The search funnel's count is written after the response (`after`), not before the list.
+
+## Consequences
+
+- A person's first list depends on roughly where they are. The order inside it doesn't, and nobody can pay to be higher. Q67's question for the solicitor gains this.
+- Google is asked for its script as a desktop page opens, not after it. It was always asked on those pages; it is asked sooner. A phone still asks only when the map is opened.
+- M131 ("the map never competes with the page's own content") is given up beside the list, on purpose: the map is half the screen there.
+- The header on Search is 125px at 900px and up. The map is 61px shorter than it was.
+- A search with more than 2,000 homes sends 2,000 pins' worth of JSON with the page. At about 110 bytes a pin before compression, that is the size of two photos.
+- Not addressed: the server's cold start (Q68, "Open").

@@ -34,6 +34,7 @@ export function CardPhotos({
   href,
   photos,
   label,
+  first = false,
 }: {
   /** The home's page: where a press on a photo goes. */
   href: string;
@@ -41,6 +42,8 @@ export function CardPhotos({
   photos: readonly CardPhoto[];
   /** The home in words, to name the buttons: "2-bed apartment · Ranelagh, Dublin 6". */
   label?: string;
+  /** One of the first cards on the page: its cover is asked for with the page. */
+  first?: boolean;
 }) {
   const count = photos.length;
   const root = useRef<HTMLDivElement>(null);
@@ -171,7 +174,8 @@ export function CardPhotos({
                   className={styles.image}
                   src={photo.src}
                   alt=""
-                  loading={index === 0 ? 'lazy' : 'eager'}
+                  loading={index === 0 && !first ? 'lazy' : 'eager'}
+                  fetchPriority={index === 0 && first ? 'high' : undefined}
                   decoding="async"
                   draggable={false}
                 />

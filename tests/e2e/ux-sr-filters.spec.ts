@@ -176,7 +176,8 @@ test.beforeAll(async () => {
 
 const HERE = '/?where=dungarvan';
 const bar = (page: Page) => page.getByRole('list', { name: 'What Gaff understood' });
-const fits = (page: Page) => page.getByRole('list', { name: /fits? what you asked$/ });
+const fits = (page: Page) =>
+  page.getByRole('list', { name: /fits? what you asked$|^(\d+|Over 1,000) homes?$/ });
 const closeList = (page: Page) => page.getByRole('list', { name: 'Close to what you asked' });
 const rents = (page: Page) => fits(page).getByRole('heading');
 

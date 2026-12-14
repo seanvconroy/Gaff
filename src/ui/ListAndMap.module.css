@@ -1,7 +1,7 @@
 /*
  * M57: a list and its map. Below 900px, one at a time under what heads them, with a control to
  * switch. At 900px and up, two columns: the head and the list scroll, and the map is held under
- * the navigation at exactly the height the screen has left.
+ * the header at exactly the height the screen has left.
  */
 .layout {
   position: relative;
@@ -20,6 +20,15 @@
 .head,
 .list {
   min-width: 0;
+}
+
+/* The list is catching up with the map: it is there to read, and plainly not yet the answer. */
+.list {
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
+.list[data-pending] {
+  opacity: 0.5;
 }
 
 .map {
@@ -97,6 +106,15 @@
     padding-bottom: var(--space-12);
   }
 
+  /* The map, made bigger: it has the list's column too, until it gives it back. */
+  .layout[data-expanded] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .layout[data-expanded] .side {
+    display: none;
+  }
+
   /*
    * Under the navigation (its bar and hairline) with the same space above and below, so the
    * whole map is on the screen wherever the page has scrolled to.
@@ -107,6 +125,17 @@
     display: grid;
     height: calc(100dvh - var(--size-bar) - 1px - 2 * var(--space-4));
     min-height: 320px;
+  }
+
+  /*
+   * Under a header that holds the search (UX-SR-1): its bar, its row of filters and its
+   * hairline (`NavBar`).
+   */
+  :global(body:has([data-top-bar][data-search])) .map {
+    top: calc(var(--size-bar) + var(--size-control) + var(--space-3) + 1px + var(--space-4));
+    height: calc(
+      100dvh - var(--size-bar) - var(--size-control) - var(--space-3) - 1px - 2 * var(--space-4)
+    );
   }
 
   .toggle {

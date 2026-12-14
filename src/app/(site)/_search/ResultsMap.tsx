@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useTransition } from 'react';
 import type { MapArea } from '@/domain/map/camera';
 import type { MapEvent } from '@/domain/map/counts';
 import type { BBox } from '@/domain/places/geo';
@@ -13,15 +13,17 @@ import {
 } from '@/domain/search/filters';
 import type { Shape } from '@/domain/search/shapes';
 import type { MapSettings } from '@/lib/map';
+import { useListAndMap } from '@/ui/ListAndMap';
 import { openPage } from '@/ui/MapBoundary';
 import { type MapCardData, type MapPins, SearchMap } from '@/ui/SearchMap';
 
 /**
- * M57, M117, M133: the search's map, wired to the page. Its pins come from the search's own
- * address (the filters, never what was typed), a pin's card from the home's public reference,
+ * M57, M117, M133: the search's map, wired to the page. Its pins come with the page (the
+ * search's own filters, never what was typed), a pin's card from the home's public reference,
  * and moving the map, or drawing on it, makes a new search with the map area or the drawn areas
- * in place of the place (Q60, UX-SR-13). A card in the list and its pin light each other up.
- * Each use of the map is counted as a fixed code.
+ * in place of the place (Q60, UX-SR-13). While the list catches up with the map it is dimmed
+ * (`ListAndMap`). A card in the list and its pin light each other up. Each use of the map is
+ * counted as a fixed code.
  */
 
 /** M133: one use of the map, through the page's own beacon. No cookies; never the search. */
@@ -42,30 +44,37 @@ function openKind(): 'phone' | 'larger' {
 export function ResultsMap({
   settings,
   area,
-  query,
+  pinsQuery,
+  firstPins,
   filters,
   keep,
 }: {
   settings: MapSettings;
   area: MapArea;
-  /** The search's own address, as its query string: the filters' values and nothing else. */
-  query: string;
+  /**
+   * The search whose homes are the map's pins, as a query string: the filters' values without
+   * the map area, and nothing else (`pinsSearch`).
+   */
+  pinsQuery: string;
+  /** Those pins, sent with the page when it is first loaded; null on a page redrawn in place. */
+  firstPins: Promise<MapPins | null> | null;
   filters: SearchFilters;
   /** What the search's address carries beside its filters: the order, and `rent=1`. */
   keep: SearchKeep;
 }) {
   const router = useRouter();
   const [hovered, setHovered] = useState<string | null>(null);
+  const { expanded, toggleExpanded, setPending } = useListAndMap();
+  const [pending, startMove] = useTransition();
+  useEffect(() => setPending(pending), [pending, setPending]);
 
   const loadPins = useCallback(
-    async (view: BBox, signal: AbortSignal): Promise<MapPins | null> => {
-      const response = await fetch(
-        `/api/search/points?${query ? `${query}&` : ''}view=${writeBBox(view)}`,
-        { signal },
-      );
+    async (view: BBox | null, signal: AbortSignal): Promise<MapPins | null> => {
+      const asked = [pinsQuery, view ? `view=${writeBBox(view)}` : ''].filter(Boolean).join('&');
+      const response = await fetch(`/api/search/points${asked ? `?${asked}` : ''}`, { signal });
       return response.ok ? ((await response.json()) as MapPins) : null;
     },
-    [query],
+    [pinsQuery],
   );
   const loadCard = useCallback(async (id: string): Promise<MapCardData | null> => {
     const response = await fetch(`/api/search/card?id=${encodeURIComponent(id)}`);
@@ -85,8 +94,10 @@ export function ResultsMap({
       // A map area or drawn areas have no road to be nearest to.
       const order = keep.order === 'nearest' ? 'newest' : keep.order;
       const href = searchHref({ ...rest, ...area }, { ...keep, order });
-      if (where || window.location.pathname !== '/') openPage(router, href);
-      else router.replace(href, { scroll: false });
+      startMove(() => {
+        if (where || window.location.pathname !== '/') openPage(router, href);
+        else router.replace(href, { scroll: false });
+      });
     },
     [filters, keep, router],
   );
@@ -129,6 +140,8 @@ export function ResultsMap({
     <SearchMap
       settings={settings}
       area={area}
+      pinsKey={pinsQuery}
+      firstPins={firstPins}
       loadPins={loadPins}
       loadCard={loadCard}
       onSearchArea={onSearchArea}
@@ -137,6 +150,8 @@ export function ResultsMap({
       onHover={setHovered}
       count={countMap}
       openKind={openKind}
+      expanded={expanded}
+      onExpand={toggleExpanded}
     />
   );
 }

@@ -132,3 +132,30 @@ describe('UX-SR-13: the map and drawn areas', () => {
     expect(shouldFit('everywhere', area, null, [triangle])).toBe(true);
   });
 });
+
+describe('UX-SR-28: the map opens near the renter when the search names no place', () => {
+  const nearby: BBox = { minLat: 53.28, minLng: -6.38, maxLat: 53.42, maxLng: -6.14 };
+
+  it('starts on the box near them, and on all of Ireland without one', () => {
+    const area = mapAreaOf(null, null, null, nearby);
+    expect(area).toEqual({ kind: 'nearby', box: nearby });
+    expect(startBox(area)).toEqual(nearby);
+    expect(mapAreaOf(null, null, null, null)).toEqual({ kind: 'everywhere' });
+  });
+
+  it('gives way to anything the search says about where', () => {
+    expect(mapAreaOf(null, view, null, nearby).kind).toBe('box');
+    expect(mapAreaOf(searchPlace('rathmines', g), null, null, nearby).kind).toBe('place');
+  });
+
+  it('stays put when a filter is added, and fits when a place is cleared back to it', () => {
+    const area = mapAreaOf(null, null, null, nearby);
+    // The same box is the same view: a search with one more filter doesn't move the map.
+    expect(shouldFit(cameraKey(area), mapAreaOf(null, null, null, { ...nearby }), null)).toBe(
+      false,
+    );
+    expect(shouldFit(cameraKey(rathmines), area, null)).toBe(true);
+    // The renter's first move from it is a map area of their own: the map is already there.
+    expect(shouldFit(cameraKey(area), mapArea(view), view)).toBe(false);
+  });
+});

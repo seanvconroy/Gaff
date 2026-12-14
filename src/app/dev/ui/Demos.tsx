@@ -18,7 +18,7 @@ import { type PlaceOption, PlaceSearch, type PlaceSuggestions } from '@/ui/Place
 import { DateField, TimeField } from '@/ui/Pickers';
 import { QuestionSteps } from '@/ui/QuestionSteps';
 import { SearchBar } from '@/ui/SearchBar';
-import { ListAndMap } from '@/ui/ListAndMap';
+import { ListAndMap, useListAndMap } from '@/ui/ListAndMap';
 import { PinPicker } from '@/ui/PinPicker';
 import { type MapPins, SearchMap } from '@/ui/SearchMap';
 import { Sheet } from '@/ui/Sheet';
@@ -610,40 +610,54 @@ const demoPins: MapPins = {
   ],
   pinned: 3,
   listed: 4,
+  complete: true,
 };
+const demoFirstPins = Promise.resolve(demoPins);
+
+/** The map in a `ListAndMap`, with the control that gives it the list's space. */
+function DemoMap() {
+  const [hovered, setHovered] = useState<string | null>(null);
+  const { expanded, toggleExpanded } = useListAndMap();
+  return (
+    <SearchMap
+      settings={{ provider: 'static' }}
+      area={{
+        kind: 'place',
+        slug: 'example',
+        box: { minLat: 53.32, minLng: -6.265, maxLat: 53.33, maxLng: -6.25 },
+      }}
+      pinsKey="demo"
+      firstPins={demoFirstPins}
+      loadPins={async () => demoPins}
+      loadCard={async (id) => ({
+        id,
+        href: '#',
+        title: '€2,250 a month',
+        line: '2-bed apartment · Example, Dublin',
+        free: 'Free now',
+        photos: [],
+      })}
+      onSearchArea={() => undefined}
+      onShapes={() => undefined}
+      hovered={hovered}
+      onHover={setHovered}
+      count={() => undefined}
+      openKind={() => 'larger'}
+      expanded={expanded}
+      onExpand={toggleExpanded}
+    />
+  );
+}
 
 /** M57, M117: the search map and its list, on the stand-in, with made-up pins. */
 export function SearchMapDemo() {
-  const [hovered, setHovered] = useState<string | null>(null);
   return (
     <ListAndMap
       words={{ showMap: 'Map', showList: 'List' }}
       list={<p>The list of homes sits here, complete without the map.</p>}
       map={
         <div className={styles.mapDemo}>
-          <SearchMap
-            settings={{ provider: 'static' }}
-            area={{
-              kind: 'place',
-              slug: 'example',
-              box: { minLat: 53.32, minLng: -6.265, maxLat: 53.33, maxLng: -6.25 },
-            }}
-            loadPins={async () => demoPins}
-            loadCard={async (id) => ({
-              id,
-              href: '#',
-              title: '€2,250 a month',
-              line: '2-bed apartment · Example, Dublin',
-              free: 'Free now',
-              photos: [],
-            })}
-            onSearchArea={() => undefined}
-            onShapes={() => undefined}
-            hovered={hovered}
-            onHover={setHovered}
-            count={() => undefined}
-            openKind={() => 'larger'}
-          />
+          <DemoMap />
         </div>
       }
     />

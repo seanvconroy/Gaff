@@ -8,9 +8,9 @@ import styles from './FilterChips.module.css';
  * What a search asks, as chips (section 8, "Search box with chips"; UX-SR-3, UX-SR-17): first a
  * "Filters" chip, which opens all of them as ordinary controls and says how many are in use,
  * then one chip per filter, which opens that one. A chip that is set carries its value in the
- * selected tint; one that isn't yet is plain, with what it asks ("Move in"). On a phone the row
- * scrolls sideways with a fade; on a desktop it wraps. Each chip is 36px to look at and 44px to
- * press. `extra` is one more chip, straight after Filters, for the search's own action ("Save
+ * selected tint; one that isn't yet is plain, with what it asks ("Move in"). The row is one line
+ * at every width: it scrolls sideways, with a fade, where it doesn't fit. Each chip is 36px to
+ * look at and 44px to press. `extra` is one more chip, straight after Filters, for the search's own action ("Save
  * search"): build it with `filterChipClass`.
  */
 export const filterChipClass = styles.chip!;

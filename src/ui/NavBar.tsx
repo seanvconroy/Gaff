@@ -50,26 +50,43 @@ export interface NavDestination extends Destination {
  * Only the destinations differ between letting and renting. With none (a signed-out visitor) it
  * is a header alone. The page you're on is marked for screen readers as well as by colour, and a
  * count is read out in words ("Today 3 things need you").
+ *
+ * UX-SR-1 (Q68): on Search the header holds the search. `search` (the search bar) is in the top
+ * bar's middle at 900px and up, with the destinations beside the avatar, and on a row of its own
+ * under the wordmark below that. `under` (the filters) is one more row of the header, so the
+ * homes and the map start together beneath it.
  */
 export function NavBar({
   home,
   destinations = [],
   end,
+  search,
+  under,
 }: {
   /** Where the wordmark leads: this side's first screen. */
   home: string;
   destinations?: readonly NavDestination[];
   /** The right-hand end: the account menu on the avatar, or "List a home" and "Sign in". */
   end: ReactNode;
+  /** Search's own bar, in the header (UX-SR-1). */
+  search?: ReactNode;
+  /** A second row of the header, under the bar: Search's filters. */
+  under?: ReactNode;
 }) {
   const pathname = usePathname();
   const scrolled = useScrolled();
   return (
-    <header className={styles.bar} data-scrolled={scrolled ? '' : undefined} data-top-bar="">
+    <header
+      className={styles.bar}
+      data-scrolled={scrolled ? '' : undefined}
+      data-top-bar=""
+      data-search={search ? '' : undefined}
+    >
       <div className={styles.inner}>
         <div className={styles.brand}>
           <Wordmark href={home} />
         </div>
+        {search ? <div className={styles.search}>{search}</div> : null}
         {destinations.length > 0 ? (
           // data-bottom-bar: on a phone the page keeps whatever has focus clear of the tab bar.
           <nav aria-label="Main" className={styles.nav} data-bottom-bar="">
@@ -108,6 +125,7 @@ export function NavBar({
         ) : null}
         <div className={styles.end}>{end}</div>
       </div>
+      {under ? <div className={styles.under}>{under}</div> : null}
     </header>
   );
 }

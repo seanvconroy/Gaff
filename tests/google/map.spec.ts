@@ -28,7 +28,8 @@ import {
 
 test.skip(!hasKey, NEEDS_KEY);
 
-const CLUSTER = /^\d+ homes here: zoom in$/;
+/** Q68: a price with other homes right under it, or a dot of several: pressing it goes in. */
+const CROWD = /homes? here: zoom in$/;
 
 /** The map has stopped moving and the page has caught up with it. */
 async function settled(page: Page): Promise<void> {
@@ -46,7 +47,7 @@ async function settled(page: Page): Promise<void> {
     .toBe(true);
 }
 
-test('M136, M117, M127: on a computer, the real map draws after the page, shows its pins, and opens a pin’s card', async ({
+test('M136, M117, M127: on a computer, the real map draws with the page, shows its pins, and opens a pin’s card', async ({
   page,
 }) => {
   test.slow();
@@ -56,24 +57,20 @@ test('M136, M117, M127: on a computer, the real map draws after the page, shows 
   await expectMapReady(page);
   await expect.poll(() => seen.counted).toEqual(['opened:larger', 'shown:larger']);
 
-  // M131: the map waits for the page: nothing was asked of another site before the page loaded.
-  const order = await page.evaluate(() => {
-    const [navigation] = performance.getEntriesByType(
-      'navigation',
-    ) as PerformanceNavigationTiming[];
-    const elsewhere = performance
-      .getEntriesByType('resource')
-      .filter((entry) => new URL(entry.name).hostname !== location.hostname)
-      .map((entry) => entry.startTime);
-    return { loaded: navigation!.loadEventStart, first: Math.min(...elsewhere) };
-  });
-  expect(order.first).toBeGreaterThanOrEqual(order.loaded);
+  // Q68: beside the list the map starts with the page, not after it: Google's script is asked
+  // for once the page's own scripts are running, and its buttons are Gaff's own.
+  await expect(page.getByRole('button', { name: 'Zoom in', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Zoom out', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Make the map bigger' })).toBeVisible();
   await screenshot(page, 'google/map-county');
 
-  // M117: clusters zoom in when chosen, until the Ranelagh pin is on its own.
-  const ranelagh = mapStage(page).getByRole('button', { name: RANELAGH_PIN });
-  for (let i = 0; i < 5 && !(await ranelagh.isVisible()); i++) {
-    await mapStage(page).getByRole('button', { name: CLUSTER }).first().click();
+  // M117 (Q68): homes too close to show apart go in when pressed, until the Ranelagh pin
+  // shows its own price.
+  const ranelagh = mapStage(page).getByRole('button', { name: RANELAGH_PIN, exact: true });
+  for (let i = 0; i < 6 && !(await ranelagh.isVisible()); i++) {
+    const together = mapStage(page).getByRole('button', { name: CROWD }).first();
+    if (await together.isVisible()) await together.click();
+    else await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
     await settled(page);
   }
   await expect(ranelagh).toBeVisible();

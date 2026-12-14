@@ -151,7 +151,7 @@ test('M120: a key Google refuses ends in Gaff’s sentence, not Google’s error
   await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText(UNAVAILABLE)).toBeVisible({ timeout: 4000 });
-  await expect(page.getByRole('heading', { name: 'Homes on Gaff now' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^(\d+|Over 1,000) homes?$/ })).toBeVisible();
   expect(seen.errors).toEqual([]);
 });
 
@@ -171,9 +171,9 @@ test('M120: a key refused while the pins wait to go on the map takes the map awa
   await sendAKeyGoogleRefuses(page);
   await holdBack(page, GOOGLE_MAP_CONFIG, 8000);
   await holdBack(page, GOOGLE_VIEWPORT, 3000);
-  const pins = page.waitForResponse((response) => response.url().includes('/api/search/points'));
+  // The pins come with the page (Q68): they are there before the map has finished starting.
   await page.goto(COUNTY);
-  expect((await pins).ok()).toBe(true);
+  await expect(fits(page).getByRole('listitem')).toHaveCount(4);
   expect(seen.counted.filter((count) => count.startsWith('failed'))).toEqual([]);
 
   await expect(page.getByText(UNAVAILABLE)).toBeVisible({ timeout: 30_000 });
@@ -188,9 +188,8 @@ test('M120: a map that never finishes starting is given up on after 10 seconds, 
   const seen = watch(page);
   const releaseConfig = await holdBack(page, GOOGLE_MAP_CONFIG);
   const releaseViewport = await holdBack(page, GOOGLE_VIEWPORT);
-  const pins = page.waitForResponse((response) => response.url().includes('/api/search/points'));
   await page.goto(COUNTY);
-  expect((await pins).ok()).toBe(true);
+  await expect(fits(page).getByRole('listitem')).toHaveCount(4);
 
   await expect(page.getByText(UNAVAILABLE)).toBeVisible({ timeout: 30_000 });
   expect(seen.counted.filter((count) => count.startsWith('failed'))).toEqual(['failed:timeout']);

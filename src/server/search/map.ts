@@ -22,9 +22,6 @@ export const MAX_PINS = 2000;
 
 export interface MapAnswer {
   points: MapPin[];
-  /** How many of the homes that fit have a pin, and how many fit: "3 of 5 homes on the map". */
-  pinned: number;
-  listed: number;
   /**
    * Every pin of the search is here, wherever the map looks: moving the map asks for nothing
    * more (Q69). False past `MAX_PINS`: then these are the pins of one view.
@@ -81,8 +78,6 @@ export async function mapPins(
       rentCents,
       title,
     })),
-    pinned: pinned.length,
-    listed: fits.length,
     complete,
   };
 }

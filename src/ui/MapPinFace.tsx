@@ -15,7 +15,8 @@ export function MapPinFace({ mark }: { mark: MapMark }) {
       data-price={mark.price || undefined}
       data-small={mark.price || mark.on ? undefined : true}
       data-on={mark.on || undefined}
-      data-stack={mark.more.length > 0 || undefined}
+      // More than one home here: others right under it, or several at its own point.
+      data-stack={mark.more.length > 0 || mark.group.homes.length > 1 || undefined}
     >
       <span className={styles.pinLabel}>{pinLabel(mark.group)}</span>
     </span>

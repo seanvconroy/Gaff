@@ -15,6 +15,8 @@
    nothing jumps and its unstyled first frame is never seen. With reduced motion the durations
    are 0ms, and it simply appears. */
 .canvas {
+  /* The pins' own order, front to back, stays inside the map: never over Gaff's controls. */
+  isolation: isolate;
   width: 100%;
   height: 100%;
 }
@@ -358,8 +360,8 @@
 
 /*
  * The stand-in's pins: the real map's own, over the drawing, each with its middle on its point
- * (StaticMap gives the place). A price is over a small pin, and the pin being looked at is over
- * both. The layer lets a drag through to the map.
+ * and as near the front as the layout says (StaticMap gives both). The layer lets a drag through
+ * to the map.
  */
 .marks {
   position: absolute;
@@ -371,20 +373,9 @@
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 1;
   display: block;
   outline: none;
   pointer-events: auto;
-}
-
-.mark[data-price] {
-  z-index: 2;
-}
-
-.mark[data-on],
-.mark:hover,
-.mark:focus-visible {
-  z-index: 3;
 }
 
 .standIn {

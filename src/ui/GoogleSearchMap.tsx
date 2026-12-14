@@ -1,7 +1,7 @@
 /// <reference types="google.maps" />
 'use client';
 
-import { AdvancedMarker, AdvancedMarkerAnchorPoint, Map, useMap } from '@vis.gl/react-google-maps';
+import { AdvancedMarker, Map, useMap } from '@vis.gl/react-google-maps';
 import { memo, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { markName } from '@/copy/map';
 import { fitCamera, MAP_BOUNDS } from '@/domain/map/camera';
@@ -60,9 +60,6 @@ interface MarkProps {
   onCrowd: (pins: PinGroup[]) => void;
 }
 
-/** Above the map's other pins: a price over a small pin, and the home being looked at over all. */
-const zIndexOf = (mark: MapMark) => (mark.on ? 2000 : mark.price ? 100 : 1);
-
 /**
  * Q70: one pin, for as long as it is in view. Google's marker stays the same marker whether the
  * pin shows its price or is small, and its face changes in place (`MapPinFace`): pointing at a
@@ -90,10 +87,15 @@ const Mark = memo(
       <AdvancedMarker
         ref={setMarker}
         position={{ lat: group.lat, lng: group.lng }}
-        // On the point itself, as the layout counts it (`layoutPins`).
-        anchorPoint={AdvancedMarkerAnchorPoint.CENTER}
+        // Its middle on the point itself, or as far from it as the layout set it (`placeOf`):
+        // what is given is how far the point is from the pin's top left corner.
+        anchorPoint={[
+          `calc(50% - ${group.shift?.x ?? 0}px)`,
+          `calc(50% - ${group.shift?.y ?? 0}px)`,
+        ]}
         title={markName(mark)}
-        zIndex={zIndexOf(mark)}
+        // Which pin is in front is the layout's to say: the top of the list, then the rest.
+        zIndex={mark.z}
         onClick={() => (more.length > 0 ? onCrowd([group, ...more]) : onChoose(group))}
         onMouseEnter={() => onHover(first)}
         onMouseLeave={() => onHover(null)}

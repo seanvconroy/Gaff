@@ -2,7 +2,8 @@ import { distanceMetres } from '@/domain/places/geo';
 
 /**
  * M117: the homes on the map. Homes at one point (an apartment block, a development, or
- * approximate points that land on the same spot) share a pin, so none hides another.
+ * approximate points that land on the same spot) are found here, so none hides another: two or
+ * three are drawn one under the other, each with its rent, and more share a pin (`ownPins`, Q71).
  */
 
 /** A home on the map: the points endpoint's answer. */
@@ -24,6 +25,11 @@ export interface PinGroup {
   /** Cheapest first. */
   homes: MapPin[];
   fromRentCents: number;
+  /**
+   * Q71: where the pin is drawn from its point, in pixels: homes at one point are set one under
+   * the other so each price can be seen. Without it, the pin is on its point.
+   */
+  shift?: { x: number; y: number };
 }
 
 /** Homes this close together can't be told apart on a map: they share a pin. */
@@ -82,6 +88,34 @@ export function groupByPoint(pins: readonly MapPin[]): PinGroup[] {
     group.key = group.homes.map((home) => home.id).sort()[0]!;
   }
   return groups;
+}
+
+/** Q71: this many homes at one point each have a pin of their own; more share one, which lists them. */
+export const OWN_PINS_AT_ONE_POINT = 3;
+/** How far one such pin is drawn under the last: three quarters of a pin, so each price is whole. */
+export const POINT_STEP = 24;
+
+/**
+ * Q71: a pin for each home. Two or three homes at one point (flats in one house, or homes whose
+ * hidden addresses land on the same spot) each have their own pin with their own rent, set one
+ * under the other about the point, cheapest at the top and in front. They could never be told
+ * apart by going in, so they are drawn apart. More than that would be a column down the map:
+ * they stay on one pin, which shows the lowest rent and lists them when pressed. The pins of one
+ * point follow each other, in the place the point had.
+ */
+export function ownPins(groups: readonly PinGroup[]): PinGroup[] {
+  return groups.flatMap((group) => {
+    const count = group.homes.length;
+    if (count === 1 || count > OWN_PINS_AT_ONE_POINT) return [group];
+    return group.homes.map((home, i) => ({
+      key: home.id,
+      lat: group.lat,
+      lng: group.lng,
+      homes: [home],
+      fromRentCents: home.rentCents,
+      shift: { x: 0, y: (i - (count - 1) / 2) * POINT_STEP },
+    }));
+  });
 }
 
 /** The pin a home is on. */

@@ -14,20 +14,19 @@ import {
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import {
-  MAP_UNAVAILABLE,
-  homesHere,
-  homesInView,
-  mapWords,
-  notAllOnTheMap,
-  pinLabel,
-  pinPrice,
-} from '@/copy/map';
+import { MAP_UNAVAILABLE, homesHere, homesInView, mapWords, pinLabel, pinPrice } from '@/copy/map';
 import { cameraKey, clampToIreland, shouldFit, startBox, type MapArea } from '@/domain/map/camera';
 import { placeCard } from '@/domain/map/card-place';
 import type { MapEvent, MapFailure } from '@/domain/map/counts';
-import { inListOrder, layoutPins, marksOf, type PinLayout } from '@/domain/map/layout';
-import { groupByPoint, groupOf, homesIn, type MapPin, type PinGroup } from '@/domain/map/points';
+import { inListOrder, layoutPins, marksOf, placeOf, type PinLayout } from '@/domain/map/layout';
+import {
+  groupByPoint,
+  groupOf,
+  homesIn,
+  ownPins,
+  type MapPin,
+  type PinGroup,
+} from '@/domain/map/points';
 import { MAX_SHAPES, sameShapes, type Shape } from '@/domain/search/shapes';
 import { mapScheme } from '@/domain/map/theme';
 import { bboxOf, inBBox, type BBox } from '@/domain/places/geo';
@@ -58,8 +57,6 @@ const NO_PINS: PinLayout = { pills: [], dots: [] };
 /** What the map asks of the page: the pins in a view, and a home's mini card. */
 export interface MapPins {
   points: MapPin[];
-  pinned: number;
-  listed: number;
   /** Every pin of the search is here, so moving the map asks for nothing more. */
   complete?: boolean;
 }
@@ -82,12 +79,14 @@ export interface MapCardData {
  * (Q60). If the map can't load, for any reason, Gaff's own sentence takes its place and the list
  * carries on (M120).
  *
- * Every pin is a rent. Where two would overlap, the one further down the list is a small pin, the
- * same white pill without its words, until there is room for its price or it is pointed at
+ * Every pin is a home's rent, and a rent is all a pin says: the map carries no sentence about
+ * its homes (Q71). Prices may lie partly over each other, the home nearer the top of the list in
+ * front, and pointing at one brings it forward. A home with too little room for its price is a
+ * small pin, the same white pill without its words, until there is room or it is pointed at
  * (`layoutPins`, Q70): nothing on the map is a count. Each pin is one mark for as long as it is in
  * view (`marksOf`), so it changes where it is and is never swapped for another. A pin opens its
- * home's card, with the home's photos to look through, and homes at one point share a pin that
- * lists them. Below 900px the card is at the foot of the map; above, it sits beside its pin, whole
+ * home's card, with the home's photos to look through. Two or three homes at one point each have
+ * their own pin, set one under the other; more share a pin that lists them (`ownPins`). Below 900px the card is at the foot of the map; above, it sits beside its pin, whole
  * inside the map (`placeCard`), and moves with it.
  *
  * The pins come with the page and are the search's homes wherever the map looks, so moving the
@@ -194,10 +193,11 @@ export function SearchMap({
     pageScheme,
     settings.provider !== 'google' || Boolean(settings.mapIdDark),
   );
-  // The pins, in the order of the list: the homes at its top are the first to show their price.
+  // The pins, in the order of the list: the homes at its top are the first to show their price,
+  // and are in front.
   const groups = useMemo(() => {
     const points = answer?.points ?? [];
-    return inListOrder(groupByPoint(points), points);
+    return ownPins(inListOrder(groupByPoint(points), points));
   }, [answer]);
   const layout = useMemo(() => {
     if (!rest) return NO_PINS;
@@ -506,19 +506,14 @@ export function SearchMap({
    * small to hold it, the stylesheet's place at the foot stands.
    */
   const cardBox = useRef<HTMLElement>(null);
-  const pinLat = chosenGroup?.lat;
-  const pinLng = chosenGroup?.lng;
   useLayoutEffect(() => {
     const element = cardBox.current;
     const box = container.current;
     if (!element || !box) return;
     const place =
-      projection &&
-      pinLat !== undefined &&
-      pinLng !== undefined &&
-      window.matchMedia('(width > 900px)').matches
+      projection && chosenGroup && window.matchMedia('(width > 900px)').matches
         ? placeCard(
-            projection.toPixel({ lat: pinLat, lng: pinLng }),
+            placeOf(chosenGroup, projection.toPixel),
             { width: box.clientWidth, height: box.clientHeight },
             { width: element.offsetWidth, height: element.offsetHeight },
           )
@@ -534,12 +529,6 @@ export function SearchMap({
     }
   });
 
-  // M57: said only for a search by place, where a home with no pin is in the list all the same.
-  const byPlace = area.kind === 'place' || area.kind === 'near' || area.kind === 'everywhere';
-  const notOnMap =
-    answer && answer.key === pinsKey && byPlace
-      ? notAllOnTheMap(answer.pinned, answer.listed)
-      : null;
   const failed = stage === 'failed';
   const shown = stage === 'loading' || stage === 'ready';
   const providerProps: MapProviderProps = {
@@ -744,9 +733,6 @@ export function SearchMap({
             <p className={styles.note} role="status">
               {drawing ? (tooSmall ? mapWords.drawTooSmall : mapWords.drawHint) : mapWords.editHint}
             </p>
-          ) : null}
-          {notOnMap && !drawing && selected === null ? (
-            <p className={styles.note}>{notOnMap}</p>
           ) : null}
           {/* M137: a street drawn on the map comes from Gaff's place index. */}
           {area.kind === 'near' && area.line ? (

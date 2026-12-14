@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { groupByPoint, type MapPin } from '@/domain/map/points';
-import {
-  markName,
-  homesInView,
-  mapWords,
-  notAllOnTheMap,
-  pinLabel,
-  pinName,
-  stackName,
-} from './map';
+import { markName, homesInView, mapWords, pinLabel, pinName, stackName } from './map';
 
 const pin = (id: string, rentCents: number, lat = 53.3225): MapPin => ({
   id,
@@ -25,9 +17,8 @@ describe('M117 (Q69): every pin is a rent, never a count', () => {
     expect(pinLabel(one!)).toBe('€2,250');
   });
 
-  it('shows the lowest rent of homes that share a point', () => {
-    expect(pinLabel(shared!)).toBe('From €1,650');
-    expect(pinLabel(shared!)).not.toMatch(/^\d/);
+  it('Q71: shows the lowest rent of homes that share a pin, and no other word', () => {
+    expect(pinLabel(shared!)).toBe('€1,650');
   });
 
   it('names a pin in full for a screen reader', () => {
@@ -49,17 +40,7 @@ describe('M117 (Q69): every pin is a rent, never a count', () => {
   });
 });
 
-describe('M57 (Q69): the map says how many homes it shows only when the list has more', () => {
-  it('says nothing when every home in the list has its pin', () => {
-    expect(notAllOnTheMap(9, 9)).toBeNull();
-    expect(notAllOnTheMap(1, 1)).toBeNull();
-    expect(notAllOnTheMap(0, 0)).toBeNull();
-  });
-
-  it('says so when some have no pin, and where they are', () => {
-    expect(notAllOnTheMap(4, 5)).toBe('4 of 5 homes on the map. The others are in the list.');
-  });
-
+describe('M57: what a screen reader hears of the map', () => {
   it('tells a screen reader how many homes are in view as the map comes to rest', () => {
     expect(homesInView(0)).toBe('No homes on this part of the map.');
     expect(homesInView(1)).toBe('1 home on this part of the map.');

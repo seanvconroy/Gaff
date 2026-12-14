@@ -1,31 +1,38 @@
 import type { MapPin, PinGroup } from './points';
 
 /**
- * M117 (Q69, Q70): how the homes in view are drawn. Every pin is a price. Where two prices would
- * sit on top of each other, the one further down the list is a small pin instead: the same white
- * pill with no words, which opens into its price when it is pointed at (Q70: it was an ink dot).
- * Small pins too close to tell apart share one. So a price is always whole and readable, and
- * nothing on the map is a count beside a price. Zooming in gives the small pins room, and they
- * become prices. The layout calls a small pin a dot.
+ * M117 (Q69, Q70, Q71): how the homes in view are drawn. Every pin is a home's rent. Prices may
+ * lie partly over each other, as pins on a map do: the home nearer the top of the list is in
+ * front, and the one behind keeps its price for as long as two thirds of it can be seen, which
+ * leaves its figures whole. Pointing at a price brings it to the front.
  *
- * A home that would sit right under another's price can't be seen as a small pin either. Its
- * price pill is drawn as a stack instead, which says there is more than one home there, and
- * pressing a stack goes in on it.
+ * A home with less room than that, squeezed between other prices, is a small pin instead: the
+ * same white pill with no words, which opens into its price when it is pointed at. Small pins too
+ * close to tell apart share one. Nothing on the map is a count. Zooming in gives the small pins
+ * room, and they become prices. The layout calls a small pin a dot.
+ *
+ * A home that would sit under another's price, where a small pin would be hidden or only peep
+ * out, isn't drawn half seen. That price is drawn as a stack instead, which says there is more
+ * than one home there, and pressing a stack goes in on it.
  *
  * It is worked out from where the pins are on the screen, so it is the same for every map
  * provider, and from the order of the search's results, so the homes at the top of the list are
- * the ones with their price showing.
+ * the ones with their price showing and in front.
  */
 
-/** A price pill, as the layout counts it: its height, and the clear space kept round it. */
+/** A price pill, as the layout counts it. */
 export const PILL_HEIGHT = 32;
-export const PILL_GAP = 6;
+/** The most of a price that the prices in front of it may cover: past it, it is a small pin. */
+export const MOST_COVERED = 1 / 3;
+/** A small pin, as it is drawn. */
+export const SMALL_WIDTH = 20;
+export const SMALL_HEIGHT = 12;
 /** Dots closer than this, across or down, are one dot. */
 export const DOT_CELL = 18;
 
 /** How wide a pill with these words is, near enough: the layout needs no measuring. */
 export function pillWidth(label: string): number {
-  return Math.max(56, Math.round(label.length * 8.5) + 26);
+  return Math.round(label.length * 7.25) + 26;
 }
 
 /** One dot: a home whose price has no room, or several such homes too close to tell apart. */
@@ -62,10 +69,19 @@ export function inListOrder(groups: readonly PinGroup[], listed: readonly MapPin
     .map(({ group }) => group);
 }
 
+/** Where a pin is drawn: its point on the screen, and its own shift from it. */
+export function placeOf(
+  group: PinGroup,
+  toPixel: (point: { lat: number; lng: number }) => { x: number; y: number },
+): { x: number; y: number } {
+  const { x, y } = toPixel(group);
+  return { x: x + (group.shift?.x ?? 0), y: y + (group.shift?.y ?? 0) };
+}
+
 /**
- * Lays the pins out. `groups` come most important first; each takes a pill if one fits clear of
- * the pills already placed, and is a dot if not. Pins further than `margin` outside the map's
- * box aren't drawn at all: they come into it as the map moves.
+ * Lays the pins out. `groups` come most important first, and that one is in front. Each takes a
+ * pill if enough of it shows past the pills already placed, and is a dot if not. Pins further
+ * than `margin` outside the map's box aren't drawn at all: they come into it as the map moves.
  */
 export function layoutPins(
   groups: readonly PinGroup[],
@@ -89,34 +105,33 @@ export function layoutPins(
   const dots: MapDot[] = [];
   const cells = new Map<string, MapDot>();
   for (const group of groups) {
-    const { x, y } = view.toPixel(group);
+    const { x, y } = placeOf(group, view.toPixel);
     if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
     if (x < -margin || x > view.width + margin || y < -margin || y > view.height + margin) continue;
-    const half = pillWidth(view.label(group)) / 2 + PILL_GAP / 2;
-    const tall = PILL_HEIGHT / 2 + PILL_GAP / 2;
+    const half = pillWidth(view.label(group)) / 2;
+    const tall = PILL_HEIGHT / 2;
     const box = { left: x - half, right: x + half, top: y - tall, bottom: y + tall };
-    const clear = placed.every(
-      (other) =>
-        box.right <= other.left ||
-        box.left >= other.right ||
-        box.bottom <= other.top ||
-        box.top >= other.bottom,
-    );
-    if (clear) {
+    // How much of this pill the ones in front would cover. Where they cover each other too it
+    // counts twice, which only ever errs towards a small pin.
+    let covered = 0;
+    for (const other of placed) {
+      const across = Math.min(box.right, other.right) - Math.max(box.left, other.left);
+      const down = Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top);
+      if (across > 0 && down > 0) covered += across * down;
+    }
+    if (covered <= MOST_COVERED * (2 * half) * PILL_HEIGHT) {
       const pill = { group, under: [] };
       placed.push({ ...box, pill });
       pills.push(pill);
       continue;
     }
-    // Right under a price, where a dot couldn't be seen: that price is a stack.
-    const inset = PILL_GAP / 2;
-    const over = placed.find(
-      (other) =>
-        x > other.left + inset &&
-        x < other.right - inset &&
-        y > other.top + inset &&
-        y < other.bottom - inset,
-    );
+    // Right under a price, or where a small pin would only peep out from under one: that
+    // price is a stack. A small pin is drawn whole or not at all.
+    const reach = (other: (typeof placed)[number], w: number, h: number) =>
+      x + w > other.left && x - w < other.right && y + h > other.top && y - h < other.bottom;
+    const over =
+      placed.find((other) => reach(other, 0, 0)) ??
+      placed.find((other) => reach(other, SMALL_WIDTH / 2, SMALL_HEIGHT / 2));
     if (over) {
       over.pill.under.push(group);
       continue;
@@ -154,36 +169,54 @@ export interface MapMark {
   price: boolean;
   /** The home being looked at: pointed at, in the list or on the map, or chosen. */
   on: boolean;
+  /**
+   * How near the front it is drawn: the higher, the nearer. The home being looked at is in front
+   * of everything, then the prices, the top of the list first, then the small pins.
+   */
+  z: number;
 }
+
+/** In front of every price, and every price in front of every small pin. */
+const Z_ON = 1_000_000;
+const Z_PRICE = 100_000;
 
 /**
  * What a map draws for a layout: one mark for each price and each small pin. A home being looked
  * at that has no mark of its own (it is under a price, or shares a small pin it doesn't lead)
  * gets one, showing its price over whatever stands for it. In the order of their keys, which
- * never changes, so a map never has to move one mark past another.
+ * never changes, so a map never has to move one mark past another: which is in front is `z`.
  */
 export function marksOf(layout: PinLayout, lit: readonly PinGroup[]): MapMark[] {
+  const z = (on: boolean, behind: number, base: number) => (on ? Z_ON : base - behind);
   const marks: MapMark[] = [
-    ...layout.pills.map((pill) => ({
-      key: pill.group.key,
-      group: pill.group,
-      more: pill.under,
-      price: true,
-      on: lit.includes(pill.group),
-    })),
-    ...layout.dots.map((dot) => ({
-      key: dot.key,
-      group: dot.groups[0]!,
-      more: dot.groups.slice(1),
-      price: false,
-      on: lit.includes(dot.groups[0]!),
-    })),
+    ...layout.pills.map((pill, i) => {
+      const on = lit.includes(pill.group);
+      return {
+        key: pill.group.key,
+        group: pill.group,
+        more: pill.under,
+        price: true,
+        on,
+        z: z(on, i, Z_PRICE + layout.pills.length),
+      };
+    }),
+    ...layout.dots.map((dot, i) => {
+      const on = lit.includes(dot.groups[0]!);
+      return {
+        key: dot.key,
+        group: dot.groups[0]!,
+        more: dot.groups.slice(1),
+        price: false,
+        on,
+        z: z(on, i, layout.dots.length),
+      };
+    }),
   ];
   const drawn = new Set(marks.map((mark) => mark.group));
   for (const group of lit) {
     if (drawn.has(group)) continue;
     drawn.add(group);
-    marks.push({ key: group.key, group, more: [], price: true, on: true });
+    marks.push({ key: group.key, group, more: [], price: true, on: true, z: Z_ON });
   }
   return marks.sort((a, b) => a.key.localeCompare(b.key));
 }
@@ -194,6 +227,7 @@ export function sameMark(a: MapMark, b: MapMark): boolean {
     a.group === b.group &&
     a.price === b.price &&
     a.on === b.on &&
+    a.z === b.z &&
     a.more.length === b.more.length &&
     a.more.every((group, i) => group === b.more[i])
   );

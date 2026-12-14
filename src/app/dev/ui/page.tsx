@@ -575,7 +575,7 @@ export default function ComponentsPage() {
         <Section
           id="search-map"
           title="List and map"
-          lead="At 900px and up the list sits beside the map; below it, one control swaps them. Every pin is a rent. A home whose rent has no room is a small pin, the same white pill without its words: point at it, or reach it with the keyboard, and it opens into its rent. Homes at one point share a pin, and a chosen pin opens its card."
+          lead="At 900px and up the list sits beside the map; below it, one control swaps them. Every pin is a rent, and rents may lie partly over each other: point at one and it comes to the front. A home squeezed between two is a small pin, the same white pill without its words: point at it, or reach it with the keyboard, and it opens into its rent. Two or three homes at one point each have a pin, one under the other; four share one, drawn as a stack, that lists them."
         >
           <SearchMapDemo />
         </Section>

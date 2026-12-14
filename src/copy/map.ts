@@ -13,12 +13,11 @@ export function pinPrice(rentCents: number): string {
 }
 
 /**
- * What a pin shows: always a rent (Q69). Homes that share a point show the lowest of theirs,
- * as "From €1,450": the pin's card lists them.
+ * What a pin shows: always a rent, and nothing else (Q69, Q71). A pin that stands for the homes
+ * at one point shows the lowest of theirs, drawn as a stack, and its card lists them.
  */
 export function pinLabel(group: PinGroup): string {
-  const price = pinPrice(group.fromRentCents);
-  return group.homes.length === 1 ? price : `From ${price}`;
+  return pinPrice(group.fromRentCents);
 }
 
 /** What a pin is called: "€2,250 a month, 2-bed apartment · Ranelagh, Dublin 6". */
@@ -46,15 +45,6 @@ export function stackName(group: PinGroup, more: number): string {
 export function markName(mark: { group: PinGroup; more: readonly PinGroup[] }): string {
   const others = mark.more.reduce((sum, group) => sum + group.homes.length, 0);
   return others === 0 ? pinName(mark.group) : stackName(mark.group, others);
-}
-
-/**
- * M57: said on the map only when some of the list's homes have no pin yet, so nobody looks for
- * them there. When every home has its pin there is nothing to say (Q69).
- */
-export function notAllOnTheMap(pinned: number, listed: number): string | null {
-  if (listed === 0 || pinned >= listed) return null;
-  return `${pinned} of ${listed} homes on the map. The others are in the list.`;
 }
 
 /** What a screen reader hears of the map as it comes to rest: how many homes are in view. */

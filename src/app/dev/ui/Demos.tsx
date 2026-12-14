@@ -2,6 +2,7 @@
 
 import { Bell, ChevronDown, Copy, Pencil, Share2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { pinPrice } from '@/copy/map';
 import type { AccountMenu as AccountMenuRows } from '@/domain/navigation/account-menu';
 import { AccountMenu } from '@/ui/AccountMenu';
 import { type AddressOption, AddressSearch } from '@/ui/AddressSearch';
@@ -587,28 +588,33 @@ export function PinPickerDemo() {
   );
 }
 
+/**
+ * Made-up homes, placed so the map shows each thing a pin can be at the size it opens at: two
+ * prices with a home squeezed between them (a small pin), two homes at one point (a price each,
+ * one under the other), one price partly over another, and four homes at one point (one pin,
+ * drawn as a stack, that lists them). In the order of a list: the first is in front.
+ */
+const demoHome = (id: string, lat: number, lng: number, rent: number, title: string) => ({
+  id: id.repeat(12),
+  lat,
+  lng,
+  rentCents: rent * 100,
+  title,
+});
 const demoPins: MapPins = {
   points: [
-    {
-      id: 'aaaaaaaaaaaa',
-      lat: 53.3263,
-      lng: -6.2563,
-      rentCents: 225_000,
-      title: '2-bed apartment',
-    },
-    {
-      id: 'bbbbbbbbbbbb',
-      lat: 53.3238,
-      lng: -6.2585,
-      rentCents: 195_000,
-      title: '1-bed apartment',
-    },
-    { id: 'cccccccccccc', lat: 53.3238, lng: -6.2585, rentCents: 210_000, title: '2-bed duplex' },
-    // Too close to the first for both prices: a small pin, until it is pointed at (Q70).
-    { id: 'dddddddddddd', lat: 53.3254, lng: -6.2561, rentCents: 175_000, title: 'Studio' },
+    demoHome('a', 53.32796, -6.26425, 2250, '2-bed apartment'),
+    demoHome('b', 53.32796, -6.25975, 1850, '1-bed apartment'),
+    demoHome('c', 53.32793, -6.262, 1750, 'Studio'),
+    demoHome('d', 53.32661, -6.25255, 1950, '1-bed apartment'),
+    demoHome('e', 53.32661, -6.25255, 2100, '2-bed duplex'),
+    demoHome('f', 53.32392, -6.26245, 1700, '1-bed apartment'),
+    demoHome('0', 53.32366, -6.26029, 1600, 'Studio'),
+    demoHome('1', 53.32285, -6.25345, 1500, 'Studio'),
+    demoHome('2', 53.32285, -6.25345, 1550, 'Studio'),
+    demoHome('3', 53.32285, -6.25345, 1650, '1-bed apartment'),
+    demoHome('4', 53.32285, -6.25345, 1900, '2-bed apartment'),
   ],
-  pinned: 4,
-  listed: 5,
   complete: true,
 };
 const demoFirstPins = Promise.resolve(demoPins);
@@ -620,14 +626,17 @@ const demoArea = {
   box: { minLat: 53.32, minLng: -6.265, maxLat: 53.33, maxLng: -6.25 },
 } as const;
 const demoLoadPins = async () => demoPins;
-const demoLoadCard = async (id: string) => ({
-  id,
-  href: '#',
-  title: '€2,250 a month',
-  line: '2-bed apartment · Example, Dublin',
-  free: 'Free now',
-  photos: [],
-});
+const demoLoadCard = async (id: string) => {
+  const home = demoPins.points.find((point) => point.id === id);
+  return {
+    id,
+    href: '#',
+    title: home ? `${pinPrice(home.rentCents)} a month` : '',
+    line: `${home?.title ?? ''} · Example, Dublin`,
+    free: 'Free now',
+    photos: [],
+  };
+};
 const demoNothing = () => undefined;
 const demoOpenKind = () => 'larger' as const;
 

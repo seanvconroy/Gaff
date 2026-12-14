@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { mapWords, markName } from '@/copy/map';
-import type { MapMark } from '@/domain/map/layout';
+import { type MapMark, placeOf } from '@/domain/map/layout';
 import type { BBox, Point } from '@/domain/places/geo';
 import { MapPinFace } from './MapPinFace';
 import type { MapProjection, MapProviderProps } from './map-types';
@@ -78,8 +78,9 @@ function projectionOf(camera: Camera, size: Size): MapProjection {
 }
 
 /**
- * One pin, laid over the drawing with its middle on its point. It is the same element for as
- * long as the pin is in view: only its place and its face change.
+ * One pin, laid over the drawing with its middle on its point, or as far from it as the layout
+ * set it. It is the same element for as long as the pin is in view: only its place and its face
+ * change.
  */
 function StaticMark({
   mark,
@@ -94,10 +95,11 @@ function StaticMark({
 >) {
   const element = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (element.current) {
-      element.current.style.translate = `calc(${at.x}px - 50%) calc(${at.y}px - 50%)`;
-    }
-  }, [at.x, at.y]);
+    if (!element.current) return;
+    element.current.style.translate = `calc(${at.x}px - 50%) calc(${at.y}px - 50%)`;
+    // Which pin is in front is the layout's to say.
+    element.current.style.zIndex = String(mark.z);
+  }, [at.x, at.y, mark.z]);
   const { group, more } = mark;
   const crowd = more.length > 0;
   const first = group.homes[0]!.id;
@@ -307,7 +309,7 @@ export function StaticMap({
           <StaticMark
             key={mark.key}
             mark={mark}
-            at={px(mark.group)}
+            at={placeOf(mark.group, px)}
             chosen={chosen}
             onHover={onHover}
             onChoose={onChoose}

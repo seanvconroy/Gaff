@@ -372,6 +372,13 @@
       "when": 1797269189859,
       "tag": "0052_places_version_index",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1797278899058,
+      "tag": "0053_places_areas_together",
+      "breakpoints": true
     }
   ]
 }

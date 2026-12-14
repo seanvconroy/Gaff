@@ -24,6 +24,7 @@ Vercel's own timings need a paid plan, and a preview deployment of a branch has 
 
 - **`places_version_idx`** on `places(version)` (migration 0052): the version is read from the index's last entry. This is the fix for the stall.
 - **The areas are read once for a server.** Every request waiting on them shares the one reading (`areas()` in `src/server/places/places.ts`), and kept areas are handed over without a query or a transaction.
+- **The areas lie side by side in the table** (migration 0053, `src/server/places/load.ts`). After the stall went, a new server's first search or suggestion still spent about a second reading the 3,074 areas: read on 14 December 2026, they were spread over 2,230 pages of the table, and from cold that reading took 1.1 seconds (4 milliseconds once warm). The cause was the loader: every deploy wrote every curated place and every landmark again, changed or not, and each writing moved the row. Now a refresh writes only a row that differs, a load writes the areas first, and the migration puts the loaded ones together once (`CLUSTER`). They fit on about 70 pages.
 - **A search's place is looked up once while a page is drawn** (`resolveSearch`, with React's `cache`).
 - **No session cookie, nobody signed in** (`hasSessionCookie`, `src/domain/auth/session.ts`): `currentSession()` answers without asking the sign-in library or the database. With a cookie, the library decides, as before.
 
@@ -55,6 +56,7 @@ Every page is drawn on demand by a function in Dublin, the public first screen i
 
 - The stall goes when migration 0052 is deployed, and not before: the test copy still runs the old check.
 - A warm page makes two fewer transactions; a new server up to six fewer, and reads the areas once.
+- A deploy with nothing new in the place index writes nothing to it. An integration test holds that (`tests/integration/m56-places.test.ts`).
 - A server stays up about five seconds after its last request, to close its connections.
 - **To check after the first deployment:** the slowest first byte for `/` in Vercel's function timings (it was 8.6 seconds), the `first_answer` lines, and `select max(version) from places` in `pg_stat_statements` (it should take about a millisecond).
 - The test database is slow at reading a whole table (2.7 seconds for a hundred thousand short rows). Nothing on a visitor's path does that now. Worth looking at its size before a pilot.

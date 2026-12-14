@@ -423,7 +423,7 @@ Sean, on 12 December 2026: review the competitors' search filters, find the filt
 - **"Ground floor or a lift" in a search's address.** It is never kept with a saved search, but it is in the address, and so in the request log. **Solicitor**, with how long that log is kept.
 - **The second stage**: up to five places, near a Luas, DART or train station, the line under the rent fields, bills included, hiding a home.
 - **Zillow's column of the comparison** was not read live.
-- **"How results are ordered" has two new paragraphs** (the order a renter can choose; a home that doesn't say). **Solicitor**, with the page's other words (Q60).
+- **"How results are ordered" had two new paragraphs** for the solicitor. No longer open: the page was taken out on 14 December 2026 (Q67).
 
 **How it was checked.** Daft and Zoopla were read live in Sean's own browser on 12 December 2026 (the bar, the whole Filters panel, the order, the map and a search with no results), and Rightmove and Airbnb live from the build session. Zillow showed a captcha and then covered its page, even in a person's browser, so its column is from its help pages and from memory, and is the one to treat with care. Daft, Zoopla and Zillow refuse anything that isn't a person in a browser, which is why a build session can't read them.
 
@@ -529,7 +529,7 @@ Sean tried search on the test copy on 20 November 2026 and found it short of Air
 
 **Kept, though Sean listed them as fluff, and why. His to overrule:**
 
-- **"How results are ordered" is still one tap from the results**, as an icon beside their heading. EU consumer law (the Omnibus Directive, in the Consumer Rights Act 2022) asks a marketplace to say how it ranks results in a place "directly and easily accessible from the page where the results are presented". An icon costs no line. **Solicitor**, with the page's words.
+- **"How results are ordered" is still one tap from the results**, as an icon beside their heading. EU consumer law (the Omnibus Directive, in the Consumer Rights Act 2022) asks a marketplace to say how it ranks results in a place "directly and easily accessible from the page where the results are presented". An icon costs no line. **Solicitor**, with the page's words. **Overruled by Sean on 14 December 2026 (Q67):** the icon and the page are gone.
 - **"Places from OpenStreetMap" is still at the foot of the suggestions**, and on the map where a street is drawn. The place index's licence asks for the credit where the data is used (ADR-0018, Q56). It is inside the list that opens, not on the page.
 
 **Open:**
@@ -646,3 +646,13 @@ Sean, on 14 December 2026, looking at "You're signed in" with "Continue" behind 
 
 - **A new person sees the sheet over first run's first question.** That is where a new person is headed. If it reads as one thing too many there, the offer can wait for first run to finish.
 - **It waits behind "We've found your account"**, and opens on the page after it.
+
+### Q67. "How results are ordered" is taken out (**Decided**, with one question for the solicitor)
+
+Sean, on 14 December 2026: "Let's kill /how-results-are-ordered and all entry points to it, I think it's moot."
+
+**Decision (Sean, 14 December 2026), built the same day:** the page is gone, with the icon beside the results' heading and its row in Help. Its address now answers "not found". This overrules what Q60 kept.
+
+**What still says the order.** The menu beside the results' heading names the order in use ("Newest first" unless the renter chooses another, UX-SR-22). The headings say which homes fit everything asked and which are close, and each close home says the one point it misses. Nothing about the order itself has changed, and nobody can pay to be higher.
+
+**Open, for the solicitor.** Q60 kept the page because EU consumer law (the Omnibus Directive, in the Consumer Rights Act 2022) asks a marketplace to say the main things that decide its ranking, somewhere "directly and easily accessible from the page where the results are presented". The question is whether the menu and the headings are that, on their own. Two things the page said are now said nowhere a renter can read: that nobody can pay to be higher, and that the order reads nothing about the person searching. If the solicitor wants them said, a line in the terms or a sentence under the order menu would do it. On the launch checklist.

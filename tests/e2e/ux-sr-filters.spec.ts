@@ -304,14 +304,13 @@ for (const [width, viewport] of widths) {
       '€2,200 a month',
     ]);
     await expect(page.getByRole('button', { name: 'Order: Lowest rent first' })).toBeVisible();
-    // The order stays as the search changes, and is still one tap from how results are ordered.
+    // The order stays as the search changes.
     await bar(page).getByRole('button', { name: 'Bedrooms' }).click();
     const beds = page.getByRole('dialog', { name: 'Bedrooms' });
     await beds.getByRole('radio', { name: '2+', exact: true }).check();
     await beds.getByRole('button', { name: 'Show 3 homes' }).click();
     await expect(page).toHaveURL(`${HERE}&beds=2&sort=rent`);
     await expect(rents(page)).toHaveText(['€1,500 a month', '€1,800 a month', '€2,200 a month']);
-    await expect(page.getByRole('link', { name: 'How results are ordered' })).toBeVisible();
     await expectNoSidewaysScroll(page);
     await expectAccessible(page);
   });

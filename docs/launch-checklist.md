@@ -51,6 +51,7 @@ Everything that has to be true before a real renter's details enter Gaff. The co
 - [ ] Terms of use for both sides: operators and renters (they carry what the screens no longer say, Q46)
 - [ ] Where a person agrees to the terms (Q64): the sign-in screen no longer says "By continuing, you agree"; it links "Terms" and "Privacy" at its foot. The solicitor confirms that is enough at sign-up, and where a lister's agreement is taken instead (their first go-live is recommended)
 - [ ] Google's prompt on the sign-in screen (Q64): Google's script runs there, so Google sees that a browser opened it; and the script may keep a cookie of its own (`g_state`) to remember the prompt was closed. The solicitor confirms the privacy notice's words for it, and whether the cookie needs consent
+- [ ] How search says its order (Q67): "How results are ordered" was taken out on 14 December 2026. The solicitor confirms that the order menu and the results' headings are enough for the consumer-law duty to say how results are ranked, or says where a line goes (that nobody can pay to be higher; that the order reads nothing about the person searching)
 - [ ] The matching design: objective fit, the Letting details line, "No smoking indoors", asking who fits (Q36)
 - [ ] A home's public page: what an advert for a home to rent must show, including the BER, and whether the wording check is enough
 - [ ] What a small platform that hosts other people's listings must offer under the EU Digital Services Act: a way to report a listing, a contact point, reasons when one is taken down

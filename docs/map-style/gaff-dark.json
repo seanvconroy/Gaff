@@ -1,0 +1,50 @@
+{
+  "variant": "dark",
+  "styles": [
+    {
+      "id": "natural.land",
+      "geometry": {
+        "fillColor": "#202632"
+      }
+    },
+    {
+      "id": "natural.water",
+      "geometry": {
+        "fillColor": "#14313a"
+      }
+    },
+    {
+      "id": "infrastructure.roadNetwork",
+      "geometry": {
+        "fillColor": "#2b3241"
+      }
+    },
+    {
+      "id": "natural",
+      "label": {
+        "textFillColor": "#aab3c2",
+        "textStrokeColor": "#0e1219"
+      }
+    },
+    {
+      "id": "political",
+      "label": {
+        "textFillColor": "#aab3c2",
+        "textStrokeColor": "#0e1219"
+      }
+    },
+    {
+      "id": "infrastructure",
+      "label": {
+        "textFillColor": "#aab3c2",
+        "textStrokeColor": "#0e1219"
+      }
+    },
+    {
+      "id": "pointOfInterest",
+      "label": {
+        "visible": false
+      }
+    }
+  ]
+}

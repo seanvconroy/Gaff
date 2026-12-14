@@ -101,6 +101,23 @@ Left open, on purpose:
 
 - **For Sean to confirm (Q66):** a new person sees the sheet over first run's first question, because that is where they are headed.
 
+## Getting ready for Gaff's own Google map (14 December 2026)
+
+Sean: prepare the app for launch on the map we plan to use.
+
+The code needs no change to move from Google's demo map to Gaff's own: it is settings. Found on the test copy's Vercel project: `MAP_PROVIDER=google` with Google's demo key and `DEMO_MAP_ID`, and no production project yet. GitHub has no `GOOGLE_MAPS_TEST_KEY`, so the real-map tests are skipped in every run.
+
+| Requirement | What | Proven by |
+| --- | --- | --- |
+| M129, M130: the map in Gaff's own colours | The style is two files to import in Google's console, `docs/map-style/gaff-light.json` and `gaff-dark.json`, made from the tokens and valid against Google's published schema for map styles. `docs/deploy.md` says how to import them | `scripts/tokens/map-style.test.ts` |
+
+Left open, on purpose:
+
+- **Not swapped yet, by Sean's decision (14 December 2026):** the test copy stays on Google's demo key and demo map while Gaff is being tested and isn't live on gaff.ie. The swap is on the launch checklist, which had no line for the map: the projects, keys, Map IDs, caps and settings are Sean's to make in Google's console, Vercel and GitHub (`docs/deploy.md`, "The search map").
+- **Until the test run has a key in GitHub,** the real-map tests are skipped, the one for the fix below among them.
+- **Not seen:** the style on a real map. Google's schema accepts the files; how they look is for a person to judge in Google's preview. Roads in `border` on land in `surface-2` are close in tone.
+- **For the solicitor (Q58):** the draft privacy notice doesn't name Google Maps yet. On the launch checklist.
+
 ## The map goes to the place that was searched (14 December 2026)
 
 Sean, on a search for "near Sallynoggin College of Further Education" that showed a lake in the midlands: the map often doesn't match the search.

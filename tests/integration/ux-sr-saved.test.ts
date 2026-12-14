@@ -89,7 +89,12 @@ async function clearJobs(task: string): Promise<void> {
 }
 
 const mailTo = (address: string) =>
-  db().select().from(devOutbox).where(eq(devOutbox.toAddress, address));
+  db()
+    .select()
+    .from(devOutbox)
+    .where(eq(devOutbox.toAddress, address))
+    // In the order they were sent: without one, the database may give them either way.
+    .orderBy(devOutbox.createdAt);
 
 const tokenIn = (text: string, path: 'confirm' | 'stop') => {
   const pattern =

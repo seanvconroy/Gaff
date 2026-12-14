@@ -86,6 +86,10 @@ export default defineConfig({
   outputDir: 'test-results',
   fullyParallel: false,
   workers: e2eWorkers,
+  // Journeys that share a machine take longer, each of them: up to twice as long with three at
+  // a time on four processors. The time a test is allowed grows with them, so that a slow
+  // machine isn't read as a broken screen. What a test must find on the page is unchanged.
+  timeout: e2eWorkers > 1 ? 60_000 : 30_000,
   retries: process.env.CI ? 1 : 0,
   // In CI the JSON report says how long each file took: every part's summary shows it, and it
   // is what keeps the parts the same length (scripts/ci/e2e-timings.ts).

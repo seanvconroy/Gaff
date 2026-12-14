@@ -114,8 +114,8 @@ jobs:
         run: psql postgres://postgres:postgres@localhost:5432/postgres -c "create role gaff login password 'gaff' createdb nosuperuser nobypassrls"
       - run: pnpm test:int
 
-  # The journeys take about half an hour on one machine, so they run as eight parts side by
-  # side, each with its own database. Every part must pass. A file goes to a part by how long it
+  # The journeys take about half an hour one at a time, so they run as eight parts side by
+  # side, two journeys at a time in each. Every part must pass. A file goes to a part by how long it
   # took last time (tests/e2e/timings.json, scripts/ci/shards.ts), so the parts are the same
   # length: `pnpm exec tsx scripts/ci/e2e-shard.ts 8` prints them.
   e2e:
@@ -144,6 +144,10 @@ jobs:
     env:
       # Synthetic data only. The app role is not a superuser, so row-level security applies.
       E2E_DATABASE_URL: postgres://gaff:gaff@localhost:5432/gaff_e2e
+      # Two journeys at a time on each machine, each with its own database and server
+      # (playwright.config.ts). A machine has four processors: with three, a journey took up to
+      # twice as long and one ran out of time; with one, three of the four sat idle.
+      E2E_WORKERS: '2'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

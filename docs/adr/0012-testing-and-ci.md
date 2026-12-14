@@ -1,6 +1,6 @@
 # ADR-0012: Testing and CI
 
-- Status: Accepted
+- Status: Accepted. Amended on 14 December 2026: see the note at the end.
 - Date: 2026-10-31
 
 ## Context
@@ -34,3 +34,13 @@ The product's value is getting Irish rules right. A regression in a compliance r
 
 - **Mocked database in tests.** Faster, but it can't prove row-level security or SQL behaviour.
 - **Jest.** Vitest is faster and handles TypeScript and ES modules without setup.
+
+## Note added on 14 December 2026 (CI in ten jobs)
+
+The decision stands: every check runs in CI, on synthetic data, with a Postgres service. What changed, and supersedes "on every push" above (this record is otherwise left as it was written):
+
+- **One run for each commit.** A pull request from a branch of this repository is already checked by that branch's push, so its own run does nothing. A pull request from a fork still runs.
+- **A branch that differs from the default branch only in Markdown under `docs/` isn't checked.** Prettier leaves `docs/` alone and no test reads a Markdown file there. `docs/design-tokens.json` is not Markdown, so a change to it is checked. A test that starts to read a Markdown file under `docs/` must take this rule out of `.github/workflows/ci.yml` first.
+- **Ten jobs side by side:** the types, lint and unit tests; the integration tests; and the journeys in eight parts, each with its own database. A journey file goes to a part by how long it took last time (`tests/e2e/timings.json`, `scripts/ci/shards.ts`), so the parts are the same length. A new file counts as a typical one until it has been timed.
+- **The types are checked once.** `pnpm typecheck` runs in the first job; the eight builds for the journeys skip the check (`BUILD_SKIP_TYPECHECK=1`, set only in the workflow). `pnpm check` on a developer's machine, and every deployment, still check the types as they build.
+- **Every part says how long each file took** and what needed a second try, on the run's page. To bring the timings up to date from a run: `gh run download <run id> --pattern 'e2e-timings-*' --dir /tmp/timings`, then `pnpm exec tsx scripts/ci/e2e-timings.ts write $(find /tmp/timings -name results.json)`.

@@ -59,8 +59,9 @@ export default function PrivacyNoticePage() {
         Gaff keeps a few small cookies of its own, all needed for signing in: one that keeps you
         signed in for {SESSION_LASTS_DAYS} days from when you last used Gaff on that device; one
         that ties a code to your browser while you sign in; one that remembers which way you signed
-        in last; and one that remembers “Not now” to a passkey for {NOT_NOW_DAYS} days. None is used
-        for advertising or to follow you.
+        in last; one that remembers “Not now” to a passkey for {NOT_NOW_DAYS} days; and one, for a
+        few minutes after you sign in, that says the offer of a passkey is still to be shown. None
+        is used for advertising or to follow you.
       </p>
 
       <h2 className="type-title">Your rights</h2>

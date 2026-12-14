@@ -633,3 +633,16 @@ Sean, on 12 December 2026, looking at Lovable's sign-in beside Gaff's: "I really
 - **Google's script may keep a cookie of its own on Gaff's address** (`g_state`), in browsers that don't draw the prompt themselves, to remember that the prompt was closed. Whether that needs consent under the ePrivacy rules is the solicitor's question. Gaff has no cookie banner, because until now every cookie was needed for signing in. On the launch checklist.
 
 **Not done, on purpose.** The prompt is on the sign-in screen alone, not on Search or a home's page: that would run Google's script for everyone who never signs in. Nobody is signed in without a press. The method used last isn't moved to the top: the order stays the one people learn (Q61).
+
+### Q66. The passkey offer has no screen of its own (**Decided**)
+
+Sean, on 14 December 2026, looking at "You're signed in" with "Continue" behind the passkey sheet: "I don't see any need for the background here [...] I just see this as a potential modal or overlay, and I don't see the need for this specific screen."
+
+**Decision (Sean, 14 December 2026), built the same day:** the screen is gone. After signing in, a person goes straight to where they were headed, and "Sign in faster next time" opens as a sheet over that page (UX-SI-4). Answering or closing it leaves them where they are.
+
+**How.** Sign-in leaves one short-lived cookie, `gaff_passkey_offer`, that says only that the offer is waiting. A small script in every page reads it and opens the sheet; the sheet's own code is fetched only then. The cookie goes when the offer is answered, at sign-out, or after 15 minutes, which is as long as adding a passkey needs nothing more than having just signed in.
+
+**Chosen in the build. Sean's to overrule:**
+
+- **A new person sees the sheet over first run's first question.** That is where a new person is headed. If it reads as one thing too many there, the offer can wait for first run to finish.
+- **It waits behind "We've found your account"**, and opens on the page after it.

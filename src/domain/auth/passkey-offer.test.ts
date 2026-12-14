@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { NOT_NOW_DAYS, deviceKind, passkeyMemoryFrom, shouldOfferPasskey } from './passkey-offer';
+import {
+  NOT_NOW_DAYS,
+  deviceKind,
+  offerMayOpenOn,
+  passkeyMemoryFrom,
+  shouldOfferPasskey,
+} from './passkey-offer';
 
 describe('UX-SI-4: a passkey is offered after the first sign-in on a device that supports it', () => {
   it('is offered after signing in by code, Google or Apple', () => {
@@ -50,5 +56,41 @@ describe('UX-SI-4: the sheet uses the device’s own wording', () => {
     expect(deviceKind('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toBe('windows');
     expect(deviceKind('Mozilla/5.0 (X11; Linux x86_64)')).toBe('other');
     expect(deviceKind('')).toBe('other');
+  });
+});
+
+describe('UX-SI-4 (Q66): the offer is a sheet over the page the person was going to', () => {
+  it('opens over any page that is the person’s own', () => {
+    for (const path of [
+      '/',
+      '/welcome',
+      '/today',
+      '/saved',
+      '/homes/ABC123',
+      '/lettings/1/setup/pin',
+    ]) {
+      expect([path, offerMayOpenOn(path)]).toEqual([path, true]);
+    }
+  });
+
+  it('waits while a sign-in screen is still up, such as “We’ve found your account”', () => {
+    expect(offerMayOpenOn('/sign-in')).toBe(false);
+    expect(offerMayOpenOn('/sign-in/found')).toBe(false);
+    expect(offerMayOpenOn('/sign-in/code')).toBe(false);
+    // A page that only starts the same way is not a sign-in screen.
+    expect(offerMayOpenOn('/sign-in-help')).toBe(true);
+  });
+
+  it('never opens over a page opened by a private link, or the development tools', () => {
+    for (const path of [
+      '/r/token',
+      '/l/token',
+      '/approve/token',
+      '/reference/token',
+      '/dev/outbox',
+    ]) {
+      expect([path, offerMayOpenOn(path)]).toEqual([path, false]);
+    }
+    expect(offerMayOpenOn('/R/token')).toBe(false);
   });
 });

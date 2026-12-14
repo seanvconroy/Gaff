@@ -142,9 +142,11 @@ const unlockWords: Record<DeviceKind, string> = {
   other: 'your device’s screen lock',
 };
 
-/** UX-SI-4: the passkey offer, in the device's own words. */
+/**
+ * UX-SI-4: the passkey offer, in the device's own words. A sheet over the page the person was
+ * going to, with no screen of its own (Q66).
+ */
 export const passkeyCopy = {
-  signedIn: 'You’re signed in',
   title: 'Sign in faster next time',
   description: (device: DeviceKind) =>
     `Use ${unlockWords[device]} instead of a code from your email.`,
@@ -152,7 +154,6 @@ export const passkeyCopy = {
   turningOn: 'Waiting for your device…',
   notNow: 'Not now',
   failed: 'That didn’t work. Try again, or choose “Not now”.',
-  continue: 'Continue',
 } as const;
 
 /** BA-8 (M5): Gaff's own team, opening /internal in production on another kind of sign-in. */

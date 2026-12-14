@@ -4,7 +4,7 @@ import { signInCodeEmail, type CodeAdds } from '@/copy/sign-in';
 import type { Joined, Joining } from '@/domain/auth/joining';
 import type { SignInMethod } from '@/domain/auth/methods';
 import { safeNextPath } from '@/domain/auth/next-path';
-import { passkeyMemoryFrom, shouldOfferPasskey } from '@/domain/auth/passkey-offer';
+import { OFFER_WAITING, passkeyMemoryFrom, shouldOfferPasskey } from '@/domain/auth/passkey-offer';
 import { auth } from './auth';
 import {
   browserKeyFrom,
@@ -17,7 +17,7 @@ import {
 } from './codes';
 import { startRentingIfArriving } from '@/server/accounts/contexts';
 import { acceptInvitesFor } from '@/server/accounts/invites';
-import { cookieLifetimes, cookieNames, cookieOptions } from './cookies';
+import { cookieLifetimes, cookieNames, cookieOptions, readableCookieOptions } from './cookies';
 import { CONFIRM_BY_CODE } from './identity';
 import { limitFromAddress, refusal, type Limited } from './limits';
 import {
@@ -35,9 +35,9 @@ import {
 /**
  * The last step of every way of signing in, once the person is signed in: a code, the email's
  * button, Google, Apple or a passkey. It records the end of the sign-in funnel for that try
- * (UX-ME-1), remembers the method on this device (UX-SI-6), and says where to go next: the
- * passkey offer if this device should see it (UX-SI-4), else `next` if it's a path on this
- * site, else `/` (UX-SI-8). `/` sends a person who hasn't set up yet to first run.
+ * (UX-ME-1), remembers the method on this device (UX-SI-6), notes that the passkey offer is
+ * waiting if this device should see it (UX-SI-4), and says where to go next: `next` if it's a
+ * path on this site, else `/` (UX-SI-8). `/` sends a person who hasn't set up yet to first run.
  */
 export async function finishSignIn(input: {
   userId: string;
@@ -61,8 +61,24 @@ export async function finishSignIn(input: {
   const jar = await cookies();
   jar.set(cookieNames.lastMethod, input.method, cookieOptions(cookieLifetimes.lastMethod));
   jar.delete(cookieNames.signInCode);
+  // UX-SI-4 (Q66): the passkey offer has no screen of its own. If it's due, the device is told
+  // it is waiting, and the sheet opens over the page the person lands on.
+  const offer = shouldOfferPasskey({
+    method: input.method,
+    deviceCan: jar.get(cookieNames.passkeyDevice)?.value === '1',
+    remembered: passkeyMemoryFrom(jar.get(cookieNames.passkey)?.value),
+  });
+  if (offer) {
+    jar.set(
+      cookieNames.passkeyOffer,
+      OFFER_WAITING,
+      readableCookieOptions(cookieLifetimes.passkeyOffer),
+    );
+  } else {
+    jar.delete(cookieNames.passkeyOffer);
+  }
   if (input.found) return foundPath(input.found, input.nextPath);
-  return afterSignIn(input.method, input.nextPath);
+  return afterSignIn(input.nextPath);
 }
 
 /** "We've found your account": what was joined, and where they were going. */
@@ -73,20 +89,9 @@ export function foundPath(found: Joined, nextPath: string | null): string {
   return `/sign-in/found?${query.toString()}`;
 }
 
-/** Where a signed-in person goes on to: the passkey offer if it's due, else where they were going. */
-export async function afterSignIn(
-  method: SignInMethod | null,
-  nextPath: string | null,
-): Promise<string> {
-  const jar = await cookies();
-  const next = safeNextPath(nextPath);
-  const offer = shouldOfferPasskey({
-    method,
-    deviceCan: jar.get(cookieNames.passkeyDevice)?.value === '1',
-    remembered: passkeyMemoryFrom(jar.get(cookieNames.passkey)?.value),
-  });
-  if (!offer) return next ?? '/';
-  return next ? `/sign-in/passkey?next=${encodeURIComponent(next)}` : '/sign-in/passkey';
+/** Where a signed-in person goes on to: where they were going, if it's a path on this site. */
+export function afterSignIn(nextPath: string | null): string {
+  return safeNextPath(nextPath) ?? '/';
 }
 
 export { SIGN_IN_LINK_PATH };

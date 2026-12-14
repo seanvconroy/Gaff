@@ -1,18 +1,21 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { nameIsKnown } from '@/domain/accounts/first-run';
 import { listAHomeHref } from '@/domain/navigation/context';
 import { ensureOwnHomes, startRenting, switchContext } from '@/server/accounts/contexts';
 import { auth } from '@/server/auth/auth';
+import { cookieNames } from '@/server/auth/cookies';
 import { currentUser } from '@/server/auth/member';
 import { UserFacingError } from '@/server/errors';
 
 export async function signOut(): Promise<void> {
   const requestHeaders = await headers();
   await auth().api.signOut({ headers: requestHeaders });
+  // UX-SI-4: an offer that was still waiting was for the person who has just signed out.
+  (await cookies()).delete(cookieNames.passkeyOffer);
   redirect('/sign-in');
 }
 

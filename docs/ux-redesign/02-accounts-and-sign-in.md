@@ -111,7 +111,7 @@ Until 12 December 2026 the fifth element was a line of small print: "By continui
 
 **UX-SI-3.** The same email carries a button that signs the user in when opened on the same device and browser. Opened anywhere else, it shows the code in large type to enter where they started. Nobody is left signed in on the wrong browser. `[P6]`
 
-**UX-SI-4.** After a first successful sign-in on a device that supports it, one sheet offers a passkey: "Sign in faster next time" with the device's own wording (Face ID, fingerprint, Windows Hello). "Not now" is remembered for 30 days. `[P6, P8]`
+**UX-SI-4.** After a first successful sign-in on a device that supports it, one sheet offers a passkey: "Sign in faster next time" with the device's own wording (Face ID, fingerprint, Windows Hello). The sheet has no screen of its own: the person goes straight on to where they were headed, and it opens over that page (Q66). "Turn it on", "Not now" or Close each close it and leave the person where they are. "Not now", or closing it, is remembered for 30 days. Until it is answered it is still due, so a page loaded again shows it again; it never opens over a sign-in screen or a page opened by a private link. Until 14 December 2026 it sat over a screen of its own, "You're signed in" with "Continue". `[P6, P8]`
 
 **UX-SI-5.** A returning user with a passkey is offered it first, through the browser's own passkey prompt on the email field. The other methods stay on the screen. `[P6]`
 

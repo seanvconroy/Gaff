@@ -4,6 +4,7 @@ import '@/styles/tokens.css';
 import '@/styles/fonts.css';
 import '@/styles/base.css';
 import { MapBoundary } from '@/ui/MapBoundary';
+import { PasskeyOfferOnArrival } from './_shell/PasskeyOfferOnArrival';
 
 export const metadata: Metadata = {
   title: { default: 'Gaff', template: '%s · Gaff' },
@@ -34,6 +35,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {/* BA-5, M119: Google's script stays on the map's pages (src/lib/map-pages.ts). */}
         <MapBoundary />
         {children}
+        {/* UX-SI-4: the passkey offer, over the page a person lands on after signing in. */}
+        <PasskeyOfferOnArrival />
       </body>
     </html>
   );

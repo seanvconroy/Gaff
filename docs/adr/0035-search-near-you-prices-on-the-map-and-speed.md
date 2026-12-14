@@ -62,6 +62,16 @@ Considered and not done: the browser's Geolocation API (a prompt before anything
 - **The map's sentence is gone**, with the two numbers the server sent for it (`pinned`, `listed`). A home without a pin is in the list, as before.
 - **With a mouse, a price is pressed where it is seen.** Its reach of 44px is for a finger (`hover: hover`): with a mouse it took the pointer from pins lying just under it.
 
+**Changed once more (Q72, 14 December 2026).** A person Sean showed it to said a count makes sense where a pin stands for several homes, as on Rightmove; and with hundreds or thousands of homes, a rent that silently stands for the forty under it is not honest. Sean agreed a design of three pins.
+
+- **A pin says what it stands for** (`MarkKind`): `home`, one home's rent, "€1,850"; `place`, the lowest rent of the homes at one place with a plus, "€1,850+"; `count`, how many homes are too close to show apart, "24". A euro sign is always a rent and a bare number always a count, so neither is taken for the other, and what a pin shows says what pressing it does: a rent opens homes (a card, or a list), a number goes in.
+- **The layout** (`layoutPins`): pins in the order of the list; each is its own pin if the pins in front cover a third of it or less (Q71's rule, kept). If not, it joins the pin that hides most of it, and that pin stands for both, drawn in the middle of its homes. A pin that stands for several keeps 4px clear of everything: whatever would touch it joins it. So the map is rents where there is room and counts where there isn't, and no count overlaps a rent, which is what looked wrong in Q69.
+- **A place** is homes at one point, a development's alike homes (one pin from the server, which now says how many: `MapPin.alike`), or pins all within 15 metres (`PLACE_METRES`): next-door homes that going in could not set apart at any zoom a renter uses. A count is everything else, and going in always sets some of it apart.
+- **Gone:** the ladder for homes at one point, the stacked pill, and the small blank pin (Q70, Q71). A blank pin explains itself only when pointed at, and there is no pointing on a phone. Kept from Q70: one mark for each pin for as long as it is in view, so nothing is added or removed under the pointer. A count is never lit: a home pointed at in the list gets a mark of its own over it.
+- **Going in on a count** fits its homes with 72px clear all round, so the pins at the edge are whole and clear of Gaff's controls.
+- **Below 900px** the map is fitted with 72px clear (`fitPadding`), since "List" and the controls lie over it; and when a card opens at the map's foot over the pin that was pressed, the map slides up to bring the pin into view (`liftFor`, a `panBy` move). That move is the page's, so the search doesn't follow it.
+- **A card keeps off the map's controls** (`placeCard`'s `keepOff`): a home at the map's corner used to open its card over Zoom in.
+
 ### The map's own controls
 
 - Zoom in, Zoom out and "Make the map bigger" are Gaff's buttons in `SearchMap`, top right. A provider is told of a zoom by a `move` it is handed; it counts as the renter's move (M127).

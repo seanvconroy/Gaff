@@ -88,6 +88,17 @@ async function clearJobs(task: string): Promise<void> {
     where t.id = j.task_id and t.identifier = ${task}`);
 }
 
+/** A home's record, to compare before and after something that must add nothing to it. */
+const recordOf = (member: Member, lettingId: string) =>
+  withOrg(member.organisationId, (tx) =>
+    tx
+      .select()
+      .from(events)
+      .where(eq(events.lettingId, lettingId))
+      // In the order they were written: without one, the database may give them either way.
+      .orderBy(events.id),
+  );
+
 const mailTo = (address: string) =>
   db()
     .select()
@@ -184,13 +195,9 @@ describe('UX-AC-5, UX-MT-14: saved homes and searches are the person’s own', (
   it('UX-MT-14: the lister’s record says nothing about a home being saved', async () => {
     const lister = await createTestMember();
     const { lettingId, ref } = await aHomeOnGaff(lister);
-    const before = await withOrg(lister.organisationId, (tx) =>
-      tx.select().from(events).where(eq(events.lettingId, lettingId)),
-    );
+    const before = await recordOf(lister, lettingId);
     await saveHome((await createTestPerson()).id, ref);
-    const after = await withOrg(lister.organisationId, (tx) =>
-      tx.select().from(events).where(eq(events.lettingId, lettingId)),
-    );
+    const after = await recordOf(lister, lettingId);
     expect(after).toEqual(before);
   });
 });
@@ -583,14 +590,10 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
     const renter = await createTestPerson();
     await saveSearchFor(renter.id, WESTPORT);
     const { lettingId } = await aHomeOnGaff(lister, { addressLine1: '61 Bridge Street' });
-    const before = await withOrg(lister.organisationId, (tx) =>
-      tx.select().from(events).where(eq(events.lettingId, lettingId)),
-    );
+    const before = await recordOf(lister, lettingId);
     await sendSearchAlerts('instant');
     await sendQueuedEmails();
-    const after = await withOrg(lister.organisationId, (tx) =>
-      tx.select().from(events).where(eq(events.lettingId, lettingId)),
-    );
+    const after = await recordOf(lister, lettingId);
     expect(after).toEqual(before);
   });
 });

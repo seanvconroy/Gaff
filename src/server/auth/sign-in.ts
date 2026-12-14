@@ -61,7 +61,7 @@ export async function finishSignIn(input: {
   const jar = await cookies();
   jar.set(cookieNames.lastMethod, input.method, cookieOptions(cookieLifetimes.lastMethod));
   jar.delete(cookieNames.signInCode);
-  // UX-SI-4 (Q65): the passkey offer has no screen of its own. If it's due, the device is told
+  // UX-SI-4 (Q66): the passkey offer has no screen of its own. If it's due, the device is told
   // it is waiting, and the sheet opens over the page the person lands on.
   const offer = shouldOfferPasskey({
     method: input.method,

@@ -34,7 +34,7 @@ export const OFFER_COOKIE = 'gaff_passkey_offer';
 export const OFFER_WAITING = '1';
 
 /**
- * UX-SI-4 (Q65): the offer has no screen of its own. The person goes straight on to where they
+ * UX-SI-4 (Q66): the offer has no screen of its own. The person goes straight on to where they
  * were headed, and the sheet opens over that page. So it never opens over a sign-in screen
  * ("We've found your account" comes first), over a page someone opened by a private link, or
  * over the development tools: it waits for the next page that is the person's own.

@@ -19,7 +19,7 @@ const never = () => () => {};
 const notOnTheServer = () => false;
 
 /**
- * UX-SI-4 (Q65): the passkey offer has no screen of its own. After a sign-in that's due one,
+ * UX-SI-4 (Q66): the passkey offer has no screen of its own. After a sign-in that's due one,
  * the person goes straight on to where they were headed, and this opens the sheet over that
  * page. In the root layout, so it is there whichever page that is.
  *

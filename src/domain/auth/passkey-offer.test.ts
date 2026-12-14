@@ -59,7 +59,7 @@ describe('UX-SI-4: the sheet uses the device’s own wording', () => {
   });
 });
 
-describe('UX-SI-4 (Q65): the offer is a sheet over the page the person was going to', () => {
+describe('UX-SI-4 (Q66): the offer is a sheet over the page the person was going to', () => {
   it('opens over any page that is the person’s own', () => {
     for (const path of [
       '/',

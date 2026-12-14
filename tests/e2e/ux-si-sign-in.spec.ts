@@ -655,7 +655,7 @@ test('UX-SI-4, UX-SI-5: a passkey is offered after sign-in, and signs a returnin
     await page.getByLabel('Six-digit code').fill(await latestCodeFor(email));
     const sheet = page.getByRole('dialog', { name: 'Sign in faster next time' });
     await expect(sheet).toBeVisible();
-    // Q65: the offer has no screen of its own. They are where they were going, first run, and
+    // Q66: the offer has no screen of its own. They are where they were going, first run, and
     // the sheet is over it.
     await expect(page).toHaveURL(/\/welcome$/);
     await expect(page.getByText('You’re signed in')).toHaveCount(0);

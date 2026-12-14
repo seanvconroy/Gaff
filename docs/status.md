@@ -87,7 +87,7 @@ Left open, on purpose:
 
 ## The passkey offer is a sheet over where you were going (14 December 2026)
 
-Sean, on the "You're signed in" screen behind the passkey sheet: no need for it (Q65).
+Sean, on the "You're signed in" screen behind the passkey sheet: no need for it (Q66).
 
 | Requirement | What | Proven by |
 | --- | --- | --- |
@@ -95,7 +95,7 @@ Sean, on the "You're signed in" screen behind the passkey sheet: no need for it 
 
 Left open, on purpose:
 
-- **For Sean to confirm (Q65):** a new person sees the sheet over first run's first question, because that is where they are headed.
+- **For Sean to confirm (Q66):** a new person sees the sheet over first run's first question, because that is where they are headed.
 
 ## Sign-in, joined up (20 November 2026; mobile taken out 21 November 2026)
 

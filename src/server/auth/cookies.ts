@@ -17,7 +17,7 @@ import { env } from '@/lib/env';
  * | `gaff_last_method` | `google`, `apple`, `email_code` or `passkey` (UX-SI-6) | 400 days |
  * | `gaff_passkey` | `later` after "Not now", `added` after adding a passkey (UX-SI-4) | 30 or 400 days |
  * | `gaff_passkey_device` | `1` if the device can keep a passkey. Set by the sign-in screen | 1 day |
- * | `gaff_passkey_offer` | `1` while the passkey offer waits to be shown over the page the person lands on (UX-SI-4, Q65). The page's own script reads it, so it is the one cookie here that isn't HTTP-only | 15 minutes, or until answered |
+ * | `gaff_passkey_offer` | `1` while the passkey offer waits to be shown over the page the person lands on (UX-SI-4, Q66). The page's own script reads it, so it is the one cookie here that isn't HTTP-only | 15 minutes, or until answered |
  */
 export const cookieNames = {
   signInCode: 'gaff_code_sign_in',

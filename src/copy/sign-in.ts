@@ -144,7 +144,7 @@ const unlockWords: Record<DeviceKind, string> = {
 
 /**
  * UX-SI-4: the passkey offer, in the device's own words. A sheet over the page the person was
- * going to, with no screen of its own (Q65).
+ * going to, with no screen of its own (Q66).
  */
 export const passkeyCopy = {
   title: 'Sign in faster next time',

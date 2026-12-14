@@ -11,7 +11,7 @@ import { rememberPasskeyAnswer } from './passkey-offer-actions';
 
 /**
  * UX-SI-4: one sheet, "Sign in faster next time", in the device's own words, over the page the
- * person was going to (Q65). "Turn it on" hands over to the device's own prompt. "Not now", or
+ * person was going to (Q66). "Turn it on" hands over to the device's own prompt. "Not now", or
  * closing the sheet, is remembered for 30 days. Either way the sheet closes and the person is
  * where they were headed: there is nowhere to go on to.
  *

@@ -634,7 +634,7 @@ Sean, on 12 December 2026, looking at Lovable's sign-in beside Gaff's: "I really
 
 **Not done, on purpose.** The prompt is on the sign-in screen alone, not on Search or a home's page: that would run Google's script for everyone who never signs in. Nobody is signed in without a press. The method used last isn't moved to the top: the order stays the one people learn (Q61).
 
-### Q65. The passkey offer has no screen of its own (**Decided**)
+### Q66. The passkey offer has no screen of its own (**Decided**)
 
 Sean, on 14 December 2026, looking at "You're signed in" with "Continue" behind the passkey sheet: "I don't see any need for the background here [...] I just see this as a potential modal or overlay, and I don't see the need for this specific screen."
 

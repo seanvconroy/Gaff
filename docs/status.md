@@ -83,6 +83,19 @@ Left open, on purpose:
 - **For Sean and the solicitor (Q64):** where a person agrees to the terms now that sign-in doesn't say so; that Google sees a browser opened the sign-in screen; and whether the cookie Google's script may keep needs consent.
 - The privacy notice's new paragraph about Google's prompt is draft wording, like the rest of it.
 
+
+## The passkey offer is a sheet over where you were going (14 December 2026)
+
+Sean, on the "You're signed in" screen behind the passkey sheet: no need for it (Q65).
+
+| Requirement | What | Proven by |
+| --- | --- | --- |
+| UX-SI-4: the passkey offer, with no screen of its own | After a sign-in that's due the offer, the person goes straight on to where they were headed, and "Sign in faster next time" opens as a sheet over that page. "Turn it on", "Not now" and Close each close it and leave them there. `/sign-in/passkey` is gone. The sheet's code is fetched only when the offer is waiting | `src/domain/auth/passkey-offer.test.ts`, `tests/e2e/ux-si-sign-in.spec.ts` |
+
+Left open, on purpose:
+
+- **For Sean to confirm (Q65):** a new person sees the sheet over first run's first question, because that is where they are headed.
+
 ## Sign-in, joined up (20 November 2026; mobile taken out 21 November 2026)
 
 Sean asked for Airbnb's standard: a phone number or an email with a one-time code, or Google or Apple, all reaching the same account (Q61, [ADR-0033](adr/0033-mobile-sign-in-and-one-person-across-methods.md)).

@@ -4,6 +4,7 @@
 - Date: 2026-11-16
 - Added to by [ADR-0033](0033-mobile-sign-in-and-one-person-across-methods.md) (20 November 2026): the email address joins every way in. Its fourth method, a mobile number with a code by text, was taken out on 21 November 2026.
 - Added to by [ADR-0034](0034-googles-prompt-on-the-sign-in-screen.md) (12 December 2026): Google's own prompt on the sign-in screen, which changes what Google sees ("Consequences" below is about the buttons alone).
+- Changed on 14 December 2026 (Q65): the passkey offer has no screen of its own. It is a sheet over the page the person lands on, and a device also remembers, for at most 15 minutes, that the offer is waiting (`gaff_passkey_offer`, the one cookie a page's own script reads).
 
 ## Context
 

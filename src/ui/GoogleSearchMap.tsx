@@ -9,7 +9,7 @@ import { movedByRenter } from '@/domain/map/gestures';
 import { type MapMark, sameMark } from '@/domain/map/layout';
 import type { PinGroup } from '@/domain/map/points';
 import type { BBox } from '@/domain/places/geo';
-import { GoogleLoader, MapWatch, literal, type GoogleSettings } from './GoogleLoader';
+import { GoogleLoader, MapWatch, literal, mapRefused, type GoogleSettings } from './GoogleLoader';
 import { MapPinFace } from './MapPinFace';
 import { besideTheList, type MapProjection, type MapProviderProps } from './map-types';
 import styles from './SearchMap.module.css';
@@ -44,6 +44,8 @@ function boxOf(bounds: google.maps.LatLngBounds | undefined): BBox | null {
  * behind the list.
  */
 function showBox(map: google.maps.Map, box: BBox, padding = fitPadding(besideTheList())): boolean {
+  // A map Google has refused is left alone: there is nothing to fit.
+  if (mapRefused()) return true;
   const element = map.getDiv();
   const size = { width: element.clientWidth, height: element.clientHeight };
   if (size.width === 0 || size.height === 0) return false;
@@ -101,10 +103,12 @@ const Mark = memo(
     );
   },
   (before, after) =>
-    sameMark(before.mark, after.mark) &&
-    before.onHover === after.onHover &&
-    before.onChoose === after.onChoose &&
-    before.onCrowd === after.onCrowd,
+    // Once Google has refused the map, its markers are left as they are until they are gone.
+    mapRefused() ||
+    (sameMark(before.mark, after.mark) &&
+      before.onHover === after.onHover &&
+      before.onChoose === after.onChoose &&
+      before.onCrowd === after.onCrowd),
 );
 
 function Pins({
@@ -161,6 +165,7 @@ function Camera({
   useEffect(() => {
     if (!map || !move || move.id === moved.current) return;
     moved.current = move.id;
+    if (mapRefused()) return;
     // The page keeping a pressed pin in view: its own move, which the search doesn't follow.
     if (move.panBy) {
       pageMoveAt.current = performance.now();

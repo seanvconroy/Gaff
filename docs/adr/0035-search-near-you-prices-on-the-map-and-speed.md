@@ -71,6 +71,7 @@ Considered and not done: the browser's Geolocation API (a prompt before anything
 - **Going in on a count** fits its homes with 72px clear all round, so the pins at the edge are whole and clear of Gaff's controls.
 - **Below 900px** the map is fitted with 72px clear (`fitPadding`), since "List" and the controls lie over it; and when a card opens at the map's foot over the pin that was pressed, the map slides up to bring the pin into view (`liftFor`, a `panBy` move). That move is the page's, so the search doesn't follow it.
 - **A card keeps off the map's controls** (`placeCard`'s `keepOff`): a home at the map's corner used to open its card over Zoom in.
+- **The pins go on the map once it has drawn**, and a map Google has refused is left alone (`mapRefused`). A count moves as its homes change, and a marker moved just as Google refused the key and took its map apart made Google's own script throw, later, where nothing of Gaff's could catch it: the real-map check failed on that about one run in ten under load. The map is unseen until it has drawn, so nothing shows later than before.
 
 ### The map's own controls
 

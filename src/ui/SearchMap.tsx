@@ -25,7 +25,14 @@ import {
 import { cameraKey, clampToIreland, shouldFit, startBox, type MapArea } from '@/domain/map/camera';
 import { liftFor, placeCard } from '@/domain/map/card-place';
 import type { MapEvent, MapFailure } from '@/domain/map/counts';
-import { inListOrder, layoutPins, marksOf, middleOf, type PinLayout } from '@/domain/map/layout';
+import {
+  inListOrder,
+  layoutPins,
+  marksOf,
+  middleOf,
+  type MapMark,
+  type PinLayout,
+} from '@/domain/map/layout';
 import { groupByPoint, groupOf, homesIn, type MapPin, type PinGroup } from '@/domain/map/points';
 import { MAX_SHAPES, sameShapes, type Shape } from '@/domain/search/shapes';
 import { mapScheme } from '@/domain/map/theme';
@@ -58,6 +65,7 @@ const CARD_WARM_MS = 120;
 const OPEN_PADDING = 72;
 const NO_SHAPES: Shape[] = [];
 const NO_PINS: PinLayout = { sites: [] };
+const NO_MARKS: MapMark[] = [];
 
 /** What the map asks of the page: the pins in a view, and a home's mini card. */
 export interface MapPins {
@@ -578,7 +586,9 @@ export function SearchMap({
   const shown = stage === 'loading' || stage === 'ready';
   const providerProps: MapProviderProps = {
     fit,
-    marks,
+    // The pins go on the map once it has drawn. It is unseen until then, so nothing is lost;
+    // and a map Google refuses is never handed markers it would throw on as it is taken apart.
+    marks: stage === 'ready' ? marks : NO_MARKS,
     onHover: onPinHover,
     onChoose,
     onCrowd,

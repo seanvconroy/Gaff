@@ -1,8 +1,42 @@
+import { availableParallelism } from 'node:os';
 import { defineConfig, devices } from '@playwright/test';
 
-const port = Number(process.env.E2E_PORT ?? 3100);
-export const E2E_DATABASE_URL =
+const firstPort = Number(process.env.E2E_PORT ?? 3100);
+const firstDatabaseUrl =
   process.env.E2E_DATABASE_URL ?? 'postgres://gaff:gaff@localhost:5432/gaff_e2e';
+
+/**
+ * How many journeys run side by side on this machine: E2E_WORKERS, or three where there are four
+ * processors or more, and one where there are fewer. Each has a lane of its own: its own
+ * database and its own server, so no journey sees another's homes, mail or sign-in limits. Set
+ * the number here and not with Playwright's `--workers`, which can't start the servers.
+ */
+export const e2eWorkers = Math.max(
+  1,
+  Math.floor(Number(process.env.E2E_WORKERS ?? (availableParallelism() >= 4 ? 3 : 1))) || 1,
+);
+
+/** The address and database of one lane. The first is `gaff_e2e` on 3100, as it always was. */
+function laneAt(index: number): { port: number; appUrl: string; databaseUrl: string } {
+  const databaseUrl = new URL(firstDatabaseUrl);
+  if (index > 0) databaseUrl.pathname = `${databaseUrl.pathname}_${index + 1}`;
+  const port = firstPort + index;
+  return { port, appUrl: `http://localhost:${port}`, databaseUrl: databaseUrl.toString() };
+}
+
+/**
+ * This process's lane. Playwright gives each of its workers a number from 0 (and gives a worker
+ * that takes over from a failed one the same number), and loads this file in each of them. The
+ * process that starts the run has none, and is in the first lane.
+ */
+const laneIndex = Number(process.env.TEST_PARALLEL_INDEX ?? 0);
+if (laneIndex >= e2eWorkers) {
+  throw new Error(
+    `There are ${e2eWorkers} servers and this is worker ${laneIndex + 1}: set E2E_WORKERS, not --workers.`,
+  );
+}
+const lane = laneAt(laneIndex);
+export const E2E_DATABASE_URL = lane.databaseUrl;
 
 /**
  * E2E_JOBS=vercel runs the journeys the way Vercel runs jobs (ADR-0014): no worker; jobs run
@@ -18,10 +52,10 @@ export const E2E_STAFF_EMAIL = 'founder@staff.gaff.test';
 export const E2E_SECOND_STAFF_EMAIL = 'second@staff.gaff.test';
 
 /** Environment for the web server and the worker in end-to-end runs (GAFF_ENV=test). */
-export const e2eEnv = {
+const envOf = ({ appUrl, databaseUrl }: ReturnType<typeof laneAt>) => ({
   GAFF_ENV: 'test',
-  DATABASE_URL: E2E_DATABASE_URL,
-  APP_URL: `http://localhost:${port}`,
+  DATABASE_URL: databaseUrl,
+  APP_URL: appUrl,
   AUTH_SECRET: 'e2e-secret-that-is-at-least-32-characters',
   EMAIL_PROVIDER: 'dev',
   SMS_PROVIDER: 'fake',
@@ -33,17 +67,25 @@ export const e2eEnv = {
   CRON_SECRET: E2E_CRON_SECRET,
   RUN_JOBS_AFTER_REQUESTS: vercelJobs ? '1' : '0',
   STAFF_EMAILS: `${E2E_STAFF_EMAIL},${E2E_SECOND_STAFF_EMAIL}`,
-};
+});
+export const e2eEnv = envOf(lane);
+
+/** Every lane of this run, for the set-up that makes their databases (tests/e2e/global-setup.ts). */
+export const e2eLanes = Array.from({ length: e2eWorkers }, (_, index) => {
+  const at = laneAt(index);
+  return { ...at, env: envOf(at) };
+});
 
 /**
  * End-to-end tests run against a production build (`pnpm build` first). Global setup gives
- * each run a fresh database and starts the real worker; the web server is `next start`.
+ * each lane a fresh database and starts the real worker; each lane's web server is `next start`
+ * on a port of its own. The tests in one file still run in order, in one lane.
  */
 export default defineConfig({
   testDir: 'tests/e2e',
   outputDir: 'test-results',
   fullyParallel: false,
-  workers: 1,
+  workers: e2eWorkers,
   retries: process.env.CI ? 1 : 0,
   // In CI the JSON report says how long each file took: every part's summary shows it, and it
   // is what keeps the parts the same length (scripts/ci/e2e-timings.ts).
@@ -56,17 +98,17 @@ export default defineConfig({
     : 'list',
   globalSetup: './tests/e2e/global-setup.ts',
   use: {
-    baseURL: `http://localhost:${port}`,
+    baseURL: lane.appUrl,
     locale: 'en-IE',
     timezoneId: 'Europe/Dublin',
     trace: 'retain-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
+  webServer: e2eLanes.map(({ port, appUrl, env }) => ({
     command: `pnpm start --port ${port}`,
-    url: `http://localhost:${port}/api/health/live`,
+    url: `${appUrl}/api/health/live`,
     reuseExistingServer: false,
     timeout: 120_000,
-    env: e2eEnv,
-  },
+    env,
+  })),
 });

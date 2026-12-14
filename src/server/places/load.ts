@@ -2,13 +2,14 @@ import { createReadStream, existsSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { createGunzip } from 'node:zlib';
-import { count, sql } from 'drizzle-orm';
+import { count, getTableColumns, sql, type SQL } from 'drizzle-orm';
+import { toSnakeCase } from 'drizzle-orm/casing';
 import { withSystem } from '@/db/client';
 import { places } from '@/db/schema';
 import { curatedPlaces } from '@/domain/places/curated';
 import { placeFromLine, type PlaceFileHeader } from '@/domain/places/file';
 import { fixturePlaces } from '@/domain/places/fixture';
-import type { Place, PlaceKind } from '@/domain/places/gazetteer';
+import { isArea, type Place, type PlaceKind } from '@/domain/places/gazetteer';
 import { forgetCachedPlaces, rowFromPlace } from './places';
 
 /**
@@ -20,6 +21,11 @@ import { forgetCachedPlaces, rowFromPlace } from './places';
  * When nothing changed, a load only refreshes those few rows: the curated base, and the file's
  * landmarks with their other names as the list now has them. Without a built file (some
  * tests), the fixture keeps search working.
+ *
+ * Q69: where the rows lie matters. Every new server reads all the areas at once, so a load
+ * writes them first, side by side, and a refresh writes only a row that has changed. Writing
+ * every curated place and landmark again at each deploy moved them all over the table, and a
+ * new server then read some 2,200 pages for what fits on 70.
  */
 
 export const PLACE_FILE = 'data/places/places.ndjson.gz';
@@ -43,33 +49,62 @@ export function withCurated(rows: readonly Loadable[]): Loadable[] {
   return [...curatedRows(), ...rows.filter((r) => !curated.has(r.place.slug))];
 }
 
-/** Replaces the index with these places, all in one transaction. */
+/** The areas before everything else, each in the order it came. */
+export function areasFirst(rows: readonly Loadable[]): Loadable[] {
+  return [...rows.filter((r) => isArea(r.place)), ...rows.filter((r) => !isArea(r.place))];
+}
+
+/** Replaces the index with these places, the areas first, all in one transaction. */
 export async function replacePlaces(
   rows: readonly Loadable[],
   version: number,
 ): Promise<{ loaded: number }> {
+  const ordered = areasFirst(rows);
   await withSystem(async (tx) => {
     await tx.delete(places);
-    for (let i = 0; i < rows.length; i += BATCH) {
+    for (let i = 0; i < ordered.length; i += BATCH) {
       await tx
         .insert(places)
-        .values(rows.slice(i, i + BATCH).map((r) => rowFromPlace(r.place, version, r.src, r.id)));
+        .values(
+          ordered.slice(i, i + BATCH).map((r) => rowFromPlace(r.place, version, r.src, r.id)),
+        );
     }
   });
   forgetCachedPlaces();
   return { loaded: rows.length };
 }
 
+type PlaceColumn = keyof typeof places.$inferInsert;
+
+/** True of a loaded row that differs, in any of these columns, from the one offered in its place. */
+function differsIn(columns: readonly PlaceColumn[]): SQL {
+  const all = getTableColumns(places);
+  return sql.join(
+    columns.map(
+      // The offered row's columns are named as the database names them (the schema's casing).
+      (c) => sql`${all[c]} is distinct from excluded.${sql.identifier(toSnakeCase(c))}`,
+    ),
+    sql` or `,
+  );
+}
+
 /**
  * Puts the curated base over what's loaded, at the loaded version; and the file's landmarks
  * again, so each has the other names the list gives it now: a name added shows, and one taken
- * off the list goes.
+ * off the list goes. Only a row that differs is written: one that's the same stays where it is.
  */
 async function refreshCurated(version: number, landmarks: readonly Loadable[]): Promise<void> {
   await withSystem(async (tx) => {
     for (const { place, src } of curatedRows()) {
       const row = rowFromPlace(place, version, src);
-      await tx.insert(places).values(row).onConflictDoUpdate({ target: places.slug, set: row });
+      await tx
+        .insert(places)
+        .values(row)
+        .onConflictDoUpdate({
+          target: places.slug,
+          set: row,
+          setWhere: differsIn(Object.keys(row) as PlaceColumn[]),
+        });
     }
     for (let i = 0; i < landmarks.length; i += BATCH) {
       await tx
@@ -80,6 +115,7 @@ async function refreshCurated(version: number, landmarks: readonly Loadable[]): 
         .onConflictDoUpdate({
           target: places.slug,
           set: { aliases: sql`excluded.aliases`, searchText: sql`excluded.search_text` },
+          setWhere: differsIn(['aliases', 'searchText']),
         });
     }
   });

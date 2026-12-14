@@ -1,9 +1,16 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { eq, like, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { withSystem } from '@/db/client';
 import { placeMisses, places } from '@/db/schema';
+import { placeToLine } from '@/domain/places/file';
+import { fixturePlaces } from '@/domain/places/fixture';
 import type { County, Place } from '@/domain/places/gazetteer';
 import { addPhoto } from '@/server/lettings/photos';
+import { FIXTURE_VERSION, ensurePlaceIndex, loadFixture } from '@/server/places/load';
 import {
   forgetCachedPlaces,
   loadGazetteer,
@@ -266,6 +273,53 @@ describe('Q69: the areas are read once for a server, however many ask at once', 
     });
     const text = plan.rows.map((row) => row['QUERY PLAN']).join('\n');
     expect(text).toContain('places_version_idx');
+  });
+});
+
+describe('Q69: a deploy with nothing new leaves the index where it lies', () => {
+  /** Where every row is, and which writing of it this is: both change when a row is written. */
+  const whereRowsLie = async () => {
+    const found = await withSystem((tx) =>
+      tx.execute<{ slug: string; at: string }>(
+        sql`select slug, ctid::text || ' ' || xmin::text as at from places order by slug`,
+      ),
+    );
+    return new Map(found.rows.map((row) => [row.slug, row.at]));
+  };
+
+  it('writes only the curated place or landmark that has changed, and puts it right', async () => {
+    const tcd = fixturePlaces.find((p) => p.name === 'Trinity College Dublin')!;
+    const path = join(mkdtempSync(join(tmpdir(), 'places-')), 'places.ndjson.gz');
+    const header = { version: FIXTURE_VERSION, built: '2026-12-14', source: 'test', count: 1 };
+    writeFileSync(
+      path,
+      gzipSync([JSON.stringify(header), placeToLine(tcd, { src: 'osm', id: 'w1' })].join('\n')),
+    );
+    try {
+      // The first refresh makes the curated base Gaff's own; from then on nothing is new.
+      expect((await ensurePlaceIndex(path)).action).toBe('current');
+      const before = await whereRowsLie();
+      await ensurePlaceIndex(path);
+      expect(await whereRowsLie()).toEqual(before);
+
+      await withSystem(async (tx) => {
+        await tx
+          .update(places)
+          .set({ context: 'Somewhere else' })
+          .where(eq(places.slug, 'ranelagh'));
+        await tx.update(places).set({ aliases: [] }).where(eq(places.slug, tcd.slug));
+      });
+      const changed = await whereRowsLie();
+      await ensurePlaceIndex(path);
+      const after = await whereRowsLie();
+      const written = [...after].filter(([slug, at]) => changed.get(slug) !== at).map(([s]) => s);
+      expect(written.sort()).toEqual(['ranelagh', tcd.slug].sort());
+      const g = await loadGazetteer([tcd.slug]);
+      expect(g.bySlug('ranelagh')?.context).toBe('Dublin 6');
+      expect(g.bySlug(tcd.slug)?.aliases).toEqual(['TCD', 'Trinity College', 'Trinity']);
+    } finally {
+      await loadFixture();
+    }
   });
 });
 

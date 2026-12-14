@@ -1,6 +1,8 @@
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { and, desc, eq, gt, gte, lt, sql } from 'drizzle-orm';
 import { emailSender, gaffSender } from '@/adapters/email';
+import { layOutCodeEmail } from '@/copy/email-layout';
+import type { CodeEmail } from '@/copy/sign-in';
 import { db, type Tx } from '@/db/client';
 import { oneTimeCodes } from '@/db/schema';
 import {
@@ -68,11 +70,6 @@ export function browserKeyFrom(value: unknown): string | null {
   return typeof value === 'string' && BROWSER_KEY.test(value) ? value : null;
 }
 
-export interface CodeEmail {
-  subject: string;
-  text: string;
-}
-
 export interface SendCodeInput {
   purpose: CodePurpose;
   /** Who the code is for: see the `subject` column. */
@@ -83,7 +80,10 @@ export interface SendCodeInput {
   joining?: Joining | null;
   /** The key in this browser's cookie, if it has one already. */
   browserKey: string | null;
-  /** Writes the email. `link` is the button's address when the email carries one. */
+  /**
+   * Writes the email's words. `link` is the button's address when the email carries one. It is
+   * sent laid out, with the same words as its plain text (`layOutCodeEmail`).
+   */
   compose: (code: string, link: string | null) => CodeEmail;
   /** UX-SI-3: build the email's button. Its path is given the token as `?t=`. */
   linkPath?: string;
@@ -161,10 +161,14 @@ export async function sendCode(input: SendCodeInput, now = new Date()): Promise<
 
   const link = token ? new URL(`${input.linkPath}?t=${token}`, env().APP_URL).toString() : null;
   try {
+    const email = input.compose(code, link);
+    const laidOut = layOutCodeEmail({ ...email, appUrl: env().APP_URL });
     await emailSender().send({
       to: input.to,
       from: input.from ?? gaffSender(),
-      ...input.compose(code, link),
+      subject: email.subject,
+      text: laidOut.text,
+      html: laidOut.html,
       idempotencyKey: `code-${id}`,
     });
   } catch {

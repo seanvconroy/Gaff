@@ -59,7 +59,9 @@ describe('UX-SI-12: a code for a private link’s sensitive pages', () => {
     const mail = await codeMailTo(email);
     expect(mail.subject).toMatch(/^\d{6} is your code for 12 Ranelagh Road$/);
     expect(mail.fromAddress).toContain(`${member.organisationName} via Gaff`);
-    expect(mail.text).toContain('To open your page about 12 Ranelagh Road, enter this code:');
+    expect(mail.text).toContain('Your code for 12 Ranelagh Road');
+    expect(mail.text).toContain('Enter this code to open your page.');
+    expect(mail.html).toContain('data-email="code"');
     expect(mail.text).not.toMatch(/https?:\/\//);
     // The address is never shown whole to whoever holds the link.
     expect(maskedEmail('aoife.byrne@example.ie')).toBe('a…@example.ie');

@@ -143,7 +143,7 @@ Until 12 December 2026 the fifth element was a line of small print: "By continui
 | Code | "Enter your code" | "We sent a code to ann@example.ie." Back from Google or Apple: "We sent a code to ann@work.ie, to check it's yours." | The six boxes with no label drawn over them (the title is the label; a screen reader still hears "Six-digit code"), then "Send a new code" and "Use a different email" as quiet buttons |
 | Found | "We've found your account" | "You're signed in." | Two lines, an icon each: the account's email, then what was joined ("Google" or "Apple"), and "Continue" |
 
-How long a code lasts is no longer said on the screen: an expired code says so, and offers a new one. The email still says it. "Confirm it's you" says where its code went in the same short line.
+How long a code lasts is no longer said on the screen: an expired code says so, and offers a new one. The email still says it. An email that carries a code is laid out like every other email from Gaff (UX-PP-10): the wordmark, what the code is for, one line on using it, the code in large type, the one button where there is one, and what to do if it wasn't asked for. "Confirm it's you" says where its code went in the same short line.
 
 When sign-in by text is built again (Q61), a country code is never a field of its own: it sits inside the one field, at its start (Q62).
 

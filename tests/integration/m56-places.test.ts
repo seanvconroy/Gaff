@@ -39,8 +39,8 @@ describe('M56: suggestions from the place index in Postgres', () => {
     expect(kins.groups[0]!.items[0]).toMatchObject({
       name: 'Kinsale',
       label: 'Kinsale, Co. Cork',
-      // Other test files may have a home live in Kinsale: the count beside the place is theirs.
-      description: expect.stringMatching(/^Town in County Cork( · \d+ homes?)?$/),
+      // Q68: where it is, and nothing more: not what kind of place, nor the homes there.
+      description: 'Co. Cork',
       kind: 'town',
     });
     const highfield = await suggestWhere('Highfield road');
@@ -74,7 +74,8 @@ describe('M56: suggestions from the place index in Postgres', () => {
     expect((await suggestWhere('D6W')).groups[0]!.items[0]).toMatchObject({
       slug: 'dublin-6w',
       label: 'Dublin 6W',
-      description: 'Dublin postal district',
+      // Q68: the name says where it is.
+      description: '',
     });
   });
 
@@ -308,7 +309,8 @@ describe('M121: homes counted beside places', () => {
     forgetHomeAddresses();
     const clifden = (await suggestWhere('Clifden')).groups[0]!.items[0]!;
     expect(clifden.slug).toBe('clifden');
-    expect(clifden.description).toMatch(/^Town in County Galway · \d+ homes?$/);
+    // Q68: the count ranks the place and puts it in "Suggested"; it isn't shown.
+    expect(clifden.description).toBe('Co. Galway');
     const popular = await popularWhere(50);
     expect(popular.groups[0]?.kind).toBe('popular');
     expect(popular.groups[0]!.items.map((i) => i.slug)).toContain('clifden');

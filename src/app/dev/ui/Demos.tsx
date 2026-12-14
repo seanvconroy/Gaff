@@ -263,7 +263,7 @@ const demoPlaces: Array<PlaceOption & { group: string }> = [
     id: 'kinsale',
     name: 'Kinsale',
     label: 'Kinsale, Co. Cork',
-    description: 'Town in County Cork · 4 homes',
+    description: 'Co. Cork',
     icon: 'place',
   },
   {
@@ -271,7 +271,7 @@ const demoPlaces: Array<PlaceOption & { group: string }> = [
     id: 'kinsealy',
     name: 'Kinsealy',
     label: 'Kinsealy, Co. Dublin',
-    description: 'Village in County Dublin',
+    description: 'Co. Dublin',
     icon: 'place',
   },
   {
@@ -296,7 +296,7 @@ const demoPlaces: Array<PlaceOption & { group: string }> = [
 async function findDemoPlaces(query: string): Promise<PlaceSuggestions> {
   const typed = query.trim().toLowerCase();
   const group = (label: string, options: PlaceOption[]) => ({ label, options });
-  if (!typed) return { groups: [group('Places with homes', [demoPlaces[0]!])], didYouMean: false };
+  if (!typed) return { groups: [group('Suggested', [demoPlaces[0]!])], didYouMean: false };
   if (typed === 'kinsael') return { groups: [group('Places', [demoPlaces[0]!])], didYouMean: true };
   const found = demoPlaces.filter((p) => p.name.toLowerCase().startsWith(typed));
   const labels = [...new Set(found.map((p) => p.group))];
@@ -324,7 +324,6 @@ export function PlaceSearchDemo() {
         notFound={(typed) => `We couldn’t find ‘${typed}’.`}
         didYouMeanLabel="Did you mean"
         foundWords={(count) => (count === 1 ? '1 place found' : `${count} places found`)}
-        credit={{ text: 'Places from OpenStreetMap', href: '/map-and-place-data' }}
       />
       <p role="status">{picked ? `Picked: ${picked}` : ''}</p>
     </div>
@@ -487,7 +486,7 @@ function SearchBoxParts() {
       </h3>
       <SearchBar
         labelledBy="ui-search-question"
-        placeholder="Area, road, or “2-bed under €2,000”"
+        placeholder="Area, road or Eircode"
         submitLabel="Search"
         action={() => toast.show({ message: 'Searched' })}
         primary={false}
@@ -495,14 +494,12 @@ function SearchBoxParts() {
         placeIn={(typed) => (/\d/.test(typed) ? null : typed.trim().toLowerCase())}
         reads={(typed) => (/2.?bed/i.test(typed) ? ['2+ bedrooms'] : [])}
         words={{
-          tip: 'Type an area, a road or an Eircode. Or say what you want.',
           searchFor: 'Search for',
           didYouMean: 'Did you mean',
           found: (count) => (count === 1 ? '1 suggestion' : `${count} suggestions`),
           notFound: (typed) => `We couldn’t find ‘${typed}’.`,
           clear: 'Clear the search box',
         }}
-        credit={{ text: 'Places from OpenStreetMap', href: '/map-and-place-data' }}
       />
       <FilterChips
         label="What Gaff understood"

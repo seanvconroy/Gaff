@@ -530,7 +530,7 @@ Sean tried search on the test copy on 20 November 2026 and found it short of Air
 **Kept, though Sean listed them as fluff, and why. His to overrule:**
 
 - **"How results are ordered" is still one tap from the results**, as an icon beside their heading. EU consumer law (the Omnibus Directive, in the Consumer Rights Act 2022) asks a marketplace to say how it ranks results in a place "directly and easily accessible from the page where the results are presented". An icon costs no line. **Solicitor**, with the page's words. **Overruled by Sean on 14 December 2026 (Q67):** the icon and the page are gone.
-- **"Places from OpenStreetMap" is still at the foot of the suggestions**, and on the map where a street is drawn. The place index's licence asks for the credit where the data is used (ADR-0018, Q56). It is inside the list that opens, not on the page.
+- **"Places from OpenStreetMap" is still at the foot of the suggestions**, and on the map where a street is drawn. The place index's licence asks for the credit where the data is used (ADR-0018, Q56). It is inside the list that opens, not on the page. **Overruled by Sean on 14 December 2026 (Q68):** the credit is out of the suggestions, and stays on its own page and on the map.
 
 **Open:**
 
@@ -656,6 +656,29 @@ Sean, on 14 December 2026: "Let's kill /how-results-are-ordered and all entry po
 **What still says the order.** The menu beside the results' heading names the order in use ("Newest first" unless the renter chooses another, UX-SR-22). The headings say which homes fit everything asked and which are close, and each close home says the one point it misses. Nothing about the order itself has changed, and nobody can pay to be higher.
 
 **Open, for the solicitor.** Q60 kept the page because EU consumer law (the Omnibus Directive, in the Consumer Rights Act 2022) asks a marketplace to say the main things that decide its ranking, somewhere "directly and easily accessible from the page where the results are presented". The question is whether the menu and the headings are that, on their own. Two things the page said are now said nowhere a renter can read: that nobody can pay to be higher, and that the order reads nothing about the person searching. If the solicitor wants them said, a line in the terms or a sentence under the order menu would do it. On the launch checklist.
+
+### Q68. The search bar's list, made plainer (**Decided**, with one question for the solicitor)
+
+Sean, on 14 December 2026, with Airbnb's search beside Gaff's: the list that opens under the search bar says too much. The paragraph at its top is "far too long and wordy"; "Searched this visit" and "Places with homes" should be "Recent searches" and "Suggested"; the line under each place ("Dublin postal district · 2 homes") is more than it needs; and the OpenStreetMap credit goes unless the law needs it there.
+
+**Decision (Sean, 14 December 2026), built the same day.** The list holds only things to pick.
+
+- **The paragraph is gone.** The box itself says what it takes.
+- **"Recent searches" and "Suggested"** are the two groups before typing. Recent searches are still kept in the browser tab alone (UX-SR-11).
+- **Under a place's name: where it is, and nothing more.** "Co. Cork", "Dublin 9", "Kinsealy, Dublin 17". Enough to tell one Newtown from another. What kind of place it is ("Town in", "Dublin postal district") is gone. A Dublin district has no second line, because its name says where it is.
+- **The credit is out of the list** (below).
+
+**How the build read it. Sean's to overrule:**
+
+- **The box says "Area, road or Eircode".** The old words, "Area, road or describe it", were cut short on a phone 360px wide ("Area, road or descri…"); the new ones are read whole. A sentence still works, and what Gaff reads in it is still shown as it's typed ("Search for 2+ bedrooms · Up to €2,000 a month"), but the box no longer says so. If renters turn out not to find it, the box could carry an example instead: "Try “2-bed in Cork”" also fits.
+- **The count of homes beside a place is gone too.** The homes in each place are still counted: they rank the suggestions and choose what is "Suggested" (M121). Putting the count back is one line in `src/server/search/where.ts`.
+- **No lines inside the list.** Space sets one group apart from the next. The list hangs from the whole bar, not the box alone, so a place's name has room on a phone.
+- **The list no longer blinks shut between letters.** It used to close while the places for the next letter were fetched, and open again. Now the last places stay until the next arrive.
+- **The same words and the same look under "Where" in Filters.**
+
+**The OpenStreetMap credit: needed, but not there.** The place index is built from OpenStreetMap, and its licence (the ODbL) makes the credit a condition of using the data, so it can't simply go. It doesn't have to be in the list. The OpenStreetMap Foundation's attribution guidelines say of place search that "a group of geocoding results need not maintain attribution attached to the results", and that an application built on one must credit OpenStreetMap. Gaff does that on `/map-and-place-data`, reached from Help and from the map wherever a street is drawn on it. That page stays.
+
+**Open, for the solicitor, with Q56.** The same guidelines ask in general that a credit sits near what it credits, or "where customarily attribution would be expected". Help is in the account menu, so someone who isn't signed in has no link to the page unless they search near a street. If the solicitor wants more, the page can be linked from wherever "Terms" and "Privacy" end up, without going back into the list. On the launch checklist.
 
 ### Q69. Search beside Airbnb again: the search in the header, the map near you, prices on the map, and speed (**Decided**, with calls to confirm)
 

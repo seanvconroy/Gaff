@@ -467,7 +467,6 @@ function FilterForm({
           notFound={notFound}
           didYouMeanLabel={searchCopy.where.didYouMean}
           foundWords={searchCopy.where.found}
-          credit={{ text: searchCopy.where.credit, href: '/map-and-place-data' }}
         />
       ) : null}
       {shows('within') && near && where === base.where ? (

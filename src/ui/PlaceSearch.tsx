@@ -14,7 +14,6 @@ import {
   Trees,
   type LucideIcon,
 } from 'lucide-react';
-import Link from 'next/link';
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -35,7 +34,7 @@ export interface PlaceOption {
   name: string;
   /** What the field says once it's picked: "Kinsale, Co. Cork". */
   label: string;
-  /** Under the name: "Town in County Cork · 4 homes". */
+  /** Under the name, where it is: "Co. Cork". Empty when the name says it: "Dublin 6". */
   description: string;
   icon: PlaceIcon;
 }
@@ -108,10 +107,9 @@ export function withTyped(name: string, typed: string): ReactNode {
 
 /**
  * Place search (section 8; M56, M121): the field under "Where". Suggestions come as the person
- * types, grouped as Places, Streets and Landmarks, each with where it is and the homes there.
- * Focused before typing, it shows what was searched this visit and the places with homes. When
- * only near spellings match, it says so and offers them ("Did you mean"). Under the list, the
- * credit the place data's licence asks for.
+ * types, grouped as Places, Streets and Landmarks, each with where it is. Focused before typing,
+ * it shows recent searches and suggested places. When only near spellings match, it says so and
+ * offers them ("Did you mean"). The list holds nothing but things to pick (Q68).
  *
  * It is a combobox: ↓ and ↑ move through the suggestions, Enter picks one, Escape closes them and
  * then clears the text, and Tab leaves without picking. A screen reader hears how many there are.
@@ -129,7 +127,6 @@ export function PlaceSearch({
   notFound,
   didYouMeanLabel,
   foundWords,
-  credit,
 }: Omit<FieldBase, 'width' | 'optional' | 'idScope'> & {
   /** Suggestions for what is typed; with nothing typed, what to offer before typing. */
   suggest: (query: string) => Promise<PlaceSuggestions>;
@@ -143,8 +140,6 @@ export function PlaceSearch({
   didYouMeanLabel: string;
   /** What a screen reader hears when suggestions arrive: "3 places found". */
   foundWords: (count: number) => string;
-  /** The data's credit, as a link: shown under the suggestions. */
-  credit?: { text: string; href: string };
 }) {
   const ids = fieldIds(name);
   const listId = useId();
@@ -308,8 +303,12 @@ export function PlaceSearch({
                         />
                         <span className={styles.words}>
                           <span className={styles.name}>{withTyped(option.name, typed)}</span>
-                          {/* A screen reader hears the name, then where it is. */}{' '}
-                          <span className={styles.description}>{option.description}</span>
+                          {option.description ? (
+                            <>
+                              {/* A screen reader hears the name, then where it is. */}{' '}
+                              <span className={styles.description}>{option.description}</span>
+                            </>
+                          ) : null}
                         </span>
                       </li>
                     );
@@ -319,15 +318,6 @@ export function PlaceSearch({
             );
           })}
         </ul>
-        {credit ? (
-          <p className={styles.credit}>
-            {/* Out of the Tab order, like the rest of the list: Tab leaves the field, and the list
-                closes as it does, so a stop in here would vanish under the focus. */}
-            <Link href={credit.href} tabIndex={-1} onMouseDown={(event) => event.preventDefault()}>
-              {credit.text}
-            </Link>
-          </p>
-        ) : null}
       </div>
     </FieldFrame>
   );

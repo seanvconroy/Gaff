@@ -11,6 +11,7 @@ import {
   freeFrom,
   homesHeading,
   missWords,
+  placeDescription,
   rentWords,
   searchCopy,
 } from './search';
@@ -268,5 +269,48 @@ describe('UX-SR-2 (Q69): the heading over the homes says how many there are', ()
   it('keeps "fit what you asked" for a search that asks something of a home', () => {
     expect(fitHeading(3)).toBe('3 homes fit what you asked');
     expect(fitHeading(1)).toBe('1 home fits what you asked');
+  });
+});
+
+describe('Q68: under a suggestion, where it is and nothing more', () => {
+  it('Q68: a town, a village or a city says its county, and not what kind of place it is', () => {
+    expect(placeDescription({ kind: 'town', county: 'Cork' })).toBe('Co. Cork');
+    expect(placeDescription({ kind: 'city', county: 'Galway' })).toBe('Co. Galway');
+    expect(
+      placeDescription({
+        kind: 'village',
+        county: 'Kildare',
+        context: 'Village in County Kildare',
+      }),
+    ).toBe('Co. Kildare');
+  });
+
+  it('Q68: an area, a street and a townland say where they are, as the index holds it', () => {
+    expect(placeDescription({ kind: 'area', county: 'Dublin', context: 'Dublin 9' })).toBe(
+      'Dublin 9',
+    );
+    expect(placeDescription({ kind: 'area', county: 'Cork', context: 'Area in Cork' })).toBe(
+      'Cork',
+    );
+    expect(
+      placeDescription({ kind: 'street', county: 'Dublin', context: 'Kinsealy, Dublin 17' }),
+    ).toBe('Kinsealy, Dublin 17');
+    expect(
+      placeDescription({
+        kind: 'townland',
+        county: 'Dublin',
+        context: 'Townland near Malahide, County Dublin',
+      }),
+    ).toBe('Malahide, Co. Dublin');
+  });
+
+  it('Q68: a Dublin district has no second line, and a county says that it is one', () => {
+    expect(placeDescription({ kind: 'district', county: 'Dublin' })).toBe('');
+    expect(placeDescription({ kind: 'county', county: 'Cork' })).toBe('County');
+  });
+
+  it('Q68: the list’s two groups before typing are named as people expect', () => {
+    expect(searchCopy.where.groups.recent).toBe('Recent searches');
+    expect(searchCopy.where.groups.popular).toBe('Suggested');
   });
 });

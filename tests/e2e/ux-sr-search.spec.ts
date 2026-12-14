@@ -316,7 +316,7 @@ for (const [width, viewport] of widths) {
       if (!request.url().startsWith(new URL(page.url()).origin)) outside.push(request.url());
     });
     await sheet.getByRole('combobox', { name: 'Where' }).fill('Kinsa');
-    await sheet.getByRole('option', { name: /^Kinsale Town in County Cork/ }).click();
+    await sheet.getByRole('option', { name: /^Kinsale Co\. Cork/ }).click();
     await expect(sheet.getByRole('combobox', { name: 'Where' })).toHaveValue('Kinsale, Co. Cork');
     await sheet.getByLabel('At most').fill('1,600');
     await settled(page);
@@ -427,15 +427,13 @@ for (const [width, viewport] of widths) {
     const sheet = page.getByRole('dialog', { name: 'Filters' });
     await whereBox(page).fill('Kinsale');
     const places = sheet.getByRole('group', { name: 'Places' });
-    // M121: the homes on Gaff are counted beside the place.
+    // Q68: under the name, where it is, and nothing more.
     await expect(
-      places.getByRole('option', { name: 'Kinsale Town in County Cork · 1 home' }),
+      places.getByRole('option', { name: 'Kinsale Co. Cork', exact: true }),
     ).toBeVisible();
     await expect(sheet.getByRole('group', { name: 'Streets' })).toBeVisible();
-    await expect(sheet.getByRole('link', { name: 'Places from OpenStreetMap' })).toHaveAttribute(
-      'href',
-      '/map-and-place-data',
-    );
+    // Q68: the list holds only things to pick: the data's credit is on its own page.
+    await expect(sheet.getByRole('link', { name: /OpenStreetMap/ })).toHaveCount(0);
     await settled(page);
     await screenshot(page, `m56-where-kinsale-${width}`);
     await expectAccessible(page);
@@ -489,7 +487,7 @@ for (const [width, viewport] of widths) {
     await expect(
       sheet
         .getByRole('group', { name: 'Did you mean' })
-        .getByRole('option', { name: /^Kinsale Town in County Cork/ }),
+        .getByRole('option', { name: /^Kinsale Co\. Cork/ }),
     ).toBeVisible();
     await settled(page);
     await screenshot(page, `m56-where-did-you-mean-${width}`);
@@ -508,24 +506,25 @@ for (const [width, viewport] of widths) {
   });
 }
 
-test('M121, M114: before typing, the places with homes, then this visit’s places first', async ({
+test('M121, M114, Q68: before typing, suggested places, then recent searches first', async ({
   page,
 }) => {
   await page.setViewportSize(phone);
   await page.goto('/');
   await openWhere(page);
   await whereBox(page).focus();
-  // The places with the most homes on Gaff, each with its count. Other journeys add homes too,
-  // so which places lead isn't fixed here.
-  const popular = page.getByRole('group', { name: 'Places with homes' });
-  await expect(popular.getByRole('option').first()).toHaveAccessibleName(/ · \d+ homes?$/);
+  // The places with the most homes on Gaff. Other journeys add homes too, so which places lead
+  // isn't fixed here. Q68: none shows a count.
+  const suggested = page.getByRole('group', { name: 'Suggested' });
+  await expect(suggested.getByRole('option').first()).toBeVisible();
+  await expect(suggested.getByRole('option', { name: /\d+ homes?$/ })).toHaveCount(0);
   await whereBox(page).fill('Kinsa');
-  await page.getByRole('option', { name: /^Kinsale Town in County Cork/ }).click();
+  await page.getByRole('option', { name: /^Kinsale Co\. Cork/ }).click();
   await whereBox(page).fill('');
   await expect(
     page
-      .getByRole('group', { name: 'Searched this visit' })
-      .getByRole('option', { name: /^Kinsale Town in County Cork/ }),
+      .getByRole('group', { name: 'Recent searches' })
+      .getByRole('option', { name: 'Kinsale Co. Cork', exact: true }),
   ).toBeVisible();
   // Kept in this tab only: nothing about it goes to Gaff or anyone else.
   const kept = await page.evaluate(() => Object.keys(window.localStorage));
@@ -533,14 +532,17 @@ test('M121, M114: before typing, the places with homes, then this visit’s plac
 });
 
 for (const [width, viewport] of widths) {
-  test(`M56: the place data is credited, from the search’s suggestions (${width})`, async ({
+  test(`M56, Q68: the place data is credited on its own page, from Help (${width})`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
     await page.goto('/');
-    // Q60: off the search screen itself; under the suggestions, where the data is used.
+    // Q68: the suggestions hold only things to pick.
     await page.getByRole('combobox', { name: 'What are you looking for?' }).fill('Kinsale');
-    await page.getByRole('link', { name: 'Places from OpenStreetMap' }).click();
+    await expect(page.getByRole('option', { name: 'Kinsale Co. Cork', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: /OpenStreetMap/ })).toHaveCount(0);
+    await page.goto('/help');
+    await page.getByRole('link', { name: 'Map and place data' }).click();
     await expect(page).toHaveURL('/map-and-place-data');
     await expect(page.getByRole('heading', { level: 1, name: 'Map and place data' })).toBeVisible();
     await expect(
@@ -564,9 +566,14 @@ for (const [width, viewport] of widths) {
   }) => {
     await page.setViewportSize(viewport);
     await page.goto('/');
-    // Before typing, the box says what it takes.
+    // Q68: the box itself says what it takes; opened, it offers places to start from, and no
+    // paragraph about how to search.
+    await expect(box(page)).toHaveAttribute('placeholder', 'Area, road or Eircode');
     await box(page).click();
-    await expect(page.getByText(/^Type an area, a road or an Eircode\./)).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Suggested' })).toBeVisible();
+    await expect(page.getByText(/^Type an area/)).toHaveCount(0);
+    await settled(page);
+    await screenshot(page, `ux-sr-14-before-typing-${width}`);
     await expectAccessible(page);
 
     // A road's name and Enter: the road, from the whole place index.
@@ -592,13 +599,13 @@ for (const [width, viewport] of widths) {
     // the part of it that could be a place. Picking it searches there, with the rest.
     await box(page).fill('2 bed near highfield r');
     await expect(page.getByRole('option', { name: 'Search for 2+ bedrooms' })).toBeVisible();
-    await page.getByRole('option', { name: /^Highfield Road County Cavan/ }).click();
+    await page.getByRole('option', { name: /^Highfield Road Co\. Cavan/ }).click();
     await expect(page).toHaveURL('/?where=highfield-road-county-cavan&beds=2');
     await expect(understood(page)).toContainText('Near Highfield Road, Co. Cavan');
 
     // The arrow keys and Enter pick a suggestion; with none in hand, Enter sends the words.
     await box(page).fill('kinsale');
-    await expect(page.getByRole('option', { name: /^Kinsale Town in County Cork/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: /^Kinsale Co\. Cork/ })).toBeVisible();
     await box(page).press('ArrowDown');
     await box(page).press('Enter');
     await expect(page).toHaveURL('/?where=kinsale');

@@ -708,18 +708,15 @@ test('the flow shell fills a phone, with a fixed footer whose primary button spa
   }
 });
 
-test('M56: with its suggestions open, Tab leaves the place search for the next control; the credit in the list is a link, and never a stop that closes under the focus', async ({
+test('M56, Q68: with its suggestions open, Tab leaves the place search for the next control; the list holds only things to pick', async ({
   page,
 }) => {
   await open(page);
   const where = page.getByRole('combobox', { name: 'Where' });
-  const kinsale = page.getByRole('option', { name: /^Kinsale Town in County Cork/ });
+  const kinsale = page.getByRole('option', { name: /^Kinsale Co\. Cork/ });
   await where.focus();
   await expect(kinsale).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Places from OpenStreetMap' })).toHaveAttribute(
-    'href',
-    '/map-and-place-data',
-  );
+  await expect(page.getByRole('link', { name: /OpenStreetMap/ })).toHaveCount(0);
 
   // Tab leaves without picking: the list closes, and focus is on the next control in the page,
   // whichever that is, not lost.

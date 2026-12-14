@@ -13,6 +13,7 @@ import {
   type Stay,
 } from '@/domain/search/filters';
 import type { FactPoint, Miss } from '@/domain/search/match';
+import { contextWords } from '@/domain/places/context';
 import { normalise } from '@/domain/places/normalise';
 import { formatDate, formatEuro, formatRent } from '@/lib/format';
 
@@ -23,11 +24,14 @@ import { formatDate, formatEuro, formatRent } from '@/lib/format';
 export const searchCopy = {
   title: 'Search',
   question: 'What are you looking for?',
-  /** UX-SR-14: the box takes a place, a road or a sentence, and says so. */
-  placeholder: 'Area, road or describe it',
+  /**
+   * UX-SR-14, Q68: what the box takes, said in the box itself and nowhere else. Short enough to
+   * be read whole on a phone 360px wide, which "Area, road or describe it" wasn't. A sentence
+   * still works: what Gaff reads in it is shown as it's typed.
+   */
+  placeholder: 'Area, road or Eircode',
   search: 'Search',
   bar: {
-    tip: 'Type an area, a road or an Eircode. Or say what you want, like “2-bed near Highfield Road under €2,000, no pets”.',
     searchFor: 'Search for',
     didYouMean: 'Did you mean',
     found: (count: number) => (count === 1 ? '1 suggestion' : `${count} suggestions`),
@@ -131,14 +135,12 @@ export const searchCopy = {
       places: 'Places',
       streets: 'Streets',
       landmarks: 'Landmarks',
-      recent: 'Searched this visit',
-      popular: 'Places with homes',
+      recent: 'Recent searches',
+      popular: 'Suggested',
     },
     /** Nothing matched what was typed: "We couldn’t find ‘Kinsael’". */
     notFound: (typed: string) => `We couldn’t find ‘${typed}’.`,
     didYouMean: 'Did you mean',
-    /** M56: the credit the index's licence asks for, under the suggestions. */
-    credit: 'Places from OpenStreetMap',
     found: (count: number) => (count === 1 ? '1 place found' : `${count} places found`),
   },
   /** States table: the words were nearly a place's name. */
@@ -226,32 +228,19 @@ export function homesCount(n: number): string {
 }
 
 /**
- * M56: under a suggestion's name, where it is or what it is: "Rathgar, Dublin 6", "Town in
- * County Cork", "Eircode area · Kinsale".
+ * M56, Q68: under a suggestion's name, where it is and nothing more: "Co. Cork", "Dublin 6",
+ * "Kinsealy, Dublin 17". Enough to tell one Newtown from another. A Dublin district's name
+ * already says where it is, so it has no second line; a county says that it is one, because
+ * Cork is also a city.
  */
 export function placeDescription(place: {
   kind: string;
   county: string;
   context?: string | null;
 }): string {
-  if (place.context) return place.context;
-  const inCounty = `County ${place.county}`;
-  switch (place.kind) {
-    case 'county':
-      return 'County';
-    case 'city':
-      return `City in ${inCounty}`;
-    case 'town':
-      return `Town in ${inCounty}`;
-    case 'village':
-      return `Village in ${inCounty}`;
-    case 'district':
-      return 'Dublin postal district';
-    case 'townland':
-      return `Townland in ${inCounty}`;
-    default:
-      return inCounty;
-  }
+  if (place.kind === 'county') return 'County';
+  if (place.kind === 'district') return '';
+  return place.context ? contextWords(place.context) : `Co. ${place.county}`;
 }
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;

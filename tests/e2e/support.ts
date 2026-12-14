@@ -194,7 +194,7 @@ export async function expectControlSizes(page: Page): Promise<void> {
     }
 
     // What is open over the page: a list of suggestions, a menu or a dialog, or the floating
-    // box that holds one (the search bar's panel, with its tip above its list).
+    // box that holds one (the search bar's panel, around its list).
     const OPEN = '[role=listbox], [role=menu], [role=dialog], dialog[open]';
     const openLayerOf = (el: Element | null): Element | null => {
       for (let at = el; at && at !== document.body; at = at.parentElement) {

@@ -17,7 +17,7 @@ const store = globalThis as unknown as { gaffColdStart?: ColdStart };
 
 function state(): ColdStart {
   store.gaffColdStart ??= {
-    began: Date.now() - Math.round(process.uptime() * 1000),
+    began: Math.round(performance.timeOrigin),
     marks: {},
     said: false,
   };

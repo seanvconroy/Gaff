@@ -56,7 +56,7 @@ So about a second of a new server's first answer is Vercel starting it, whatever
 
 ### Begun at start-up
 
-`src/instrumentation.ts` runs as a server starts. It begins reading the areas, which opens the first database connection, and doesn't wait: the connection and the areas are ready, or on their way, while the first page's code loads. If it fails, the first request does the work itself and reports what is wrong. It doesn't run while the app is being built.
+`src/instrumentation.ts` runs as a server starts. It begins reading the areas, which opens the first database connection, and doesn't wait: the connection and the areas are ready, or on their way, while the first page's code loads. If it fails, the first request does the work itself and reports what is wrong. It runs on Vercel only, and not while the app is being built: a local server stays up, and the journeys make its database again after it has started.
 
 ### One line that says where the time went
 

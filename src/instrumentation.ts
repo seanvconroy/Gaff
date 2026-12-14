@@ -14,8 +14,10 @@ export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
   const { coldMark } = await import('@/server/ops/cold');
   coldMark('ready');
-  // Not while the app is being built: there is nobody to answer, and maybe no database.
-  if (process.env.NEXT_PHASE === 'phase-production-build') return;
+  // On Vercel, where servers come and go. Not while the app is being built: there is nobody to
+  // answer. And not on a developer's machine or in the journeys, where one server stays up and
+  // its database may be made again after it has started.
+  if (process.env.VERCEL !== '1' || process.env.NEXT_PHASE === 'phase-production-build') return;
   void warm();
 }
 

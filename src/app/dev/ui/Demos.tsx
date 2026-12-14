@@ -2,6 +2,7 @@
 
 import { Bell, ChevronDown, Copy, Pencil, Share2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { listedRent } from '@/copy/map';
 import type { AccountMenu as AccountMenuRows } from '@/domain/navigation/account-menu';
 import { AccountMenu } from '@/ui/AccountMenu';
 import { type AddressOption, AddressSearch } from '@/ui/AddressSearch';
@@ -587,29 +588,67 @@ export function PinPickerDemo() {
   );
 }
 
+/**
+ * Made-up homes, placed so the map shows each thing a pin can be at the size it opens at (Q72):
+ * a home's rent; one rent partly over another; the homes at one place, with a plus (two flats in
+ * one house, four in another, and a development's twelve alike homes); and homes too close to
+ * show apart, as a count. In the order of a list: the first is in front.
+ */
+const demoHome = (
+  id: string,
+  lat: number,
+  lng: number,
+  rent: number,
+  title: string,
+  alike?: number,
+) => ({
+  id: id.repeat(12),
+  lat,
+  lng,
+  rentCents: rent * 100,
+  title,
+  ...(alike ? { alike } : {}),
+});
 const demoPins: MapPins = {
   points: [
-    {
-      id: 'aaaaaaaaaaaa',
-      lat: 53.3263,
-      lng: -6.2563,
-      rentCents: 225_000,
-      title: '2-bed apartment',
-    },
-    {
-      id: 'bbbbbbbbbbbb',
-      lat: 53.3238,
-      lng: -6.2585,
-      rentCents: 195_000,
-      title: '1-bed apartment',
-    },
-    { id: 'cccccccccccc', lat: 53.3238, lng: -6.2585, rentCents: 210_000, title: '2-bed duplex' },
+    demoHome('a', 53.32796, -6.26425, 2250, '2-bed apartment'),
+    demoHome('b', 53.32796, -6.25975, 1850, '1-bed apartment'),
+    demoHome('c', 53.32793, -6.2629, 1750, 'Studio'),
+    demoHome('9', 53.32775, -6.2637, 1800, '1-bed apartment'),
+    demoHome('d', 53.32661, -6.25255, 1950, '1-bed apartment'),
+    demoHome('e', 53.32661, -6.25255, 2100, '2-bed duplex'),
+    demoHome('f', 53.32392, -6.26245, 1700, '1-bed apartment'),
+    demoHome('0', 53.32366, -6.26029, 1600, 'Studio'),
+    demoHome('1', 53.32285, -6.25345, 1500, 'Studio'),
+    demoHome('2', 53.32285, -6.25345, 1550, 'Studio'),
+    demoHome('3', 53.32285, -6.25345, 1650, '1-bed apartment'),
+    demoHome('4', 53.32285, -6.25345, 1900, '2-bed apartment'),
+    demoHome('5', 53.32204, -6.25795, 2650, '12 alike homes · 2-bed apartment', 12),
   ],
-  pinned: 3,
-  listed: 4,
   complete: true,
 };
 const demoFirstPins = Promise.resolve(demoPins);
+
+// What the map asks of its page, made once: the map takes each as the same from draw to draw.
+const demoArea = {
+  kind: 'place',
+  slug: 'example',
+  box: { minLat: 53.32, minLng: -6.265, maxLat: 53.33, maxLng: -6.25 },
+} as const;
+const demoLoadPins = async () => demoPins;
+const demoLoadCard = async (id: string) => {
+  const home = demoPins.points.find((point) => point.id === id);
+  return {
+    id,
+    href: '#',
+    title: home ? listedRent(home) : '',
+    line: `${home?.title ?? ''} · Example, Dublin`,
+    free: 'Free now',
+    photos: [],
+  };
+};
+const demoNothing = () => undefined;
+const demoOpenKind = () => 'larger' as const;
 
 /** The map in a `ListAndMap`, with the control that gives it the list's space. */
 function DemoMap() {
@@ -618,28 +657,17 @@ function DemoMap() {
   return (
     <SearchMap
       settings={{ provider: 'static' }}
-      area={{
-        kind: 'place',
-        slug: 'example',
-        box: { minLat: 53.32, minLng: -6.265, maxLat: 53.33, maxLng: -6.25 },
-      }}
+      area={demoArea}
       pinsKey="demo"
       firstPins={demoFirstPins}
-      loadPins={async () => demoPins}
-      loadCard={async (id) => ({
-        id,
-        href: '#',
-        title: '€2,250 a month',
-        line: '2-bed apartment · Example, Dublin',
-        free: 'Free now',
-        photos: [],
-      })}
-      onSearchArea={() => undefined}
-      onShapes={() => undefined}
+      loadPins={demoLoadPins}
+      loadCard={demoLoadCard}
+      onSearchArea={demoNothing}
+      onShapes={demoNothing}
       hovered={hovered}
       onHover={setHovered}
-      count={() => undefined}
-      openKind={() => 'larger'}
+      count={demoNothing}
+      openKind={demoOpenKind}
       expanded={expanded}
       onExpand={toggleExpanded}
     />

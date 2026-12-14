@@ -39,6 +39,7 @@ Plain, warm Irish English. Short sentences. No jargon, no exclamation marks, no 
 - Euro as €1,850 a month.
 - The AI says it is an AI assistant, in its first message.
 - No disclaimers. A line of caution appears only when the law needs it at that moment, or it stops a real mistake about to happen. It is one line.
+- No commentary (Q71). A screen never describes itself: no sentence that counts what is already on it, says where its own things are, or explains a control its label already names. A line stays only if it tells the person something they can't see and need, says what happens next, or the law needs it. "4 of 5 homes on the map. The others are in the list." was one, and is gone.
 - An error never blames and never shows a code. It says what to do.
 
 ## Colour

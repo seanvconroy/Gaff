@@ -2,7 +2,8 @@ import { distanceMetres } from '@/domain/places/geo';
 
 /**
  * M117: the homes on the map. Homes at one point (an apartment block, a development, or
- * approximate points that land on the same spot) share a pin, so none hides another.
+ * approximate points that land on the same spot) share a pin, so none hides another: it shows the
+ * lowest of their rents with a plus, and lists them when pressed (Q72).
  */
 
 /** A home on the map: the points endpoint's answer. */
@@ -13,6 +14,11 @@ export interface MapPin {
   rentCents: number;
   title: string;
   /** The home's public page is /homes/{id}: the id is its public reference (UX-LS-11). */
+  /**
+   * BA-15: how many homes this pin stands for, when it is a development's alike homes: they are
+   * one pin, as they are one card, with the lowest of their rents. Left out for one home.
+   */
+  alike?: number;
 }
 
 /** One pin: a home, or the homes that share its point. */
@@ -90,7 +96,10 @@ export function groupOf(groups: readonly PinGroup[], homeId: string | null): Pin
   return groups.find((group) => group.homes.some((home) => home.id === homeId)) ?? null;
 }
 
-/** How many homes these pins stand for (a cluster's count). */
+/** How many homes these pins stand for: what a count on the map says. */
 export function homesIn(groups: readonly PinGroup[]): number {
-  return groups.reduce((total, group) => total + group.homes.length, 0);
+  return groups.reduce(
+    (total, group) => total + group.homes.reduce((sum, home) => sum + (home.alike ?? 1), 0),
+    0,
+  );
 }

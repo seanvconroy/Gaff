@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import pg from 'pg';
 import { aPng } from '../fixtures/photos';
 import { E2E_DATABASE_URL } from '../../playwright.config';
@@ -98,7 +98,7 @@ test.beforeAll(async () => {
   await liveHomes([
     { address: '3 Main Street', rent: 1400, point: { lat: 51.87975, lng: -9.5827 }, photos: 3 },
     { address: '8 Henry Street', rent: 1650, point: henryStreet },
-    // Two homes at one point: they share a pin (M117).
+    // Two homes at one point: one pin, with the lower rent and a plus, that lists them (Q72).
     { address: 'Apartment 2, 8 Henry Street', rent: 1700, point: henryStreet },
     // In Kenmare by its address, but its pin is about 3.6 km out (M113 measures the pin).
     { address: '1 Sneem Road', rent: 1500, point: { lat: 51.91, lng: -9.6 } },
@@ -108,11 +108,27 @@ test.beforeAll(async () => {
 });
 
 const map = (page: Page) => page.getByRole('group', { name: 'Map of the homes in this search' });
-/** A home's price on the map (Q69): never a dot, and never a price with other homes under it. */
+/**
+ * A home's pin on the map, or a place's (Q72): a rent, which says whether its card or list is
+ * open. Never a count.
+ */
 const pin = (page: Page, name: RegExp) =>
   map(page).getByRole('button', { name }).and(page.locator('[aria-pressed]'));
-/** A price with other homes right under it, or a dot of several: pressing it goes in on them. */
-const crowd = (page: Page) => map(page).getByRole('button', { name: /homes? here: zoom in$/ });
+/** A pin's pill, as it is drawn: its box on the screen. */
+const pillBox = (pinOnMap: Locator) =>
+  pinOnMap.evaluate((el) => {
+    const { x, y, width, height } = el.firstElementChild!.getBoundingClientRect();
+    return { x, y, width, height };
+  });
+/** Whether one pin is drawn in front of another. */
+const inFront = async (front: Locator, behind: Locator) =>
+  front.evaluate(
+    (el, other) =>
+      Number(getComputedStyle(el).zIndex) > Number(getComputedStyle(other as Element).zIndex),
+    await behind.elementHandle(),
+  );
+/** A count (Q72): homes too close to show apart. Pressing it goes in on them. */
+const crowd = (page: Page) => map(page).getByRole('button', { name: /^\d+ homes: zoom in$/ });
 /** The homes found: "5 homes" for a place alone, "2 homes fit what you asked" with filters. */
 const fits = (page: Page) =>
   page.getByRole('list', { name: /fits? what you asked$|^(\d+|Over 1,000) homes?$/ });
@@ -130,8 +146,8 @@ async function expectMapOnScreen(page: Page, screen: { width: number; height: nu
 }
 
 /**
- * M117 (Q69): homes too close to show apart are a price with the others under it, or dots.
- * Pressing one goes in on them, until the pin asked for shows its own price.
+ * M117 (Q72): homes too close to show apart are a count. Pressing one goes in on them, until the
+ * pin asked for shows its own rent.
  */
 async function zoomInTo(page: Page, name: RegExp): Promise<void> {
   for (let tries = 0; tries < 6; tries++) {
@@ -197,10 +213,9 @@ test('M57, M117, M125, M127, Q60: beside the list at 1280px, a pin and its card 
   expect((await map(page).boundingBox())!.y).toBeCloseTo(mapBox.y, 0);
   await expectMapOnScreen(page, desktop);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  // M125: four have a pin; the fifth is in the list alone, and the map says so.
-  await expect(
-    page.getByText('4 of 5 homes on the map. The others are in the list.'),
-  ).toBeVisible();
+  // M125: four have a pin; the fifth is in the list alone. The map has no sentence about it
+  // (Q71): a pin is a rent, and that is all the map says.
+  await expect(page.getByText(/homes? on the map/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Map', exact: true })).toBeHidden();
   // Q60: there is no "Search this area" to press: the list follows the map by itself.
   await expect(page.getByRole('button', { name: 'Search this area' })).toHaveCount(0);
@@ -213,21 +228,32 @@ test('M57, M117, M125, M127, Q60: beside the list at 1280px, a pin and its card 
   await page.waitForTimeout(900);
   await expect(page).toHaveURL('/?where=kenmare');
 
-  // M117 (Q69): every pin is a price or a dot, never a count. At first the town's homes are too
-  // close to show apart: one price with the others under it. Pressing it goes in on them. That
-  // is the renter's own move, so the search becomes the homes in view (Q60): only homes with a
-  // pin can be in it.
+  // M117 (Q72): a pin says what it stands for. At first the town's homes are too close to show
+  // apart: a count, a bare number that no rent could be taken for. A home pointed at in the
+  // list still shows on the map, as its own rent over the count.
   await expect(crowd(page).first()).toBeVisible();
-  await expect(map(page).getByText(/^\d+$/)).toHaveCount(0);
+  await expect(crowd(page).first()).toHaveText(/^\d+$/);
+  // Main Street's home is one of the count's: no pin says its rent while nothing points at it.
+  const pointedAt = map(page).getByRole('button', { name: /^€1,400 a month/ });
+  await page.getByRole('heading', { name: '5 homes' }).hover();
+  await expect(pointedAt).toHaveCount(0);
+  await fits(page).getByRole('link', { name: '€1,400 a month' }).hover();
+  await expect(pointedAt).toHaveText('€1,400');
+  await expect(pointedAt).toHaveAttribute('data-on', 'true');
+  await page.getByRole('heading', { name: '5 homes' }).hover();
+  await expect(pointedAt).toHaveCount(0);
+  // Pressing the count goes in on its homes. That is the renter's own move, so the search
+  // becomes the homes in view (Q60): only homes with a pin can be in it.
   await zoomInTo(page, /^2 homes here, from €1,650 a month/);
   await zoomInTo(page, /^€1,400 a month/);
   await page.waitForURL(/[?&]area=/);
   await expect(page.getByRole('list', { name: 'What Gaff understood' })).toContainText('Map area');
   await expect(fits(page).getByRole('link', { name: '€1,550 a month' })).toHaveCount(0);
   await expect(fits(page).getByRole('link', { name: '€1,400 a month' })).toBeVisible();
-  // The two homes at one point share a pin, which lists them.
+  // Q72: the two homes at one point are one pin: the lower of their rents, and a plus.
   const shared = pin(page, /^2 homes here, from €1,650 a month/);
-  await expect(shared).toBeVisible();
+  await expect(shared).toHaveText('€1,650+');
+  await expect(map(page).getByText(/^From/)).toHaveCount(0);
   // Pointing at a card lights its pin.
   const mainStreet = pin(page, /^€1,400 a month/);
   await fits(page).getByRole('link', { name: '€1,400 a month' }).hover();
@@ -257,9 +283,11 @@ test('M57, M117, M125, M127, Q60: beside the list at 1280px, a pin and its card 
   await expectAccessible(page);
   await screenshot(page, 'ba5-search-map-card-1280');
   await card.getByRole('button', { name: 'Close' }).click();
+  // Pressed, the place's pin lists its homes, cheapest first.
   await shared.click();
+  await expect(shared).toHaveAttribute('aria-pressed', 'true');
   const list = page.getByRole('article', { name: '2 homes here' });
-  await expect(list.getByRole('link')).toHaveCount(2);
+  await expect(list.getByRole('link')).toHaveText([/^€1,650 a month/, /^€1,700 a month/]);
   await list.getByRole('button', { name: 'Close' }).click();
 
   // Q60: the renter drags the map, and the search follows to the new view. The map stays
@@ -291,6 +319,198 @@ test('M57, M117, M125, M127, Q60: beside the list at 1280px, a pin and its card 
       ];
     })
     .toEqual([true, true, true, true, true]);
+  await context.close();
+});
+
+test('Q72: at every zoom the map is rents where there is room and counts where there isn’t: no rent more than a third hidden, and nothing touching a count', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ viewport: desktop, locale: 'en-IE' });
+  const page = await context.newPage();
+  await page.goto('/?where=kenmare');
+  await expect(map(page)).toBeVisible();
+  await expect(crowd(page).first()).toBeVisible();
+  const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
+  const zoomOut = page.getByRole('button', { name: 'Zoom out', exact: true });
+  /**
+   * What is wrong with the pins in view, if anything: the most of any rent that the pins drawn
+   * in front of it cover, as a share of it; and whether anything comes within reach of a count.
+   */
+  const laidOut = () =>
+    map(page).evaluate((root) => {
+      const pins = [...root.querySelectorAll<HTMLElement>('[role=button]')].map((pinOnMap) => ({
+        count: pinOnMap.dataset.kind === 'count',
+        z: Number(getComputedStyle(pinOnMap).zIndex),
+        box: pinOnMap.firstElementChild!.getBoundingClientRect(),
+      }));
+      const shared = (a: DOMRect, b: DOMRect) => {
+        const across = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const down = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        return across > 0 && down > 0 ? across * down : 0;
+      };
+      const hidden = pins.map((mine) => {
+        const covered = pins
+          .filter((other) => other.z > mine.z)
+          .reduce((sum, other) => sum + shared(mine.box, other.box), 0);
+        return covered / (mine.box.width * mine.box.height);
+      });
+      return {
+        mostHidden: Math.max(0, ...hidden),
+        countTouched: pins.some(
+          (mine) =>
+            mine.count && pins.some((other) => other !== mine && shared(mine.box, other.box) > 0),
+        ),
+        kinds: pins.map((each) => (each.count ? 'count' : 'rent')).sort(),
+      };
+    });
+  // The pins are laid out for the view the map is in, going in and coming back out: a layout
+  // made for the view before would leave rents piled on each other.
+  const seen: string[] = [];
+  for (let step = 0; step < 8; step++) {
+    await zoomIn.click();
+    await page.waitForTimeout(250);
+    const now = await laidOut();
+    expect(now.mostHidden, `after going in ${step + 1} times`).toBeLessThanOrEqual(0.35);
+    expect(now.countTouched, `after going in ${step + 1} times`).toBe(false);
+    seen.push(now.kinds.join(','));
+  }
+  // Going in, the town's homes came out of their count into rents of their own.
+  expect(seen).toContain('rent,rent');
+  for (let step = 0; step < 6; step++) {
+    await zoomOut.click();
+    await page.waitForTimeout(250);
+    const now = await laidOut();
+    expect(now.mostHidden, `after coming out ${step + 1} times`).toBeLessThanOrEqual(0.35);
+    expect(now.countTouched, `after coming out ${step + 1} times`).toBe(false);
+  }
+  await context.close();
+});
+
+test('Q70, Q72: every kind of pin, on the component page: a rent, a rent behind another, a place and a count; and pointing at a pin never puts another over it', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ viewport: desktop, locale: 'en-IE' });
+  const page = await context.newPage();
+  await page.goto('/dev/ui');
+  const section = page.getByRole('region', { name: 'List and map' });
+  await section.scrollIntoViewIfNeeded();
+  const demo = section.getByRole('group', { name: 'Map of the homes in this search' });
+  await expect(demo).toBeVisible();
+  const on = (name: RegExp) => demo.getByRole('button', { name });
+  await expect(on(/^€1,850 a month/)).toBeVisible();
+  // Q71: the map carries no sentence.
+  await expect(demo.getByText(/homes? on the map|^From/)).toHaveCount(0);
+  await screenshot(page, 'ba5-search-map-pins-1280');
+
+  // Q72: what each pin shows. A home: its rent. A place: the lowest rent there, and a plus.
+  // Homes too close to show apart: how many, as a bare number in a round pill.
+  await expect(on(/^€1,850 a month, 1-bed apartment/)).toHaveText('€1,850');
+  await expect(on(/^2 homes here, from €1,950 a month/)).toHaveText('€1,950+');
+  await expect(on(/^4 homes here, from €1,500 a month/)).toHaveText('€1,500+');
+  await expect(on(/^12 homes here, from €2,650 a month/)).toHaveText('€2,650+');
+  const count = on(/^3 homes: zoom in$/);
+  await expect(count).toHaveText('3');
+  const round = await pillBox(count);
+  expect(round.height).toBeCloseTo(32, 1);
+  expect(round.width).toBeLessThanOrEqual(34);
+  await expect(count).not.toHaveAttribute('aria-pressed', /.*/);
+
+  // Q70: pointing at a pin changes that pin and nothing else. No pin is put on the map or taken
+  // off it while the pointer rests on one and moves about: one put over the pin under the
+  // pointer is what used to make it flicker.
+  await demo.evaluate((root) => {
+    const changes = { count: 0 };
+    (window as unknown as { pinChanges: typeof changes }).pinChanges = changes;
+    new MutationObserver((records) => {
+      for (const record of records) {
+        const pins = [...record.addedNodes, ...record.removedNodes].filter(
+          (node) => node instanceof Element && node.matches('[role=button]'),
+        );
+        changes.count += pins.length;
+      }
+    }).observe(root, { childList: true, subtree: true });
+  });
+  const pinChanges = () =>
+    page.evaluate(() => (window as unknown as { pinChanges: { count: number } }).pinChanges.count);
+
+  // One rent lies partly over another, the first in the list in front. Pointing at the one
+  // behind brings it forward, in ink, and it stays there while the pointer rests and moves.
+  const front = on(/^€1,700 a month/);
+  const behind = on(/^€1,600 a month/);
+  const a = await pillBox(front);
+  const b = await pillBox(behind);
+  expect(
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height,
+  ).toBe(true);
+  expect(await inFront(front, behind)).toBe(true);
+  const handle = await behind.elementHandle();
+  // Its right-hand end is clear of the one in front: pointed at there.
+  const clear = { x: b.x + b.width - 8, y: b.y + b.height / 2 };
+  await page.mouse.move(clear.x, clear.y + 90);
+  await page.mouse.move(clear.x, clear.y, { steps: 6 });
+  await expect(behind).toHaveAttribute('data-on', 'true');
+  expect(await inFront(behind, front)).toBe(true);
+  for (let move = 0; move < 12; move++) {
+    await page.mouse.move(clear.x - (move % 3), clear.y + (move % 2));
+    await page.waitForTimeout(40);
+    expect(await behind.getAttribute('data-on'), `still lit after move ${move + 1}`).toBe('true');
+    expect(await inFront(behind, front), `still in front after move ${move + 1}`).toBe(true);
+  }
+  expect(await behind.evaluate((el, first) => el === first, handle)).toBe(true);
+  expect(await pinChanges()).toBe(0);
+  await screenshot(page, 'ba5-search-map-pin-pointed-at-1280');
+  await page.mouse.move(clear.x, clear.y + 120, { steps: 4 });
+  await expect(behind).not.toHaveAttribute('data-on', 'true');
+  expect(await inFront(front, behind)).toBe(true);
+
+  // A count answers the pointer without becoming a home: nothing is lit, and nothing added.
+  await count.hover();
+  await page.waitForTimeout(150);
+  await expect(demo.locator('[data-on]')).toHaveCount(0);
+  expect(await pinChanges()).toBe(0);
+
+  // A place lists its homes; the pin stays lit while its list is open.
+  const flats = on(/^2 homes here, from €1,950 a month/);
+  await flats.click();
+  await expect(flats).toHaveAttribute('aria-pressed', 'true');
+  const two = section.getByRole('article', { name: '2 homes here' });
+  await expect(two.getByRole('link')).toHaveText([/^€1,950 a month/, /^€2,100 a month/]);
+  await two.getByRole('button', { name: 'Close' }).click();
+  await on(/^4 homes here, from €1,500 a month/).click();
+  const four = section.getByRole('article', { name: '4 homes here' });
+  await expect(four.getByRole('link')).toHaveCount(4);
+  await four.getByRole('button', { name: 'Close' }).click();
+  // A development's alike homes are one pin and one card, from their lowest rent.
+  await on(/^12 homes here, from €2,650 a month/).click();
+  const development = section.getByRole('article', { name: 'Chosen home: From €2,650 a month' });
+  await expect(development).toContainText('12 alike homes');
+  await development.getByRole('button', { name: 'Close' }).click();
+
+  // The keyboard reaches a pin and opens it as a press does.
+  const single = on(/^€1,850 a month, 1-bed apartment/);
+  // The pointer is taken off the map first, so nothing it rests on is pointed at instead.
+  await section.getByRole('heading', { name: 'List and map' }).hover();
+  await single.focus();
+  await expect(single).toHaveAttribute('data-on', 'true');
+  await page.keyboard.press('Enter');
+  const card = section.getByRole('article', { name: 'Chosen home: €1,850 a month' });
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: 'Close' }).click();
+
+  // The count goes in on its homes: they come apart into rents of their own, whole inside the
+  // map and clear of its controls.
+  await count.click();
+  await expect(count).toHaveCount(0);
+  const frame = (await demo.boundingBox())!;
+  for (const name of [/^€2,250 a month/, /^€1,750 a month/, /^€1,800 a month/]) {
+    await expect(on(name)).toHaveAttribute('aria-pressed', 'false');
+    const box = await pillBox(on(name));
+    expect(box.x).toBeGreaterThanOrEqual(frame.x + 12);
+    expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width - 12);
+    expect(box.y).toBeGreaterThanOrEqual(frame.y + 12);
+    expect(box.y + box.height).toBeLessThanOrEqual(frame.y + frame.height - 12);
+  }
+  await screenshot(page, 'ba5-search-map-count-opened-1280');
   await context.close();
 });
 
@@ -386,9 +606,22 @@ test('UX-SR-13: an area is drawn on the map by tapping its corners, searched at 
   await page.goto('/?where=kenmare');
   await expect(map(page)).toBeVisible();
   await expect(crowd(page).first()).toBeVisible();
-  // Zoomed in until the homes in the town stand apart (which searches the view, Q60).
-  await zoomInTo(page, /^2 homes here, from €1,650 a month/);
-  await zoomInTo(page, /^€1,400 a month/);
+  // Zoomed in, a level at a time, until the homes in the town stand apart with room to draw
+  // round one of them (which searches the view, Q60).
+  const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
+  for (let step = 0; step < 8; step++) {
+    await zoomIn.click();
+    await page.waitForTimeout(250);
+    const apart =
+      (await pin(page, /^€1,400 a month/).isVisible()) &&
+      (await pin(page, /^2 homes here, from €1,650 a month/).isVisible());
+    if (!apart) continue;
+    const [a, b] = [
+      await middleOf(page, /^€1,400 a month/),
+      await middleOf(page, /^2 homes here, from €1,650 a month/),
+    ];
+    if (Math.abs(a.x - b.x) >= 40) break;
+  }
   await page.waitForURL(/[?&]area=/);
   const main = await middleOf(page, /^€1,400 a month/);
   const henry = await middleOf(page, /^2 homes here, from €1,650 a month/);
@@ -620,9 +853,17 @@ test('M57, M119: below 900px the list comes first, complete, and "Map" swaps it 
   expect(back.y).toBeGreaterThan(mapBox.y);
   expect(back.y + back.height).toBeLessThan(mapBox.y + mapBox.height);
   await zoomInTo(page, /^2 homes here, from €1,650 a month/);
-  await pin(page, /^2 homes here, from €1,650 a month/).click();
+  const henryStreet = pin(page, /^2 homes here, from €1,650 a month/);
+  await henryStreet.click();
   const shared = page.getByRole('article', { name: '2 homes here' });
   await expect(shared).toBeVisible();
+  // Q72: the list is at the map's foot, and the pin that was pressed is in view above it.
+  await expect
+    .poll(async () => {
+      const pinBox = (await henryStreet.boundingBox())!;
+      return pinBox.y + pinBox.height <= (await shared.boundingBox())!.y;
+    })
+    .toBe(true);
   await expectNoSidewaysScroll(page);
   // Going in was the renter's move: the search has followed the map (Q60).
   await page.waitForURL(/[?&]area=/);

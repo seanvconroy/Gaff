@@ -59,7 +59,8 @@ export function watch(page: Page): Watched {
     const text = message.text();
     if (/Content Security Policy|Refused to /.test(text)) seen.refused.push(text.slice(0, 300));
   });
-  page.on('pageerror', (error) => seen.errors.push(String(error).slice(0, 300)));
+  // With where it was thrown: an error from Google's own script names no file of Gaff's.
+  page.on('pageerror', (error) => seen.errors.push(String(error.stack ?? error).slice(0, 600)));
   return seen;
 }
 

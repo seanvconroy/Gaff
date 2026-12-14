@@ -46,6 +46,13 @@ const drawnMaps = new WeakSet<object>();
  */
 let refused: Extract<MapFailure, 'auth' | 'google'> | null = null;
 
+/**
+ * Whether Google has refused this document's map. From then on nothing more is asked of the map
+ * or its markers: Google has taken the map apart, and what it is asked to do to it afterwards it
+ * throws on, later, in its own script, where nothing of Gaff's can catch it.
+ */
+export const mapRefused = (): boolean => refused !== null;
+
 type AuthHook = Window & { gm_authFailure?: () => void };
 
 function ScriptWatch({ onFailed }: { onFailed: (kind: MapFailure) => void }) {

@@ -62,8 +62,9 @@ describe('M57, M125: the pins are the homes that fit and have a pin', () => {
     const { filters, g } = await resolveSearch({ where: 'kinsale' });
     const listed = (await findHomes(filters, g)).fits;
     const answer = await mapPins({ where: 'kinsale' }, view);
-    expect(answer.listed).toBe(listed.length);
-    expect(answer.pinned).toBe(listed.filter((home) => home.point).length);
+    // The home without a pin is in the list, and the map has a pin for each of the others.
+    expect(listed.some((home) => !home.point)).toBe(true);
+    expect(answer.points).toHaveLength(listed.filter((home) => home.point).length);
     const mine = answer.points.find((p) => p.lat === door.lat && p.lng === door.lng)!;
     expect(mine).toBeDefined();
     expect(Object.keys(mine).sort()).toEqual(['id', 'lat', 'lng', 'rentCents', 'title']);
@@ -75,7 +76,7 @@ describe('M57, M125: the pins are the homes that fit and have a pin', () => {
     expect((await mapPins({ where: 'kinsale' }, elsewhere)).points).toEqual(answer.points);
     expect((await mapPins({ where: 'kinsale' }, null)).points).toEqual(answer.points);
     const cut = await mapPins({ where: 'kinsale' }, elsewhere, 0);
-    expect(cut).toMatchObject({ complete: false, points: [], pinned: answer.pinned });
+    expect(cut).toEqual({ complete: false, points: [] });
     expect((await mapPins({ where: 'kinsale' }, view, 0)).points).toEqual(answer.points);
     // The pins are the search's without its map area: the homes round wherever the map is.
     expect(pinsSearch({ where: 'kinsale', beds: 2, box: elsewhere })).toEqual({
@@ -170,7 +171,6 @@ describe('UX-SR-13, UX-SR-15: drawn areas, and the nearest homes', () => {
     expect(fits.map((home) => home.addressLine1)).toEqual(['1 Drawn Lane']);
     expect(close).toEqual([]);
     const pins = await mapPins({ shapes: [round(spot)] }, view);
-    expect(pins.listed).toBe(1);
     expect(pins.points).toHaveLength(1);
     // With another filter, a home in the area that misses it is close to what was asked.
     const asked = await resolveSearch({ shapes: [round(spot)], maxRent: 1000 });

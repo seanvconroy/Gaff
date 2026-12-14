@@ -575,7 +575,7 @@ export default function ComponentsPage() {
         <Section
           id="search-map"
           title="List and map"
-          lead="At 900px and up the list sits beside the map; below it, one control swaps them. Price pins, homes at one point on one pin, clusters, a card for a chosen pin, and “Search this area” after the map is moved."
+          lead="At 900px and up the list sits beside the map; below it, one control swaps them. A pin says what it stands for. A home: its rent, which may lie partly over another, and comes to the front when pointed at. The homes at one place: the lowest rent with a plus, which lists them. Homes too close to show apart: how many, which goes in on them."
         >
           <SearchMapDemo />
         </Section>

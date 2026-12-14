@@ -7,6 +7,7 @@ import {
   cameraKey,
   clampToIreland,
   fitCamera,
+  fitPadding,
   MAP_BOUNDS,
   MAX_FIT_ZOOM,
   mapAreaOf,
@@ -240,5 +241,12 @@ describe('UX-SR-28: the map opens near the renter when the search names no place
     expect(shouldFit(cameraKey(rathmines), area, null)).toBe(true);
     // The renter's first move from it is a map area of their own: the map is already there.
     expect(shouldFit(cameraKey(area), mapArea(view), view)).toBe(false);
+  });
+});
+
+describe('Q72: the clear space round what a map is fitted to', () => {
+  it('is more where the map has the screen, with controls over its corners and its foot', () => {
+    expect(fitPadding(true)).toBe(24);
+    expect(fitPadding(false)).toBeGreaterThanOrEqual(72);
   });
 });

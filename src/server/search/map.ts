@@ -22,9 +22,6 @@ export const MAX_PINS = 2000;
 
 export interface MapAnswer {
   points: MapPin[];
-  /** How many of the homes that fit have a pin, and how many fit: "3 of 5 homes on the map". */
-  pinned: number;
-  listed: number;
   /**
    * Every pin of the search is here, wherever the map looks: moving the map asks for nothing
    * more (Q69). False past `MAX_PINS`: then these are the pins of one view.
@@ -67,6 +64,8 @@ export async function mapPins(
           home: group.homes[0]!,
           rentCents: Math.min(...group.homes.map((home) => home.rentCents)),
           title: `${developmentCopy.search.alike(group.homes.length)} · ${cardLine(group.homes[0]!)}`,
+          // Q72: the pin says it is more than one home, and a count on the map counts them all.
+          alike: group.homes.length,
         },
   );
   const complete = pins.length <= most;
@@ -74,15 +73,14 @@ export async function mapPins(
     ? pins
     : pins.filter(({ home }) => inBBox(home.point!, view ?? IRELAND)).slice(0, MAX_PINS);
   return {
-    points: shown.map(({ home, rentCents, title }) => ({
+    points: shown.map(({ home, rentCents, title, ...more }) => ({
       id: home.id,
       lat: home.point!.lat,
       lng: home.point!.lng,
       rentCents,
       title,
+      ...('alike' in more ? { alike: more.alike } : {}),
     })),
-    pinned: pinned.length,
-    listed: fits.length,
     complete,
   };
 }

@@ -1,25 +1,26 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { dotName, mapWords, pinLabel, pinName, stackName } from '@/copy/map';
-import { pillWidth, showsPrice } from '@/domain/map/layout';
-import { groupOf, homesIn, type PinGroup } from '@/domain/map/points';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { mapWords, markName } from '@/copy/map';
+import type { MapMark } from '@/domain/map/layout';
 import type { BBox, Point } from '@/domain/places/geo';
-import type { MapProviderProps } from './map-types';
+import { MapPinFace } from './MapPinFace';
+import { fitPadding } from '@/domain/map/camera';
+import { besideTheList, type MapProjection, type MapProviderProps } from './map-types';
 import styles from './SearchMap.module.css';
 
 /**
  * The stand-in search map for tests, development and any copy without a Google key
  * (MAP_PROVIDER=static; the live line's ADR-0027). Plain SVG on a grid, drawn at the size of its
- * box, with the same behaviour as the real map: pins with the rent, pins for homes that share a
- * point, dots where a price has no room, zooming, dragging to move, and the searched street
- * drawn on it. It fits a search only when asked to, and a change of size is never the renter's
- * move (M127). Never in production.
+ * box, with the same behaviour as the real map: pins with the rent, a pin for the homes at one
+ * place, counts where homes are too close to show apart, zooming, dragging to move, and the
+ * searched street drawn on it. Its pins are the real map's own (`MapPinFace`), laid over the drawing, so
+ * what is tried here is what a renter sees (Q70). It fits a search only when asked to, and a
+ * change of size is never the renter's move (M127). Never in production.
  */
 
-const FIT_PADDING = 24;
-/** The least a view shows: a few streets. */
-const MIN_SPAN = 0.004;
+/** The least a view shows: a few doors, so homes a count stood for come apart (Q72). */
+const MIN_SPAN = 0.0002;
 
 interface Size {
   w: number;
@@ -35,7 +36,7 @@ interface Camera {
 
 const cosAt = (lat: number) => Math.cos((lat * Math.PI) / 180);
 
-function cameraFor(box: BBox, size: Size): Camera {
+function cameraFor(box: BBox, size: Size, padding = fitPadding(besideTheList())): Camera {
   const lat = (box.minLat + box.maxLat) / 2;
   const lng = (box.minLng + box.maxLng) / 2;
   const tall = Math.max(MIN_SPAN, box.maxLat - box.minLat);
@@ -44,8 +45,8 @@ function cameraFor(box: BBox, size: Size): Camera {
     lat,
     lng,
     scale: Math.max(
-      tall / Math.max(1, size.h - 2 * FIT_PADDING),
-      wide / Math.max(1, size.w - 2 * FIT_PADDING),
+      tall / Math.max(1, size.h - 2 * padding),
+      wide / Math.max(1, size.w - 2 * padding),
     ),
   };
 }
@@ -61,16 +62,84 @@ function boxOf(camera: Camera, size: Size): BBox {
   };
 }
 
-export function StaticMap({
-  fit,
-  groups,
-  layout,
-  hovered,
-  chosen,
+/** How a view turns places into positions in the map's box, and back. */
+function projectionOf(camera: Camera, size: Size): MapProjection {
+  const cos = cosAt(camera.lat);
+  return {
+    toPixel: (point) => ({
+      x: size.w / 2 + ((point.lng - camera.lng) * cos) / camera.scale,
+      y: size.h / 2 - (point.lat - camera.lat) / camera.scale,
+    }),
+    toPoint: (x, y) => ({
+      lat: camera.lat - (y - size.h / 2) * camera.scale,
+      lng: camera.lng + ((x - size.w / 2) * camera.scale) / cos,
+    }),
+  };
+}
+
+/**
+ * One pin, laid over the drawing with its middle on its point. It is the same element for as
+ * long as the pin is in view: only its place and its face change.
+ */
+function StaticMark({
+  mark,
+  at,
   onHover,
   onChoose,
-  onDot,
-  onStack,
+  onCrowd,
+}: { mark: MapMark; at: { x: number; y: number } } & Pick<
+  MapProviderProps,
+  'onHover' | 'onChoose' | 'onCrowd'
+>) {
+  const element = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!element.current) return;
+    element.current.style.translate = `calc(${at.x}px - 50%) calc(${at.y}px - 50%)`;
+    // Which pin is in front is the layout's to say.
+    element.current.style.zIndex = String(mark.z);
+  }, [at.x, at.y, mark.z]);
+  const { pins, kind } = mark;
+  // A count isn't one home: nothing in the list lights with it.
+  const home = kind === 'count' ? null : pins[0]!.homes[0]!.id;
+  const press = () => (kind === 'count' ? onCrowd(pins) : onChoose(pins));
+  const point = (id: string | null) => (home ? onHover(id) : undefined);
+  return (
+    // A pin's place on a map is the home's, so pins can sit closer than buttons may (WCAG 2.5.8,
+    // "essential"): it is a button by its role, as Google's own marker is.
+    <div
+      ref={element}
+      className={styles.mark}
+      data-map-pin
+      data-kind={kind}
+      data-on={mark.on || undefined}
+      role="button"
+      tabIndex={0}
+      aria-label={markName(mark)}
+      // A home's pin, or a place's, says whether its card or list is open. A count has neither.
+      aria-pressed={kind === 'count' ? undefined : mark.open}
+      onClick={press}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          press();
+        }
+      }}
+      onPointerEnter={() => point(home)}
+      onPointerLeave={() => point(null)}
+      onFocus={() => point(home)}
+      onBlur={() => point(null)}
+    >
+      <MapPinFace mark={mark} />
+    </div>
+  );
+}
+
+export function StaticMap({
+  fit,
+  marks,
+  onHover,
+  onChoose,
+  onCrowd,
   move: asked,
   onMoved,
   onProjection,
@@ -115,27 +184,18 @@ export function StaticMap({
   }, [ready]);
 
   // Every change of view is told to the page: the renter's own moves, the page's fits, and a
-  // change of size, which is never the renter's.
+  // change of size, which is never the renter's. With it goes that view's own projection: the
+  // pins are laid out for the view the map is in, not the one before it.
   useEffect(() => {
     if (!settled || !size) return;
-    callbacks.current.onMoved(boxOf(settled, size), byRenter.current);
+    callbacks.current.onMoved(boxOf(settled, size), byRenter.current, projectionOf(settled, size));
     byRenter.current = false;
   }, [settled, size]);
 
   // UX-SR-13: what is drawn over the map follows every change of view, a drag's included.
   useEffect(() => {
     if (!camera || !size) return;
-    const cos = cosAt(camera.lat);
-    callbacks.current.onProjection({
-      toPixel: (point) => ({
-        x: size.w / 2 + ((point.lng - camera.lng) * cos) / camera.scale,
-        y: size.h / 2 - (point.lat - camera.lat) / camera.scale,
-      }),
-      toPoint: (x, y) => ({
-        lat: camera.lat - (y - size.h / 2) * camera.scale,
-        lng: camera.lng + ((x - size.w / 2) * camera.scale) / cos,
-      }),
-    });
+    callbacks.current.onProjection(projectionOf(camera, size));
   }, [camera, size]);
 
   const move = (next: Camera) => {
@@ -143,30 +203,31 @@ export function StaticMap({
     setAt((current) => (current ? { ...current, camera: next } : current));
   };
 
-  // Gaff's own zoom controls, and a dot of several homes: the renter's move (M127). One that
+  // Gaff's own zoom controls, and a count going in on its homes: the renter's move (M127). One that
   // was made before this map was drawn isn't made again.
   const zoomedFor = useRef(asked?.id ?? 0);
   useEffect(() => {
     if (!asked || asked.id === zoomedFor.current) return;
     zoomedFor.current = asked.id;
-    byRenter.current = true;
-    // Onto the homes a price or dot stood for; or in or out a level.
+    // The page keeping a pressed pin in view is its own move, which the search doesn't follow;
+    // the rest are the renter's: onto the homes a count stood for, or in or out a level.
+    const { panBy } = asked;
+    if (!panBy) byRenter.current = true;
     setAt((current) => {
       if (!current) return current;
-      const camera =
-        asked.box && size
-          ? cameraFor(asked.box, size)
-          : { ...current.camera, scale: current.camera.scale * 0.5 ** (asked.zoomBy ?? 0) };
+      const { lat, lng, scale } = current.camera;
+      const camera = panBy
+        ? { scale, lat: lat - panBy.y * scale, lng: lng + (panBy.x * scale) / cosAt(lat) }
+        : asked.box && size
+          ? cameraFor(asked.box, size, asked.padding)
+          : { ...current.camera, scale: scale * 0.5 ** (asked.zoomBy ?? 0) };
       return { ...current, camera };
     });
   }, [asked, size]);
 
   if (!camera || !size) return <div ref={root} className={styles.staticMap} />;
 
-  const px = (point: Point) => ({
-    x: size.w / 2 + ((point.lng - camera.lng) * cosAt(camera.lat)) / camera.scale,
-    y: size.h / 2 - (point.lat - camera.lat) / camera.scale,
-  });
+  const px: (point: Point) => { x: number; y: number } = projectionOf(camera, size).toPixel;
   const metres = (m: number) => m / 111_320 / camera.scale;
   const path = (points: readonly Point[]) =>
     points
@@ -175,21 +236,14 @@ export function StaticMap({
         return `${p.x},${p.y}`;
       })
       .join(' ');
-  // The home being looked at shows its price, whether or not there was room for it.
-  const lit = [groupOf(groups, chosen), groupOf(groups, hovered)].filter(
-    (group, i, all): group is PinGroup => group !== null && all.indexOf(group) === i,
-  );
-  const raised = lit.filter((group) => !showsPrice(layout, group));
-  const isLit = (group: PinGroup) => lit.includes(group);
 
   return (
-    <div ref={root} className={styles.staticMap}>
+    <div ref={root} className={styles.staticMap} role="group" aria-label={mapWords.label}>
       <svg
         width={size.w}
         height={size.h}
         className={styles.staticSvg}
-        role="group"
-        aria-label={mapWords.label}
+        aria-hidden="true"
         onPointerDown={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
           const where = { x: event.clientX - rect.left, y: event.clientY - rect.top };
@@ -249,97 +303,19 @@ export function StaticMap({
             className={styles.outline}
           />
         ) : null}
-        {layout.dots.map((dot) => {
-          const p = px(dot);
-          const alone = dot.groups.length === 1 ? dot.groups[0]! : null;
-          return (
-            <g
-              key={`dot-${dot.key}`}
-              transform={`translate(${p.x} ${p.y})`}
-              className={styles.staticDot}
-              data-homes={homesIn(dot.groups)}
-              role="button"
-              tabIndex={0}
-              aria-label={alone ? pinName(alone) : dotName(homesIn(dot.groups))}
-              onClick={() => onDot(dot)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  onDot(dot);
-                }
-              }}
-              onPointerEnter={() => (alone ? onHover(alone.homes[0]!.id) : undefined)}
-              onPointerLeave={() => (alone ? onHover(null) : undefined)}
-            >
-              {/* 44px to tap, though the dot looks smaller. */}
-              <circle r={22} className={styles.hitArea} />
-              <circle r={7} />
-            </g>
-          );
-        })}
-        {layout.pills.map((pill) => {
-          const { group, under } = pill;
-          const stack = under.length > 0;
-          const choose = () => (stack ? onStack(pill) : onChoose(group));
-          const p = px(group);
-          const label = pinLabel(group);
-          const width = pillWidth(label);
-          const first = group.homes[0]!.id;
-          return (
-            <g
-              key={group.key}
-              transform={`translate(${p.x} ${p.y})`}
-              className={styles.staticPin}
-              data-on={isLit(group) || undefined}
-              data-homes={group.homes.length}
-              data-stack={stack ? homesIn(under) : undefined}
-              role="button"
-              tabIndex={0}
-              aria-label={stack ? stackName(group, homesIn(under)) : pinName(group)}
-              aria-pressed={stack ? undefined : group.homes.some((home) => home.id === chosen)}
-              onClick={choose}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  choose();
-                }
-              }}
-              onPointerEnter={() => onHover(first)}
-              onPointerLeave={() => onHover(null)}
-              onFocus={() => onHover(first)}
-              onBlur={() => onHover(null)}
-            >
-              {/* M117: 44px to tap, though the pill looks smaller. */}
-              <rect x={-width / 2} y={-22} width={width} height={44} className={styles.hitArea} />
-              {stack ? <rect x={-width / 2 + 4} y={-12} width={width} height={32} rx={16} /> : null}
-              <rect x={-width / 2} y={-16} width={width} height={32} rx={16} />
-              <text textAnchor="middle" dominantBaseline="central">
-                {label}
-              </text>
-            </g>
-          );
-        })}
-        {raised.map((group) => {
-          const label = pinLabel(group);
-          const width = pillWidth(label);
-          const p = px(group);
-          return (
-            <g
-              key={`raised-${group.key}`}
-              transform={`translate(${p.x} ${p.y})`}
-              className={styles.staticPin}
-              data-on
-              data-raised
-              aria-hidden="true"
-            >
-              <rect x={-width / 2} y={-16} width={width} height={32} rx={16} />
-              <text textAnchor="middle" dominantBaseline="central">
-                {label}
-              </text>
-            </g>
-          );
-        })}
       </svg>
+      <div className={styles.marks}>
+        {marks.map((mark) => (
+          <StaticMark
+            key={mark.key}
+            mark={mark}
+            at={px(mark)}
+            onHover={onHover}
+            onChoose={onChoose}
+            onCrowd={onCrowd}
+          />
+        ))}
+      </div>
       <p className={styles.standIn}>{mapWords.standIn}</p>
     </div>
   );

@@ -2,20 +2,21 @@
 'use client';
 
 import { AdvancedMarker, AdvancedMarkerAnchorPoint, Map, useMap } from '@vis.gl/react-google-maps';
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { dotName, pinLabel, pinName, stackName } from '@/copy/map';
-import { fitCamera, MAP_BOUNDS } from '@/domain/map/camera';
+import { memo, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { markName } from '@/copy/map';
+import { fitCamera, fitPadding, MAP_BOUNDS } from '@/domain/map/camera';
 import { movedByRenter } from '@/domain/map/gestures';
-import { type MapDot, type MapPill, showsPrice } from '@/domain/map/layout';
-import { groupOf, homesIn, type PinGroup } from '@/domain/map/points';
+import { type MapMark, sameMark } from '@/domain/map/layout';
+import type { PinGroup } from '@/domain/map/points';
 import type { BBox } from '@/domain/places/geo';
-import { GoogleLoader, MapWatch, literal, type GoogleSettings } from './GoogleLoader';
-import type { MapProviderProps } from './map-types';
+import { GoogleLoader, MapWatch, literal, mapRefused, type GoogleSettings } from './GoogleLoader';
+import { MapPinFace } from './MapPinFace';
+import { besideTheList, type MapProjection, type MapProviderProps } from './map-types';
 import styles from './SearchMap.module.css';
 
 /**
  * ADR-0021: Google Maps (the Maps JavaScript API only) for search. Only Gaff's own content goes
- * on it: price pins, dots and the searched street. Business markers are off in the Map ID's
+ * on it: its pins and the searched street. Business markers are off in the Map ID's
  * style; Google's logo and terms are never covered. Loaded only when the map is on screen
  * (SearchMap), so renters' devices don't call Google otherwise (M119). Its own buttons are off:
  * Zoom in and Zoom out are Gaff's, the same on every map (SearchMap).
@@ -23,7 +24,6 @@ import styles from './SearchMap.module.css';
 
 type Marker = google.maps.marker.AdvancedMarkerElement;
 
-const FIT_PADDING = 24;
 /** Where the map is when nothing has said: all of Ireland. */
 const DEFAULT_ZOOM = 7;
 
@@ -43,131 +43,84 @@ function boxOf(bounds: google.maps.LatLngBounds | undefined): BBox | null {
  * (`fitCamera` says how). False when the map has no size to work a view out for: it is hidden
  * behind the list.
  */
-function showBox(map: google.maps.Map, box: BBox): boolean {
+function showBox(map: google.maps.Map, box: BBox, padding = fitPadding(besideTheList())): boolean {
+  // A map Google has refused is left alone: there is nothing to fit.
+  if (mapRefused()) return true;
   const element = map.getDiv();
   const size = { width: element.clientWidth, height: element.clientHeight };
   if (size.width === 0 || size.height === 0) return false;
-  const { centre, zoom } = fitCamera(box, size, FIT_PADDING);
+  const { centre, zoom } = fitCamera(box, size, padding);
   map.moveCamera({ center: centre, zoom });
   return true;
 }
 
-interface PinProps {
-  pill: MapPill;
-  on: boolean;
+interface MarkProps {
+  mark: MapMark;
   onHover: (homeId: string | null) => void;
-  onChoose: (group: PinGroup) => void;
-  onStack: (pill: MapPill) => void;
+  onChoose: (pins: PinGroup[]) => void;
+  onCrowd: (pins: PinGroup[]) => void;
 }
 
-/** One price. Memoised, so pointing at a home redraws its pin and no other. */
-const Pin = memo(function Pin({ pill, on, onHover, onChoose, onStack }: PinProps) {
-  const { group, under } = pill;
-  const stack = under.length > 0;
-  const first = group.homes[0]!.id;
-  const [marker, setMarker] = useState<Marker | null>(null);
-  // The keyboard lights up a home's card as the mouse does (M117).
-  useEffect(() => {
-    if (!marker) return;
-    const focus = () => onHover(first);
-    const blur = () => onHover(null);
-    marker.addEventListener('focusin', focus);
-    marker.addEventListener('focusout', blur);
-    return () => {
-      marker.removeEventListener('focusin', focus);
-      marker.removeEventListener('focusout', blur);
-    };
-  }, [marker, first, onHover]);
-  return (
-    <AdvancedMarker
-      ref={setMarker}
-      position={{ lat: group.lat, lng: group.lng }}
-      // On the point itself, as the layout counts it (`layoutPins`).
-      anchorPoint={AdvancedMarkerAnchorPoint.CENTER}
-      title={stack ? stackName(group, homesIn(under)) : pinName(group)}
-      zIndex={on ? 2000 : 100}
-      onClick={() => (stack ? onStack(pill) : onChoose(group))}
-      onMouseEnter={() => onHover(first)}
-      onMouseLeave={() => onHover(null)}
-    >
-      <span className={styles.pin} data-on={on || undefined} data-stack={stack || undefined}>
-        {pinLabel(group)}
-      </span>
-    </AdvancedMarker>
-  );
-});
-
-/** One dot: a home whose price has no room yet, or several too close to tell apart. */
-const Dot = memo(function Dot({
-  dot,
-  onDot,
-  onHover,
-}: {
-  dot: MapDot;
-  onDot: (dot: MapDot) => void;
-  onHover: (homeId: string | null) => void;
-}) {
-  const alone = dot.groups.length === 1 ? dot.groups[0]! : null;
-  return (
-    <AdvancedMarker
-      position={{ lat: dot.lat, lng: dot.lng }}
-      anchorPoint={AdvancedMarkerAnchorPoint.CENTER}
-      title={alone ? pinName(alone) : dotName(homesIn(dot.groups))}
-      zIndex={1}
-      onClick={() => onDot(dot)}
-      onMouseEnter={() => (alone ? onHover(alone.homes[0]!.id) : undefined)}
-      onMouseLeave={() => (alone ? onHover(null) : undefined)}
-    >
-      <span className={styles.dot} />
-    </AdvancedMarker>
-  );
-});
+/**
+ * Q70, Q72: one pin, for as long as it is in view. Google's marker stays the same marker
+ * whatever the pin says, and its face changes in place (`MapPinFace`): pointing at a pin never
+ * adds a marker over it or takes one away, which is what made a pin flicker under the pointer.
+ * Memoised, so pointing at a home redraws its pin and no other.
+ */
+const Mark = memo(
+  function Mark({ mark, onHover, onChoose, onCrowd }: MarkProps) {
+    const { pins, kind } = mark;
+    // A count isn't one home: nothing in the list lights with it.
+    const home = kind === 'count' ? null : pins[0]!.homes[0]!.id;
+    const [marker, setMarker] = useState<Marker | null>(null);
+    // The keyboard lights up a home's card as the mouse does (M117).
+    useEffect(() => {
+      if (!marker || !home) return;
+      const focus = () => onHover(home);
+      const blur = () => onHover(null);
+      marker.addEventListener('focusin', focus);
+      marker.addEventListener('focusout', blur);
+      return () => {
+        marker.removeEventListener('focusin', focus);
+        marker.removeEventListener('focusout', blur);
+      };
+    }, [marker, home, onHover]);
+    return (
+      <AdvancedMarker
+        ref={setMarker}
+        position={{ lat: mark.lat, lng: mark.lng }}
+        // On the point itself, as the layout counts it (`layoutPins`).
+        anchorPoint={AdvancedMarkerAnchorPoint.CENTER}
+        title={markName(mark)}
+        // Which pin is in front is the layout's to say: the top of the list, then the rest.
+        zIndex={mark.z}
+        onClick={() => (kind === 'count' ? onCrowd(pins) : onChoose(pins))}
+        onMouseEnter={home ? () => onHover(home) : undefined}
+        onMouseLeave={home ? () => onHover(null) : undefined}
+      >
+        <MapPinFace mark={mark} />
+      </AdvancedMarker>
+    );
+  },
+  (before, after) =>
+    // Once Google has refused the map, its markers are left as they are until they are gone.
+    mapRefused() ||
+    (sameMark(before.mark, after.mark) &&
+      before.onHover === after.onHover &&
+      before.onChoose === after.onChoose &&
+      before.onCrowd === after.onCrowd),
+);
 
 function Pins({
-  groups,
-  layout,
-  hovered,
-  chosen,
+  marks,
   onHover,
   onChoose,
-  onDot,
-  onStack,
-}: Pick<
-  MapProviderProps,
-  'groups' | 'layout' | 'hovered' | 'chosen' | 'onHover' | 'onChoose' | 'onDot' | 'onStack'
->) {
-  const lit = [groupOf(groups, chosen), groupOf(groups, hovered)].filter(
-    (group, i, all): group is PinGroup => group !== null && all.indexOf(group) === i,
-  );
-  // The home being looked at shows its price, whether or not there was room for it.
-  const raised = lit.filter((group) => !showsPrice(layout, group));
+  onCrowd,
+}: Pick<MapProviderProps, 'marks' | 'onHover' | 'onChoose' | 'onCrowd'>) {
   return (
     <>
-      {layout.dots.map((dot) => (
-        <Dot key={`dot-${dot.key}`} dot={dot} onDot={onDot} onHover={onHover} />
-      ))}
-      {layout.pills.map((pill) => (
-        <Pin
-          key={pill.group.key}
-          pill={pill}
-          on={lit.includes(pill.group)}
-          onHover={onHover}
-          onChoose={onChoose}
-          onStack={onStack}
-        />
-      ))}
-      {raised.map((group) => (
-        <AdvancedMarker
-          key={`raised-${group.key}`}
-          position={{ lat: group.lat, lng: group.lng }}
-          anchorPoint={AdvancedMarkerAnchorPoint.CENTER}
-          zIndex={3000}
-          clickable={false}
-        >
-          <span className={styles.pin} data-on data-raised aria-hidden="true">
-            {pinLabel(group)}
-          </span>
-        </AdvancedMarker>
+      {marks.map((mark) => (
+        <Mark key={mark.key} mark={mark} onHover={onHover} onChoose={onChoose} onCrowd={onCrowd} />
       ))}
     </>
   );
@@ -196,20 +149,32 @@ function AreaOutline({ area }: Pick<MapProviderProps, 'area'>) {
  * The renter's moves are the ones they made with a finger, mouse or key on the map; the page's
  * fits and changes of the map's size are not.
  */
-function Camera({ fit, move, onMoved }: Pick<MapProviderProps, 'fit' | 'move' | 'onMoved'>) {
+function Camera({
+  fit,
+  move,
+  onMoved,
+  readerRef,
+}: Pick<MapProviderProps, 'fit' | 'move' | 'onMoved'> & { readerRef: ProjectionReader }) {
   const map = useMap();
   const gestureAt = useRef<number | null>(null);
   const pageMoveAt = useRef<number | null>(null);
 
-  // Gaff's own zoom controls, and a dot of several homes: the renter's move, as a scroll is.
+  // Gaff's own zoom controls, and a count going in on its homes: the renter's move, as a scroll is.
   // One that was made before this map was drawn isn't made again.
   const moved = useRef(move?.id ?? 0);
   useEffect(() => {
     if (!map || !move || move.id === moved.current) return;
     moved.current = move.id;
+    if (mapRefused()) return;
+    // The page keeping a pressed pin in view: its own move, which the search doesn't follow.
+    if (move.panBy) {
+      pageMoveAt.current = performance.now();
+      map.panBy(move.panBy.x, move.panBy.y);
+      return;
+    }
     gestureAt.current = performance.now();
-    // Onto the homes a price or dot stood for, by Gaff's own one move (`showBox`); or a level.
-    if (move.box) showBox(map, move.box);
+    // Onto the homes a count stood for, by Gaff's own one move (`showBox`); or a level.
+    if (move.box) showBox(map, move.box, move.padding);
     else map.setZoom((map.getZoom() ?? DEFAULT_ZOOM) + (move.zoomBy ?? 0));
   }, [map, move]);
 
@@ -266,6 +231,8 @@ function Camera({ fit, move, onMoved }: Pick<MapProviderProps, 'fit' | 'move' | 
             pageMoveAt: pageMoveAt.current,
             settledAt: performance.now(),
           }),
+          // Read now, for the view the map has come to rest on.
+          readerRef.current?.() ?? null,
         );
       }),
     ];
@@ -277,26 +244,32 @@ function Camera({ fit, move, onMoved }: Pick<MapProviderProps, 'fit' | 'move' | 
       resized.disconnect();
       listeners.forEach((listener) => listener.remove());
     };
-  }, [map, onMoved, fitNow]);
+  }, [map, onMoved, fitNow, readerRef]);
   return null;
 }
+
+/** Reads how the map turns places into positions right now; null until the map can say. */
+type ProjectionReader = RefObject<(() => MapProjection | null) | null>;
 
 /**
  * UX-SR-13: tells the page how this map turns places into positions in its own box, each time
  * the view changes, so what is drawn over the map (`MapDraw`) stays where it belongs. An
- * overlay is Google's own way to ask: its `draw` runs whenever the view moves.
+ * overlay is Google's own way to ask: its `draw` runs whenever the view moves. `readerRef` holds
+ * the same question to ask on the spot, for the moment the map comes to rest (`Camera`).
  */
-function Projection({ onProjection }: Pick<MapProviderProps, 'onProjection'>) {
+function Projection({
+  onProjection,
+  readerRef,
+}: Pick<MapProviderProps, 'onProjection'> & { readerRef: ProjectionReader }) {
   const map = useMap();
   useEffect(() => {
     if (!map) return;
     const overlay = new google.maps.OverlayView();
     let frame: number | undefined;
-    const tell = () => {
-      frame = undefined;
+    const read = (): MapProjection | null => {
       const projection = overlay.getProjection();
-      if (!projection) return;
-      onProjection({
+      if (!projection) return null;
+      return {
         toPixel: (point) => {
           const pixel = projection.fromLatLngToContainerPixel(
             new google.maps.LatLng(point.lat, point.lng),
@@ -307,7 +280,13 @@ function Projection({ onProjection }: Pick<MapProviderProps, 'onProjection'>) {
           const at = projection.fromContainerPixelToLatLng(new google.maps.Point(x, y));
           return { lat: at?.lat() ?? 0, lng: at?.lng() ?? 0 };
         },
-      });
+      };
+    };
+    readerRef.current = read;
+    const tell = () => {
+      frame = undefined;
+      const projection = read();
+      if (projection) onProjection(projection);
     };
     // Once a frame at most, however often the map says it moved.
     const soon = () => {
@@ -326,6 +305,7 @@ function Projection({ onProjection }: Pick<MapProviderProps, 'onProjection'>) {
     resized.observe(map.getDiv());
     return () => {
       if (frame !== undefined) cancelAnimationFrame(frame);
+      readerRef.current = null;
       resized.disconnect();
       listeners.forEach((listener) => listener.remove());
       try {
@@ -334,7 +314,7 @@ function Projection({ onProjection }: Pick<MapProviderProps, 'onProjection'>) {
         // The map is going either way.
       }
     };
-  }, [map, onProjection]);
+  }, [map, onProjection, readerRef]);
   return null;
 }
 
@@ -343,13 +323,14 @@ export function GoogleSearchMap({
   ...props
 }: MapProviderProps & { settings: GoogleSettings }) {
   const dark = props.scheme === 'dark' && Boolean(settings.mapIdDark);
+  const readerRef = useRef<(() => MapProjection | null) | null>(null);
   return (
     <GoogleLoader settings={settings} onFailed={props.onFailed}>
       <Map
         className={styles.google}
         mapId={dark ? settings.mapIdDark : settings.mapId}
         colorScheme={dark ? 'DARK' : 'LIGHT'}
-        defaultBounds={{ ...literal(props.fit.box), padding: FIT_PADDING }}
+        defaultBounds={{ ...literal(props.fit.box), padding: fitPadding(besideTheList()) }}
         restriction={{ latLngBounds: literal(MAP_BOUNDS), strictBounds: false }}
         gestureHandling="greedy"
         // Google's own buttons are off: Zoom in and Zoom out are Gaff's (SearchMap). The map
@@ -366,18 +347,14 @@ export function GoogleSearchMap({
         reuseMaps
       >
         <MapWatch onReady={props.onReady} onFailed={props.onFailed} />
-        <Camera fit={props.fit} move={props.move} onMoved={props.onMoved} />
-        <Projection onProjection={props.onProjection} />
+        <Camera fit={props.fit} move={props.move} onMoved={props.onMoved} readerRef={readerRef} />
+        <Projection onProjection={props.onProjection} readerRef={readerRef} />
         <AreaOutline area={props.area} />
         <Pins
-          groups={props.groups}
-          layout={props.layout}
-          hovered={props.hovered}
-          chosen={props.chosen}
+          marks={props.marks}
           onHover={props.onHover}
           onChoose={props.onChoose}
-          onDot={props.onDot}
-          onStack={props.onStack}
+          onCrowd={props.onCrowd}
         />
       </Map>
     </GoogleLoader>

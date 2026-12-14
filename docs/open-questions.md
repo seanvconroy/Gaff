@@ -690,8 +690,8 @@ Sean, on 14 December 2026, with Airbnb's search beside the test copy's at both w
 - **Search opens near you** (UX-SR-28). With no place asked for, the map and the list open on the homes round where the person's connection is, wide enough to hold the nearest home. Anyone abroad, anyone far from every home, and a copy with the switch off (`SEARCH_NEARBY=off`) open on all of Ireland, as before.
 - **The heading counts the homes** (UX-SR-2): "9 homes", and "Over 1,000 homes" past a thousand. With filters on a home's facts it is still "3 homes fit what you asked", because that pairs with "Close to what you asked".
 - **Zoom in, Zoom out and a bigger map** are Gaff's own buttons, in the map's top right corner, the same on every map (UX-SR-8). Google's own control is off.
-- **"9 homes on the map." is gone.** The map says something only when some of the list's homes have no pin: "4 of 5 homes on the map. The others are in the list."
-- **Every pin is a rent** (UX-SR-8, M117). Where two would overlap, the home further down the list is a dot until there is room for its price. There are no counts on the map and no pin over another.
+- **"9 homes on the map." is gone.** The map says something only when some of the list's homes have no pin: "4 of 5 homes on the map. The others are in the list." (That sentence went too, the same day: Q71.)
+- **Every pin is a rent** (UX-SR-8, M117). Where two would overlap, the home further down the list is a dot until there is room for its price. There are no counts on the map and no pin over another. (The dot became a small pin the same day: Q70.) (Counts came back, as bare numbers, in Q72.)
 - **Speed.** What was measured, what was changed and what is left is below.
 
 **What was slow, measured on the test copy on 14 December 2026:**
@@ -710,8 +710,8 @@ Sean, on 14 December 2026, with Airbnb's search beside the test copy's at both w
 - **The list is the homes near you too, not every home.** The list follows the map (Q60), so a map on Dublin beside a list from Cork would be two answers. It means a person in Dublin sees "4 homes" on a Gaff that has nine. Zooming out, or typing a place, shows the rest.
 - **"Near you" is not in the address and has no chip.** It becomes a search of the person's own ("Map area") the moment they move the map. A filter added on the way keeps the map where it is.
 - **"Save search" near you saves the map area with it**, so the alerts are for what was on the screen and not for all of Ireland.
-- **A price with other homes right under it is drawn as a stack**, and pressing it goes in on them. Airbnb shows nothing for these; with few homes on Gaff, a price that silently stood for four would make the map look emptier than the list.
-- **Homes at one point show "From €1,650"**, the lowest of their rents, and their card lists them. It was "2 homes".
+- **A price with other homes right under it is drawn as a stack**, and pressing it goes in on them. Airbnb shows nothing for these; with few homes on Gaff, a price that silently stood for four would make the map look emptier than the list. (A count now: Q72.)
+- **Homes at one point show "From €1,650"**, the lowest of their rents, and their card lists them. It was "2 homes". (Overruled the same day: each has its own pin, Q71.)
 - **"Make the map bigger" hides the list** and gives its space to the map; it is not the browser's full screen, which takes the header and the search away.
 - **A robot is shown every home**, never the homes near it.
 
@@ -729,4 +729,79 @@ Sean, on 14 December 2026, with Airbnb's search beside the test copy's at both w
 - **Not seen on Google's map with a real key** (Q58, as Q60 and Q63). The pins' layout and the controls are the same code on the stand-in, where they are tested end to end; `tests/google/map.spec.ts` was changed to match and has not run.
 - **For the solicitor:** the privacy notice's new paragraph, "Searching for a home"; and whether a search that opens near the person changes the answer to Q67, since the first list is no longer the same for everyone (its order is unchanged, and nobody can pay to be higher).
 - **Moving the map without dragging** (M128). Google's own control had pan buttons; Gaff's has zoom alone. The arrow keys still pan the map, a double press goes in on the place pressed, and the search bar goes anywhere. If that isn't enough for someone who can't drag, four pan buttons are a small addition to the same control.
+
+### Q70. The map's dots: a small pin, and no flicker (**Decided**, with calls to confirm)
+
+Sean, on 14 December 2026, with a recording of the test copy's map and one of Airbnb's: "I don't like the black circles for certain properties, just looks strange, inconsistent with design system, and isn't clear it represents a property. Much prefer something like Airbnb have." And of pointing at one: the circles "just flicker and are clearly broken, it must be cleaner and smoother, like Airbnb."
+
+**Built from that, the same day ([ADR-0035](adr/0035-search-near-you-prices-on-the-map-and-speed.md), "Changed the same day"):**
+
+- **A home whose price has no room is a small pin**, not an ink dot (UX-SR-8): the price pill itself, small, white and edged, without its words. It is plainly one of the map's pins. (Gone in Q72: it joins a count.)
+- **Pointed at, it opens into its price**, where it is, and closes when the pointer leaves. The keyboard's focus does the same, and so does pointing at the home's card in the list.
+- **It doesn't flicker.** What was wrong: the price shown for a dot being pointed at was a second pin drawn over the dot. It came up under the pointer and took the pointer from the dot, so it was taken away, so the pointer was on the dot again, and round it went. Each pin is now one element for as long as it is in view, and it changes its own look.
+
+**Chosen in the build. Sean's to overrule:**
+
+- **20 by 12px.** Airbnb's is a little smaller. It is as easy to press as a price: 44px each way.
+- **Prices still never overlap.** Airbnb lets one price lie over part of another. Gaff's rule from Q69 stands: a price is whole, and the home with no room is the small pin. With four homes near each other that can be one price and three small pins. (Overruled the same day: Q71.)
+- **A small pin of several homes** (too close to tell apart) opens into the first one's price, drawn as a stack, and pressing it goes in on them, as a stack does.
+- **A pin fades in** as the map comes to rest on it, and opens and closes in 120ms; with reduced motion, neither moves.
+- **Also found and fixed:** on the test map, the pins were laid out for the view before the last move, so prices could touch after zooming out. Whether Google's map did the same was never seen; both now lay pins out for the view they are in.
+
+**Open:**
+
+- **Not seen on Google's map.** There is no Google key where this was built, so the new pins and the fix were tried on the test map only, which now draws the very same pins. The cause is the same on both by the code; the launch checklist's line for the real-map run covers it.
+
+### Q71. Prices that overlap, a pin for each home, and no commentary (**Decided**, with calls to confirm)
+
+Sean, on 14 December 2026, of the pictures for Q70. Of "From €1,950" on a pin that two homes shared: "I don't like that, I'd prefer the overlap as Airbnb have, it's more intuitive, as long as we make it smooth/seamless/clean." Of "4 of 5 homes on the map. The others are in the list.": "Kill this. As a principle, we should challenge and kill redundant commentary like this throughout our app, it's amateur."
+
+**Decision (Sean, 14 December 2026), built the same day ([ADR-0035](adr/0035-search-near-you-prices-on-the-map-and-speed.md), "Changed again the same day"):**
+
+- **Prices may lie partly over each other** (UX-SR-8, M117), as Airbnb's do. The home nearer the top of the list is in front. Pointing at a price, or at its home in the list, brings it to the front. This overrules Q69's "no pin over another" and Q70's "prices still never overlap".
+- **A pin for each home.** No "From" on a pin: a pin is one rent. This overrules Q69's "From €1,650". (Homes at one place are one pin again, with a plus: Q72.)
+- **The map's sentence is gone.** A home without a pin is in the list and not on the map, and nothing says so.
+- **No commentary, anywhere** (the voice rules in `CLAUDE.md` and [design-system.md](design-system.md)). A screen never describes itself. A line stays only if it tells the person something they can't see and need, says what happens next, or the law needs it.
+
+**Chosen in the build. Sean's to overrule:**
+
+- **A third.** A price keeps its words while the prices in front cover a third of it or less: that is the most that leaves its figures whole when one lies under another. Airbnb lets more be hidden, and a price there can be cut to "€1,". One number, `MOST_COVERED`, changes it.
+- **Homes at one point are set one under the other**, 24px apart, cheapest at the top: flats in one house can never be told apart by going in, so they are drawn apart. Airbnb never has two homes on one spot, because it moves every pin a little.
+- **More than three at one point share a pin**, with the lowest rent, drawn as a stack, which lists them when pressed. Ten flats one under the other would be a column down the map.
+- **The stack stays** for homes right under another's price (Q69). With overlap allowed there are fewer of them.
+- **A small pin is drawn whole or not at all.** One that would only peep out from under a price goes under it. So a small pin is now a home squeezed between prices, and there are far fewer than under Q70.
+- **What a screen reader hears of the map** ("3 homes on this part of the map.") stays: it is never on the screen, and is the only way to know what the map shows without seeing it.
+
+**Open:**
+
+- **The rest of the app.** The principle is written down and the map's line is gone. The other screens' words were read through for lines of the same kind the same day; the list is Sean's to go through before any is taken out, since some lines are there for the solicitor or say what happens next.
+- **Not seen on Google's map**, as Q70: no key where this was built. The real-map run has a journey for it that has never run.
+
+### Q72. A pin says what it stands for: a rent, a rent with a plus, or a count (**Decided**, with calls to confirm)
+
+Sean, on 14 December 2026, with Rightmove's map on a phone: someone he had shown Gaff to "think seeing a count of properties makes sense in certain circumstances", such as one development with several homes; and Daft pairs prices with a "€2,000+" kind of pin. He asked what is best, mindful of several homes in one development, separate homes near each other, and hundreds or thousands of homes live. Of a first proposal, "3 homes · from €1,850": "too wordy, particularly on mobile. Let's keep it sleek and simple." Then: "Build with the two looks. … Ensure optimised on both desktop and mobile."
+
+**Decision (Sean, 14 December 2026), built the same day ([ADR-0035](adr/0035-search-near-you-prices-on-the-map-and-speed.md), "Changed once more"):**
+
+- **One home: its rent.** "€1,850". Pressing it opens the home's card.
+- **The homes at one place: the lowest rent with a plus.** "€1,850+", the form Daft uses. Pressing it lists them. They can only be listed: going in could never set them apart.
+- **Homes too close to show apart: how many.** "24", a bare number in a round pin. Pressing it goes in on them.
+- **A euro sign is a rent; a bare number is a count.** What a pin shows says what pressing it does.
+
+This overrules Q69's "no counts" (that complaint was a bare "3" in another shape lying over a rent: a count is now the same white pill and touches nothing), and takes out Q70's small pin and Q71's pins one under the other and stacked pill. Q71's overlap between rents stays, and so does its rule against commentary: the map still has no sentence.
+
+**Chosen in the build. Sean's to overrule:**
+
+- **What "one place" is:** homes at one point, a development's alike homes, or pins all within 15 metres of each other, such as next-door houses. Nearer than that, going in as far as the map goes would still not set them apart, and a count that could not be opened would be a dead end.
+- **A count is drawn in the middle of its homes**, not on the first of them.
+- **A count is every home in it**, a development's alike homes included: the same number the list would count.
+- **When a rent has too little room it joins the pin that hides most of it**, and nothing may come within 4px of a pin that stands for several.
+- **A home pointed at in the list shows on the map as its own rent, over the count it is in.** Pointing at a count on the map lights nothing: it is not one home.
+- **On a phone,** a place's list and a home's card open at the map's foot, and the map slides up if they would cover the pin that was pressed. The map's first view also keeps its homes clear of "List" and the controls.
+- **A place's list is rows of words** (rent, and the home's line). Rightmove's has a photo on each row; that needs each home's card fetched, and is left for when it is asked for.
+
+**Open:**
+
+- **Not seen on Google's map**, as Q70 and Q71. The real-map run has a journey for it that has never run.
+- **Q71's shortlist of commentary** is still Sean's to go through.
 

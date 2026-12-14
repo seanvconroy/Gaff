@@ -1,5 +1,6 @@
 import type { MapFailure } from '@/domain/map/counts';
-import type { PinGroup } from '@/domain/map/points';
+import type { MarkKind } from '@/domain/map/layout';
+import { homesIn, type MapPin, type PinGroup } from '@/domain/map/points';
 import { formatEuro } from '@/lib/format';
 
 /**
@@ -12,45 +13,47 @@ export function pinPrice(rentCents: number): string {
   return formatEuro(Math.round(rentCents / 100) * 100);
 }
 
+/** What a pin stands for, as the layout says it. */
+interface Marked {
+  kind: MarkKind;
+  pins: readonly PinGroup[];
+}
+
+/** The lowest rent among some pins. */
+const lowest = (pins: readonly PinGroup[]) =>
+  pinPrice(pins.reduce((least, pin) => Math.min(least, pin.fromRentCents), Infinity));
+
 /**
- * What a pin shows: always a rent (Q69). Homes that share a point show the lowest of theirs,
- * as "From €1,450": the pin's card lists them.
+ * What a pin shows (Q72). One home: its rent, "€1,850". The homes at one place: the lowest of
+ * their rents and a plus, "€1,850+". Homes too close to show apart: how many, "24". A euro sign
+ * is always a rent and a bare number always a count.
  */
-export function pinLabel(group: PinGroup): string {
-  const price = pinPrice(group.fromRentCents);
-  return group.homes.length === 1 ? price : `From ${price}`;
+export function markLabel(mark: Marked): string {
+  if (mark.kind === 'count') return String(homesIn(mark.pins));
+  return mark.kind === 'place' ? `${lowest(mark.pins)}+` : lowest(mark.pins);
 }
 
-/** What a pin is called: "€2,250 a month, 2-bed apartment · Ranelagh, Dublin 6". */
-export function pinName(group: PinGroup): string {
-  if (group.homes.length === 1) {
-    return `${pinPrice(group.fromRentCents)} a month, ${group.homes[0]!.title}`;
-  }
-  return `${homesHere(group.homes.length)}, from ${pinPrice(group.fromRentCents)} a month`;
+/**
+ * What a pin is called, for a screen reader and a tooltip. One home: "€2,250 a month, 2-bed
+ * apartment · Ranelagh, Dublin 6". A place: "3 homes here, from €1,650 a month". A count says
+ * what pressing it does: "24 homes: zoom in".
+ */
+export function markName(mark: Marked): string {
+  if (mark.kind === 'count') return `${homesIn(mark.pins)} homes: zoom in`;
+  if (mark.kind === 'place')
+    return `${homesHere(homesIn(mark.pins))}, from ${lowest(mark.pins)} a month`;
+  const [pin] = mark.pins;
+  return `${lowest(mark.pins)} a month, ${pin!.homes[0]!.title}`;
 }
 
-/** The heading of the list a shared pin opens: "3 homes here". */
+/** The heading of the list a place's pin opens: "3 homes here". */
 export function homesHere(homes: number): string {
   return `${homes} homes here`;
 }
 
-/** A price with other homes right under it: "€1,450 a month, Studio · Portobello, and 3 more homes here: zoom in". */
-export function stackName(group: PinGroup, more: number): string {
-  return `${pinName(group)}, and ${more === 1 ? '1 more home' : `${more} more homes`} here: zoom in`;
-}
-
-/** A dot that stands for several homes too close together to show apart. */
-export function dotName(homes: number): string {
-  return `${homes} homes here: zoom in`;
-}
-
-/**
- * M57: said on the map only when some of the list's homes have no pin yet, so nobody looks for
- * them there. When every home has its pin there is nothing to say (Q69).
- */
-export function notAllOnTheMap(pinned: number, listed: number): string | null {
-  if (listed === 0 || pinned >= listed) return null;
-  return `${pinned} of ${listed} homes on the map. The others are in the list.`;
+/** A row of that list: a development's alike homes are one row, from their lowest rent. */
+export function listedRent(home: MapPin): string {
+  return `${home.alike ? 'From ' : ''}${pinPrice(home.rentCents)} a month`;
 }
 
 /** What a screen reader hears of the map as it comes to rest: how many homes are in view. */

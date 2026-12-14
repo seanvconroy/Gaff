@@ -29,6 +29,27 @@
   align-items: center;
 }
 
+/*
+ * UX-SR-1 (Q69): Search's bar, in the header. Below 900px it is a row of its own under the
+ * wordmark; above, the top bar's middle.
+ */
+.search {
+  flex: 0 0 100%;
+  order: 1;
+  min-width: 0;
+}
+
+.bar[data-search] .inner {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+
+/* Search's filters: one more row of the header. */
+.under {
+  min-width: 0;
+  padding: var(--space-2) var(--space-4) 0;
+}
+
 /* The tab bar: 64px, plus the phone's safe area. */
 .nav {
   position: fixed;
@@ -196,6 +217,58 @@
   .end {
     grid-column: 3;
     justify-self: end;
+  }
+
+  /*
+   * With Search's bar: the wordmark, the search in the middle, then the destinations beside the
+   * avatar. The search takes its width first and the two ends share what is left, so it sits
+   * in the middle wherever there is room and gives way first where there isn't.
+   */
+  .bar[data-search] .inner {
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, 560px) minmax(max-content, 1fr);
+    gap: var(--space-4);
+    max-width: none;
+  }
+
+  .bar[data-search] .inner:has(.nav) {
+    grid-template-columns:
+      minmax(max-content, 1fr) minmax(0, 560px) minmax(max-content, 1fr)
+      auto;
+  }
+
+  .search {
+    grid-column: 2;
+    order: 0;
+  }
+
+  .bar[data-search] .nav {
+    grid-column: 3;
+    justify-self: end;
+  }
+
+  .bar[data-search] .list {
+    gap: 0;
+  }
+
+  .bar[data-search] .link {
+    padding: 0 var(--space-3);
+  }
+
+  .bar[data-search] .link[aria-current='page']::before {
+    inset-inline: var(--space-3);
+  }
+
+  .bar[data-search] .inner:has(.nav) .end {
+    grid-column: 4;
+  }
+
+  /* 48px for the filters and the space under them: the height Search's map counts on. */
+  .under {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: calc(var(--size-control) + var(--space-3));
+    padding: 0 var(--space-8) var(--space-3);
   }
 }
 

@@ -1,8 +1,8 @@
 'use client';
 
-import { Minus, Plus } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { clusterName, mapWords, pinLabel, pinName } from '@/copy/map';
+import { useEffect, useRef, useState } from 'react';
+import { dotName, mapWords, pinLabel, pinName, stackName } from '@/copy/map';
+import { pillWidth, showsPrice } from '@/domain/map/layout';
 import { groupOf, homesIn, type PinGroup } from '@/domain/map/points';
 import type { BBox, Point } from '@/domain/places/geo';
 import type { MapProviderProps } from './map-types';
@@ -12,12 +12,11 @@ import styles from './SearchMap.module.css';
  * The stand-in search map for tests, development and any copy without a Google key
  * (MAP_PROVIDER=static; the live line's ADR-0027). Plain SVG on a grid, drawn at the size of its
  * box, with the same behaviour as the real map: pins with the rent, pins for homes that share a
- * point, clusters, zoom buttons, dragging to move, and the searched street drawn on it. It fits a
- * search only when asked to, and a change of size is never the renter's move (M127). Never in
- * production.
+ * point, dots where a price has no room, zooming, dragging to move, and the searched street
+ * drawn on it. It fits a search only when asked to, and a change of size is never the renter's
+ * move (M127). Never in production.
  */
 
-const CLUSTER_PX = 72;
 const FIT_PADDING = 24;
 /** The least a view shows: a few streets. */
 const MIN_SPAN = 0.004;
@@ -65,10 +64,14 @@ function boxOf(camera: Camera, size: Size): BBox {
 export function StaticMap({
   fit,
   groups,
+  layout,
   hovered,
   chosen,
   onHover,
   onChoose,
+  onDot,
+  onStack,
+  move: asked,
   onMoved,
   onProjection,
   area,
@@ -140,18 +143,23 @@ export function StaticMap({
     setAt((current) => (current ? { ...current, camera: next } : current));
   };
 
-  const clusters = useMemo(() => {
-    if (!camera || !size) return [];
-    const found: Array<{ x: number; y: number; groups: PinGroup[] }> = [];
-    for (const group of groups) {
-      const x = size.w / 2 + ((group.lng - camera.lng) * cosAt(camera.lat)) / camera.scale;
-      const y = size.h / 2 - (group.lat - camera.lat) / camera.scale;
-      const near = found.find((c) => Math.hypot(c.x - x, c.y - y) < CLUSTER_PX);
-      if (near) near.groups.push(group);
-      else found.push({ x, y, groups: [group] });
-    }
-    return found;
-  }, [groups, camera, size]);
+  // Gaff's own zoom controls, and a dot of several homes: the renter's move (M127). One that
+  // was made before this map was drawn isn't made again.
+  const zoomedFor = useRef(asked?.id ?? 0);
+  useEffect(() => {
+    if (!asked || asked.id === zoomedFor.current) return;
+    zoomedFor.current = asked.id;
+    byRenter.current = true;
+    // Onto the homes a price or dot stood for; or in or out a level.
+    setAt((current) => {
+      if (!current) return current;
+      const camera =
+        asked.box && size
+          ? cameraFor(asked.box, size)
+          : { ...current.camera, scale: current.camera.scale * 0.5 ** (asked.zoomBy ?? 0) };
+      return { ...current, camera };
+    });
+  }, [asked, size]);
 
   if (!camera || !size) return <div ref={root} className={styles.staticMap} />;
 
@@ -167,24 +175,12 @@ export function StaticMap({
         return `${p.x},${p.y}`;
       })
       .join(' ');
-  const zoom = (factor: number, around?: Point) => {
-    const centre = around ?? camera;
-    move({
-      lat: centre.lat - (centre.lat - camera.lat) * factor,
-      lng: centre.lng - (centre.lng - camera.lng) * factor,
-      scale: camera.scale * factor,
-    });
-  };
-
-  // The home being looked at, when its pin is inside a cluster: shown above the cluster.
+  // The home being looked at shows its price, whether or not there was room for it.
   const lit = [groupOf(groups, chosen), groupOf(groups, hovered)].filter(
     (group, i, all): group is PinGroup => group !== null && all.indexOf(group) === i,
   );
-  const raised = lit.filter((group) =>
-    clusters.some((c) => c.groups.length > 1 && c.groups.includes(group)),
-  );
+  const raised = lit.filter((group) => !showsPrice(layout, group));
   const isLit = (group: PinGroup) => lit.includes(group);
-  const pinWidth = (label: string) => Math.max(64, label.length * 10 + 28);
 
   return (
     <div ref={root} className={styles.staticMap}>
@@ -253,53 +249,59 @@ export function StaticMap({
             className={styles.outline}
           />
         ) : null}
-        {clusters.map((cluster) => {
-          if (cluster.groups.length > 1) {
-            const homes = homesIn(cluster.groups);
-            const middle = { lat: cluster.groups[0]!.lat, lng: cluster.groups[0]!.lng };
-            return (
-              <g
-                key={cluster.groups.map((g) => g.key).join('-')}
-                transform={`translate(${cluster.x} ${cluster.y})`}
-                className={styles.staticCluster}
-                role="button"
-                tabIndex={0}
-                aria-label={clusterName(homes)}
-                onClick={() => zoom(0.5, middle)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    zoom(0.5, middle);
-                  }
-                }}
-              >
-                <circle r={24} />
-                <text textAnchor="middle" dominantBaseline="central">
-                  {homes}
-                </text>
-              </g>
-            );
-          }
-          const group = cluster.groups[0]!;
+        {layout.dots.map((dot) => {
+          const p = px(dot);
+          const alone = dot.groups.length === 1 ? dot.groups[0]! : null;
+          return (
+            <g
+              key={`dot-${dot.key}`}
+              transform={`translate(${p.x} ${p.y})`}
+              className={styles.staticDot}
+              data-homes={homesIn(dot.groups)}
+              role="button"
+              tabIndex={0}
+              aria-label={alone ? pinName(alone) : dotName(homesIn(dot.groups))}
+              onClick={() => onDot(dot)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  onDot(dot);
+                }
+              }}
+              onPointerEnter={() => (alone ? onHover(alone.homes[0]!.id) : undefined)}
+              onPointerLeave={() => (alone ? onHover(null) : undefined)}
+            >
+              {/* 44px to tap, though the dot looks smaller. */}
+              <circle r={22} className={styles.hitArea} />
+              <circle r={7} />
+            </g>
+          );
+        })}
+        {layout.pills.map((pill) => {
+          const { group, under } = pill;
+          const stack = under.length > 0;
+          const choose = () => (stack ? onStack(pill) : onChoose(group));
+          const p = px(group);
           const label = pinLabel(group);
-          const width = pinWidth(label);
+          const width = pillWidth(label);
           const first = group.homes[0]!.id;
           return (
             <g
               key={group.key}
-              transform={`translate(${cluster.x} ${cluster.y})`}
+              transform={`translate(${p.x} ${p.y})`}
               className={styles.staticPin}
               data-on={isLit(group) || undefined}
               data-homes={group.homes.length}
+              data-stack={stack ? homesIn(under) : undefined}
               role="button"
               tabIndex={0}
-              aria-label={pinName(group)}
-              aria-pressed={group.homes.some((home) => home.id === chosen)}
-              onClick={() => onChoose(group)}
+              aria-label={stack ? stackName(group, homesIn(under)) : pinName(group)}
+              aria-pressed={stack ? undefined : group.homes.some((home) => home.id === chosen)}
+              onClick={choose}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault();
-                  onChoose(group);
+                  choose();
                 }
               }}
               onPointerEnter={() => onHover(first)}
@@ -309,7 +311,8 @@ export function StaticMap({
             >
               {/* M117: 44px to tap, though the pill looks smaller. */}
               <rect x={-width / 2} y={-22} width={width} height={44} className={styles.hitArea} />
-              <rect x={-width / 2} y={-17} width={width} height={34} rx={17} />
+              {stack ? <rect x={-width / 2 + 4} y={-12} width={width} height={32} rx={16} /> : null}
+              <rect x={-width / 2} y={-16} width={width} height={32} rx={16} />
               <text textAnchor="middle" dominantBaseline="central">
                 {label}
               </text>
@@ -318,18 +321,18 @@ export function StaticMap({
         })}
         {raised.map((group) => {
           const label = pinLabel(group);
-          const width = pinWidth(label);
+          const width = pillWidth(label);
           const p = px(group);
           return (
             <g
               key={`raised-${group.key}`}
-              transform={`translate(${p.x} ${p.y - 34})`}
+              transform={`translate(${p.x} ${p.y})`}
               className={styles.staticPin}
               data-on
               data-raised
               aria-hidden="true"
             >
-              <rect x={-width / 2} y={-17} width={width} height={34} rx={17} />
+              <rect x={-width / 2} y={-16} width={width} height={32} rx={16} />
               <text textAnchor="middle" dominantBaseline="central">
                 {label}
               </text>
@@ -337,14 +340,6 @@ export function StaticMap({
           );
         })}
       </svg>
-      <div className={styles.zoom}>
-        <button type="button" aria-label={mapWords.zoomIn} onClick={() => zoom(0.5)}>
-          <Plus size={20} strokeWidth={2} aria-hidden="true" />
-        </button>
-        <button type="button" aria-label={mapWords.zoomOut} onClick={() => zoom(2)}>
-          <Minus size={20} strokeWidth={2} aria-hidden="true" />
-        </button>
-      </div>
       <p className={styles.standIn}>{mapWords.standIn}</p>
     </div>
   );

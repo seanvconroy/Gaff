@@ -138,7 +138,8 @@ for (const [width, viewport] of widths) {
     await expect(
       page.getByRole('list', { name: 'What Gaff understood' }).getByText('Tramore, Co. Waterford'),
     ).toBeVisible();
-    const fits = page.getByRole('list', { name: '3 homes fit what you asked' });
+    // A place alone asks nothing a home could miss: the heading counts the homes (Q69).
+    const fits = page.getByRole('list', { name: '3 homes', exact: true });
     await expect(fits.getByRole('listitem')).toHaveCount(3);
     // UX-LS-10: the let home has left search at once.
     await expect(fits.getByText('Free from').first()).toBeVisible();

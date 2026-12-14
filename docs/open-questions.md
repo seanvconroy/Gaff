@@ -680,3 +680,53 @@ Sean, on 14 December 2026, with Airbnb's search beside Gaff's: the list that ope
 
 **Open, for the solicitor, with Q56.** The same guidelines ask in general that a credit sits near what it credits, or "where customarily attribution would be expected". Help is in the account menu, so someone who isn't signed in has no link to the page unless they search near a street. If the solicitor wants more, the page can be linked from wherever "Terms" and "Privacy" end up, without going back into the list. On the launch checklist.
 
+### Q69. Search beside Airbnb again: the search in the header, the map near you, prices on the map, and speed (**Decided**, with calls to confirm)
+
+Sean, on 14 December 2026, with Airbnb's search beside the test copy's at both widths: the map should open near the person, not on the whole island; "Over 1,000 homes" is a better heading than "Homes on Gaff now"; Airbnb's map controls (zoom in, zoom out, full screen, in the top right corner, always there) are easier to find; the search belongs in the header, above the homes and the map; "9 homes on the map." is redundant; Gaff "takes far too long to load initially" and lags when the map is moved; and a count ("3") beside a rent on the map overlaps and looks inconsistent.
+
+**Decision (Sean, 14 December 2026), built the same day ([ADR-0035](adr/0035-search-near-you-prices-on-the-map-and-speed.md)):**
+
+- **The search and its filters are the header** (UX-SR-1). At 900px and up the search bar is in the top bar's middle and the filters are a row under it; the homes and the map start together beneath. On a phone the same three rows, in the same order. This overrules Q63, which left the search at the head of the list's column.
+- **Search opens near you** (UX-SR-28). With no place asked for, the map and the list open on the homes round where the person's connection is, wide enough to hold the nearest home. Anyone abroad, anyone far from every home, and a copy with the switch off (`SEARCH_NEARBY=off`) open on all of Ireland, as before.
+- **The heading counts the homes** (UX-SR-2): "9 homes", and "Over 1,000 homes" past a thousand. With filters on a home's facts it is still "3 homes fit what you asked", because that pairs with "Close to what you asked".
+- **Zoom in, Zoom out and a bigger map** are Gaff's own buttons, in the map's top right corner, the same on every map (UX-SR-8). Google's own control is off.
+- **"9 homes on the map." is gone.** The map says something only when some of the list's homes have no pin: "4 of 5 homes on the map. The others are in the list."
+- **Every pin is a rent** (UX-SR-8, M117). Where two would overlap, the home further down the list is a dot until there is room for its price. There are no counts on the map and no pin over another.
+- **Speed.** What was measured, what was changed and what is left is below.
+
+**What was slow, measured on the test copy on 14 December 2026:**
+
+- **The first request after a deployment took 6.7 seconds to answer; a warm one takes 0.3.** After a few quiet minutes the first request took between 0.6 and 1.4 seconds. This is the server starting up, not the page, and on a test copy with one visitor it is most visits. It isn't fixed by this work: see "Open".
+- **The map didn't start until everything else had finished.** It waited for the page's last photo and then for a quiet moment, and only then asked for Google's script: on a fast line the map was ready at 3.1 seconds. It now starts with the page.
+- **Each time the map came to rest it asked the server for its pins,** and that answer took between 0.2 and 1.2 seconds. The pins now come with the page, all of them, so moving the map asks for nothing.
+- **The page asked for every home's page ahead of time**, a dozen requests as it opened, each waking the server, for pages that have nothing to give until they are opened. It no longer does.
+- **The first photos were the last thing asked for.** The first four cards' covers are now asked for with the page.
+- **The font was asked for again on every page.** A browser now keeps it.
+- **The list followed the map after half a second with nothing to show for it.** It now follows after a quarter, and is dimmed until it has.
+
+**Chosen in the build. Sean's to overrule:**
+
+- **Where "near you" comes from.** Vercel, Gaff's host, sends a rough place for the connection each request arrives on, as two headers. Gaff rounds it to about a kilometre, uses it for that one answer and lets it go: it isn't stored, logged, written to an event or put in the address (rule 8), and no new vendor sees anything (rule 10). The browser is never asked for its location, which would be a prompt. A phone's connection is often placed in Dublin wherever the phone is, so it will sometimes be wrong; it is only where the map starts.
+- **The list is the homes near you too, not every home.** The list follows the map (Q60), so a map on Dublin beside a list from Cork would be two answers. It means a person in Dublin sees "4 homes" on a Gaff that has nine. Zooming out, or typing a place, shows the rest.
+- **"Near you" is not in the address and has no chip.** It becomes a search of the person's own ("Map area") the moment they move the map. A filter added on the way keeps the map where it is.
+- **"Save search" near you saves the map area with it**, so the alerts are for what was on the screen and not for all of Ireland.
+- **A price with other homes right under it is drawn as a stack**, and pressing it goes in on them. Airbnb shows nothing for these; with few homes on Gaff, a price that silently stood for four would make the map look emptier than the list.
+- **Homes at one point show "From €1,650"**, the lowest of their rents, and their card lists them. It was "2 homes".
+- **"Make the map bigger" hides the list** and gives its space to the map; it is not the browser's full screen, which takes the header and the search away.
+- **A robot is shown every home**, never the homes near it.
+
+**Open:**
+
+- **The server's cold start** ([ADR-0036](adr/0036-a-new-servers-first-answer.md)). Sean, the same day: "fix the cold start"; and then, of a first round of changes: "I'm hesitant to make a bunch of short-sighted changes for the sake of it, I want to optimise following best practices. If that means getting Vercel Pro, then I'm happy to do that."
+  - **The stall, found.** Search asks the database "which place index is loaded?" once a minute on every server and at every new server's first request, and the question had no index: it read all 100,704 places. Run once by hand it took 125 ms, which hid it. The database's own record of every run says 2.7 seconds on average and 18.5 at worst (832 runs), and Vercel's timings for 14 December show the slowest first byte at 8.6 seconds for `/` and 5 to 8 seconds for the other three routes that read the place index, against 2 or less for every route that doesn't. It has an index now (migration 0052). **It is fixed when this is deployed, and not before.**
+  - **Also kept**, because they are right whoever hosts Gaff: a search's place looked up once for a page, not three times in three transactions; nobody asked "who is signed in?" for a request with no session cookie; Vercel's own helper for a database pool (`@vercel/functions`, a new dependency), which closes idle connections before a server is suspended; and one log line from each server saying where its first answer's time went (`first_answer`).
+  - **Taken out again:** loading Claude's libraries and the sign-in library only when called (a twentieth of a second on Vercel); a request from the minute tick to keep servers awake (a way round the host); and opening the database connection at start-up (never measured).
+  - **Vercel Pro: bought, 14 December 2026.** About a second of a new server's first answer is Vercel starting it, whatever it loads (1.31 seconds on a preview deployment), and the plan lists "Cold start prevention". Its function timings are what found the stall.
+  - **After the next deployment, check:** the slowest first byte for `/` in Vercel's function timings; the `first_answer` lines in the runtime logs; and that the version check takes about a millisecond in the database's record.
+  - **The long-term answer, not started:** serve the public first screen from the CDN and fill in what is personal afterwards, so a first paint never waits on a function. A piece of work of its own (ADR-0036, "Not done"). To be decided with the figures after the deployment.
+  - **The test database is slow at reading a whole table.** Nothing on a visitor's path does that now. Its size is worth a look before a pilot.
+  - Found on the way: the minute tick is running on the test copy; preview deployments answer every page with an error, because they have no `DATABASE_URL` or `AUTH_SECRET`. **Sean's:** whether previews should be given the test copy's settings (they would then share its database, as the build's comments already assume).
+- **Not seen on Google's map with a real key** (Q58, as Q60 and Q63). The pins' layout and the controls are the same code on the stand-in, where they are tested end to end; `tests/google/map.spec.ts` was changed to match and has not run.
+- **For the solicitor:** the privacy notice's new paragraph, "Searching for a home"; and whether a search that opens near the person changes the answer to Q67, since the first list is no longer the same for everyone (its order is unchanged, and nobody can pay to be higher).
+- **Moving the map without dragging** (M128). Google's own control had pan buttons; Gaff's has zoom alone. The arrow keys still pan the map, a double press goes in on the place pressed, and the search bar goes anywhere. If that isn't enough for someone who can't drag, four pan buttons are a small addition to the same control.
+

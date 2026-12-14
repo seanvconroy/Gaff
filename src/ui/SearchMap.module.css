@@ -1,6 +1,9 @@
 /* M57, M117: the search map. What floats over it has the raised shadow; the rest is hairlines. */
 .map {
   position: relative;
+
+  /* What floats over the map stays under the header, and under what opens from it. */
+  isolation: isolate;
   height: 100%;
   min-height: 320px;
   overflow: hidden;
@@ -43,7 +46,10 @@
   max-width: 32ch;
 }
 
-/* Gaff's controls sit in the top left; Google's logo and terms keep the bottom. */
+/*
+ * Gaff's controls: drawing in the top left, moving the map in the top right. Google's logo and
+ * terms keep the bottom.
+ */
 .controls {
   position: absolute;
   top: var(--space-3);
@@ -53,6 +59,59 @@
   justify-items: start;
   gap: var(--space-2);
   max-width: calc(100% - var(--space-16) - var(--space-4));
+}
+
+/*
+ * Q69: the map's own moves, always there, on every map: beside the list, the control that gives
+ * the map the list's space, and under it Zoom in over Zoom out. Each is 48px.
+ */
+.moves {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  z-index: 5;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.zoom {
+  display: grid;
+  overflow: hidden;
+  background-color: var(--color-surface-0);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-raised);
+}
+
+.move {
+  display: grid;
+  place-items: center;
+  width: var(--size-control);
+  height: var(--size-control);
+  padding: 0;
+  background-color: var(--color-surface-0);
+  border: 0;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.move:hover {
+  background-color: var(--color-surface-2);
+}
+
+.move:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+
+.zoom .move + .move {
+  border-top: 1px solid var(--color-border);
+}
+
+/* Below 900px the map already has the screen: there is no list beside it to take from. */
+.expand {
+  display: none;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-raised);
 }
 
 /* UX-SR-13: the drawing tools, in one row that wraps on a narrow map. */
@@ -115,11 +174,13 @@
 }
 
 /* A price pin: a white pill, edged so it stands out from the map; the home being looked at is
-   ink. */
+   ink. Its box is the one the layout counts on (`PILL_HEIGHT`, `pillWidth`). */
 .pin {
   position: relative;
   display: inline-block;
-  padding: var(--space-1) var(--space-3);
+  box-sizing: border-box;
+  height: var(--space-8);
+  padding: 0 var(--space-3);
   background-color: var(--color-surface-0);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-pill);
@@ -128,7 +189,7 @@
   font-family: var(--type-label-family);
   font-size: var(--type-label-size);
   font-weight: var(--type-label-weight);
-  line-height: var(--type-label-line);
+  line-height: calc(var(--space-8) - 2px);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -150,7 +211,23 @@
   color: var(--color-ink-inverse);
 }
 
-/* The home being looked at, shown above the cluster it's in: a picture, not a second button. */
+/*
+ * Q69: a price with other homes right under it: a second pill showing behind, so it reads as
+ * more than one home. Pressing it goes in on them.
+ */
+.pin[data-stack]::after {
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  background-color: var(--color-surface-0);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  content: '';
+  translate: var(--space-1) var(--space-1);
+}
+
+/* The home being looked at, shown over the price or dot that stands for it: a picture, not a
+   second button. */
 .pin[data-raised] {
   pointer-events: none;
 }
@@ -160,21 +237,36 @@
   outline-offset: 2px;
 }
 
-.cluster {
-  display: grid;
-  place-items: center;
-  min-width: var(--size-control);
-  height: var(--size-control);
-  padding: 0 var(--space-2);
-  background-color: var(--color-surface-0);
-  border: 2px solid var(--color-primary);
+/*
+ * Q69: a home whose price has no room at this zoom: a small ink dot, ringed so it reads on any
+ * map. 44px to tap. Going in gives it room, and it becomes its price.
+ */
+.dot {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: var(--space-4);
+  height: var(--space-4);
+  background-color: var(--color-primary);
+  border: 2px solid var(--color-surface-0);
   border-radius: var(--radius-pill);
   box-shadow: var(--shadow-raised);
-  color: var(--color-ink);
-  font-family: var(--type-label-family);
-  font-size: var(--type-label-size);
-  font-weight: var(--type-label-weight);
   cursor: pointer;
+}
+
+.dot::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--size-target);
+  height: var(--size-target);
+  content: '';
+  transform: translate(-50%, -50%);
+}
+
+:global(gmp-advanced-marker):focus-visible .dot {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 /* The stand-in: plain SVG on a grid, at the size of its box. */
@@ -219,24 +311,17 @@
   cursor: pointer;
 }
 
-.staticCluster {
+.staticDot {
   cursor: pointer;
 }
 
-.staticCluster circle {
-  fill: var(--color-surface-0);
-  stroke: var(--color-primary);
+.staticDot circle:not(.hitArea) {
+  fill: var(--color-primary);
+  stroke: var(--color-surface-0);
   stroke-width: 2;
 }
 
-.staticCluster text {
-  fill: var(--color-ink);
-  font-family: var(--type-label-family);
-  font-size: var(--type-label-size);
-  font-weight: var(--type-label-weight);
-}
-
-.staticCluster:focus {
+.staticDot:focus {
   outline: none;
 }
 
@@ -269,38 +354,6 @@
 .hitArea {
   fill: transparent;
   stroke: none;
-}
-
-.zoom {
-  position: absolute;
-  top: var(--space-3);
-  right: var(--space-3);
-  z-index: 5;
-  display: grid;
-  overflow: hidden;
-  background-color: var(--color-surface-0);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-raised);
-}
-
-.zoom button {
-  display: grid;
-  place-items: center;
-  width: var(--size-control);
-  height: var(--size-control);
-  background: none;
-  border: 0;
-  color: var(--color-ink);
-  cursor: pointer;
-}
-
-.zoom button + button {
-  border-top: 1px solid var(--color-border);
-}
-
-.zoom button:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: -3px;
 }
 
 .standIn {
@@ -470,6 +523,10 @@
 }
 
 @media (width > 900px) {
+  .expand {
+    display: grid;
+  }
+
   .miniCard {
     right: auto;
     bottom: var(--space-10);
@@ -509,9 +566,9 @@
   }
 }
 
-/* Gaff's focus ring on the stand-in's pins and clusters. */
+/* Gaff's focus ring on the stand-in's pins and dots. */
 .staticPin:focus-visible rect:not(.hitArea),
-.staticCluster:focus-visible circle {
+.staticDot:focus-visible circle:not(.hitArea) {
   stroke: var(--color-focus);
   stroke-width: 3;
 }

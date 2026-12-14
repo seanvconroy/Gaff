@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { drawnAreaName, placeDescription } from '@/copy/search';
 import type { Gazetteer, LandmarkKind, Place } from '@/domain/places/gazetteer';
 import { rankSuggestions, type Suggestion } from '@/domain/places/suggest';
@@ -43,7 +44,18 @@ export function nameKey(filters: SearchFilters): string {
   return filters.shapes ? `draw:${writeShapes(filters.shapes)}` : (filters.where ?? '');
 }
 
-export async function resolveSearch(filters: SearchFilters): Promise<ResolvedSearch> {
+/**
+ * A search with its place looked up. A page asks more than once while it is drawn (its title,
+ * its homes, its map's pins): within one page's drawing the same search is looked up once
+ * (Q69). Outside a page (a job, a test) each call looks it up.
+ */
+export function resolveSearch(filters: SearchFilters): Promise<ResolvedSearch> {
+  return resolvedOnce(JSON.stringify(filters));
+}
+
+const resolvedOnce = cache((written: string) => resolve(JSON.parse(written) as SearchFilters));
+
+async function resolve(filters: SearchFilters): Promise<ResolvedSearch> {
   const g = await loadGazetteer(filters.where ? [filters.where] : []);
   const where = filters.where ? searchPlace(filters.where, g, filters.within) : null;
   const { where: _unknown, within, ...rest } = filters;

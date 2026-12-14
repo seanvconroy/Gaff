@@ -406,6 +406,29 @@ export function hasFilters(filters: SearchFilters): boolean {
   return filterKeys.some((key) => filters[key] !== undefined);
 }
 
+/** Where a search looks: a place and the distance round it, a map area, or drawn areas. */
+export const whereKeys = [
+  'where',
+  'within',
+  'box',
+  'shapes',
+] as const satisfies readonly FilterKey[];
+
+/** The search says where to look. Without that, Search may open near the renter (UX-SR-28). */
+export function saysWhere(filters: SearchFilters): boolean {
+  return whereKeys.some((key) => filters[key] !== undefined);
+}
+
+/**
+ * The search asks something of a home itself (its rent, its rooms, its terms), which a home can
+ * fit or miss. A search that only says where asks nothing a home could miss.
+ */
+export function asksOfHomes(filters: SearchFilters): boolean {
+  return filterKeys.some(
+    (key) => filters[key] !== undefined && !(whereKeys as readonly FilterKey[]).includes(key),
+  );
+}
+
 /** The search without one of its filters: what a chip's "Remove" leads to. */
 export function without(filters: SearchFilters, key: FilterKey): SearchFilters {
   const rest = { ...filters };

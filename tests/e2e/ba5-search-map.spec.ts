@@ -108,9 +108,14 @@ test.beforeAll(async () => {
 });
 
 const map = (page: Page) => page.getByRole('group', { name: 'Map of the homes in this search' });
-const pin = (page: Page, name: RegExp) => map(page).getByRole('button', { name });
+/** A home's price on the map (Q69): never a dot, and never a price with other homes under it. */
+const pin = (page: Page, name: RegExp) =>
+  map(page).getByRole('button', { name }).and(page.locator('[aria-pressed]'));
+/** A price with other homes right under it, or a dot of several: pressing it goes in on them. */
+const crowd = (page: Page) => map(page).getByRole('button', { name: /homes? here: zoom in$/ });
+/** The homes found: "5 homes" for a place alone, "2 homes fit what you asked" with filters. */
 const fits = (page: Page) =>
-  page.getByRole('list', { name: /fits? what you asked$|^Homes on Gaff now$/ });
+  page.getByRole('list', { name: /fits? what you asked$|^(\d+|Over 1,000) homes?$/ });
 
 /**
  * UX-SR-8: no part of the map is off the screen: it is under whatever is above it and its foot
@@ -124,16 +129,17 @@ async function expectMapOnScreen(page: Page, screen: { width: number; height: nu
   expect(box.height, 'the map has room to be used').toBeGreaterThan(300);
 }
 
-/** M117: a cluster zooms in when chosen, until the pin asked for is on its own. */
+/**
+ * M117 (Q69): homes too close to show apart are a price with the others under it, or dots.
+ * Pressing one goes in on them, until the pin asked for shows its own price.
+ */
 async function zoomInTo(page: Page, name: RegExp): Promise<void> {
-  for (let tries = 0; tries < 5; tries++) {
+  for (let tries = 0; tries < 6; tries++) {
     if (await pin(page, name).isVisible()) return;
-    const cluster = map(page)
-      .getByRole('button', { name: /homes here: zoom in$/ })
-      .first();
-    if (await cluster.isVisible()) await cluster.click();
-    else await page.getByRole('button', { name: 'Zoom in' }).click();
-    await page.waitForTimeout(150);
+    const together = crowd(page).first();
+    if (await together.isVisible()) await together.click();
+    else await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+    await page.waitForTimeout(200);
   }
   await expect(pin(page, name)).toBeVisible();
 }
@@ -165,31 +171,36 @@ test('M57, M117, M125, M127, Q60: beside the list at 1280px, a pin and its card 
   const before = await mapCounts();
   await page.goto('/?where=kenmare');
   await expect(fits(page).getByRole('listitem')).toHaveCount(5);
-  // The map is beside the list, and loads once the page has settled (M119, M131).
+  // The map is beside the list, and loads with the page (M119, Q69).
   await expect(map(page)).toBeVisible();
   await expect(page.getByText('Test map: not Google Maps')).toBeVisible();
   const listBox = (await fits(page).boundingBox())!;
   const mapBox = (await map(page).boundingBox())!;
   expect(mapBox.x).toBeGreaterThan(listBox.x + listBox.width - 1);
-  // UX-SR-8: the whole map is on the screen from the top of the page: under the navigation,
-  // level with the search (which heads the list's column), and clear of the screen's foot.
+  // UX-SR-8: the whole map is on the screen from the top of the page: under the header, level
+  // with the homes' heading, and clear of the screen's foot.
   await expectMapOnScreen(page, desktop);
   const bar = (await page.getByRole('banner').boundingBox())!;
-  const search = (await page.getByRole('combobox').boundingBox())!;
   expect(mapBox.y).toBeGreaterThanOrEqual(bar.y + bar.height);
-  expect(Math.abs(mapBox.y - search.y)).toBeLessThan(2);
-  expect(search.x + search.width).toBeLessThan(mapBox.x);
+  const heading = (await page.getByRole('heading', { name: '5 homes' }).boundingBox())!;
+  expect(Math.abs(mapBox.y - heading.y)).toBeLessThan(16);
+  // UX-SR-1 (Q69): the search and its filters are the header: over the homes and the map alike.
+  const banner = page.getByRole('banner');
+  await expect(banner.getByRole('combobox')).toBeVisible();
+  await expect(banner.getByRole('list', { name: 'What Gaff understood' })).toBeVisible();
+  const search = (await banner.getByRole('combobox').boundingBox())!;
+  expect(search.y + search.height).toBeLessThanOrEqual(mapBox.y);
   // It stays where it is as the list scrolls under the navigation.
   await page.mouse.move(listBox.x + 40, listBox.y + 40);
   await page.mouse.wheel(0, 300);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-  expect((await map(page).boundingBox())!.y).toBe(mapBox.y);
+  expect((await map(page).boundingBox())!.y).toBeCloseTo(mapBox.y, 0);
   await expectMapOnScreen(page, desktop);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  // M125: four have a pin; the fifth is in the list alone.
-  await expect(page.getByRole('status').filter({ hasText: 'homes on the map' })).toHaveText(
-    '4 of 5 homes on the map. The others are in the list.',
-  );
+  // M125: four have a pin; the fifth is in the list alone, and the map says so.
+  await expect(
+    page.getByText('4 of 5 homes on the map. The others are in the list.'),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Map', exact: true })).toBeHidden();
   // Q60: there is no "Search this area" to press: the list follows the map by itself.
   await expect(page.getByRole('button', { name: 'Search this area' })).toHaveCount(0);
@@ -202,9 +213,12 @@ test('M57, M117, M125, M127, Q60: beside the list at 1280px, a pin and its card 
   await page.waitForTimeout(900);
   await expect(page).toHaveURL('/?where=kenmare');
 
-  // M117: at first the homes cluster; choosing the cluster zooms in. That is the renter's own
-  // move, so the search becomes the homes in view (Q60): only homes with a pin can be in it.
-  await expect(map(page).getByRole('button', { name: /homes here: zoom in$/ })).toBeVisible();
+  // M117 (Q69): every pin is a price or a dot, never a count. At first the town's homes are too
+  // close to show apart: one price with the others under it. Pressing it goes in on them. That
+  // is the renter's own move, so the search becomes the homes in view (Q60): only homes with a
+  // pin can be in it.
+  await expect(crowd(page).first()).toBeVisible();
+  await expect(map(page).getByText(/^\d+$/)).toHaveCount(0);
   await zoomInTo(page, /^2 homes here, from €1,650 a month/);
   await zoomInTo(page, /^€1,400 a month/);
   await page.waitForURL(/[?&]area=/);
@@ -371,7 +385,7 @@ test('UX-SR-13: an area is drawn on the map by tapping its corners, searched at 
   const before = await mapCounts();
   await page.goto('/?where=kenmare');
   await expect(map(page)).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: 'homes on the map' })).toBeVisible();
+  await expect(crowd(page).first()).toBeVisible();
   // Zoomed in until the homes in the town stand apart (which searches the view, Q60).
   await zoomInTo(page, /^2 homes here, from €1,650 a month/);
   await zoomInTo(page, /^€1,400 a month/);
@@ -586,6 +600,10 @@ test('M57, M119: below 900px the list comes first, complete, and "Map" swaps it 
   await expect(page.getByText('Test map: not Google Maps')).toHaveCount(0);
   const show = page.getByRole('button', { name: 'Map', exact: true });
   await expect(show).toBeVisible();
+  // UX-SR-1 (Q69): the search and its filters are in the header here too, over the homes.
+  const banner = page.getByRole('banner');
+  await expect(banner.getByRole('combobox')).toBeVisible();
+  await expect(banner.getByRole('list', { name: 'What Gaff understood' })).toBeVisible();
   await expectNoSidewaysScroll(page);
   await expectAccessible(page);
   await screenshot(page, 'ba5-search-list-390');
@@ -606,6 +624,8 @@ test('M57, M119: below 900px the list comes first, complete, and "Map" swaps it 
   const shared = page.getByRole('article', { name: '2 homes here' });
   await expect(shared).toBeVisible();
   await expectNoSidewaysScroll(page);
+  // Going in was the renter's move: the search has followed the map (Q60).
+  await page.waitForURL(/[?&]area=/);
   await expectAccessible(page);
   await screenshot(page, 'ba5-search-map-390');
   // M117, UX-SR-6: a home's card is at the map's foot, over "List", with its photos to swipe.
@@ -665,6 +685,118 @@ test('M113, M137: near a street, the homes whose pin is within the distance, whi
     }
     await context.close();
   }
+});
+
+/** UX-SR-28: where the host says a connection is, as Vercel's two headers. */
+const connectionAt = (lat: number, lng: number) => ({
+  'x-vercel-ip-latitude': String(lat),
+  'x-vercel-ip-longitude': String(lng),
+});
+
+test('UX-SR-28 (Q69): with no place asked for, Search opens on the homes near the renter, and on all of Ireland when it can’t tell', async ({
+  browser,
+}) => {
+  // Someone whose connection is in Kenmare: the list and the map are the homes round the town.
+  const near = await browser.newContext({
+    viewport: desktop,
+    locale: 'en-IE',
+    extraHTTPHeaders: connectionAt(51.8801, -9.5835),
+  });
+  const page = await near.newPage();
+  await page.goto('/');
+  // The four with a pin (the fifth has none, so it is nowhere on a map), counted in the heading.
+  await expect(page.getByRole('heading', { name: '4 homes', exact: true })).toBeVisible();
+  await expect(fits(page).getByRole('listitem')).toHaveCount(4);
+  await expect(fits(page).getByRole('link', { name: '€1,400 a month' })).toBeVisible();
+  // It is where the map starts, not a search: nothing in the address, and no chip for it.
+  await expect(page).toHaveURL('/');
+  await expect(chips(page)).not.toContainText('Map area');
+  await expect(page.getByRole('button', { name: 'Save search' })).toHaveCount(0);
+  // The map is on the town, not the island: the home out the Sneem road stands on its own.
+  await expect(map(page)).toBeVisible();
+  await expect(pin(page, /^€1,500 a month/)).toBeVisible();
+  await expectAccessible(page);
+  await screenshot(page, 'ux-sr-28-nearby-1280');
+
+  // A filter keeps the search there: the homes near them that fit, and the map hasn't moved.
+  await page.goto('/?max=1400');
+  await expect(page.getByRole('heading', { name: '1 home fits what you asked' })).toBeVisible();
+  await expect(fits(page).getByRole('link', { name: '€1,400 a month' })).toBeVisible();
+  // Moving the map makes it a search of the renter's own: the map area, in the address.
+  await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
+  await page.waitForURL(/[?&]area=/);
+  await expect(chips(page)).toContainText('Map area');
+  await near.close();
+
+  // Abroad, or where nothing is known: every home, on all of Ireland, as before.
+  const everywhere = await browser.newContext({ viewport: desktop, locale: 'en-IE' });
+  const all = await everywhere.newPage();
+  await all.goto('/');
+  await expect(fits(all).getByRole('link', { name: '€1,550 a month' })).toBeVisible();
+  const every = await fits(all).getByRole('listitem').count();
+  expect(every).toBeGreaterThanOrEqual(5);
+  await everywhere.close();
+  const abroad = await browser.newContext({
+    viewport: desktop,
+    locale: 'en-IE',
+    extraHTTPHeaders: connectionAt(51.5072, -0.1276),
+  });
+  const away = await abroad.newPage();
+  await away.goto('/');
+  await expect(fits(away).getByRole('listitem')).toHaveCount(every);
+  await abroad.close();
+});
+
+test('Q69: the map’s own controls are always there: Zoom in, Zoom out, and beside the list a bigger map; and its pins come with the page', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ viewport: desktop, locale: 'en-IE' });
+  const page = await context.newPage();
+  // The pins come with the page: the map doesn't ask for them, however it is moved.
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === '/api/search/points') asked.push(url.search);
+  });
+  await page.goto('/?where=kenmare');
+  await expect(crowd(page).first()).toBeVisible();
+  const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
+  const zoomOut = page.getByRole('button', { name: 'Zoom out', exact: true });
+  const bigger = page.getByRole('button', { name: 'Make the map bigger' });
+  // In the map's top right corner, one above the other.
+  const mapBox = (await map(page).boundingBox())!;
+  for (const control of [bigger, zoomIn, zoomOut]) {
+    const box = (await control.boundingBox())!;
+    expect(box.x + box.width).toBeGreaterThan(mapBox.x + mapBox.width - 80);
+    expect(box.y).toBeLessThan(mapBox.y + 200);
+  }
+  await expect(page.getByText(/homes? on the map\.$/)).toHaveCount(0);
+
+  // A bigger map: it takes the list's space, and gives it back. Neither is the renter moving
+  // the map, so the search stays the place.
+  await bigger.click();
+  await expect(fits(page)).toBeHidden();
+  await expect
+    .poll(async () => (await map(page).boundingBox())!.width)
+    .toBeGreaterThan(mapBox.width * 1.5);
+  await expectMapOnScreen(page, desktop);
+  await expectAccessible(page);
+  await screenshot(page, 'q68-map-bigger-1280');
+  await page.getByRole('button', { name: 'Show the list' }).click();
+  await expect(fits(page)).toBeVisible();
+  await page.waitForTimeout(600);
+  await expect(page).toHaveURL('/?where=kenmare');
+
+  // Zoom in is the renter's move: the search follows, to homes anywhere the map may be moved
+  // to. Their pins come with the redrawn page too: the map still asks for nothing.
+  await zoomIn.click();
+  await page.waitForURL(/[?&]area=/);
+  await dragMap(page, { x: -60, y: 0 });
+  await page.waitForTimeout(600);
+  await zoomOut.click();
+  await page.waitForTimeout(600);
+  expect(asked).toEqual([]);
+  await context.close();
 });
 
 test('M132: no map for robots: the list alone', async ({ browser }) => {

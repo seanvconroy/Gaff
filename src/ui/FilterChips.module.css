@@ -1,17 +1,22 @@
 /*
- * Filter chips. Below 900px: one row that scrolls sideways, fading out at the edge where there's
- * more. Above: a row that wraps. 36px to look at, 44px to press.
+ * Filter chips: one row that scrolls sideways, fading out at the edge where there's more, at
+ * every width. In the middle of its space where it all fits. 36px to look at, 44px to press.
  */
 .scroller {
   min-width: 0;
+  max-width: 100%;
+  margin-inline-start: calc(var(--space-1) * -1);
+  overflow-x: auto;
+  mask-image: linear-gradient(to right, var(--color-ink) calc(100% - var(--space-8)), transparent);
+  scrollbar-width: none;
 }
 
 .row {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-2);
+  width: max-content;
   margin: 0;
-  padding: var(--space-1) 0;
+  padding: var(--space-1) var(--space-10) var(--space-1) var(--space-1);
   list-style: none;
 }
 
@@ -73,23 +78,4 @@
   font-size: var(--type-label-size);
   line-height: var(--type-label-line);
   font-weight: var(--type-label-weight);
-}
-
-@media (width <= 900px) {
-  .scroller {
-    margin-inline-start: calc(var(--space-1) * -1);
-    overflow-x: auto;
-    mask-image: linear-gradient(
-      to right,
-      var(--color-ink) calc(100% - var(--space-8)),
-      transparent
-    );
-    scrollbar-width: none;
-  }
-
-  .row {
-    flex-wrap: nowrap;
-    width: max-content;
-    padding-inline: var(--space-1) var(--space-10);
-  }
 }

@@ -169,7 +169,8 @@ const SENTENCE =
 const SENT_HREF = '/?where=greystones&beds=2&max=2000&people=2&pets=no';
 
 const understood = (page: Page) => page.getByRole('list', { name: 'What Gaff understood' });
-const fits = (page: Page) => page.getByRole('list', { name: /fits? what you asked$/ });
+const fits = (page: Page) =>
+  page.getByRole('list', { name: /fits? what you asked$|^(\d+|Over 1,000) homes?$/ });
 const closeList = (page: Page) => page.getByRole('list', { name: 'Close to what you asked' });
 
 async function searchFor(page: Page, words: string) {
@@ -189,8 +190,8 @@ for (const [width, viewport] of widths) {
     await expect(page.getByRole('search')).toBeVisible();
     // Q60: nothing on this screen but the search and its results.
     await expect(page.getByText('Everyone hears back.')).toHaveCount(0);
-    // No hero, no tour: the homes, newest first, under the box.
-    const homes = page.getByRole('list', { name: 'Homes on Gaff now' });
+    // No hero, no tour: the homes, newest first, under a heading that counts them (Q69).
+    const homes = page.getByRole('list', { name: /^(\d+|Over 1,000) homes?$/ });
     await expect(homes).toBeVisible();
     await expect(homes.getByRole('listitem').filter({ hasText: 'Greystones' })).toHaveCount(3);
     const card = homes

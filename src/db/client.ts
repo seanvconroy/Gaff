@@ -1,7 +1,9 @@
+import { attachDatabasePool } from '@vercel/functions';
 import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { env } from '@/lib/env';
+import { coldMark } from '@/server/ops/cold';
 import { poolConfig } from './connection';
 import * as schema from './schema';
 
@@ -14,21 +16,29 @@ const cache = globalThis as unknown as { gaffPool?: pg.Pool; gaffDb?: Db };
 // On Vercel each function instance has its own pool. Connections go through Supabase's
 // transaction pooler (ADR-0014), which shares a few database connections among many clients;
 // idle ones are still let go quickly.
+//
+// Vercel suspends an instance between requests, and a suspended instance's timers don't run: an
+// idle connection would be left open, and could be dead by the time the instance is woken, for
+// the next request to wait on. Vercel's own helper keeps the instance up for the few seconds it
+// takes the pool to close its idle connections (ADR-0036). It does nothing anywhere else.
 const onVercel = process.env.VERCEL === '1';
 
 export function pool(): pg.Pool {
   if (!cache.gaffPool) {
+    coldMark('db_asked');
     const config = env();
     cache.gaffPool = new pg.Pool({
       ...poolConfig(config.DATABASE_URL, config.DATABASE_CA_CERT),
       max: onVercel ? 8 : 10,
       idleTimeoutMillis: onVercel ? 5_000 : 10_000,
     });
+    if (onVercel) attachDatabasePool(cache.gaffPool);
     // An idle client can lose its connection; log it rather than crash the process.
     cache.gaffPool.on('error', (error) => console.error('Postgres pool error', error));
-    cache.gaffPool.on('connect', (client) =>
-      client.on('error', (error) => console.error('Postgres client error', error)),
-    );
+    cache.gaffPool.on('connect', (client) => {
+      coldMark('db_connected');
+      client.on('error', (error) => console.error('Postgres client error', error));
+    });
   }
   return cache.gaffPool;
 }

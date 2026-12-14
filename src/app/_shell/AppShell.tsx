@@ -47,8 +47,23 @@ async function destinationsFor(person: CurrentPerson, side: Side): Promise<NavDe
  *
  * Focused tasks don't use it: they open full screen in `FlowShell`, from the `(task)` routes
  * (UX-NV-6). Toasts are mounted here, once.
+ *
+ * UX-SR-1 (Q69): Search puts its bar and its filters in the header (`search`, `under`). A layout
+ * can't know its page, so Search's pages (the `(search)` routes) draw the shell themselves.
  */
-export async function AppShell({ children, side }: { children: ReactNode; side?: 'letting' }) {
+export async function AppShell({
+  children,
+  side,
+  search,
+  under,
+}: {
+  children: ReactNode;
+  side?: 'letting';
+  /** Search's bar, in the top bar. */
+  search?: ReactNode;
+  /** Search's filters, as the header's second row. */
+  under?: ReactNode;
+}) {
   const person = await currentPerson();
   // The context this page shows: the letting one on a workspace page, else the one that's open.
   const context = person ? (side === 'letting' ? person.letting : person.context) : null;
@@ -68,6 +83,8 @@ export async function AppShell({ children, side }: { children: ReactNode; side?:
         <NavBar
           home={person ? homeFor(showing) : '/'}
           destinations={destinations}
+          search={search}
+          under={under}
           end={
             person ? (
               <>

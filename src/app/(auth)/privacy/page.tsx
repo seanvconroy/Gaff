@@ -11,8 +11,9 @@ export const metadata: Metadata = { title: 'Privacy notice' };
  * Gaff's own privacy notice, for people with an account: the one the sign-in screen links to
  * (UX-SI-1). DRAFT wording for the solicitor to review before launch (section 11). It covers
  * what signing in keeps, and names Google and Apple, as Q30 asks, and Google's own prompt on the
- * sign-in screen (Q64, ADR-0034). A renter's notice for one
- * letting is the operator's, at /privacy/[slug], and is unchanged.
+ * sign-in screen (Q64, ADR-0034). It also says how Search opens near a renter (UX-SR-28, Q69,
+ * ADR-0035). A renter's notice for one letting is the operator's, at /privacy/[slug], and is
+ * unchanged.
  */
 export default function PrivacyNoticePage() {
   return (
@@ -46,6 +47,14 @@ export default function PrivacyNoticePage() {
         as …” if you’re signed in to Google. Google sees that a browser opened the screen. Gaff
         learns nothing about you unless you press it. If you close Google’s prompt, its code may
         keep one small cookie on this site so it doesn’t keep asking.
+      </p>
+
+      <h2 className="type-title">Searching for a home</h2>
+      <p>
+        When you open Search without saying where, Gaff shows the homes near you. It works that out
+        from roughly where your internet connection is: a town or a city, never your address. The
+        company that hosts Gaff, Vercel, tells Gaff that as the page is asked for. Gaff uses it for
+        that one page and doesn’t keep it. Your browser is never asked for your location.
       </p>
 
       <h2 className="type-title">Email codes</h2>

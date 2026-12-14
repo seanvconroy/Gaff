@@ -3,7 +3,7 @@ import { cardLine, freeFrom } from '@/copy/search';
 import { developmentHref, groupAlike } from '@/domain/developments/development';
 import { CARD_PHOTOS } from '@/domain/lettings/photo-files';
 import type { MapPin } from '@/domain/map/points';
-import { inBBox, type BBox } from '@/domain/places/geo';
+import { inBBox, IRELAND, type BBox } from '@/domain/places/geo';
 import type { SearchFilters } from '@/domain/search/filters';
 import { irishToday, formatRent } from '@/lib/format';
 import { type PublicHome, publicHomes } from '@/server/homes/public-homes';
@@ -12,12 +12,12 @@ import { resolveSearch } from './where';
 
 /**
  * M57, M117, M125: the search map's data. Pins are the homes that fit the search and have a
- * placed pin, at the point renters may see (`publicPoint`), inside the map's view. Each pin is
+ * placed pin, at the point renters may see (`publicPoint`). Each pin is
  * the home's public reference, its point, its rent and its card's line: nothing about any
  * person, and nothing the home's own page doesn't already show.
  */
 
-/** A view holds at most this many pins: past it, the renter zooms in. */
+/** The map holds at most this many pins at once: past it, they come a view at a time. */
 export const MAX_PINS = 2000;
 
 export interface MapAnswer {
@@ -25,12 +25,38 @@ export interface MapAnswer {
   /** How many of the homes that fit have a pin, and how many fit: "3 of 5 homes on the map". */
   pinned: number;
   listed: number;
+  /**
+   * Every pin of the search is here, wherever the map looks: moving the map asks for nothing
+   * more (Q69). False past `MAX_PINS`: then these are the pins of one view.
+   */
+  complete: boolean;
 }
 
-export async function mapPins(filters: SearchFilters, view: BBox): Promise<MapAnswer> {
+/**
+ * The search whose homes the map's pins are: the search itself, without its map area. A map
+ * area is only ever what the map showed when it last came to rest, so the pins around it are
+ * the homes the list will show as the map moves there, and are on the map already when it does.
+ */
+export function pinsSearch(filters: SearchFilters): SearchFilters {
+  const { box: _box, ...rest } = filters;
+  return rest;
+}
+
+/**
+ * The pins of a search. All of them, in the list's own order, when there are no more than
+ * `most`; otherwise those in `view` (all of Ireland without one).
+ */
+export async function mapPins(
+  filters: SearchFilters,
+  view: BBox | null,
+  most = MAX_PINS,
+): Promise<MapAnswer> {
   const resolved = await resolveSearch(filters);
   // BA-14: through the same query as the list, the homes that fit and nothing else.
-  const { fits } = await searchOnGaff(resolved.filters, resolved.g, { fitsOnly: true });
+  const { fits } = await searchOnGaff(resolved.filters, resolved.g, {
+    fitsOnly: true,
+    noPhotos: true,
+  });
   const pinned = fits.filter((home) => home.point);
   // BA-15 (M75): a development's alike homes are one pin, as they are one card: at the first of
   // them, with the lowest rent, its card naming how many (`mapCard`).
@@ -43,19 +69,21 @@ export async function mapPins(filters: SearchFilters, view: BBox): Promise<MapAn
           title: `${developmentCopy.search.alike(group.homes.length)} · ${cardLine(group.homes[0]!)}`,
         },
   );
+  const complete = pins.length <= most;
+  const shown = complete
+    ? pins
+    : pins.filter(({ home }) => inBBox(home.point!, view ?? IRELAND)).slice(0, MAX_PINS);
   return {
-    points: pins
-      .filter(({ home }) => inBBox(home.point!, view))
-      .slice(0, MAX_PINS)
-      .map(({ home, rentCents, title }) => ({
-        id: home.id,
-        lat: home.point!.lat,
-        lng: home.point!.lng,
-        rentCents,
-        title,
-      })),
+    points: shown.map(({ home, rentCents, title }) => ({
+      id: home.id,
+      lat: home.point!.lat,
+      lng: home.point!.lng,
+      rentCents,
+      title,
+    })),
     pinned: pinned.length,
     listed: fits.length,
+    complete,
   };
 }
 

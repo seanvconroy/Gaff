@@ -72,6 +72,16 @@ const nextConfig: NextConfig = {
         : [];
     return [
       { source: '/:path*', headers },
+      // Gaff's own font files never change under the same name (a new cut gets a new file), so
+      // a browser keeps them and doesn't ask again on every page.
+      ...(isProduction
+        ? [
+            {
+              source: '/fonts/:file*',
+              headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+            },
+          ]
+        : []),
       ...withMap,
       // UX-LS-11: a home's public page can be found by search engines, but only where the
       // deployment says so (SEARCH_INDEXING=on, set in production alone), so a test or preview

@@ -20,8 +20,8 @@ import { savedHomeRefs } from '@/server/saved/homes';
 import { keepsSearch } from '@/server/saved/searches';
 import { placePageFor } from '@/server/search/place-pages';
 import { ActionList, ActionRow } from '@/ui/ActionList';
-import type { Saver } from '../../_search/Results';
-import { SearchView } from '../../_search/SearchView';
+import type { Saver } from '../../../(site)/_search/Results';
+import { SearchView } from '../../../(site)/_search/SearchView';
 import styles from '../places.module.css';
 
 type Query = Record<string, string | string[] | undefined>;

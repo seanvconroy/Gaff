@@ -12,9 +12,13 @@ export function pinPrice(rentCents: number): string {
   return formatEuro(Math.round(rentCents / 100) * 100);
 }
 
-/** What a pin shows: the rent, or how many homes share its point. */
+/**
+ * What a pin shows: always a rent (Q69). Homes that share a point show the lowest of theirs,
+ * as "From €1,450": the pin's card lists them.
+ */
 export function pinLabel(group: PinGroup): string {
-  return group.homes.length === 1 ? pinPrice(group.fromRentCents) : `${group.homes.length} homes`;
+  const price = pinPrice(group.fromRentCents);
+  return group.homes.length === 1 ? price : `From ${price}`;
 }
 
 /** What a pin is called: "€2,250 a month, 2-bed apartment · Ranelagh, Dublin 6". */
@@ -30,15 +34,31 @@ export function homesHere(homes: number): string {
   return `${homes} homes here`;
 }
 
-export function clusterName(homes: number): string {
+/** A price with other homes right under it: "€1,450 a month, Studio · Portobello, and 3 more homes here: zoom in". */
+export function stackName(group: PinGroup, more: number): string {
+  return `${pinName(group)}, and ${more === 1 ? '1 more home' : `${more} more homes`} here: zoom in`;
+}
+
+/** A dot that stands for several homes too close together to show apart. */
+export function dotName(homes: number): string {
   return `${homes} homes here: zoom in`;
 }
 
-/** M57: how many of the homes in the list are on the map: some have no pin yet. */
-export function onTheMap(pinned: number, listed: number): string {
-  if (listed === 0) return 'No homes to show on the map.';
-  if (pinned === listed) return listed === 1 ? '1 home on the map.' : `${listed} homes on the map.`;
+/**
+ * M57: said on the map only when some of the list's homes have no pin yet, so nobody looks for
+ * them there. When every home has its pin there is nothing to say (Q69).
+ */
+export function notAllOnTheMap(pinned: number, listed: number): string | null {
+  if (listed === 0 || pinned >= listed) return null;
   return `${pinned} of ${listed} homes on the map. The others are in the list.`;
+}
+
+/** What a screen reader hears of the map as it comes to rest: how many homes are in view. */
+export function homesInView(homes: number): string {
+  if (homes === 0) return 'No homes on this part of the map.';
+  return homes === 1
+    ? '1 home on this part of the map.'
+    : `${homes} homes on this part of the map.`;
 }
 
 export const mapWords = {
@@ -48,6 +68,9 @@ export const mapWords = {
   showList: 'List',
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
+  /** At 900px and up: the map takes the list's space too, and gives it back. */
+  bigger: 'Make the map bigger',
+  smaller: 'Show the list',
   close: 'Close',
   /**
    * UX-SR-13: drawing an area to search. One short word on each control; the hint says how.

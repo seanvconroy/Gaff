@@ -11,6 +11,8 @@ import { sameShapes, shapesBox, writeShapes, type Shape } from '@/domain/search/
 /** What the map shows of a search's "Where": its box, and what to draw on it. */
 export type MapArea =
   | { kind: 'everywhere' }
+  /** UX-SR-28: no place asked for, so the map opens on the homes near the renter. */
+  | { kind: 'nearby'; box: BBox }
   | { kind: 'place'; slug: string; box: BBox }
   | {
       kind: 'near';
@@ -25,15 +27,19 @@ export type MapArea =
   /** UX-SR-13: the areas the renter drew, and the box round them all. */
   | { kind: 'shapes'; shapes: Shape[]; box: BBox };
 
-/** The map's area for a search: its drawn areas, its map area, its place, or all of Ireland. */
+/**
+ * The map's area for a search: its drawn areas, its map area or its place. With none of them,
+ * round about the renter where that is known (`nearby`), or all of Ireland.
+ */
 export function mapAreaOf(
   where: SearchPlace | null,
   box: BBox | null | undefined,
   shapes?: Shape[] | null,
+  nearby?: BBox | null,
 ): MapArea {
   if (shapes?.length) return { kind: 'shapes', shapes, box: shapesBox(shapes) };
   if (box) return { kind: 'box', box };
-  if (!where) return { kind: 'everywhere' };
+  if (!where) return nearby ? { kind: 'nearby', box: nearby } : { kind: 'everywhere' };
   if (where.kind === 'routing_key') return { kind: 'everywhere' };
   const { place } = where;
   if (where.kind === 'near') {
@@ -63,6 +69,8 @@ export function cameraKey(area: MapArea): string {
   switch (area.kind) {
     case 'everywhere':
       return 'everywhere';
+    case 'nearby':
+      return `nearby:${boxKey(area.box)}`;
     case 'place':
       return `place:${area.slug}`;
     case 'near':

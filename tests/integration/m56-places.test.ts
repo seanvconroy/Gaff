@@ -1,4 +1,4 @@
-import { eq, like } from 'drizzle-orm';
+import { eq, like, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { withSystem } from '@/db/client';
 import { placeMisses, places } from '@/db/schema';
@@ -243,6 +243,29 @@ describe('M56: suggestions from the place index in Postgres', () => {
     const g = await loadGazetteer(['highfield-road-rathgar-dublin-6']);
     expect(g.bySlug('highfield-road-rathgar-dublin-6')?.kind).toBe('street');
     expect(g.places.some((p) => p.kind === 'street')).toBe(false);
+  });
+});
+
+describe('Q69: the areas are read once for a server, however many ask at once', () => {
+  it('gives every request that arrives together the one reading, and keeps it', async () => {
+    forgetCachedPlaces();
+    const together = await Promise.all([loadGazetteer(), loadGazetteer(), loadGazetteer()]);
+    const [first, second, third] = together.map((g) => g.bySlug('ranelagh'));
+    expect(first).toBeDefined();
+    // The same objects, not three copies read three times.
+    expect(second).toBe(first);
+    expect(third).toBe(first);
+    expect((await loadGazetteer()).bySlug('ranelagh')).toBe(first);
+  });
+
+  it('answers "which index is loaded?" from an index, not by reading every place', async () => {
+    // With few places a database may still read them all; asked not to, it has the index to use.
+    const plan = await withSystem(async (tx) => {
+      await tx.execute(sql`set local enable_seqscan = off`);
+      return tx.execute<{ 'QUERY PLAN': string }>(sql`explain select max(version) from places`);
+    });
+    const text = plan.rows.map((row) => row['QUERY PLAN']).join('\n');
+    expect(text).toContain('places_version_idx');
   });
 });
 

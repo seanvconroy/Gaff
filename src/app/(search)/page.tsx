@@ -9,6 +9,7 @@ import {
   filtersFromParams,
   hasFilters,
   orderFromParams,
+  saysWhere,
   searchHref,
 } from '@/domain/search/filters';
 import { canonicalSearchPath } from '@/domain/search/place-pages';
@@ -17,12 +18,16 @@ import { currentPerson } from '@/server/context/current-person';
 import { enquiriesNeedingThem } from '@/server/renter/enquiries';
 import { savedHomeRefs } from '@/server/saved/homes';
 import { keepsSearch } from '@/server/saved/searches';
+import { coldMark } from '@/server/ops/cold';
+import { nearbyForRequest } from '@/server/search/nearby';
 import { resolveSearch } from '@/server/search/where';
-import type { Saver } from './_search/Results';
-import { SearchView } from './_search/SearchView';
-import styles from './_search/search.module.css';
+import type { Saver } from '../(site)/_search/Results';
+import { SearchView } from '../(site)/_search/SearchView';
+import styles from '../(site)/_search/search.module.css';
 
 type Query = Record<string, string | string[] | undefined>;
+
+coldMark('page_code');
 
 /**
  * M58, as far as places' pages go (BA-12): a search for a place alone has that place's page as
@@ -41,7 +46,7 @@ export async function generateMetadata({
 
 /**
  * The public site's first screen, and Search on the renting side (UX-SR-1 to UX-SR-9, UX-NV-19,
- * UX-NV-20): the search box, one line of promise, and the homes. Who is sent on from here, and
+ * UX-NV-20): the search, in the header, and the homes. Who is sent on from here, and
  * where, is `firstScreenRedirect`: someone letting goes to Today (UX-HM-1), and someone with no
  * context yet to first run (UX-AC-6).
  *
@@ -53,7 +58,9 @@ export async function generateMetadata({
  * There is no map for robots (M132), or where the map is switched off (M135).
  */
 export default async function FirstScreen({ searchParams }: { searchParams: Promise<Query> }) {
+  coldMark('page');
   const [person, query] = await Promise.all([currentPerson(), searchParams]);
+  coldMark('person');
   // UX-RH-2: a renter opening Gaff (arriving from outside it, or signing in) opens on Enquiries
   // when a home needs them. Tapping Search in the bar comes from one of Gaff's own pages.
   const opening =
@@ -66,20 +73,27 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
 
   // A place the index doesn't know is left out of the search (UX-SR-12).
   const { filters, g, placeName, where } = await resolveSearch(filtersFromParams(query));
+  coldMark('search');
   const searching = hasFilters(filters);
   const unclear = query.unclear === '1' && !searching;
   // States table: the words were nearly a place's name, so its name is offered.
   const maybe = unclear ? await resolveSearch(filtersFromParams({ where: query.maybe })) : null;
+  // M132: no map for robots, so Google's script never loads and no map load is billed for them.
+  const robot = isLikelyBot((await headers()).get('user-agent'));
+  const map = robot ? null : mapSettings();
+  // UX-SR-28: a search that names no place opens on the homes near the renter. A robot is
+  // nowhere, and the list it reads is every home.
+  const nearby = saysWhere(filters) || robot ? null : await nearbyForRequest();
   // WP-23: the hearts and "Tell me when one comes up" know what this person already keeps.
   const saver: Saver = person
     ? {
         signedIn: true,
         savedRefs: await savedHomeRefs(person.userId),
-        keepsSearch: searching ? await keepsSearch(person.userId, filters) : false,
+        keepsSearch: searching
+          ? await keepsSearch(person.userId, nearby ? { ...filters, box: nearby } : filters)
+          : false,
       }
     : { signedIn: false };
-  // M132: no map for robots, so Google's script never loads and no map load is billed for them.
-  const map = isLikelyBot((await headers()).get('user-agent')) ? null : mapSettings();
   return (
     <SearchView
       question={searchCopy.question}
@@ -89,6 +103,7 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
       where={where}
       saver={saver}
       map={map}
+      nearby={nearby}
       keepRent={rent === '1'}
       order={orderFromParams(query)}
       understood={

@@ -11,6 +11,7 @@ import {
   type PersonContext,
 } from '@/domain/navigation/context';
 import type { OrganisationKind } from '@/domain/organisations/kinds';
+import { hasSessionCookie } from '@/domain/auth/session';
 import { type Profile, readProfile } from '@/server/accounts/profile';
 import { auth } from './auth';
 
@@ -48,6 +49,9 @@ export async function currentSession() {
   // Read the request before anything else: it marks the page as one rendered per request, so
   // the build never tries to render it ahead of time, without the app's settings.
   const requestHeaders = await headers();
+  // Q69: no session cookie, nobody signed in. Most visitors to the public pages have none, and
+  // are known to be signed out without asking the sign-in library or the database.
+  if (!hasSessionCookie(requestHeaders.get('cookie'))) return null;
   return auth().api.getSession({ headers: requestHeaders });
 }
 

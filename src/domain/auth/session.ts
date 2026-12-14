@@ -6,3 +6,14 @@ export const SESSION_LASTS_DAYS = 30;
  * is then never more than a day out, and an ordinary page doesn't write to the database.
  */
 export const SESSION_RENEWED_EVERY_DAYS = 1;
+
+/**
+ * Q69: whether a request carries a session cookie at all (the sign-in library's own name for
+ * it, with its `__Secure-` prefix on https). Without one nobody is signed in, and that is known
+ * without asking the sign-in library or the database: most visitors to the public pages never
+ * have one. With one, the library still decides whether it is any good.
+ */
+export function hasSessionCookie(cookieHeader: string | null | undefined): boolean {
+  if (!cookieHeader) return false;
+  return /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=[^;]/.test(cookieHeader);
+}

@@ -474,6 +474,8 @@ function alikeOf(row: Row): Pick<HomeOnGaff, 'alikeKey' | 'alike'> {
 export interface SearchOptions {
   /** Only the homes that fit (the map's pins): the one-miss group isn't read. */
   fitsOnly?: boolean;
+  /** Without the homes' photos (the map's pins show none): their one query isn't made. */
+  noPhotos?: boolean;
   /** UX-SR-22: the order a renter chose. Newest first without one. */
   order?: SearchOrder;
   /** The moment "Now", "Within a month" and "Listed" are counted from. */
@@ -533,10 +535,12 @@ export async function searchIn(
     where cardinality(m.misses) <= ${most}
     order by coalesce(m.live_at, to_timestamp(0)) desc, m.ref collate "C" asc`);
   const rows = result.rows;
-  const photos = await cardPhotosIn(
-    tx,
-    rows.map((row) => row.letting_id),
-  );
+  const photos = options.noPhotos
+    ? new Map<string, HomeOnGaff['photos']>()
+    : await cardPhotosIn(
+        tx,
+        rows.map((row) => row.letting_id),
+      );
   const fits: HomeOnGaff[] = [];
   const close: SearchResults<HomeOnGaff>['close'] = [];
   for (const row of rows) {
@@ -633,6 +637,22 @@ export async function countHomesInTx(
       group by p.slug`);
   for (const row of result.rows) counts.set(row.slug, Number(row.homes));
   return counts;
+}
+
+/**
+ * UX-SR-28: how far, in metres, the nearest public home with a pin is from a point, or null
+ * when no home has one. One number, read from the points renters may see: nothing about a home
+ * leaves here, and nothing about the point is kept.
+ */
+export async function nearestHomeMetres(point: Point): Promise<number | null> {
+  const from = { lat: f(point.lat), lng: f(point.lng) };
+  const result = await withSystem((tx) =>
+    tx.execute<{ metres: number | null }>(sql`
+      select min(${distance(from, home)}) as metres from (${publicRows()}) h
+      where h.lat is not null and h.lng is not null`),
+  );
+  const metres = result.rows[0]?.metres;
+  return metres === null || metres === undefined ? null : Number(metres);
 }
 
 /** M111: every public home's reference and when it went live, for the sitemap. */

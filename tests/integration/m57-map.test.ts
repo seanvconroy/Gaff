@@ -8,7 +8,8 @@ import { setHomePoint } from '@/server/lettings/location';
 import { addPhoto, setPhotoKind } from '@/server/lettings/photos';
 import { CARD_PHOTOS } from '@/domain/lettings/photo-files';
 import { publicHomes } from '@/server/homes/public-homes';
-import { mapCard, mapPins } from '@/server/search/map';
+import { mapCard, mapPins, pinsSearch } from '@/server/search/map';
+import { nearestHomeMetres } from '@/server/search/query';
 import { mapUseFor, recordMapCount, sweepMapCounts } from '@/server/search/map-counts';
 import { findHomes, liveHomesOnGaff, nearestHomesTo } from '@/server/search/homes';
 import { createTestPerson } from './helpers';
@@ -67,11 +68,35 @@ describe('M57, M125: the pins are the homes that fit and have a pin', () => {
     expect(mine).toBeDefined();
     expect(Object.keys(mine).sort()).toEqual(['id', 'lat', 'lng', 'rentCents', 'title']);
     expect(mine.id).toMatch(/^[0-9a-f]{12}$/);
-    // A pin outside the view isn't sent.
+    // Q69: every pin of the search is sent, wherever the map looks, so moving it asks for
+    // nothing. Only past the most a map holds are they cut to the view.
     const elsewhere = { minLat: 53.3, minLng: -6.3, maxLat: 53.34, maxLng: -6.2 };
-    expect((await mapPins({ where: 'kinsale' }, elsewhere)).points).toEqual([]);
+    expect(answer.complete).toBe(true);
+    expect((await mapPins({ where: 'kinsale' }, elsewhere)).points).toEqual(answer.points);
+    expect((await mapPins({ where: 'kinsale' }, null)).points).toEqual(answer.points);
+    const cut = await mapPins({ where: 'kinsale' }, elsewhere, 0);
+    expect(cut).toMatchObject({ complete: false, points: [], pinned: answer.pinned });
+    expect((await mapPins({ where: 'kinsale' }, view, 0)).points).toEqual(answer.points);
+    // The pins are the search's without its map area: the homes round wherever the map is.
+    expect(pinsSearch({ where: 'kinsale', beds: 2, box: elsewhere })).toEqual({
+      where: 'kinsale',
+      beds: 2,
+    });
     // M117: its card is the list's card.
     expect(await mapCard(mine.id)).toMatchObject({ title: '€1,850 a month', id: mine.id });
+  });
+
+  it('UX-SR-28: how far the nearest home with a pin is from a place, as one number', async () => {
+    const agency = await createTestMember();
+    const door = { lat: 51.7093, lng: -8.5311 };
+    await aHomeOnGaff(agency, '9 Pier Road', door);
+    // A home with no pin is nowhere on a map: it is never the nearest.
+    await aHomeOnGaff(agency, '10 Pier Road', null);
+    expect(await nearestHomeMetres(door)).toBeLessThan(1);
+    // About 10 km north of it: this home, or one nearer still.
+    const away = await nearestHomeMetres({ lat: door.lat + 0.09, lng: door.lng });
+    expect(away).toBeGreaterThan(0);
+    expect(away).toBeLessThan(10_100);
   });
 
   it('UX-SR-6, M117: a card carries the home’s first photos in the lister’s order, in the list and on the map alike, and never a floor plan', async () => {

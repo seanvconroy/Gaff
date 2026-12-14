@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from 'react';
 import { mapWords } from '@/copy/map';
-import { mapAreaOf } from '@/domain/map/camera';
+import { mapAreaOf, startBox } from '@/domain/map/camera';
+import type { BBox } from '@/domain/places/geo';
 import {
   filtersToParams,
   hasFilters,
@@ -13,6 +14,8 @@ import {
 import { defaultNearMetres, type Gazetteer, type SearchPlace } from '@/domain/search/places';
 import { irishToday } from '@/lib/format';
 import type { MapSettings } from '@/lib/map';
+import { mapPins, pinsSearch } from '@/server/search/map';
+import { AppShell } from '../../_shell/AppShell';
 import { ListAndMap } from '@/ui/ListAndMap';
 import { Results, ResultsLoading, type Saver } from './Results';
 import { ResultsMap } from './ResultsMap';
@@ -21,12 +24,17 @@ import { SearchControls } from './SearchControls';
 import { SearchField } from './SearchField';
 import styles from './search.module.css';
 
+/** The most pins a page carries itself: past this the map asks for them, once for a search. */
+const PINS_WITH_THE_PAGE = 300;
+
 /**
- * Search, as one view (UX-SR-1 to UX-SR-14): the search bar, what was understood as chips with
- * "Save search" beside them, and the homes, beside the map where there is one (M57). Nothing
- * else: every line on this screen is the search or its results (Q60). The first screen (`/`)
- * and a place's page (`/to-rent/…`, M62) are both this view: a place's page is the search for
- * that place, already answered, under its own heading.
+ * Search, as one view (UX-SR-1 to UX-SR-14): the search bar and, under it, what was understood
+ * as chips with "Save search" beside them, both in the header (Q69); then the homes, beside the
+ * map where there is one (M57). Nothing else: every line on this screen is the search or its
+ * results (Q60). The first screen (`/`) and a place's page (`/to-rent/…`, M62) are both this
+ * view: a place's page is the search for that place, already answered, under its own heading.
+ *
+ * It draws the shell itself, because the header holds the search (`AppShell`).
  */
 export function SearchView({
   question,
@@ -42,6 +50,7 @@ export function SearchView({
   understood,
   intro,
   after,
+  nearby = null,
 }: {
   /** The page's heading, which names the search bar. */
   question: string;
@@ -64,6 +73,12 @@ export function SearchView({
   intro?: ReactNode;
   /** After the homes: a place's links to the places around it. */
   after?: ReactNode;
+  /**
+   * UX-SR-28: the search names no place, and this is the box near the renter that the map and
+   * the list open on. It is never in the address: the search becomes a map area only when the
+   * renter moves the map.
+   */
+  nearby?: BBox | null;
 }) {
   const searching = hasFilters(filters);
   const near = where?.kind === 'near';
@@ -71,6 +86,23 @@ export function SearchView({
   const order: SearchOrder = asked === 'nearest' && !near ? 'newest' : asked;
   const keep: SearchKeep = { rent: keepRent, order };
   const query = new URLSearchParams(filtersToParams(filters)).toString();
+  // What "Save search" keeps is what is on the screen: near the renter, that box as a map area.
+  const saveQuery = new URLSearchParams(
+    filtersToParams(nearby ? { ...filters, box: nearby } : filters),
+  ).toString();
+  const area = mapAreaOf(where, filters.box, filters.shapes, nearby);
+  // The map's pins are the search's homes wherever the map looks, so moving it asks for nothing
+  // more. They are on their way with the page, so the map never has to ask for its first ones.
+  // A search with a great many is left for the map to ask for, once: every redraw of the page
+  // would otherwise carry them all again.
+  const pinsFor = pinsSearch(filters);
+  const pinsQuery = new URLSearchParams(filtersToParams(pinsFor)).toString();
+  const firstPins = map
+    ? mapPins(pinsFor, startBox(area)).then(
+        (pins) => (pins.points.length <= PINS_WITH_THE_PAGE ? pins : null),
+        () => null,
+      )
+    : null;
   // Moving the map or reshaping a drawn area swaps the homes in place; any other change of the
   // search shows them loading.
   const loadingKey = searchHref(without(without(filters, 'box'), 'shapes'), { order });
@@ -84,80 +116,93 @@ export function SearchView({
         near={near}
         keep={keep}
         beside={beside}
+        nearby={nearby}
       />
     </Suspense>
   );
-  const top = (
-    <div className={styles.top}>
-      <h1
-        id="search-question"
-        className={heading === 'shown' ? styles.question : 'visually-hidden'}
-      >
-        {question}
-      </h1>
-      <div className={styles.bar}>
-        {/* A new search starts with an empty box: the chips say what it understood. */}
-        <SearchField
-          key={`${query}|${understood ? 'unclear' : ''}`}
-          labelledBy="search-question"
-          primary={!searching}
-          keepRent={keepRent}
-        />
-      </div>
-      {understood}
-      <SearchControls
-        filters={filters}
-        placeName={placeName}
-        near={
-          where?.kind === 'near' ? { defaultKm: defaultNearMetres(where.place, g) / 1000 } : null
-        }
-        keep={keep}
-        today={irishToday()}
-        save={
-          searching ? (
-            <SaveSearchChip
-              key={query}
-              query={query}
-              signedIn={saver.signedIn}
-              kept={saver.signedIn && saver.keepsSearch}
-            />
-          ) : undefined
-        }
-      />
-      {intro}
-    </div>
+  const searchBar = (
+    // A new search starts with an empty box: the chips say what it understood.
+    <SearchField
+      key={`${query}|${understood ? 'unclear' : ''}`}
+      labelledBy="search-question"
+      primary={!searching}
+      keepRent={keepRent}
+    />
   );
+  const controls = (
+    <SearchControls
+      filters={filters}
+      placeName={placeName}
+      near={where?.kind === 'near' ? { defaultKm: defaultNearMetres(where.place, g) / 1000 } : null}
+      keep={keep}
+      today={irishToday()}
+      save={
+        searching ? (
+          <SaveSearchChip
+            key={saveQuery}
+            query={saveQuery}
+            signedIn={saver.signedIn}
+            kept={saver.signedIn && saver.keepsSearch}
+          />
+        ) : undefined
+      }
+    />
+  );
+  // What the page says over the homes: a place's heading and its one line, or "Did you mean …?".
+  const shown = heading === 'shown';
+  const top =
+    shown || understood || intro ? (
+      <div className={styles.top}>
+        {shown ? (
+          <h1 id="search-question" className={styles.question}>
+            {question}
+          </h1>
+        ) : null}
+        {understood}
+        {intro}
+      </div>
+    ) : null;
   return (
-    <div className={styles.page} data-wide-page={map ? '' : undefined}>
-      {map ? (
-        // Beside the map, the search and the homes are one column and the map is the other, so
-        // the map is whole on the screen from the top of the page (M57).
-        <ListAndMap
-          words={{ showMap: mapWords.showMap, showList: mapWords.showList }}
-          head={top}
-          list={
-            <div className={styles.listed}>
-              {results(true)}
-              {after}
-            </div>
-          }
-          map={
-            <ResultsMap
-              settings={map}
-              area={mapAreaOf(where, filters.box, filters.shapes)}
-              query={query}
-              filters={filters}
-              keep={keep}
-            />
-          }
-        />
-      ) : (
-        <>
-          {top}
-          {results(false)}
-          {after}
-        </>
-      )}
-    </div>
+    // UX-SR-1 (Q69): the search and its filters are the header; the homes and the map start
+    // together under it.
+    <AppShell search={searchBar} under={controls}>
+      <div className={styles.page} data-wide-page={map ? '' : undefined}>
+        {shown ? null : (
+          <h1 id="search-question" className="visually-hidden">
+            {question}
+          </h1>
+        )}
+        {map ? (
+          // The homes are one column and the map is the other, whole on the screen from under
+          // the header (M57).
+          <ListAndMap
+            words={{ showMap: mapWords.showMap, showList: mapWords.showList }}
+            head={top}
+            list={
+              <div className={styles.listed}>
+                {results(true)}
+                {after}
+              </div>
+            }
+            map={
+              <ResultsMap
+                settings={map}
+                area={area}
+                pinsQuery={pinsQuery}
+                firstPins={firstPins}
+                filters={filters}
+                keep={keep}
+              />
+            }
+          />
+        ) : (
+          <>
+            {top}
+            {results(false)}
+            {after}
+          </>
+        )}
+      </div>
+    </AppShell>
   );
 }

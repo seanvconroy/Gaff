@@ -9,6 +9,7 @@ import {
   dropWords,
   fitHeading,
   freeFrom,
+  homesHeading,
   missWords,
   placeDescription,
   rentWords,
@@ -250,6 +251,24 @@ describe('UX-SR-19, UX-SR-20: the count on the button, and what to drop', () => 
     expect(dropWords({ key: 'dryer', homes: 3 })).toBe('Without ‘Dryer’: 3 homes');
     expect(dropWords({ key: 'maxRent', homes: 1 })).toBe('Without the most rent: 1 home');
     expect(dropWords({ key: 'beds', homes: 12 })).toBe('Without bedrooms: 12 homes');
+  });
+});
+
+describe('UX-SR-2 (Q69): the heading over the homes says how many there are', () => {
+  it('counts them, in words that fit one home or many', () => {
+    expect(homesHeading(1)).toBe('1 home');
+    expect(homesHeading(9)).toBe('9 homes');
+    expect(homesHeading(1000)).toBe('1,000 homes');
+  });
+
+  it('says "Over 1,000 homes" past a thousand', () => {
+    expect(homesHeading(1001)).toBe('Over 1,000 homes');
+    expect(homesHeading(48_213)).toBe('Over 1,000 homes');
+  });
+
+  it('keeps "fit what you asked" for a search that asks something of a home', () => {
+    expect(fitHeading(3)).toBe('3 homes fit what you asked');
+    expect(fitHeading(1)).toBe('1 home fits what you asked');
   });
 });
 

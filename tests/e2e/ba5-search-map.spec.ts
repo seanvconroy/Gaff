@@ -732,6 +732,7 @@ test('UX-SR-28 (Q68): with no place asked for, Search opens on the homes near th
   const everywhere = await browser.newContext({ viewport: desktop, locale: 'en-IE' });
   const all = await everywhere.newPage();
   await all.goto('/');
+  await expect(fits(all).getByRole('link', { name: '€1,550 a month' })).toBeVisible();
   const every = await fits(all).getByRole('listitem').count();
   expect(every).toBeGreaterThanOrEqual(5);
   await everywhere.close();
@@ -786,19 +787,15 @@ test('Q68: the map’s own controls are always there: Zoom in, Zoom out, and bes
   await page.waitForTimeout(600);
   await expect(page).toHaveURL('/?where=kenmare');
 
-  expect(asked).toEqual([]);
-
-  // Zoom in is the renter's move: the search follows. It is no longer the place, so the map
-  // asks once for the pins of everywhere it might now be moved to: all of them, not a view's.
+  // Zoom in is the renter's move: the search follows, to homes anywhere the map may be moved
+  // to. Their pins come with the redrawn page too: the map still asks for nothing.
   await zoomIn.click();
   await page.waitForURL(/[?&]area=/);
-  await expect.poll(() => asked).toEqual(['']);
-  // After that, moving the map asks for nothing: the pins are already there.
   await dragMap(page, { x: -60, y: 0 });
   await page.waitForTimeout(600);
   await zoomOut.click();
   await page.waitForTimeout(600);
-  expect(asked).toEqual(['']);
+  expect(asked).toEqual([]);
   await context.close();
 });
 

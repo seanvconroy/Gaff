@@ -125,8 +125,8 @@ export function SearchMap({
   /** The search whose homes the pins are: a new key is a new set of pins. */
   pinsKey: string;
   /**
-   * Those pins, sent with the page: every one of them unless there are too many. Null when the
-   * page was redrawn in place: then they are asked for, once, if the search is a new one.
+   * Those pins, sent with the page. With none (a search with too many for a page to carry),
+   * they are asked for, once for the search.
    */
   firstPins: Promise<MapPins | null> | null;
   /**
@@ -235,17 +235,19 @@ export function SearchMap({
     return () => observer.disconnect();
   }, [count, openKind]);
 
-  // A search's pins: the ones that came with the page, or, for a new search on a page redrawn
-  // in place, asked for once. Moving the map changes neither.
+  // A search's pins: the ones that came with the page, or, when the page carries none, asked
+  // for once. Moving the map changes neither.
   useEffect(() => {
     const asking = new AbortController();
     let current = true;
-    (firstPins ?? loadPins(null, asking.signal)).then(
-      (found) => {
-        if (current && found) setAnswer({ ...found, key: pinsKey });
-      },
-      () => {},
-    );
+    Promise.resolve(firstPins)
+      .then((sent) => sent ?? loadPins(null, asking.signal))
+      .then(
+        (found) => {
+          if (current && found) setAnswer({ ...found, key: pinsKey });
+        },
+        () => {},
+      );
     return () => {
       current = false;
       asking.abort();

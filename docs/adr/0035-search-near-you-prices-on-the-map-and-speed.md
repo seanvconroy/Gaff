@@ -53,9 +53,9 @@ Considered and not done: the browser's Geolocation API (a prompt before anything
 ### Pins come with the page
 
 - The map's pins are the homes of the search without its map area (`pinsSearch`). A map area is only what the map showed when it last stopped, so the homes round it are the ones the list will show next.
-- On a first load, `SearchView` starts `mapPins` and hands the promise to the map as a prop. They arrive in the page's own stream.
-- A page redrawn in place (the list following the map, a filter changed) doesn't carry them again: the request says it is one (`RSC: 1`), and the map keeps the pins it has. If the redrawn page is a new search (a filter, or the first move away from a place), the map asks once for that search's pins, with no view (`/api/search/points`, which the CDN may keep for a moment).
-- Up to 2,000 pins are all sent, marked `complete`, and the map never asks again for that search. Past 2,000 the map asks for the pins in view as it comes to rest, as before.
+- `SearchView` starts `mapPins` and hands the promise to the map as a prop. They arrive in the page's own stream, and the map takes them up once for a search: a page redrawn as the list follows the map carries them again, and they are ignored.
+- That is only done for up to 300 pins. Past that the page carries none, and the map asks for the search's pins once, with no view (`/api/search/points`, which the CDN may keep for a moment). Telling a first load from a redraw on the server was tried and can't be done: Next.js keeps its own request headers from the page.
+- Up to 2,000 pins are held at once, marked `complete`, and the map never asks again for that search. Past 2,000 the map asks for the pins in view as it comes to rest, as before.
 - The pins query no longer reads photos.
 - A pin pointed at for a moment has its card asked for, so it is there when the pin is pressed.
 

@@ -56,7 +56,7 @@ export function ResultsMap({
    * the map area, and nothing else (`pinsSearch`).
    */
   pinsQuery: string;
-  /** Those pins, sent with the page when it is first loaded; null on a page redrawn in place. */
+  /** Those pins, sent with the page; null when there are too many for a page to carry. */
   firstPins: Promise<MapPins | null> | null;
   filters: SearchFilters;
   /** What the search's address carries beside its filters: the order, and `rent=1`. */

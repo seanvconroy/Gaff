@@ -1,4 +1,3 @@
-import { headers } from 'next/headers';
 import { Suspense, type ReactNode } from 'react';
 import { mapWords } from '@/copy/map';
 import { mapAreaOf, startBox } from '@/domain/map/camera';
@@ -25,6 +24,9 @@ import { SearchControls } from './SearchControls';
 import { SearchField } from './SearchField';
 import styles from './search.module.css';
 
+/** The most pins a page carries itself: past this the map asks for them, once for a search. */
+const PINS_WITH_THE_PAGE = 300;
+
 /**
  * Search, as one view (UX-SR-1 to UX-SR-14): the search bar and, under it, what was understood
  * as chips with "Save search" beside them, both in the header (Q68); then the homes, beside the
@@ -34,7 +36,7 @@ import styles from './search.module.css';
  *
  * It draws the shell itself, because the header holds the search (`AppShell`).
  */
-export async function SearchView({
+export function SearchView({
   question,
   heading = 'hidden',
   filters,
@@ -90,13 +92,17 @@ export async function SearchView({
   ).toString();
   const area = mapAreaOf(where, filters.box, filters.shapes, nearby);
   // The map's pins are the search's homes wherever the map looks, so moving it asks for nothing
-  // more. They come with the page when it is first loaded, so the map never has to ask for its
-  // first ones. A page redrawn in place (the list following the map, a filter changed) doesn't
-  // carry them again: the map has them, or asks once for the new search's.
+  // more. They are on their way with the page, so the map never has to ask for its first ones.
+  // A search with a great many is left for the map to ask for, once: every redraw of the page
+  // would otherwise carry them all again.
   const pinsFor = pinsSearch(filters);
   const pinsQuery = new URLSearchParams(filtersToParams(pinsFor)).toString();
-  const redrawn = (await headers()).get('rsc') === '1';
-  const firstPins = map && !redrawn ? mapPins(pinsFor, startBox(area)).catch(() => null) : null;
+  const firstPins = map
+    ? mapPins(pinsFor, startBox(area)).then(
+        (pins) => (pins.points.length <= PINS_WITH_THE_PAGE ? pins : null),
+        () => null,
+      )
+    : null;
   // Moving the map or reshaping a drawn area swaps the homes in place; any other change of the
   // search shows them loading.
   const loadingKey = searchHref(without(without(filters, 'box'), 'shapes'), { order });

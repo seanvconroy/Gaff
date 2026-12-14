@@ -31,8 +31,8 @@ export default async function FoundPage({
   const query = await searchParams;
   const user = await currentUser();
   if (!user) redirect('/sign-in');
-  // On from here: the passkey offer if it's due, else where they were going.
-  const onward = await afterSignIn('email_code', query.next ?? null);
+  // On from here: where they were going. The passkey offer, if it's due, opens over that page.
+  const onward = afterSignIn(query.next ?? null);
   const joined = joinedFrom(query.joined);
   if (!joined) redirect(onward);
   const waysIn = await signInOverview(user.id, null);

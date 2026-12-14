@@ -26,6 +26,25 @@ export function shouldOfferPasskey(input: {
   return input.deviceCan && input.remembered === null;
 }
 
+/**
+ * The cookie that says the offer is waiting to be shown, and its value while it is. It holds a
+ * yes and nothing about the person. The page's own script reads it, so the name lives here.
+ */
+export const OFFER_COOKIE = 'gaff_passkey_offer';
+export const OFFER_WAITING = '1';
+
+/**
+ * UX-SI-4 (Q65): the offer has no screen of its own. The person goes straight on to where they
+ * were headed, and the sheet opens over that page. So it never opens over a sign-in screen
+ * ("We've found your account" comes first), over a page someone opened by a private link, or
+ * over the development tools: it waits for the next page that is the person's own.
+ */
+export function offerMayOpenOn(pathname: string): boolean {
+  const path = pathname.toLowerCase();
+  const first = path.split('/')[1] ?? '';
+  return !['sign-in', 'r', 'l', 'approve', 'reference', 'dev', 'api'].includes(first);
+}
+
 /** The kinds of device whose own way of unlocking has a name people know. */
 export type DeviceKind = 'apple' | 'android' | 'windows' | 'other';
 

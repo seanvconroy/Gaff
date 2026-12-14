@@ -655,16 +655,32 @@ test('UX-SI-4, UX-SI-5: a passkey is offered after sign-in, and signs a returnin
     await page.getByLabel('Six-digit code').fill(await latestCodeFor(email));
     const sheet = page.getByRole('dialog', { name: 'Sign in faster next time' });
     await expect(sheet).toBeVisible();
-    await expect(page).toHaveURL(/\/sign-in\/passkey$/);
+    // Q65: the offer has no screen of its own. They are where they were going, first run, and
+    // the sheet is over it.
+    await expect(page).toHaveURL(/\/welcome$/);
+    await expect(page.getByText('You’re signed in')).toHaveCount(0);
     await expect(sheet.getByText(/instead of a code from your email\.$/)).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'Not now' })).toBeVisible();
     await expectNoSidewaysScroll(page);
     await expectAccessible(page);
     await screenshot(page, `ux-si-passkey-offer-${width}`);
+    // Until it's answered it is still due: a page loaded again shows it again.
+    await page.reload();
+    await expect(sheet).toBeVisible();
 
     await sheet.getByRole('button', { name: 'Turn it on' }).click();
-    await signedIn(page);
+    // Nowhere to go on to: the sheet closes, and they are where they were.
+    await expect(sheet).toBeHidden();
     await expect(page).toHaveURL(/\/welcome$/);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect
+      .poll(async () => (await context.cookies()).map((c) => c.name))
+      .not.toContain('gaff_passkey_offer');
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(sheet).toHaveCount(0);
+    // The screen the offer used to have is gone.
+    expect((await page.request.get('/sign-in/passkey')).status()).toBe(404);
     const [person] = await usersWith(email);
     const kept = await rows<{ public_key: string }>(
       'select public_key from passkeys where user_id = $1',
@@ -727,12 +743,17 @@ test('UX-SI-4: “Not now” to a passkey is remembered for 30 days', async ({ b
   await onCodeScreen(page);
   await page.getByLabel('Six-digit code').fill(await latestCodeFor(email));
   const sheet = page.getByRole('dialog', { name: 'Sign in faster next time' });
+  await expect(page).toHaveURL(/\/welcome$/);
   await sheet.getByRole('button', { name: 'Not now' }).click();
-  await signedIn(page);
+  // The sheet closes over the page they were going to, and that's all.
+  await expect(sheet).toBeHidden();
   await expect(page).toHaveURL(/\/welcome$/);
 
+  await expect
+    .poll(async () => (await context.cookies()).find((c) => c.name === 'gaff_passkey')?.value)
+    .toBe('later');
   const memory = (await context.cookies()).find((c) => c.name === 'gaff_passkey');
-  expect(memory?.value).toBe('later');
+  expect((await context.cookies()).map((c) => c.name)).not.toContain('gaff_passkey_offer');
   const days = (memory!.expires - Date.now() / 1000) / 86_400;
   expect(days).toBeGreaterThan(29.9);
   expect(days).toBeLessThan(30.1);
@@ -746,7 +767,29 @@ test('UX-SI-4: “Not now” to a passkey is remembered for 30 days', async ({ b
   await signOutHere(context);
   await signIn(page, email);
   await expect(page).toHaveURL(/\/welcome$/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(sheet).toHaveCount(0);
   await context.close();
+
+  // Closing the sheet is "Not now" too, and it opens over wherever the person was going.
+  const other = await browser.newContext({ viewport: viewport(1280), locale: 'en-IE' });
+  const second = await other.newPage();
+  await withVirtualAuthenticator(second);
+  const renter = uniqueEmail('closes');
+  await startWithEmail(second, renter, '/sign-in?next=%2Fsaved');
+  await onCodeScreen(second);
+  await second.getByLabel('Six-digit code').fill(await latestCodeFor(renter));
+  const offer = second.getByRole('dialog', { name: 'Sign in faster next time' });
+  await expect(offer).toBeVisible();
+  await expect(second).toHaveURL(/\/saved$/);
+  await offer.getByRole('button', { name: 'Close' }).click();
+  await expect(offer).toBeHidden();
+  await expect(second).toHaveURL(/\/saved$/);
+  await expect(second.getByRole('heading', { name: 'Saved', level: 1 })).toBeVisible();
+  await expect
+    .poll(async () => (await other.cookies()).find((c) => c.name === 'gaff_passkey')?.value)
+    .toBe('later');
+  await other.close();
 });
 
 test('UX-SI-8: after sign-in, on to where they were going, if it’s a path on this site', async ({
@@ -877,6 +920,7 @@ test('UX-SI-10: a person with a passkey confirms it’s them with it', async ({ 
     .getByRole('dialog', { name: 'Sign in faster next time' })
     .getByRole('button', { name: 'Turn it on' })
     .click();
+  await expect(page.getByRole('dialog', { name: 'Sign in faster next time' })).toBeHidden();
   await expect(page).toHaveURL(/\/welcome$/);
   await setUpAgency(page, email);
 

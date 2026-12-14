@@ -1,7 +1,8 @@
 import { CODE_LASTS_MINUTES } from '@/domain/auth/codes';
 import { CONFIRMATION_LASTS_MINUTES } from '@/domain/auth/confirm';
 import { LAST_METHOD_DAYS } from '@/domain/auth/methods';
-import { HAS_PASSKEY_DAYS, NOT_NOW_DAYS } from '@/domain/auth/passkey-offer';
+import { HAS_PASSKEY_DAYS, NOT_NOW_DAYS, OFFER_COOKIE } from '@/domain/auth/passkey-offer';
+import { OFFER_AFTER_SIGN_IN_MINUTES } from '@/domain/auth/passkeys';
 import { env } from '@/lib/env';
 
 /**
@@ -16,6 +17,7 @@ import { env } from '@/lib/env';
  * | `gaff_last_method` | `google`, `apple`, `email_code` or `passkey` (UX-SI-6) | 400 days |
  * | `gaff_passkey` | `later` after "Not now", `added` after adding a passkey (UX-SI-4) | 30 or 400 days |
  * | `gaff_passkey_device` | `1` if the device can keep a passkey. Set by the sign-in screen | 1 day |
+ * | `gaff_passkey_offer` | `1` while the passkey offer waits to be shown over the page the person lands on (UX-SI-4, Q65). The page's own script reads it, so it is the one cookie here that isn't HTTP-only | 15 minutes, or until answered |
  */
 export const cookieNames = {
   signInCode: 'gaff_code_sign_in',
@@ -24,6 +26,7 @@ export const cookieNames = {
   lastMethod: 'gaff_last_method',
   passkey: 'gaff_passkey',
   passkeyDevice: 'gaff_passkey_device',
+  passkeyOffer: OFFER_COOKIE,
 } as const;
 
 const DAY = 24 * 60 * 60;
@@ -35,6 +38,8 @@ export const cookieLifetimes = {
   lastMethod: LAST_METHOD_DAYS * DAY,
   passkeyLater: NOT_NOW_DAYS * DAY,
   passkeyAdded: HAS_PASSKEY_DAYS * DAY,
+  /** As long as adding a passkey needs nothing more than having just signed in (UX-SI-4). */
+  passkeyOffer: OFFER_AFTER_SIGN_IN_MINUTES * 60,
 } as const;
 
 /** HTTP-only, sent only to this site, and only over HTTPS wherever the site is served over it. */
@@ -46,4 +51,12 @@ export function cookieOptions(maxAge: number) {
     path: '/',
     maxAge,
   };
+}
+
+/**
+ * For the one cookie the page's own script reads: that the passkey offer is waiting (UX-SI-4).
+ * It holds a yes and nothing else, so there is nothing in it to take.
+ */
+export function readableCookieOptions(maxAge: number) {
+  return { ...cookieOptions(maxAge), httpOnly: false };
 }

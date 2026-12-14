@@ -10,16 +10,16 @@ export const dynamic = 'force-dynamic';
 /**
  * Where Google, Apple and a passkey land once the person is signed in (a code, typed or by the
  * email's button, finishes in its own request). It records the last step of the sign-in funnel
- * for that try (UX-ME-1), remembers the method on this device (UX-SI-6), and goes on: to the
- * passkey offer if it's due (UX-SI-4), else to `next` if it's a path on this site, else to `/`
- * (UX-SI-8).
+ * for that try (UX-ME-1), remembers the method on this device (UX-SI-6), and goes on: to `next`
+ * if it's a path on this site, else to `/` (UX-SI-8). The passkey offer, if it's due, opens over
+ * that page (UX-SI-4).
  */
 export async function GET(request: NextRequest): Promise<never> {
   const user = await currentUser();
   if (!user) redirect('/sign-in');
   const query = request.nextUrl.searchParams;
   const method = signInMethodFrom(query.get('method'));
-  if (!method) redirect(await afterSignIn(null, query.get('next')));
+  if (!method) redirect(afterSignIn(query.get('next')));
   redirect(
     await finishSignIn({
       userId: user.id,

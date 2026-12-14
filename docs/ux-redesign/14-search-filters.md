@@ -4,7 +4,7 @@ Part of the [UX redesign PRD](README.md). Sean asked on 12 December 2026 for a r
 
 Requirement IDs: `UX-SR-16` to `UX-SR-27`, carrying on from search in [section 5](05-renter-owner-referee-flows.md#search).
 
-**Status: the first stage is built** (Sean, 12 December 2026: "Yes, build the first stage"; Q64 in [`docs/open-questions.md`](../open-questions.md)). It reverses one earlier call, "the short list of filters stays" (Q51). The second stage is not built. What was built, and where it differs from what is written below, is under ["What was built"](#what-was-built). The screens were drawn first on the design canvas "Gaff search filters".
+**Status: the first stage is built** (Sean, 12 December 2026: "Yes, build the first stage"; Q65 in [`docs/open-questions.md`](../open-questions.md)). It reverses one earlier call, "the short list of filters stays" (Q51). The second stage is not built. What was built, and where it differs from what is written below, is under ["What was built"](#what-was-built). The screens were drawn first on the design canvas "Gaff search filters".
 
 ## In short
 

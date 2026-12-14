@@ -86,7 +86,7 @@ describe('UX-SR-2, UX-SR-6: the homes search reads', () => {
         'alikeKey',
         'area',
         'availableFrom',
-        // UX-SR-16 (Q64): facts about the home a search can ask for, and nothing about anyone.
+        // UX-SR-16 (Q65): facts about the home a search can ask for, and nothing about anyone.
         'bathrooms',
         'bedrooms',
         'berRating',

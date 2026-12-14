@@ -7,7 +7,7 @@ import { z } from 'zod';
  * virtual tour. Each is a fact about the home or its building, from a closed list or a number,
  * so nothing here can describe who a home suits or touch a protected ground (rule 3).
  *
- * Q64 (12 December 2026) reversed "none is a search filter": a renter can ask for outdoor space,
+ * Q65 (12 December 2026) reversed "none is a search filter": a renter can ask for outdoor space,
  * a garden, the three appliances, an en-suite, the ground floor or a lift, fibre and a tour
  * (UX-SR-16, `src/domain/search/match.ts`). A home fits only when its lister said so, and one
  * that doesn't say is shown as close (UX-SR-23). "Ground floor or a lift" is never kept in a

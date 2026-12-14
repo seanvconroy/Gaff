@@ -97,7 +97,8 @@ describe('M49: a live home stays fresh', () => {
       title: 'Say if it’s still available · 2 Mall Road',
       href: `/lettings/${lettingId}/still-available`,
     });
-    expect(rows[0]!.why).toMatch(/^Comes off gaff\.ie on \w+day \d+ \w+ unless you do$/);
+    // A date in another year carries its year: "Friday 1 January 2027".
+    expect(rows[0]!.why).toMatch(/^Comes off gaff\.ie on \w+day \d+ \w+(?: \d{4})? unless you do$/);
 
     await sendStillAvailableEmails(member.organisationId);
     const [mail, ...more] = await mailTo(member.email);

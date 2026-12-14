@@ -5,7 +5,7 @@ import { MarkerClusterer, SuperClusterAlgorithm, type Renderer } from '@googlema
 import { AdvancedMarker, ControlPosition, Map, useMap } from '@vis.gl/react-google-maps';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { clusterName, pinLabel, pinName } from '@/copy/map';
-import { MAP_BOUNDS } from '@/domain/map/camera';
+import { fitCamera, MAP_BOUNDS } from '@/domain/map/camera';
 import { movedByRenter } from '@/domain/map/gestures';
 import { groupOf, type PinGroup } from '@/domain/map/points';
 import type { BBox } from '@/domain/places/geo';
@@ -32,6 +32,21 @@ function boxOf(bounds: google.maps.LatLngBounds | undefined): BBox | null {
   const ne = bounds.getNorthEast();
   const sw = bounds.getSouthWest();
   return { minLat: sw.lat(), minLng: sw.lng(), maxLat: ne.lat(), maxLng: ne.lng() };
+}
+
+/**
+ * M127: moves the map to show the whole of a box, in one step, to a view Gaff works out. Never
+ * Google's `fitBounds`, which under the map's `restriction` can end in the wrong place
+ * (`fitCamera` says how). False when the map has no size to work a view out for: it is hidden
+ * behind the list.
+ */
+function showBox(map: google.maps.Map, box: BBox): boolean {
+  const element = map.getDiv();
+  const size = { width: element.clientWidth, height: element.clientHeight };
+  if (size.width === 0 || size.height === 0) return false;
+  const { centre, zoom } = fitCamera(box, size, FIT_PADDING);
+  map.moveCamera({ center: centre, zoom });
+  return true;
 }
 
 /** How many homes each pin stands for, so a cluster counts homes, not pins (M117). */
@@ -129,6 +144,12 @@ function Pins({
       // (the radius is in the units of a 512px tile: twice the pixels on Google's 256px ones).
       // Past zoom 17 every pin shows on its own; homes at one point already share a pin.
       algorithm: new SuperClusterAlgorithm({ radius: 150, maxZoom: 17 }),
+      // M117: a cluster that's chosen opens to its homes, by Gaff's own move: the clusterer's
+      // is Google's `fitBounds` (`showBox`).
+      onClusterClick: (_event, cluster, clustered) => {
+        const box = boxOf(cluster.bounds);
+        if (box) showBox(clustered, box);
+      },
     });
     const listener = google.maps.event.addListener(made, 'clusteringend', () =>
       setPass((pass) => pass + 1),
@@ -234,11 +255,17 @@ function Camera({ fit, onMoved }: Pick<MapProviderProps, 'fit' | 'onMoved'>) {
   useEffect(() => {
     asked.current = box;
   }, [box]);
-  useEffect(() => {
+  /** A fit asked for while the map had no size (hidden behind the list, below 900px). */
+  const waiting = useRef(false);
+  const fitNow = useCallback(() => {
     if (!map) return;
     pageMoveAt.current = performance.now();
-    map.fitBounds(literal(asked.current), FIT_PADDING);
-  }, [map, id]);
+    // A map with no size is fitted when it's next shown.
+    waiting.current = !showBox(map, asked.current);
+  }, [map]);
+  useEffect(() => {
+    fitNow();
+  }, [fitNow, id]);
 
   useEffect(() => {
     if (!map) return;
@@ -257,6 +284,7 @@ function Camera({ fit, onMoved }: Pick<MapProviderProps, 'fit' | 'onMoved'>) {
     element.addEventListener('keydown', touched, options);
     const resized = new ResizeObserver(() => {
       pageMoveAt.current = performance.now();
+      if (waiting.current) fitNow();
     });
     resized.observe(element);
     const listeners = [
@@ -284,7 +312,7 @@ function Camera({ fit, onMoved }: Pick<MapProviderProps, 'fit' | 'onMoved'>) {
       resized.disconnect();
       listeners.forEach((listener) => listener.remove());
     };
-  }, [map, onMoved]);
+  }, [map, onMoved, fitNow]);
   return null;
 }
 

@@ -101,6 +101,24 @@ Left open, on purpose:
 
 - **For Sean to confirm (Q66):** a new person sees the sheet over first run's first question, because that is where they are headed.
 
+## The map goes to the place that was searched (14 December 2026)
+
+Sean, on a search for "near Sallynoggin College of Further Education" that showed a lake in the midlands: the map often doesn't match the search.
+
+The place was right: the index has the college in Sallynoggin, and the chip named it. The map was wrong. Google's map is held to Ireland (`restriction`), and Google's own `fitBounds` moves the middle of the map first and its zoom after. The limit holds the middle to where the view the map has at that moment may go, and from a view of all of Ireland that is the middle of the island and nowhere else. So a search made from the first screen zoomed in on Lough Ree, whatever was asked for; from a view a little closer (a province or so), the map stopped short of a place near the coast: 58 km west of Sallynoggin, in one check. Choosing a cluster did the same, because the clusterer also calls `fitBounds`. A page loaded with the place already in its address was right, which is why it looked random. The stand-in map has no such limit, so the journeys never saw it, and the real-map run started from a county.
+
+| Requirement | What | Proven by |
+| --- | --- | --- |
+| M127: the map fits the search's area | The view for an area is worked out by Gaff (`fitCamera` in `src/domain/map/camera.ts`: the area's middle as the map draws it, and the closest whole zoom that holds it inside the padding), and the map goes there in one move (`moveCamera`), so nothing is held to the view before. A fit asked for while the map is hidden behind the list is made when the map is next shown | `src/domain/map/camera.test.ts`, `tests/google/map.spec.ts` |
+| M117: a cluster opens to its homes | A chosen cluster uses the same one move, in place of the clusterer's `fitBounds` | `tests/google/map.spec.ts` |
+
+Checked here on Google's real map with no key (its development mode), in the app's own build: from all of Ireland, "Ranelagh" and "near Sallynoggin College of Further Education" each put the place in the middle of the map, and a cluster of four opened to its four homes; the same check on the build before the change ended at 53.48, -8.00 all three times, and the cluster's wrong move then became the search.
+
+Left open, on purpose:
+
+- **Not run here:** the new real-map test needs the test run's key (`GOOGLE_MAPS_TEST_KEY`), so it runs first in `map.yml`. It is the first real-map test that starts from the whole island.
+- The lister's pin map keeps Google's `panTo`: it is never zoomed out far enough for the limit to hold it.
+
 ## "How results are ordered" is taken out (14 December 2026)
 
 Sean: the page is moot (Q67). This overrules what Q60 kept.

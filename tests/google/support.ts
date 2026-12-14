@@ -123,6 +123,45 @@ export async function sendNoKey(page: Page): Promise<void> {
   });
 }
 
+/** A box on the map, as the map's own requests write one. */
+export interface View {
+  minLng: number;
+  minLat: number;
+  maxLng: number;
+  maxLat: number;
+}
+
+/**
+ * M127: where the map is, without asking Google: each time it comes to rest it asks Gaff for the
+ * pins in its view (`/api/search/points?view=…`). Returns the view it asked for last.
+ */
+export function watchViews(page: Page): () => View | null {
+  let last: View | null = null;
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname !== '/api/search/points') return;
+    const [minLng, minLat, maxLng, maxLat] = (url.searchParams.get('view') ?? '')
+      .split(',')
+      .map(Number);
+    if ([minLng, minLat, maxLng, maxLat].every((n) => Number.isFinite(n))) {
+      last = { minLng: minLng!, minLat: minLat!, maxLng: maxLng!, maxLat: maxLat! };
+    }
+  });
+  return () => last;
+}
+
+/** Whether a view is a close one (a town at most, never the island) with these points in it. */
+export function closeOn(view: View | null, points: Array<{ lat: number; lng: number }>): boolean {
+  if (!view || view.maxLng - view.minLng > 0.5) return false;
+  return points.every(
+    (point) =>
+      point.lat > view.minLat &&
+      point.lat < view.maxLat &&
+      point.lng > view.minLng &&
+      point.lng < view.maxLng,
+  );
+}
+
 /** The map's own element: it says which stage the map is at. */
 export const mapStage = (page: Page): Locator => page.locator('[data-stage]');
 

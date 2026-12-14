@@ -3,7 +3,6 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import type { ContentBlockParam, Message } from '@anthropic-ai/sdk/resources/messages';
 import type { z } from 'zod';
 import type { TokenCounts } from '@/domain/ai/prices';
-import type { AiTask } from '@/domain/ai/tasks';
 import { AiCallError, type AiProvider, type AiReply } from '@/ports/ai';
 import type { MessagesClient } from './clients';
 import * as advert from './prompts/advert';
@@ -11,6 +10,7 @@ import * as answers from './prompts/answers';
 import * as description from './prompts/description';
 import * as document from './prompts/document';
 import * as people from './prompts/people';
+import { promptVersions } from './prompts/versions';
 import * as wording from './prompts/wording';
 
 /**
@@ -21,15 +21,6 @@ import * as wording from './prompts/wording';
  * (P5). There's no server-side fallback to another model: the evals cover exactly the model
  * that runs.
  */
-
-const versions: Record<AiTask, string> = {
-  answers: answers.version,
-  advert: advert.version,
-  people: people.version,
-  wording: wording.version,
-  description: description.version,
-  document: document.version,
-};
 
 /** Room for adaptive thinking as well as the answer; only what's used is billed. */
 const MAX_TOKENS = 16_000;
@@ -107,7 +98,7 @@ export function claudeProvider(config: {
   return {
     name: config.name,
     model: config.model,
-    promptVersion: (task) => versions[task],
+    promptVersion: (task) => promptVersions[task],
     draftAnswers: (request) =>
       run({
         effort: answers.effort,

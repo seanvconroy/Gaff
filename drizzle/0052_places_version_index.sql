@@ -1,0 +1,1 @@
+CREATE INDEX "places_version_idx" ON "places" USING btree ("version");

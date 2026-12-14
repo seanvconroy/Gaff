@@ -1,5 +1,5 @@
 import { eq, inArray, lt, sql } from 'drizzle-orm';
-import { db, withSystem, type Tx } from '@/db/client';
+import { db, withSystem } from '@/db/client';
 import { placeMisses, places } from '@/db/schema';
 import { COUNTY_POPULATION } from '@/domain/places/counties';
 import {
@@ -114,39 +114,53 @@ export function rowFromPlace(
 
 const cache = globalThis as unknown as {
   gaffPlaces?: { version: number; places: Place[]; checkedAt: number };
+  /** The one look at the index that is under way, shared by every request waiting on it. */
+  gaffPlacesLooking?: Promise<Place[]>;
 };
 const CHECK_EVERY_MS = 60_000;
 
-async function indexVersion(tx: Tx): Promise<number> {
-  const [row] = await tx.select({ v: sql<number | null>`max(${places.version})` }).from(places);
-  return Number(row?.v ?? 0);
+/**
+ * The areas, from memory when the index hasn't changed. Kept areas are handed over without a
+ * word to the database (Q68): most searches name no street, and need nothing else from it.
+ * Once a minute the index's version is looked at again, and only a new index is read in. However
+ * many requests arrive at a new server together, the index is read once.
+ */
+async function areas(): Promise<Place[]> {
+  const cached = cache.gaffPlaces;
+  if (cached && Date.now() - cached.checkedAt < CHECK_EVERY_MS) return cached.places;
+  cache.gaffPlacesLooking ??= lookAgain().finally(() => {
+    delete cache.gaffPlacesLooking;
+  });
+  return cache.gaffPlacesLooking;
 }
 
-/** The areas, from memory when the index hasn't changed. */
-async function areas(tx: Tx): Promise<Place[]> {
-  const now = Date.now();
+async function lookAgain(): Promise<Place[]> {
+  // `places_version_idx` answers this from its last entry.
+  const [row] = await db()
+    .select({ v: sql<number | null>`max(${places.version})` })
+    .from(places);
+  const version = Number(row?.v ?? 0);
   const cached = cache.gaffPlaces;
-  if (cached && now - cached.checkedAt < CHECK_EVERY_MS) return cached.places;
-  const version = await indexVersion(tx);
   if (cached && cached.version === version) {
-    cached.checkedAt = now;
+    cached.checkedAt = Date.now();
     return cached.places;
   }
-  const rows = await tx.select().from(places).where(eq(places.isArea, true));
+  const rows = await db().select().from(places).where(eq(places.isArea, true));
   const loaded = rows.map(placeFromRow);
-  cache.gaffPlaces = { version, places: loaded, checkedAt: now };
+  cache.gaffPlaces = { version, places: loaded, checkedAt: Date.now() };
   return loaded;
 }
 
 /** Forgets the cached areas (after a load, and in tests). */
 export function forgetCachedPlaces(): void {
   delete cache.gaffPlaces;
+  delete cache.gaffPlacesLooking;
 }
 
 /** Places by slug, from the whole index (streets, landmarks and townlands too). */
-async function placesBySlugs(tx: Tx, slugs: readonly string[]): Promise<Place[]> {
+async function placesBySlugs(slugs: readonly string[]): Promise<Place[]> {
   if (slugs.length === 0) return [];
-  const rows = await tx
+  const rows = await db()
     .select()
     .from(places)
     .where(inArray(places.slug, [...new Set(slugs)]));
@@ -158,15 +172,10 @@ async function placesBySlugs(tx: Tx, slugs: readonly string[]): Promise<Place[]>
  * name (a "near" search, or saved searches being matched).
  */
 export async function loadGazetteer(slugs: readonly string[] = []): Promise<Gazetteer> {
-  return db().transaction(async (tx) => {
-    const known = await areas(tx);
-    const have = new Set(known.map((p) => p.slug));
-    const extra = await placesBySlugs(
-      tx,
-      slugs.filter((s) => !have.has(s)),
-    );
-    return gazetteer(known, extra);
-  });
+  const known = await areas();
+  const have = new Set(known.map((p) => p.slug));
+  const extra = await placesBySlugs(slugs.filter((s) => !have.has(s)));
+  return gazetteer(known, extra);
 }
 
 const MAX_CANDIDATES = 60;

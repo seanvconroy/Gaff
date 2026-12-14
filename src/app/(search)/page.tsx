@@ -15,7 +15,6 @@ import {
 import { canonicalSearchPath } from '@/domain/search/place-pages';
 import { mapSettings } from '@/lib/map';
 import { currentPerson } from '@/server/context/current-person';
-import { enquiriesNeedingThem } from '@/server/renter/enquiries';
 import { savedHomeRefs } from '@/server/saved/homes';
 import { keepsSearch } from '@/server/saved/searches';
 import { coldMark } from '@/server/ops/cold';
@@ -63,9 +62,14 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
   coldMark('person');
   // UX-RH-2: a renter opening Gaff (arriving from outside it, or signing in) opens on Enquiries
   // when a home needs them. Tapping Search in the bar comes from one of Gaff's own pages.
+  // Asked of a signed-in renter alone, so its code is loaded for them alone (Q68).
   const opening =
     person?.side === 'renting' && (await arrivingFromOutside())
-      ? { needsThem: await enquiriesNeedingThem(person.userId) }
+      ? {
+          needsThem: await (
+            await import('@/server/renter/enquiries')
+          ).enquiriesNeedingThem(person.userId),
+        }
       : null;
   const rent = query.rent === '1' ? '1' : undefined;
   const onwards = firstScreenRedirect(person ? { side: person.side } : null, { rent }, opening);

@@ -11,8 +11,9 @@ import {
   type PersonContext,
 } from '@/domain/navigation/context';
 import type { OrganisationKind } from '@/domain/organisations/kinds';
+import { hasSessionCookie } from '@/domain/auth/session';
 import { type Profile, readProfile } from '@/server/accounts/profile';
-import { auth } from './auth';
+import { loadAuth } from './load';
 
 declare const memberBrand: unique symbol;
 
@@ -48,7 +49,10 @@ export async function currentSession() {
   // Read the request before anything else: it marks the page as one rendered per request, so
   // the build never tries to render it ahead of time, without the app's settings.
   const requestHeaders = await headers();
-  return auth().api.getSession({ headers: requestHeaders });
+  // Q68: no session cookie, nobody signed in: known without the sign-in library or the database.
+  if (!hasSessionCookie(requestHeaders.get('cookie'))) return null;
+  const auth = await loadAuth();
+  return auth.api.getSession({ headers: requestHeaders });
 }
 
 /** The person in each organisation they belong to, in the order they joined. */

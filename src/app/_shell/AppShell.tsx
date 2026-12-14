@@ -8,7 +8,6 @@ import {
   type Side,
 } from '@/domain/navigation/destinations';
 import { type CurrentPerson, currentPerson } from '@/server/context/current-person';
-import { lettingCountsFor, rentingCountsFor } from '@/server/context/nav-counts';
 import { AccountMenu } from '@/ui/AccountMenu';
 import { ButtonLink } from '@/ui/Button';
 import { NavBar, type NavDestination } from '@/ui/NavBar';
@@ -17,8 +16,13 @@ import { addContext, signOut, switchTo } from './actions';
 import { SignInLink } from './SignInLink';
 import styles from './shell.module.css';
 
-/** The destinations for the side that's showing, each with its count (UX-NV-5, UX-NV-21). */
+/**
+ * The destinations for the side that's showing, each with its count (UX-NV-5, UX-NV-21). Only a
+ * signed-in person has any, so the code that counts is loaded for them alone (Q68): a visitor's
+ * header is drawn without it.
+ */
 async function destinationsFor(person: CurrentPerson, side: Side): Promise<NavDestination[]> {
+  const { lettingCountsFor, rentingCountsFor } = await import('@/server/context/nav-counts');
   if (side === 'letting' && person.member) {
     const counts = await lettingCountsFor(person.member);
     const count = { today: counts.today, inbox: counts.inbox } as Record<string, number>;

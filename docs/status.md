@@ -112,7 +112,7 @@ The place was right: the index has the college in Sallynoggin, and the chip name
 | M127: the map fits the search's area | The view for an area is worked out by Gaff (`fitCamera` in `src/domain/map/camera.ts`: the area's middle as the map draws it, and the closest whole zoom that holds it inside the padding), and the map goes there in one move (`moveCamera`), so nothing is held to the view before. A fit asked for while the map is hidden behind the list is made when the map is next shown | `src/domain/map/camera.test.ts`, `tests/google/map.spec.ts` |
 | M117: a cluster opens to its homes | A chosen cluster uses the same one move, in place of the clusterer's `fitBounds` | `tests/google/map.spec.ts` |
 
-Checked here on Google's real map with no key (its development mode), in the app's own build: from all of Ireland, "Ranelagh" and "near Sallynoggin College of Further Education" each put the place in the middle of the map, and a cluster of four opened to its four homes; the same check on the build before the change ended at 53.48, -8.00 all three times, and the cluster's wrong move then became the search.
+Checked here on Google's real map with no key (its development mode), in the app's own build: from all of Ireland, "Ranelagh" and "near Sallynoggin College of Further Education" each put the place in the middle of the map, and a cluster of four opened to its four homes. A page loaded with the place in its address, a place's page, and a search made on a phone while the map was behind the list were right too. The same check on the build before the change ended at 53.48, -8.00 all three times, and the cluster's wrong move then became the search.
 
 Left open, on purpose:
 

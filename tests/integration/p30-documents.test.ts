@@ -383,7 +383,11 @@ describe('P33, rule 3: a statement of other income never reaches the letter', ()
       ['regular_income', false, null],
       ['regular_income', false, null],
     ]);
-    expect(pack.documents[0]!.reading).toMatchObject({ amountCents: 27_730, period: 'weekly' });
+    // Found by what it says, not by its place: the two are shared in one step, at one time, and
+    // the letter lists them by that time, so the database may give them either way.
+    expect(pack.documents.map((d) => d.reading)).toContainEqual(
+      expect.objectContaining({ amountCents: 27_730, period: 'weekly' }),
+    );
     expect(JSON.stringify(pack)).not.toMatch(/Department|Pension|Credit Union|other_income/i);
     const stored = after.letter.filter((l) => l.applicationId === ids[0]);
     expect(stored.every((l) => l.storageKey === null && l.contentType === null)).toBe(true);

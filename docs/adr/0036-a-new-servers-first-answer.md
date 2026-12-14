@@ -12,17 +12,17 @@ Sean, the same day, after a first round of changes: "I'm hesitant to make a bunc
 Vercel's own timings need a paid plan, and a preview deployment of a branch has no database settings, so the whole path can't be timed outside production. What could be measured:
 
 - **About a second of a new server's first answer is Vercel starting it, whatever it then loads.** On a preview deployment a new server took 1.31 seconds to reach the first line of work for `/`, and 0.92 for a small route on a server of its own. Once up, either took 0.15 to 0.2.
-- **"Which place index is loaded?" read every place.** `select max(version) from places` had no index: 100,704 rows, 125 ms on the test database, once a minute on every server and at every new server's first request. (Timed with `EXPLAIN ANALYZE` it read as 5.2 seconds: that database's clock is slow to read, and the figure is the timing's own cost. `timing off` gives the 125 ms.)
+- **"Which place index is loaded?" read every place, and this was the stall.** `select max(version) from places` had no index: 100,704 rows, read once a minute on every server and at every new server's first request. Run once by hand on a quiet database it took 125 ms, which hid it. The database's own record of every run (`pg_stat_statements`, read on 14 December 2026, once Vercel Pro had been bought and the question reopened) says otherwise: 832 runs, 2.7 seconds on average, 18.5 at worst. Vercel's figures for the same day agree: the slowest first byte was 8.6 seconds for `/`, 7.8 for `/api/places`, 7.2 for `/api/search/points` and 5.2 for `/api/search/count`, the four routes that read the place index, and 2.0 or less for every route that doesn't.
 - **Three parts of one page each looked the search's place up**: its title, its homes and its map's pins. Each opened a transaction, even when the areas were already in memory, and at a new server each read all 3,074 areas for itself.
 - **Every anonymous request asked the sign-in library who was signed in**, though it carried no session cookie.
 - The minute tick is running on the test copy (`cron.job`). It has a server of its own (its time limit differs, and Vercel groups routes by their settings), so it keeps only itself awake.
-- **Connections were closed by a timer that a suspended server doesn't run.** The pool lets an idle connection go after five seconds. Vercel suspends a server between requests, and a suspended server's timers stop: the connection stays open, and may be dead when the server is woken for the next request. This is the likeliest cause of the 6.7 seconds, which came a minute after other requests to the same deployment. It isn't proven.
+- **Connections were closed by a timer that a suspended server doesn't run.** The pool lets an idle connection go after five seconds. Vercel suspends a server between requests, and a suspended server's timers stop: the connection stays open, and may be dead when the server is woken for the next request. No stall was traced to this; it is a known fault of pools on functions, with a documented cure.
 
 ## Decision
 
 ### Kept: the changes that are right whoever hosts Gaff
 
-- **`places_version_idx`** on `places(version)` (migration 0052): the version is read from the index's last entry.
+- **`places_version_idx`** on `places(version)` (migration 0052): the version is read from the index's last entry. This is the fix for the stall.
 - **The areas are read once for a server.** Every request waiting on them shares the one reading (`areas()` in `src/server/places/places.ts`), and kept areas are handed over without a query or a transaction.
 - **A search's place is looked up once while a page is drawn** (`resolveSearch`, with React's `cache`).
 - **No session cookie, nobody signed in** (`hasSessionCookie`, `src/domain/auth/session.ts`): `currentSession()` answers without asking the sign-in library or the database. With a cookie, the library decides, as before.
@@ -45,7 +45,7 @@ Each server logs once, at its first answer of the search page: `{"at":"first_ans
 
 ### The host's to solve: Vercel Pro
 
-The second a new server takes to start is Vercel's. Sean will move the project to Pro. Before paying, confirm on Vercel's Fluid compute page that Pro keeps a production server started for each function: that is the feature this decision rests on, and it couldn't be confirmed from Vercel's documentation while this was written. Pro also opens Vercel's own function timings, which may be a paid extra on top.
+The second a new server takes to start is Vercel's. Sean moved the project to Pro on 14 December 2026: its plan lists "Cold start prevention", and its function timings are what found the stall above. Whether a production server is now kept started is to be seen in those timings after the next deployment.
 
 ## Not done, and likely the real long-term answer
 
@@ -53,7 +53,8 @@ Every page is drawn on demand by a function in Dublin, the public first screen i
 
 ## Consequences
 
-- Until the project is on Pro, a visitor after a quiet spell still waits about a second longer for a server to start. Nothing here changes that.
+- The stall goes when migration 0052 is deployed, and not before: the test copy still runs the old check.
 - A warm page makes two fewer transactions; a new server up to six fewer, and reads the areas once.
 - A server stays up about five seconds after its last request, to close its connections.
-- **What this adds up to isn't known until it is deployed.** After the first deployment: open the test copy after ten quiet minutes, and read the `first_answer` lines.
+- **To check after the first deployment:** the slowest first byte for `/` in Vercel's function timings (it was 8.6 seconds), the `first_answer` lines, and `select max(version) from places` in `pg_stat_statements` (it should take about a millisecond).
+- The test database is slow at reading a whole table (2.7 seconds for a hundred thousand short rows). Nothing on a visitor's path does that now. Worth looking at its size before a pilot.

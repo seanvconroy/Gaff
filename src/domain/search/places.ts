@@ -1,3 +1,4 @@
+import { contextWords } from '@/domain/places/context';
 import { curatedPlaces } from '@/domain/places/curated';
 import { COUNTY_POPULATION } from '@/domain/places/counties';
 import { parseRoutingKey, routingKeyAreaName } from '@/domain/places/eircode';
@@ -74,13 +75,6 @@ export function searchPlace(slug: string, g: Gazetteer, withinKm?: number): Sear
     return { kind: 'routing_key', slug: key.toLowerCase(), routingKey: key, town: null };
   }
   return null;
-}
-
-/** "Area in Cork city" → "Cork city"; "County Dublin" → "Co. Dublin". */
-function contextWords(context: string): string {
-  return context
-    .replace(/^(?:area|village|town|city|townland|suburb) (?:in|near) /i, '')
-    .replace(/\bCounty (?=[A-Z])/g, 'Co. ');
 }
 
 const countyWords = (county: string) => (county === 'Dublin' ? 'Co. Dublin' : `Co. ${county}`);

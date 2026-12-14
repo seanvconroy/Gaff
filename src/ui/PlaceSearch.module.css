@@ -1,7 +1,8 @@
 /*
  * Place search. The field is the one control, 48px; its suggestions are a list directly under
- * it, in groups, each a row of at least 48px with the name over where it is. Everything a renter
- * reads is body size. One layout serves both widths, so there is no breakpoint here.
+ * it, in groups, each a row of at least 48px with the name over where it is. Space sets one
+ * group apart from the next, with no line between them (Q68). Everything a renter reads is body
+ * size. One layout serves both widths, so there is no breakpoint here.
  */
 .search {
   position: relative;
@@ -26,6 +27,7 @@
 
 .panel {
   margin-top: var(--space-2);
+  padding-block: var(--space-2);
   overflow: hidden;
   background-color: var(--color-surface-1);
   border: 1px solid var(--color-border);
@@ -44,12 +46,12 @@
 }
 
 .group + .group {
-  border-top: 1px solid var(--color-border);
+  margin-top: var(--space-2);
 }
 
 .groupLabel {
   display: block;
-  padding: var(--space-3) var(--space-4) var(--space-1);
+  padding: var(--space-2) var(--space-4) var(--space-1);
   color: var(--color-ink-muted);
   font-family: var(--type-body-family);
   font-size: var(--type-body-size);
@@ -101,11 +103,6 @@
 
 .description {
   color: var(--color-ink-muted);
-}
-
-.credit {
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--color-border);
 }
 
 /* Always in the page, so a screen reader is listening before there is anything to say. */

@@ -179,8 +179,10 @@ describe('UX-SI-10: the email code that confirms it’s you', () => {
     await sendConfirmationCode(user(member), 'change_payment_account', null);
     const [mail] = await db().select().from(devOutbox).where(eq(devOutbox.toAddress, member.email));
     expect(mail!.text).toContain(
-      'You asked to change the account tenants pay into, in Gaff. To confirm it’s you, enter this code:',
+      'You asked to change the account tenants pay into, in Gaff. Enter this code to confirm it’s you.',
     );
+    // It goes out laid out, as every email from Gaff does.
+    expect(mail!.html).toContain('data-email="code"');
     expect(mail!.text).not.toMatch(/https?:\/\//);
     expect(mail!.text).not.toContain('!');
   });

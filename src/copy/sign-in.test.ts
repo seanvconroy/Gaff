@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { findProtectedGrounds } from '@/domain/compliance/protected-grounds';
 import { sensitiveActions } from '@/domain/auth/confirm';
 import { signInMethods } from '@/domain/auth/methods';
+import { emailStyle, layOutCodeEmail } from './email-layout';
 import {
   codeCopy,
   codeShownCopy,
@@ -150,20 +151,35 @@ describe('UX-SI-4: the passkey offer', () => {
 
 describe('UX-SI-2, UX-SI-3: the sign-in email', () => {
   const link = 'https://app.gaff.test/sign-in/open?t=abc';
-  const { subject, text } = signInCodeEmail('042917', link);
+  const email = signInCodeEmail('042917', link);
+  const { subject, text } = email;
 
   it('has one purpose: the code, with one button', () => {
     expect(subject).toBe('042917 is your code to sign in to Gaff');
-    expect(text).toContain('Your code to sign in to Gaff is:\n\n042917\n');
+    expect(email.title).toBe('Your code to sign in');
+    expect(email.lead).toEqual([
+      'Enter this code where you started. It works once, for the next 10 minutes.',
+    ]);
+    expect(email.button).toEqual({
+      intro: 'Or sign in with one press, on the device you started on:',
+      label: 'Sign in',
+      url: link,
+    });
     expect(text.match(/https?:\/\/\S+/g)).toEqual([link]);
-    expect(text).toContain('Or sign in with one press, on the device you started on:');
+    expect(signInCodeEmail('042917', null).button).toBeNull();
   });
 
-  it('ends with what happens next, and when', () => {
-    expect(text).toContain(
-      'The code works once, for the next 10 minutes. If you didn’t ask for it, you can ignore this email.',
+  it('reads in order as plain text: what it’s for, the code, the button, what happens next', () => {
+    expect(text).toBe(
+      [
+        'Your code to sign in',
+        'Enter this code where you started. It works once, for the next 10 minutes.',
+        '042917',
+        `Or sign in with one press, on the device you started on:\n${link}`,
+        'If you didn’t ask for it, you can ignore this email.',
+        'Gaff',
+      ].join('\n\n'),
     );
-    expect(text.trimEnd().endsWith('Gaff')).toBe(true);
   });
 
   it('names nobody and carries no address: it is the same for everyone', () => {
@@ -174,21 +190,113 @@ describe('UX-SI-2, UX-SI-3: the sign-in email', () => {
 
 describe('UX-SI-10, UX-SI-12: the other two code emails', () => {
   it('says what the person asked to do, and has no button to press', () => {
-    const { subject, text } = confirmCodeEmail('042917', 'change_payment_account');
-    expect(subject).toBe('042917 is your code to confirm it’s you');
-    expect(text).toContain('You asked to change the account tenants pay into, in Gaff.');
-    expect(text).toContain('Nothing changes without it.');
-    expect(text).not.toMatch(/https?:\/\//);
+    const email = confirmCodeEmail('042917', 'change_payment_account');
+    expect(email.subject).toBe('042917 is your code to confirm it’s you');
+    expect(email.title).toBe('Confirm it’s you');
+    expect(email.lead).toEqual([
+      'You asked to change the account tenants pay into, in Gaff. Enter this code to confirm it’s you. It works once, for the next 10 minutes.',
+    ]);
+    expect(email.note).toBe(
+      'If you didn’t ask for this, don’t share the code with anyone. Nothing changes without it.',
+    );
+    expect(email.button).toBeNull();
+    expect(email.text).not.toMatch(/https?:\/\//);
   });
 
   it('names the home by its address, and is signed by the operator', () => {
-    const { subject, text } = linkCodeEmail('042917', {
+    const email = linkCodeEmail('042917', {
       address: '12 Ranelagh Road',
       operatorName: 'Halcyon Lettings',
     });
-    expect(subject).toBe('042917 is your code for 12 Ranelagh Road');
-    expect(text.trimEnd().endsWith('Halcyon Lettings')).toBe(true);
-    expect(text).not.toMatch(/https?:\/\//);
+    expect(email.subject).toBe('042917 is your code for 12 Ranelagh Road');
+    expect(email.title).toBe('Your code for 12 Ranelagh Road');
+    expect(email.lead).toEqual([
+      'Enter this code to open your page. It works once, for the next 10 minutes.',
+    ]);
+    expect(email.text.trimEnd().endsWith('Halcyon Lettings')).toBe(true);
+    expect(email.button).toBeNull();
+    expect(email.text).not.toMatch(/https?:\/\//);
+  });
+});
+
+describe('UX-PP-10: a code email, laid out', () => {
+  const APP = 'https://app.gaff.test';
+  const link = `${APP}/sign-in/open?t=abc`;
+  const every = [
+    signInCodeEmail('042917', link),
+    signInCodeEmail('042917', null),
+    signInCodeEmail('042917', link, { provider: 'apple' }),
+    ...sensitiveActions.map((action) => confirmCodeEmail('042917', action)),
+    linkCodeEmail('042917', { address: '12 Ranelagh Road', operatorName: 'Halcyon & Sons' }),
+  ];
+  const entities: Record<string, string> = { '&amp;': '&', '&#39;': "'", '&quot;': '"' };
+  /** What a reader sees: the words, a paragraph to a line, with the layout taken away. */
+  const visible = (html: string) =>
+    html
+      .slice(html.indexOf('<body'))
+      .replace(/<\/(p|h1|table)>/g, '\n')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&(amp|#39|quot);/g, (entity) => entities[entity]!)
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+  it('opens with Gaff’s wordmark, as every email from Gaff does', () => {
+    for (const email of every) {
+      const { html } = layOutCodeEmail({ ...email, appUrl: `${APP}/` });
+      expect(html).toContain(`<img src="${APP}/email/wordmark.png"`);
+      expect(html).toContain('alt="Gaff"');
+    }
+  });
+
+  it('says exactly what the plain text says, in the same order, and nothing more', () => {
+    for (const email of every) {
+      const { html, text } = layOutCodeEmail({ ...email, appUrl: APP });
+      expect(text).toBe(email.text);
+      // The button stands for its address, which only the plain text spells out.
+      const written = email.text
+        .split('\n')
+        .filter((line) => line !== '' && line !== email.button?.url);
+      const label = email.button ? [email.button.label] : [];
+      const shown = visible(html);
+      expect(shown.filter((line) => !label.includes(line))).toEqual(written);
+      expect(shown.filter((line) => label.includes(line))).toEqual(label);
+    }
+  });
+
+  it('sets the code apart, once, in the largest type on the page', () => {
+    for (const email of every) {
+      const { html } = layOutCodeEmail({ ...email, appUrl: APP });
+      expect(html.match(/data-email="code"[^>]*>([^<]+)</)?.[1]).toBe('042917');
+      // The title above it, and nowhere else: the code isn't said twice.
+      expect(html.slice(html.indexOf('<body')).match(/042917/g)).toHaveLength(1);
+      const sizes = [...html.matchAll(/font-size:(\d+)px/g)].map(([, size]) => Number(size));
+      expect(Math.max(...sizes)).toBe(Number.parseInt(emailStyle.code.size));
+      expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16);
+    }
+  });
+
+  it('UX-SI-3: has one button where the email has a link, and none where it doesn’t', () => {
+    for (const email of every) {
+      const { html } = layOutCodeEmail({ ...email, appUrl: APP });
+      const buttons = [...html.matchAll(/<a href="([^"]+)" data-email="button"[^>]*>([^<]+)</g)];
+      expect(buttons.map(([, url, label]) => ({ url, label }))).toEqual(
+        email.button ? [{ url: email.button.url, label: 'Sign in' }] : [],
+      );
+      // No other link, and no web address shown as itself.
+      expect(html.match(/<a /g) ?? []).toHaveLength(buttons.length);
+      expect(visible(html).join(' ')).not.toMatch(/https?:\/\//);
+    }
+  });
+
+  it('escapes what it is given', () => {
+    const { html } = layOutCodeEmail({
+      ...linkCodeEmail('042917', { address: '1 <b>Main</b> St', operatorName: 'A & B' }),
+      appUrl: APP,
+    });
+    expect(html).not.toContain('<b>');
+    expect(html).toContain('1 &lt;b&gt;Main&lt;/b&gt; St');
+    expect(html).toContain('A &amp; B');
   });
 });
 
@@ -265,8 +373,9 @@ describe('UX-SI-15: one person, however they sign in', () => {
     expect(google).toContain(
       'When you do, Google is connected to your Gaff account, and you can sign in with it from then on.',
     );
+    expect(google).toContain('It works once, for the next 10 minutes.');
     expect(google).toContain(
-      'The code works once, for the next 10 minutes. If you didn’t ask for it, don’t share the code with anyone. Nothing changes without it.',
+      'If you didn’t ask for it, don’t share the code with anyone. Nothing changes without it.',
     );
     // Never an address.
     expect(google).not.toContain('@');

@@ -313,8 +313,14 @@ describe('Compliance: the layout of every email', () => {
       aiBg: colour('ai-bg'),
     });
     expect(emailStyle.radius).toBe(tokens.radius.tokens.find((t) => t.name === 'radius-md')!.value);
-    const body = tokens.type.groups[0]!.styles.find((style) => style.name === 'body')!;
-    expect([emailStyle.size, emailStyle.line]).toEqual([body.fontSize, body.lineHeight]);
+    const type = (name: string) => {
+      const style = tokens.type.groups[0]!.styles.find((style) => style.name === name)!;
+      return { size: style.fontSize, line: style.lineHeight };
+    };
+    expect({ size: emailStyle.size, line: emailStyle.line }).toEqual(type('body'));
+    // An email with a code: what it's for, and the code as the page that shows one sets it.
+    expect(emailStyle.title).toEqual(type('title'));
+    expect(emailStyle.code).toEqual(type('display'));
   });
 
   it('UX-DS-22: the wordmark’s picture is drawn at twice the size it is shown at', () => {

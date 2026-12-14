@@ -13,6 +13,7 @@ import {
   type Inline,
 } from '@/domain/messages/email';
 import { frameCopy, fromAssistant } from './frame';
+import type { CodeEmail } from './sign-in';
 
 /**
  * The one layout of every email Gaff sends to a renter, an owner or a referee (UX-PP-10,
@@ -82,6 +83,10 @@ export const emailStyle = {
   line: '24px',
   /** A button is 48px high, as everywhere: 12px above and below a 24px line. */
   buttonPadding: '12px 24px',
+  /** What an email with a code is for, said once above it: the `title` type. */
+  title: { size: '22px', line: '28px' },
+  /** The code itself, as the page that shows one sets it: the `display` type. */
+  code: { size: '32px', line: '40px' },
   width: 560,
 } as const;
 
@@ -165,13 +170,26 @@ function words(input: { body: string; appUrl: string; kind: string; button?: str
     .join('\n');
 }
 
+function wordmark(appUrl: string): string {
+  return `<img src="${escape(appUrl.replace(/\/$/, ''))}${emailWordmark.path}" width="${emailWordmark.width}" height="${emailWordmark.height}" alt="Gaff" style="display:block;border:0;">`;
+}
+
+function headerRow(mark: string): string {
+  return `<tr><td data-email="header" style="padding:0 0 16px;border-bottom:1px solid ${s.border};">${mark}</td></tr>`;
+}
+
 function header(audience: FrameAudience, lister: Lister, appUrl: string): string {
   const brand = frameHeader(audience, lister);
-  const mark =
+  return headerRow(
     brand.brand === 'wordmark'
-      ? `<img src="${escape(appUrl.replace(/\/$/, ''))}${emailWordmark.path}" width="${emailWordmark.width}" height="${emailWordmark.height}" alt="Gaff" style="display:block;border:0;">`
-      : `<p style="margin:0;font-family:${s.font};font-size:18px;line-height:24px;font-weight:600;color:${s.ink};">${escape(brand.name)}</p>`;
-  return `<tr><td data-email="header" style="padding:0 0 16px;border-bottom:1px solid ${s.border};">${mark}</td></tr>`;
+      ? wordmark(appUrl)
+      : `<p style="margin:0;font-family:${s.font};font-size:18px;line-height:24px;font-weight:600;color:${s.ink};">${escape(brand.name)}</p>`,
+  );
+}
+
+/** An email from Gaff itself opens with Gaff's wordmark. */
+function gaffHeader(appUrl: string): string {
+  return headerRow(wordmark(appUrl));
 }
 
 function footer(audience: FrameAudience, input: EmailToLayOut): string {
@@ -260,9 +278,8 @@ export function layOutGaffEmail(input: {
   button: string;
   appUrl: string;
 }): { html: string; text: string } {
-  const base = input.appUrl.replace(/\/$/, '');
   const html = page(input.subject, [
-    `<tr><td data-email="header" style="padding:0 0 16px;border-bottom:1px solid ${s.border};"><img src="${escape(base)}${emailWordmark.path}" width="${emailWordmark.width}" height="${emailWordmark.height}" alt="Gaff" style="display:block;border:0;"></td></tr>`,
+    gaffHeader(input.appUrl),
     `<tr><td data-email="words" style="padding:24px 0 8px;">`,
     '<!--words-->',
     words({ body: input.body, appUrl: input.appUrl, kind: 'gaff', button: input.button }),
@@ -270,4 +287,38 @@ export function layOutGaffEmail(input: {
     '</td></tr>',
   ]);
   return { html, text: input.body };
+}
+
+/**
+ * An email that carries a code (UX-SI-2, UX-SI-10, UX-SI-12), in the same frame as every other:
+ * Gaff's wordmark, what the code is for, one line on using it, the code in large type, and the
+ * one button where the email has one (UX-SI-3). Under a hairline, what to do if it wasn't asked
+ * for, and who it's from. It says nothing the plain text doesn't.
+ */
+export function layOutCodeEmail(input: CodeEmail & { appUrl: string }): {
+  html: string;
+  text: string;
+} {
+  const type = (of: { size: string; line: string }) =>
+    `font-family:${s.font};font-size:${of.size};line-height:${of.line};font-weight:600;color:${s.ink};`;
+  const muted = `margin:0 0 4px;font-family:${s.font};font-size:${s.size};line-height:${s.line};color:${s.inkMuted};`;
+  const html = page(input.subject, [
+    gaffHeader(input.appUrl),
+    `<tr><td data-email="words" style="padding:24px 0 8px;">`,
+    `<h1 data-email="title" style="margin:0 0 8px;${type(s.title)}">${escape(input.title)}</h1>`,
+    ...input.lead.map((line) => `<p style="${paragraph}">${escape(line)}</p>`),
+    `<p data-email="code" style="margin:8px 0 24px;${type(s.code)}letter-spacing:2px;font-variant-numeric:tabular-nums;">${escape(input.code)}</p>`,
+    ...(input.button
+      ? [
+          `<p style="${paragraph}">${escape(input.button.intro)}</p>`,
+          button(input.button.url, input.button.label),
+        ]
+      : []),
+    '</td></tr>',
+    `<tr><td data-email="footer" style="padding:16px 0 0;border-top:1px solid ${s.border};">`,
+    `<p style="${muted}">${escape(input.note)}</p>`,
+    `<p style="${muted}"><span style="color:${s.ink};font-weight:600;">${escape(input.from)}</span></p>`,
+    '</td></tr>',
+  ]);
+  return { html, text: input.text };
 }

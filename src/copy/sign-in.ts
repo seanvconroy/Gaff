@@ -190,15 +190,46 @@ export const confirmCopy = {
   needed: 'Confirm it’s you to save this.',
 } as const;
 
-function codeBlock(code: string): string[] {
-  return ['', code, ''];
-}
-
-const lasts = `for the next ${CODE_LASTS_MINUTES} minutes`;
+const lasts = `It works once, for the next ${CODE_LASTS_MINUTES} minutes.`;
+const ignore = 'If you didn’t ask for it, you can ignore this email.';
 
 /** UX-SI-15: what the code also adds to the account, for the email to say plainly. */
 export interface CodeAdds {
   provider: SignInProvider;
+}
+
+/**
+ * The words of an email that carries a code, in the order they're read: what the code is for,
+ * one line on using it, the code, a button where there is one, and what to do if it wasn't
+ * asked for. `layOutCodeEmail` sets the code large; `text` is the same words as plain text.
+ */
+export interface CodeEmail {
+  subject: string;
+  title: string;
+  /** What to do with the code and how long it works, a sentence or two. */
+  lead: string[];
+  code: string;
+  /** UX-SI-3: the one button, and the line that says what it does. */
+  button: { intro: string; label: string; url: string } | null;
+  /** The quiet last line, for someone who didn't ask for the code. */
+  note: string;
+  /** Who it's from: Gaff, or whoever lets the home. */
+  from: string;
+  text: string;
+}
+
+function codeEmail(words: Omit<CodeEmail, 'text'>): CodeEmail {
+  return {
+    ...words,
+    text: [
+      words.title,
+      ...words.lead,
+      words.code,
+      ...(words.button ? [`${words.button.intro}\n${words.button.url}`] : []),
+      words.note,
+      words.from,
+    ].join('\n\n'),
+  };
 }
 
 /**
@@ -208,61 +239,67 @@ export interface CodeAdds {
  * UX-SI-15: when the code also joins Google or Apple to the account, the email says so, and
  * says not to share it: whoever enters it gets that way in.
  */
-export function signInCodeEmail(code: string, link: string | null, adds: CodeAdds | null = null) {
-  const added = adds
-    ? `When you do, ${providerNames[adds.provider]} is connected to your Gaff account, and you can sign in with it from then on.`
-    : null;
-  return {
+export function signInCodeEmail(
+  code: string,
+  link: string | null,
+  adds: CodeAdds | null = null,
+): CodeEmail {
+  return codeEmail({
     subject: `${code} is your code to sign in to Gaff`,
-    text: [
-      'Hello,',
-      '',
-      'Your code to sign in to Gaff is:',
-      ...codeBlock(code),
-      'Enter it on the page where you started.',
-      ...(added ? ['', added] : []),
-      ...(link ? ['', 'Or sign in with one press, on the device you started on:', link] : []),
-      '',
-      added
-        ? `The code works once, ${lasts}. If you didn’t ask for it, don’t share the code with anyone. Nothing changes without it.`
-        : `The code works once, ${lasts}. If you didn’t ask for it, you can ignore this email.`,
-      '',
-      'Gaff',
-    ].join('\n'),
-  };
+    title: 'Your code to sign in',
+    lead: [
+      `Enter this code where you started. ${lasts}`,
+      ...(adds
+        ? [
+            `When you do, ${providerNames[adds.provider]} is connected to your Gaff account, and you can sign in with it from then on.`,
+          ]
+        : []),
+    ],
+    code,
+    button: link
+      ? {
+          intro: 'Or sign in with one press, on the device you started on:',
+          label: 'Sign in',
+          url: link,
+        }
+      : null,
+    note: adds
+      ? 'If you didn’t ask for it, don’t share the code with anyone. Nothing changes without it.'
+      : ignore,
+    from: 'Gaff',
+  });
 }
 
 /** UX-SI-10: the code that confirms it's you, before a sensitive action. No button. */
-export function confirmCodeEmail(code: string, action: SensitiveAction) {
-  return {
+export function confirmCodeEmail(code: string, action: SensitiveAction): CodeEmail {
+  return codeEmail({
     subject: `${code} is your code to confirm it’s you`,
-    text: [
-      'Hello,',
-      '',
-      `You asked to ${actionWords[action]}, in Gaff. To confirm it’s you, enter this code:`,
-      ...codeBlock(code),
-      `It works once, ${lasts}. If you didn’t ask for this, don’t share the code with anyone. Nothing changes without it.`,
-      '',
-      'Gaff',
-    ].join('\n'),
-  };
+    title: confirmCopy.title,
+    lead: [
+      `You asked to ${actionWords[action]}, in Gaff. Enter this code to confirm it’s you. ${lasts}`,
+    ],
+    code,
+    button: null,
+    note: 'If you didn’t ask for this, don’t share the code with anyone. Nothing changes without it.',
+    from: 'Gaff',
+  });
 }
 
 /**
  * UX-SI-12: the code for a private link's sensitive page (check results, bank details), sent to
- * the email on that application. Ready for the renter's pages to use; not sent anywhere yet.
+ * the email on that application, from whoever lets the home.
  */
-export function linkCodeEmail(code: string, input: { address: string; operatorName: string }) {
-  return {
+export function linkCodeEmail(
+  code: string,
+  input: { address: string; operatorName: string },
+): CodeEmail {
+  return codeEmail({
     subject: `${code} is your code for ${input.address}`,
-    text: [
-      'Hello,',
-      '',
-      `To open your page about ${input.address}, enter this code:`,
-      ...codeBlock(code),
-      `It works once, ${lasts}. If you didn’t ask for it, you can ignore this email.`,
-      '',
-      input.operatorName,
-    ].join('\n'),
-  };
+    title: `Your code for ${input.address}`,
+    lead: [`Enter this code to open your page. ${lasts}`],
+    code,
+    button: null,
+    note: ignore,
+    from: input.operatorName,
+  });
 }

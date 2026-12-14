@@ -289,6 +289,9 @@ describe('UX-SI-3: the email’s button', () => {
     expect(mail!.subject).toBe(`${code} is your code to sign in to Gaff`);
     expect(mail!.text).toContain(code);
     expect(mail!.text).toContain(link!);
+    // UX-PP-10: laid out, with the code set apart and the link as the one button.
+    expect(mail!.html).toContain(`data-email="code"`);
+    expect(mail!.html).toContain(`<a href="${link!}" data-email="button"`);
     expect(link).not.toContain('@');
   });
 

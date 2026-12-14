@@ -6,8 +6,8 @@ import { recentPlaces } from './recent';
 /**
  * Place suggestions in the browser, for the search bar and for "Where" in Filters. They come
  * from Gaff's own place index (/api/places, ADR-0018) and nowhere else: no map or address
- * provider sees what is typed (UX-SR-5, rule 10). What was searched this visit stays in this
- * browser tab (./recent.ts).
+ * provider sees what is typed (UX-SR-5, rule 10). Recent searches stay in this browser tab
+ * (./recent.ts).
  */
 
 const groupLabels: Record<WhereGroupKind, string> = {
@@ -24,7 +24,7 @@ function iconOf(option: WhereOption): PlaceIcon {
   return 'place';
 }
 
-/** Suggestions from Gaff's own place index; before typing, this visit's places first. */
+/** Suggestions from Gaff's own place index; before typing, recent searches first. */
 export async function findPlaces(query: string, from?: 'bar'): Promise<PlaceSuggestions> {
   const response = await fetch(
     `/api/places?q=${encodeURIComponent(query)}${from === 'bar' && query ? '&bar=1' : ''}`,

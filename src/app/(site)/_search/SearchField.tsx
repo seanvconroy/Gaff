@@ -60,7 +60,6 @@ export function SearchField({
       reads={reads}
       onPick={rememberPlace}
       words={searchCopy.bar}
-      credit={{ text: searchCopy.where.credit, href: '/map-and-place-data' }}
     />
   );
 }

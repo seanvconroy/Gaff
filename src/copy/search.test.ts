@@ -10,6 +10,7 @@ import {
   fitHeading,
   freeFrom,
   missWords,
+  placeDescription,
   rentWords,
   searchCopy,
 } from './search';
@@ -249,5 +250,48 @@ describe('UX-SR-19, UX-SR-20: the count on the button, and what to drop', () => 
     expect(dropWords({ key: 'dryer', homes: 3 })).toBe('Without ‘Dryer’: 3 homes');
     expect(dropWords({ key: 'maxRent', homes: 1 })).toBe('Without the most rent: 1 home');
     expect(dropWords({ key: 'beds', homes: 12 })).toBe('Without bedrooms: 12 homes');
+  });
+});
+
+describe('Q68: under a suggestion, where it is and nothing more', () => {
+  it('Q68: a town, a village or a city says its county, and not what kind of place it is', () => {
+    expect(placeDescription({ kind: 'town', county: 'Cork' })).toBe('Co. Cork');
+    expect(placeDescription({ kind: 'city', county: 'Galway' })).toBe('Co. Galway');
+    expect(
+      placeDescription({
+        kind: 'village',
+        county: 'Kildare',
+        context: 'Village in County Kildare',
+      }),
+    ).toBe('Co. Kildare');
+  });
+
+  it('Q68: an area, a street and a townland say where they are, as the index holds it', () => {
+    expect(placeDescription({ kind: 'area', county: 'Dublin', context: 'Dublin 9' })).toBe(
+      'Dublin 9',
+    );
+    expect(placeDescription({ kind: 'area', county: 'Cork', context: 'Area in Cork' })).toBe(
+      'Cork',
+    );
+    expect(
+      placeDescription({ kind: 'street', county: 'Dublin', context: 'Kinsealy, Dublin 17' }),
+    ).toBe('Kinsealy, Dublin 17');
+    expect(
+      placeDescription({
+        kind: 'townland',
+        county: 'Dublin',
+        context: 'Townland near Malahide, County Dublin',
+      }),
+    ).toBe('Malahide, Co. Dublin');
+  });
+
+  it('Q68: a Dublin district has no second line, and a county says that it is one', () => {
+    expect(placeDescription({ kind: 'district', county: 'Dublin' })).toBe('');
+    expect(placeDescription({ kind: 'county', county: 'Cork' })).toBe('County');
+  });
+
+  it('Q68: the list’s two groups before typing are named as people expect', () => {
+    expect(searchCopy.where.groups.recent).toBe('Recent searches');
+    expect(searchCopy.where.groups.popular).toBe('Suggested');
   });
 });

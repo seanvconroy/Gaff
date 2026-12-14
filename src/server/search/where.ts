@@ -1,4 +1,4 @@
-import { drawnAreaName, placeDescription, homesCount } from '@/copy/search';
+import { drawnAreaName, placeDescription } from '@/copy/search';
 import type { Gazetteer, LandmarkKind, Place } from '@/domain/places/gazetteer';
 import { rankSuggestions, type Suggestion } from '@/domain/places/suggest';
 import type { SearchFilters } from '@/domain/search/filters';
@@ -10,7 +10,8 @@ import { countHomesIn } from './query';
 /**
  * UX-SR-4, UX-SR-5, M56, M121, M124: "Where", on the server. A search's address holds only its
  * place's slug; here the slug is looked up in Gaff's own place index (ADR-0018), and the place
- * search's suggestions are made, with the homes on Gaff counted beside each place.
+ * search's suggestions are made. The homes on Gaff in each place are counted to rank them and to
+ * choose what to suggest before typing; the count itself isn't shown (Q68).
  */
 
 /** A search with its place looked up: a slug the index doesn't know is left out. */
@@ -81,7 +82,7 @@ export interface WhereOption {
   name: string;
   /** What the field says once it's chosen, and the chip after: "Kinsale, Co. Cork". */
   label: string;
-  /** Under the name: "Town in County Cork · 4 homes". */
+  /** Under the name, where it is: "Co. Cork". Empty when the name says it: "Dublin 6". */
   description: string;
   kind: Suggestion['kind'];
   landmarkKind?: LandmarkKind;
@@ -129,13 +130,11 @@ function option(s: Suggestion, g: Gazetteer): WhereOption | null {
   if (!where) return null;
   // A routing key that is a Dublin district is described as the district.
   const place = s.place ?? (where.kind === 'routing_key' ? null : where.place);
-  const description = place ? placeDescription(place) : (s.context ?? 'Eircode area');
-  const homes = s.homes ? ` · ${homesCount(s.homes).toLowerCase()}` : '';
   return {
     slug: where.slug,
     name: s.name,
     label: placeLabel(where),
-    description: `${description}${homes}`,
+    description: place ? placeDescription(place) : (s.context ?? 'Eircode area'),
     kind: s.kind,
     ...(s.place?.landmarkKind ? { landmarkKind: s.place.landmarkKind } : {}),
   };

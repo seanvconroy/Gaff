@@ -1,7 +1,6 @@
 'use client';
 
 import { Search, X } from 'lucide-react';
-import Link from 'next/link';
 import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { buttonProps } from './Button';
 import { controlClass } from './Field';
@@ -15,8 +14,6 @@ const PAUSE_MS = 120;
 const KEEP_ANSWERS = 20;
 
 export interface SearchBarWords {
-  /** Said at the top of the list before anything is typed: what the box takes. */
-  tip: string;
   /** The row that searches for what was typed as a sentence: "Search for". */
   searchFor: string;
   /** The label of the group of near spellings: "Did you mean". */
@@ -38,10 +35,15 @@ export interface SearchBarWords {
  *   understood, so a renter can see that a sentence works;
  * - Enter, or Search, sends the words as they are.
  *
+ * The placeholder says what the box takes; the list holds only things to pick (Q68). Before
+ * anything is typed that is whatever `suggest('')` gives: recent searches, then suggested places.
+ *
  * It is a combobox: ↓ and ↑ move through the list, Enter picks, Escape closes it and then clears
- * the box. The list floats over the page, so nothing under the box moves. `suggest`, `placeIn`
- * and `reads` are the page's: this component knows nothing about who finds places or how a
- * sentence is read. What is typed goes only to `action`, never into the page's address.
+ * the box. The list floats over the page, under the whole bar, so nothing under the box moves.
+ * While the places for the next letter are on their way the last ones stay, so the list doesn't
+ * blink shut between letters. `suggest`, `placeIn` and `reads` are the page's: this component
+ * knows nothing about who finds places or how a sentence is read. What is typed goes only to
+ * `action`, never into the page's address.
  */
 export function SearchBar({
   labelledBy,
@@ -55,7 +57,6 @@ export function SearchBar({
   reads,
   onPick,
   words,
-  credit,
 }: {
   /** The id of the heading or label that names the search. */
   labelledBy: string;
@@ -75,13 +76,14 @@ export function SearchBar({
   /** A place was picked from the list. */
   onPick?: (option: PlaceOption) => void;
   words: SearchBarWords;
-  /** The place data's credit, as a link at the foot of the list. */
-  credit?: { text: string; href: string };
 }) {
   const listId = useId();
   const form = useRef<HTMLFormElement>(null);
   const place = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState('');
+  /** What to offer before anything is typed, as it was last given: on show at once, then renewed. */
+  const [start, setStart] = useState<PlaceSuggestions | null>(null);
+  /** The places for what was typed: for these letters or, until those arrive, the ones before. */
   const [answer, setAnswer] = useState<{ for: string; found: PlaceSuggestions } | null>(null);
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
@@ -119,10 +121,14 @@ export function SearchBar({
       () => {
         ask(query).then(
           (found) => {
-            if (mine === latest.current) setAnswer({ for: query, found });
+            if (mine !== latest.current) return;
+            if (query === '') return setStart(found);
+            setAnswer({ for: query, found });
+            // The rows have changed under whichever one was in hand.
+            setActive(-1);
           },
           () => {
-            if (mine === latest.current) {
+            if (mine === latest.current && query !== '') {
               setAnswer({ for: query, found: { groups: [], didYouMean: false } });
             }
           },
@@ -133,7 +139,16 @@ export function SearchBar({
     return () => clearTimeout(timer);
   }, [open, query, ask]);
 
-  const current = open && query !== null && answer?.for === query ? answer.found : null;
+  /**
+   * The answer on show. While the places for the next letter are on their way, the last ones
+   * stay: a list that shuts and opens between letters is harder to read than one a letter behind.
+   * Only a letter behind, though: places for one word are never shown under another.
+   */
+  const typedAnswer =
+    answer && query && (answer.for.startsWith(query) || query.startsWith(answer.for))
+      ? answer.found
+      : null;
+  const current = !open || query === null ? null : query === '' ? start : typedAnswer;
   const groups = current?.groups ?? [];
   const options = groups.flatMap((group) => group.options);
   const near = current?.didYouMean === true && options.length > 0;
@@ -141,8 +156,14 @@ export function SearchBar({
   const sentence = open && understood.length > 0;
   const rows = (sentence ? 1 : 0) + options.length;
   const nothing = open && Boolean(query) && current !== null && options.length === 0 && !sentence;
-  const showTip = open && text === '';
-  const shown = open && (rows > 0 || showTip || nothing);
+  const shown = open && (rows > 0 || nothing);
+
+  function write(value: string) {
+    setTyped(value);
+    setActive(-1);
+    // An emptied box starts again: the next word's places never follow the last word's.
+    if (!value.trim()) setAnswer(null);
+  }
 
   function send(option?: PlaceOption) {
     if (place.current) place.current.value = option?.id ?? '';
@@ -169,7 +190,7 @@ export function SearchBar({
         setOpen(false);
       } else if (typed) {
         event.preventDefault();
-        setTyped('');
+        write('');
       }
     }
   }
@@ -207,9 +228,8 @@ export function SearchBar({
           aria-autocomplete="list"
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
           onChange={(event) => {
-            setTyped(event.target.value);
+            write(event.target.value);
             setOpen(true);
-            setActive(-1);
           }}
           onFocus={() => setOpen(true)}
           onBlur={() => setOpen(false)}
@@ -222,89 +242,82 @@ export function SearchBar({
             aria-label={words.clear}
             // Before the field loses focus, so the list doesn't close and reopen.
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              setTyped('');
-              setActive(-1);
-            }}
+            onClick={() => write('')}
           >
             <X size={18} strokeWidth={2} aria-hidden="true" />
           </button>
         ) : null}
-        <div className={styles.panel} hidden={!shown}>
-          {showTip ? <p className={styles.tip}>{words.tip}</p> : null}
-          <ul id={listId} role="listbox" aria-labelledby={labelledBy} className={styles.list}>
-            {sentence ? (
-              <li
-                id={`${listId}-0`}
-                role="option"
-                aria-selected={active === 0}
-                className={styles.option}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => send()}
-              >
-                <Search
-                  className={styles.optionIcon}
-                  size={20}
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-                <span className={styles.words}>
-                  <span className={styles.description}>{words.searchFor}</span>{' '}
-                  <span className={styles.name}>{understood.join(' · ')}</span>
-                </span>
-              </li>
-            ) : null}
-            {groups.map((group, g) => {
-              const headingId = `${listId}-group-${g}`;
-              return (
-                <li key={`${group.label}-${g}`} role="presentation" className={styles.group}>
-                  <span id={headingId} role="presentation" className={styles.groupLabel}>
-                    {near ? words.didYouMean : group.label}
-                  </span>
-                  <ul role="group" aria-labelledby={headingId} className={styles.options}>
-                    {group.options.map((option, i) => {
-                      const at = starts[g]! + i;
-                      const Icon = placeIcons[option.icon];
-                      return (
-                        <li
-                          key={option.id}
-                          id={`${listId}-${at}`}
-                          role="option"
-                          aria-selected={at === active}
-                          className={styles.option}
-                          // Before the field loses focus, so the press isn't lost as the list closes.
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => send(option)}
-                        >
-                          <Icon
-                            className={styles.optionIcon}
-                            size={20}
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                          <span className={styles.words}>
-                            <span className={styles.name}>
-                              {withTyped(option.name, query ?? '')}
-                            </span>{' '}
-                            <span className={styles.description}>{option.description}</span>
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </li>
-              );
-            })}
-          </ul>
-          {nothing ? <p className={styles.tip}>{words.notFound(query ?? '')}</p> : null}
-          {credit && options.length > 0 ? (
-            <p className={styles.credit}>
-              <Link href={credit.href} onMouseDown={(event) => event.preventDefault()}>
-                {credit.text}
-              </Link>
-            </p>
+      </div>
+      <div className={styles.panel} hidden={!shown}>
+        <ul id={listId} role="listbox" aria-labelledby={labelledBy} className={styles.list}>
+          {sentence ? (
+            <li
+              id={`${listId}-0`}
+              role="option"
+              aria-selected={active === 0}
+              className={styles.option}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => send()}
+            >
+              <Search
+                className={styles.optionIcon}
+                size={20}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span className={styles.words}>
+                <span className={styles.description}>{words.searchFor}</span>{' '}
+                <span className={styles.name}>{understood.join(' · ')}</span>
+              </span>
+            </li>
           ) : null}
-        </div>
+          {groups.map((group, g) => {
+            const headingId = `${listId}-group-${g}`;
+            return (
+              <li key={`${group.label}-${g}`} role="presentation" className={styles.group}>
+                <span id={headingId} role="presentation" className={styles.groupLabel}>
+                  {near ? words.didYouMean : group.label}
+                </span>
+                <ul role="group" aria-labelledby={headingId} className={styles.options}>
+                  {group.options.map((option, i) => {
+                    const at = starts[g]! + i;
+                    const Icon = placeIcons[option.icon];
+                    return (
+                      <li
+                        key={option.id}
+                        id={`${listId}-${at}`}
+                        role="option"
+                        aria-selected={at === active}
+                        className={styles.option}
+                        // Before the field loses focus, so the press isn't lost as the list closes.
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => send(option)}
+                      >
+                        <Icon
+                          className={styles.optionIcon}
+                          size={20}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        <span className={styles.words}>
+                          <span className={styles.name}>{withTyped(option.name, query ?? '')}</span>
+                          {option.description ? (
+                            <>
+                              {/* A screen reader hears the name, then where it is. */}{' '}
+                              <span className={styles.description}>{option.description}</span>
+                            </>
+                          ) : null}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </li>
+            );
+          })}
+        </ul>
+        {/* It names what wasn't found, which may be a letter behind what is typed. */}
+        {nothing ? <p className={styles.note}>{words.notFound(answer?.for ?? '')}</p> : null}
       </div>
       <button type="submit" {...buttonProps(primary ? 'primary' : 'secondary')}>
         {submitLabel}

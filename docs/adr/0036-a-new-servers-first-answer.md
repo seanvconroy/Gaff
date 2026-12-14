@@ -1,4 +1,4 @@
-# ADR-0036: A new server's first answer: less code to load, the database begun at start-up, and one line that says where the time went
+# ADR-0036: A new server's first answer: the public pages' servers kept awake, less for a new one to do, and one line that says where the time went
 
 - Status: Accepted (Sean, 14 December 2026: "fix the cold start", open question Q68). Adds to [ADR-0014](0014-vercel-supabase-approved-vendors.md) and [ADR-0035](0035-search-near-you-prices-on-the-map-and-speed.md). Changes how [ADR-0017](0017-one-ai-provider-with-usage-budget-and-switches.md)'s provider is loaded, not what it does.
 - Date: 2026-12-14
@@ -17,7 +17,28 @@ Vercel's own timings need a paid plan, and a preview deployment of a branch has 
 - **Three parts of one page each looked the search's place up**: its title, its homes and its map's pins. Each opened a transaction, even when the areas were already in memory, and at a new server each read all 3,074 areas for itself.
 - The minute tick is running on the test copy (`cron.job`), so a server is usually up. It doesn't keep the first screen's own code loaded, or a connection open: connections are let go after five quiet seconds, as Vercel advises for functions that are suspended between requests.
 
+## What a preview deployment showed
+
+A preview has no database, so a request fails at its first line of real work. How long a new server takes to get that far can still be timed, before and after the changes below:
+
+| | Before | After |
+| --- | --- | --- |
+| `/` on a new server | 1.31 s | 1.26 s |
+| `/api/search/card` on a new server (a small route, on a server of its own) | 0.92 s | 0.93 s |
+| either, once the server is up | 0.15 to 0.2 s | the same |
+
+So about a second of a new server's first answer is Vercel starting it, whatever it then loads: halving the first screen's code moved it by a twentieth of a second. That second can't be shortened from Gaff's side. It can be met less often.
+
 ## Decision
+
+### The public pages' servers are kept awake
+
+- The minute tick has a server of its own (its time limit differs, and Vercel groups routes by their settings), so it kept only itself awake.
+- After each tick, on Vercel, Gaff asks for two things on its own address: `/`, which is the pages' server and runs the search's whole path, and `/api/awake`, the smallest route there is, beside the ones the map and the search bar call (`keepAwake`, `src/server/ops/awake.ts`). After the tick's answer, so jobs are never held up.
+- The requests name themselves (`Gaff-keep-awake`), are answered as a robot's (the list alone; no map, no "near you", nothing counted) and carry nothing about anyone.
+- `KEEP_AWAKE=off` stops it. It does nothing off Vercel.
+- Cost: two requests a minute, about 86,000 a month, each a few milliseconds of work.
+- What it doesn't cover: the first minute after a deployment, a second server started under load, and a page's own code the first time it is opened on a server (a home's page, say).
 
 ### Less code before the first answer
 
@@ -44,7 +65,7 @@ Each server logs once, at its first answer of the search page: `{"at":"first_ans
 ## Considered, and not done
 
 - **`@vercel/functions`' `attachDatabasePool`**, so connections can be kept longer between requests. It is Vercel's own advice for this, and a new dependency. Worth doing if the log line shows `db_connected` is still most of a first answer.
-- **A warm-up request from the minute tick** to the first screen. It would hide the cost from most visitors and add a request a minute. Not without the figures.
+- **A paid Vercel plan.** Pro keeps a production server started for each function, which is this problem solved by the host. Sean's, when there is a pilot.
 - **Reading the list and the map's pins in one query.** They are the same homes when the search has no map area. A saving of one transaction on a warm server.
 
 ## Consequences
@@ -52,4 +73,5 @@ Each server logs once, at its first answer of the search page: `{"at":"first_ans
 - An AI call's first use on a server loads the libraries then: a few hundred milliseconds on a call that takes seconds.
 - A request with a session cookie that is no good still loads the sign-in library and asks the database, as before.
 - A change to the place index is seen by a running server within a minute, as before.
-- **What this adds up to isn't known until it is deployed.** The parts measured: about 5 MB less source to load (of 10), the version check from 125 ms to under one, two fewer transactions for a warm page and up to six fewer at a new server, and the connection opened during loading, not after it. The first deployment's `first_answer` lines say the rest.
+- A visitor after a quiet spell should now meet a server that is up: about 0.3 seconds to the first byte, not 1.3 or more.
+- **What a new server's first answer adds up to isn't known until this is deployed.** Measured: Vercel's own start, about a second, unchanged; the version check from 125 ms to under one; two fewer transactions for a warm page and up to six fewer at a new server; the connection opened during loading, not after it. The 6.7 seconds seen once isn't explained by any of these, and may have been the database under another load at that moment. The first deployment's `first_answer` lines say.

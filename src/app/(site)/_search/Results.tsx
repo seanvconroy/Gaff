@@ -1,5 +1,4 @@
-import { Info, SearchX } from 'lucide-react';
-import Link from 'next/link';
+import { SearchX } from 'lucide-react';
 import {
   awayWords,
   cardLine,
@@ -44,8 +43,8 @@ export type Saver =
  * UX-SR-10: a search is saved from "Save search" beside Filters, and from the empty state
  * ("Tell me when one comes up", its one primary action).
  *
- * UX-SR-22: the order the renter chose is beside the first heading, with "How results are
- * ordered" (M59). UX-SR-27: a home listed today says so on its photo.
+ * UX-SR-22: the order the renter chose is beside the first heading. UX-SR-27: a home listed
+ * today says so on its photo.
  */
 export async function Results({
   filters,
@@ -105,11 +104,11 @@ export async function Results({
       alikeKey: each.home.alikeKey ? `${each.home.alikeKey}:${missWords(each.miss)}` : null,
     })),
   );
-  // UX-SR-22, M59: the order, and what the order is, at the end of the first heading. With
-  // one home there is nothing to order.
-  const ordering = (
-    <div className={styles.ordering}>
-      {fits.length + close.length > 1 ? (
+  // UX-SR-22: the order a renter can choose, at the end of the first heading. With one home
+  // there is nothing to order.
+  const ordering =
+    fits.length + close.length > 1 ? (
+      <div className={styles.ordering}>
         <OrderMenu
           current={searchCopy.orders[order]}
           options={ordersFor(near).map((each) => ({
@@ -118,17 +117,8 @@ export async function Results({
             current: each === order,
           }))}
         />
-      ) : null}
-      <Link
-        href="/how-results-are-ordered"
-        className={styles.order}
-        aria-label={searchCopy.order}
-        title={searchCopy.order}
-      >
-        <Info size={20} strokeWidth={1.75} aria-hidden="true" />
-      </Link>
-    </div>
-  );
+      </div>
+    ) : null;
   const tellMe = searching ? (
     <TellMeWhen
       key={query}
@@ -147,7 +137,6 @@ export async function Results({
             <h2 id="homes-fit" className="type-title">
               {searching ? fitHeading(fits.length) : searchCopy.homesNow}
             </h2>
-            {/* M59: what the order is, and that nobody can pay for it: one tap from the results. */}
             {ordering}
           </div>
           <HomeGrid labelledBy="homes-fit" beside={beside}>

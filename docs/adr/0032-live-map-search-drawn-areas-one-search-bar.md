@@ -2,6 +2,7 @@
 
 - Status: Accepted (Sean, 20 November 2026; Q60). Supersedes ADR-0021's "drawing an area doesn't come across" and its "Search this area" button.
 - Date: 2026-11-20
+- Changed on 14 December 2026 (Q67): the "How results are ordered" icon and page are taken out. The order menu beside the results' heading is all that says the order.
 
 ## Context
 
@@ -24,7 +25,7 @@ Sean tried search on the test copy and found four things short of what renters e
 - **One drawing layer for every map** (`src/ui/MapDraw`). Each provider hands the page a `MapProjection` (places to pixels and back) whenever its view changes: Google through an `OverlayView`, the stand-in from its own camera. The layer draws in SVG over the map and is the same code on both, so the stand-in's end-to-end tests exercise the code Google's map runs. Drawing is a traced loop, or a tap for each corner, or (keyboard) Enter for a square; reshaping is dragging a corner, pulling a new one from the middle of a side, or the arrow keys and Delete. Every change is the search at once: there is no Apply. While there are drawn areas, moving the map looks around and doesn't change the search.
 - **Saving** (UX-SR-10). "Save search" is a chip beside Filters on every search; a drawn area or a map area is saved with it, like any filter, and named by the area nearest its middle ("Drawn area near Rathgar").
 - **The nearest homes** (UX-SR-15). When no home is where the renter searched, the nearest homes that fit the rest of what they asked are listed, nearest first, each saying how far (`src/domain/search/nearest.ts`), within 30 km.
-- **Nothing else on the screen.** The promise line, the line for people letting and the two links under the results are gone. "How results are ordered" is an icon beside the results' heading; the place data's credit is at the foot of the suggestions and on the map where a street is drawn; both pages are linked from Help.
+- **Nothing else on the screen.** The promise line, the line for people letting and the two links under the results are gone. "How results are ordered" is an icon beside the results' heading; the place data's credit is at the foot of the suggestions and on the map where a street is drawn; both pages are linked from Help. (The icon and its page went on 14 December 2026, Q67; the place data's page is still linked from Help.)
 
 ## Consequences
 

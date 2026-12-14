@@ -41,8 +41,6 @@ export const searchCopy = {
   understood: 'What Gaff understood',
   /** States table: the words weren't understood. */
   unclear: 'Gaff didn’t understand that. Try an area or a road, like Ranelagh or Highfield Road.',
-  /** M59: the link to how results are ordered, beside the results' heading. */
-  order: 'How results are ordered',
   homesNow: 'Homes on Gaff now',
   close: 'Close to what you asked',
   /** UX-SR-15: no home is where they searched: the nearest that fit the rest. */

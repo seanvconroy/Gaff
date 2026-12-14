@@ -34,7 +34,7 @@ describe('M119: the pages that show Google’s map', () => {
     `/lettings/${letting}/setup/pin/more`,
     '/r/some-private-token',
     '/to-rentals',
-    '/how-results-are-ordered',
+    '/map-and-place-data',
     '/internal',
   ];
 

@@ -53,25 +53,6 @@
   min-width: 0;
 }
 
-.order {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: var(--size-target);
-  height: var(--size-target);
-  border-radius: var(--radius-pill);
-  color: var(--color-ink-muted);
-}
-
-.order:hover {
-  color: var(--color-ink);
-}
-
-.order:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: -3px;
-}
-
 .results {
   display: grid;
   gap: var(--space-12);
@@ -135,7 +116,7 @@
   gap: var(--space-4);
 }
 
-/* The order of the results, and how they are ordered, at the heading's end. */
+/* The order of the results, at the heading's end. */
 .ordering {
   display: flex;
   flex: none;

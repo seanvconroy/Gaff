@@ -12,10 +12,10 @@ import {
 } from './support';
 
 /**
- * BA-12 (M62, M58, M59, M73, M74, M111): places' pages, what search engines are told, "How
- * results are ordered", and similar homes on a home's page, live and let. The homes are made-up
- * homes put straight into the database, in Tramore, which no other journey uses. This run's copy
- * of Gaff has SEARCH_INDEXING off, as every copy but production does.
+ * BA-12 (M62, M58, M73, M74, M111): places' pages, what search engines are told, and similar
+ * homes on a home's page, live and let. The homes are made-up homes put straight into the
+ * database, in Tramore, which no other journey uses. This run's copy of Gaff has SEARCH_INDEXING
+ * off, as every copy but production does.
  */
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1280, height: 900 };
@@ -148,11 +148,8 @@ for (const [width, viewport] of widths) {
     await expect(
       near.getByRole('link', { name: /^All homes in County Waterford/ }),
     ).toHaveAttribute('href', '/to-rent/waterford');
-    // M59: how the results are ordered, one tap from them (Q60: beside their heading).
-    await expect(page.getByRole('link', { name: 'How results are ordered' })).toHaveAttribute(
-      'href',
-      '/how-results-are-ordered',
-    );
+    // Q67: "How results are ordered" is gone. The order is said by the menu beside the heading.
+    await expect(page.getByRole('link', { name: 'How results are ordered' })).toHaveCount(0);
     // M111, UX-LS-11: this copy of Gaff is never indexed, whatever the page.
     expect(response?.headers()['x-robots-tag']).toBe('noindex, nofollow');
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
@@ -291,34 +288,6 @@ test('M111: with SEARCH_INDEXING off there is no sitemap entry, and robots.txt n
   expect(robots).not.toMatch(/Allow:/);
 });
 
-for (const [width, viewport] of widths) {
-  test(`M59: “How results are ordered”, from beside the results’ heading (${width})`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    await page.goto(TRAMORE);
-    await page.getByRole('link', { name: 'How results are ordered' }).click();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'How results are ordered' }),
-    ).toBeVisible();
-    await expect(
-      page.getByText(
-        'Homes that fit everything you asked come first, newest first unless you choose another order.',
-      ),
-    ).toBeVisible();
-    // UX-SR-22, UX-SR-23 (Q65): the order a renter can choose, and a home that doesn't say.
-    await expect(page.getByText(/^You can choose another order beside the results/)).toBeVisible();
-    await expect(
-      page.getByText(/A home that doesn’t say is never hidden for that alone/),
-    ).toBeVisible();
-    await expect(page.getByText(/^Nobody can pay to be higher/)).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: 'Gaff never recommends a person' }),
-    ).toBeVisible();
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
-    await expectNoSidewaysScroll(page);
-    await settled(page);
-    await screenshot(page, `ba12-results-order-${width}`);
-    await expectAccessible(page);
-  });
-}
+test('UX-SR-1: “How results are ordered” has no page and no link (Q67)', async ({ request }) => {
+  expect((await request.get('/how-results-are-ordered')).status()).toBe(404);
+});

@@ -30,7 +30,7 @@ Anyone can open gaff.ie and search. Nothing needs a sign-in until the renter wan
 | Search | One box, which says what it takes: "Area, road or describe it" |
 | Below it | Homes on Gaff now, newest first, as photo cards, beside the map at 900px and up |
 
-**UX-SR-1.** The site opens on the search box and the homes. There is no hero image, no feature tour and no marketing sections. Every line on the screen is the search or its results: no promise line, no line for people letting (the header has "List a home"), and no links under the results (Q60, 20 November 2026). "How results are ordered" is an icon beside the results' heading, the place data's credit is at the foot of the suggestions, and both pages are linked from Help. `[P1, P4]`
+**UX-SR-1.** The site opens on the search box and the homes. There is no hero image, no feature tour and no marketing sections. Every line on the screen is the search or its results: no promise line, no line for people letting (the header has "List a home"), and no links under the results (Q60, 20 November 2026). The place data's credit is at the foot of the suggestions, and its page is linked from Help. There is no "How results are ordered" page or icon (Q67, 14 December 2026): the menu beside the results' heading names the order, and the headings say which homes fit and which are close. `[P1, P4]`
 
 **UX-SR-2.** With few homes on Gaff, showing all of them under the search box is the default. An empty search is never the first thing a visitor sees. `[P9, P14]`
 

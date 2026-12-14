@@ -133,7 +133,7 @@ That is 25 filters against today's 11. Daft has about the same number and Zillow
 
 ### The order
 
-**UX-SR-22.** Beside the results' heading, a menu sets the order: Newest first (as today, and the default), Lowest rent first, Highest rent first, Soonest to move into. A search near a road or landmark adds Nearest first. Homes that fit everything still come before homes that are close. The order is in the search's address. "How results are ordered" says all of this, and that no one can pay for a place. `[rule 1, rule 3]`
+**UX-SR-22.** Beside the results' heading, a menu sets the order: Newest first (as today, and the default), Lowest rent first, Highest rent first, Soonest to move into. A search near a road or landmark adds Nearest first. Homes that fit everything still come before homes that are close. The order is in the search's address. The menu itself says the order; there is no separate "How results are ordered" page (Q67, 14 December 2026). No one can pay for a place. `[rule 1, rule 3]`
 
 ### When a home doesn't say
 
@@ -171,7 +171,7 @@ Also left out: "include let agreed" and Daft's "Let Agreed" (Gaff lists only hom
 **First: what Gaff's facts already allow.** No new data, no new vendor, no change to what listers are asked.
 
 1. The count on the button, and the offer to drop a filter (UX-SR-19, UX-SR-20).
-2. The order (UX-SR-22), with the "How results are ordered" page.
+2. The order (UX-SR-22). The "How results are ordered" page built with it was taken out on 14 December 2026 (Q67).
 3. Least rent; bathrooms; "Exactly this many"; several types; furnishing; the "Must have" facts; the energy rating; "Listed" (UX-SR-16).
 4. "Doesn't say", and the lister's prompt (UX-SR-23, UX-SR-24).
 5. The bar, the sheet in its new order, the box's new words, "New today" (UX-SR-17, UX-SR-18, UX-SR-25, UX-SR-27).
@@ -197,7 +197,7 @@ The first stage, on 12 December 2026, by the rules a build session follows: the 
 | UX-SR-17, the bar | `src/ui/FilterChips`, `SearchControls` |
 | UX-SR-18, the sheet | `SearchControls` |
 | UX-SR-19, UX-SR-20, the count and what to drop | `src/domain/search/count.ts`; `/api/search/count`, which answers two numbers and the names of filters |
-| UX-SR-22, the order | `src/domain/search/order.ts`; `OrderMenu`; "How results are ordered" says it |
+| UX-SR-22, the order | `src/domain/search/order.ts`; `OrderMenu` |
 | UX-SR-23, "Doesn't say" | `saysOf` in `match.ts`; the words in `src/copy/search.ts` |
 | UX-SR-24, the lister's prompt | The fourteenth prompt, "Add what this home has" (`src/domain/activation/prompts.ts`, `src/domain/search/left-out.ts`) |
 | UX-SR-25, the search box | `src/domain/search/parse.ts` |

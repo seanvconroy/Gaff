@@ -6,6 +6,7 @@ import {
   RANELAGH_PIN,
   SEARCH,
   SEARCHED,
+  closeOn,
   expectAttributionClear,
   expectMapReady,
   expectOnlyTheOriginSent,
@@ -16,7 +17,9 @@ import {
   phone,
   pinsInMap,
   watch,
+  watchViews,
 } from './support';
+import { MAP_HOMES } from './global-setup';
 
 /**
  * BA-5 (the live line's M136): Google's real map, with the test run's own key, in a production
@@ -128,6 +131,39 @@ test('M136, M117, M127: on a computer, the real map draws with the page, shows i
   expectPolicyHolds(seen);
   expectOnlyTheOriginSent(seen, SEARCHED);
   await expectAccessible(page);
+});
+
+test('M127, M117: from a map of all of Ireland, a search for a place moves the map to the place, and a price that stands for several homes opens onto them', async ({
+  page,
+}) => {
+  test.slow();
+  const view = watchViews(page);
+  const wholeIsland = () => (view() ? view()!.maxLng - view()!.minLng > 3 : false);
+  const ranelagh = MAP_HOMES.filter((home) => home.area.startsWith('Ranelagh'));
+
+  // The first screen: every home, on a map of the whole island.
+  await page.goto('/');
+  await expectMapReady(page);
+  await expect.poll(wholeIsland).toBe(true);
+  // A place is searched from here, in the same document. The map goes to the place: it used to
+  // go to the middle of the island, zoomed in, because Google held the move to the old view.
+  await page.getByRole('combobox', { name: 'What are you looking for?' }).fill('Ranelagh');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.waitForURL(/[?&]where=ranelagh/);
+  await expect.poll(() => closeOn(view(), ranelagh), { timeout: 15_000 }).toBe(true);
+  // Its homes are on the map: as their prices, or as dots.
+  await expect.poll(async () => Object.keys(await pinsInMap(page)).length).toBeGreaterThan(0);
+  await screenshot(page, 'google/map-place-from-ireland');
+
+  // M117 (Q69): and a price that stands for several homes, chosen on the whole island, opens
+  // onto its own homes, all of them.
+  await page.goto('/');
+  await expectMapReady(page);
+  await expect.poll(wholeIsland).toBe(true);
+  await mapStage(page).getByRole('button', { name: CROWD }).first().click();
+  await expect.poll(() => closeOn(view(), [...MAP_HOMES]), { timeout: 15_000 }).toBe(true);
+  // The renter's own move is the search (Q60).
+  await page.waitForURL(/[?&]area=/);
 });
 
 test.describe('on a phone', () => {

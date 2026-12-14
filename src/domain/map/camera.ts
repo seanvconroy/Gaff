@@ -115,6 +115,54 @@ export function startBox(area: MapArea): BBox {
   return area.kind === 'everywhere' ? IRELAND : area.box;
 }
 
+/** A view of the map: its middle, and its zoom as web maps count it (a whole number). */
+export interface MapCamera {
+  centre: Point;
+  zoom: number;
+}
+
+/**
+ * The closest a fit goes, which is about as close as Google's map draws: a box with no size (a
+ * point) still has a view, and a map area from a link goes back as close as it was.
+ */
+export const MAX_FIT_ZOOM = 21;
+
+/** The world is this many pixels across at zoom 0, and twice as many at each zoom after. */
+const WORLD_PX = 256;
+
+/** How far north a latitude is drawn on a web map (Web Mercator), in radians. */
+const mercatorY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+const latitudeAt = (y: number) => (Math.atan(Math.exp(y)) * 360) / Math.PI - 90;
+
+/**
+ * M127: the view that shows the whole of a box on a map of this size, with `padding` pixels
+ * clear at every edge: the box's middle as the map draws it, and the closest whole zoom that
+ * holds it. The map is then moved there in one step (`moveCamera` on Google's).
+ *
+ * Google's own `fitBounds` isn't used, because it moves the middle first and the zoom after, and
+ * the map's limit (`MAP_BOUNDS`) holds the middle to where the view it has now may go. From a
+ * view of all of Ireland that is the middle of the island and nowhere else, so a search for a
+ * place ended zoomed in on Lough Ree, whatever was asked for.
+ */
+export function fitCamera(
+  box: BBox,
+  size: { width: number; height: number },
+  padding: number,
+): MapCamera {
+  const south = mercatorY(box.minLat);
+  const north = mercatorY(box.maxLat);
+  const centre = { lat: latitudeAt((south + north) / 2), lng: (box.minLng + box.maxLng) / 2 };
+  // The share of the world's width and height the box takes, and the pixels there are for it.
+  const across = (box.maxLng - box.minLng) / 360;
+  const down = (north - south) / (2 * Math.PI);
+  const wide = Math.max(1, size.width - 2 * padding);
+  const tall = Math.max(1, size.height - 2 * padding);
+  const zoomFor = (share: number, pixels: number) =>
+    share > 0 ? Math.log2(pixels / WORLD_PX / share) : Infinity;
+  const closest = Math.floor(Math.min(zoomFor(across, wide), zoomFor(down, tall)));
+  return { centre, zoom: Math.max(0, Math.min(MAX_FIT_ZOOM, closest)) };
+}
+
 /** The map can't wander: the island, with room for the coast to sit clear of the edge. */
 export const MAP_BOUNDS: BBox = expandBBox(IRELAND, 60_000);
 

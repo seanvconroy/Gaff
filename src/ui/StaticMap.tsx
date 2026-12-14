@@ -61,12 +61,6 @@ function boxOf(camera: Camera, size: Size): BBox {
   };
 }
 
-/** The view after going in (a factor under one) or out, on a place where one is given. */
-function zoomed(camera: Camera, factor: number, on?: Point): Camera {
-  const centre = on ?? camera;
-  return { lat: centre.lat, lng: centre.lng, scale: camera.scale * factor };
-}
-
 export function StaticMap({
   fit,
   groups,
@@ -156,12 +150,16 @@ export function StaticMap({
     if (!asked || asked.id === zoomedFor.current) return;
     zoomedFor.current = asked.id;
     byRenter.current = true;
-    setAt((current) =>
-      current
-        ? { ...current, camera: zoomed(current.camera, 0.5 ** asked.zoomBy, asked.around) }
-        : current,
-    );
-  }, [asked]);
+    // Onto the homes a price or dot stood for; or in or out a level.
+    setAt((current) => {
+      if (!current) return current;
+      const camera =
+        asked.box && size
+          ? cameraFor(asked.box, size)
+          : { ...current.camera, scale: current.camera.scale * 0.5 ** (asked.zoomBy ?? 0) };
+      return { ...current, camera };
+    });
+  }, [asked, size]);
 
   if (!camera || !size) return <div ref={root} className={styles.staticMap} />;
 

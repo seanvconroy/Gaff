@@ -36,7 +36,7 @@ import {
 import { groupByPoint, groupOf, homesIn, type MapPin, type PinGroup } from '@/domain/map/points';
 import { MAX_SHAPES, sameShapes, type Shape } from '@/domain/search/shapes';
 import { mapScheme } from '@/domain/map/theme';
-import { inBBox, type BBox } from '@/domain/places/geo';
+import { bboxOf, inBBox, type BBox } from '@/domain/places/geo';
 import type { MapSettings } from '@/lib/map';
 import { type CardPhoto, CardPhotos } from './CardPhotos';
 import { reloading } from './MapBoundary';
@@ -419,13 +419,17 @@ export function SearchMap({
     });
   }, []);
 
-  const zoomBy = useCallback((levels: number, around?: { lat: number; lng: number }) => {
-    setMove((current) => ({ id: (current?.id ?? 0) + 1, zoomBy: levels, around }));
+  const zoomBy = useCallback((levels: number) => {
+    setMove((current) => ({ id: (current?.id ?? 0) + 1, zoomBy: levels }));
+  }, []);
+  /** Opens the map onto these pins, all of them: what a price or dot of several stood for. */
+  const openOnto = useCallback((pins: readonly PinGroup[]) => {
+    setMove((current) => ({ id: (current?.id ?? 0) + 1, box: bboxOf(pins) }));
   }, []);
 
   /**
    * A dot was chosen. One home: its card, as its price would open. Several, too close to tell
-   * apart: the map goes in on them, where they have room.
+   * apart: the map opens onto them, where they have room.
    */
   const onDot = useCallback(
     (dot: MapDot) => {
@@ -436,18 +440,18 @@ export function SearchMap({
         return;
       }
       setChosen(null);
-      zoomBy(2, { lat: dot.lat, lng: dot.lng });
+      openOnto(dot.groups);
     },
-    [count, zoomBy],
+    [count, openOnto],
   );
 
-  /** A price with other homes right under it: the map goes in on them. */
+  /** A price with other homes right under it: the map opens onto them all. */
   const onStack = useCallback(
     (pill: MapPill) => {
       setChosen(null);
-      zoomBy(2, { lat: pill.group.lat, lng: pill.group.lng });
+      openOnto([pill.group, ...pill.under]);
     },
-    [zoomBy],
+    [openOnto],
   );
 
   /**

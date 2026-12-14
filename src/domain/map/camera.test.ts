@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureGazetteer } from '@/domain/places/fixture';
-import { bboxAreaKm2, IRELAND, inBBox, type BBox } from '@/domain/places/geo';
+import { bboxAreaKm2, bboxAround, IRELAND, inBBox, type BBox } from '@/domain/places/geo';
 import { MAX_BBOX_KM2, readBBox, writeBBox } from '@/domain/search/filters';
 import { searchPlace } from '@/domain/search/places';
 import {
   cameraKey,
   clampToIreland,
+  fitCamera,
   MAP_BOUNDS,
+  MAX_FIT_ZOOM,
   mapAreaOf,
   sameBox,
   shouldFit,
@@ -100,6 +102,87 @@ describe('M57: where the map starts and how far it reaches', () => {
     expect(clampToIreland(view)).toEqual(view);
     expect(clampToIreland({ minLat: 48, minLng: 2, maxLat: 49, maxLng: 3 })).toBeNull();
     expect(clampToIreland({ minLat: 53, minLng: -5.2, maxLat: 54, maxLng: -4 })).toBeNull();
+  });
+});
+
+describe('M127: the view that fits an area, as one move of the map', () => {
+  /** A map beside the list on a laptop, and a phone's. */
+  const laptop = { width: 950, height: 1000 };
+  const phone = { width: 390, height: 600 };
+  const PADDING = 24;
+
+  /** The box a camera shows on a map of this size, less `inset` pixels at every edge. */
+  function shown(
+    camera: { centre: { lat: number; lng: number }; zoom: number },
+    size: { width: number; height: number },
+    inset = 0,
+  ): BBox {
+    const world = 256 * 2 ** camera.zoom;
+    const y = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+    const lat = (at: number) => (Math.atan(Math.exp(at)) * 360) / Math.PI - 90;
+    const dLng = ((size.width / 2 - inset) / world) * 360;
+    const dY = ((size.height / 2 - inset) / world) * 2 * Math.PI;
+    return {
+      minLat: lat(y(camera.centre.lat) - dY),
+      maxLat: lat(y(camera.centre.lat) + dY),
+      minLng: camera.centre.lng - dLng,
+      maxLng: camera.centre.lng + dLng,
+    };
+  }
+  const holds = (outer: BBox, inner: BBox) =>
+    outer.minLat <= inner.minLat + 1e-9 &&
+    outer.maxLat >= inner.maxLat - 1e-9 &&
+    outer.minLng <= inner.minLng + 1e-9 &&
+    outer.maxLng >= inner.maxLng - 1e-9;
+
+  it('M127: a landmark searched near is in the middle of the map, a few streets across', () => {
+    // Sallynoggin College of Further Education, and a kilometre around it.
+    const college = { lat: 53.27328, lng: -6.13802 };
+    const camera = fitCamera(bboxAround(college, 1000), laptop, PADDING);
+    expect(camera.zoom).toBe(15);
+    expect(camera.centre.lat).toBeCloseTo(college.lat, 4);
+    expect(camera.centre.lng).toBeCloseTo(college.lng, 4);
+  });
+
+  it('M127: all of Ireland fits, around the middle of the island as the map draws it', () => {
+    const camera = fitCamera(IRELAND, laptop, PADDING);
+    expect(camera.zoom).toBe(7);
+    expect(camera.centre.lng).toBeCloseTo(-8, 6);
+    // The map stretches the north: its middle is north of halfway between the latitudes.
+    expect(camera.centre.lat).toBeGreaterThan(53.4);
+    expect(camera.centre.lat).toBeCloseTo(53.452, 2);
+    expect(fitCamera(IRELAND, phone, PADDING).zoom).toBe(6);
+  });
+
+  it('M127: the whole area is inside the padding, and one step closer it wouldn’t be', () => {
+    // A fixed sequence of made-up boxes, anywhere in Ireland, from a street to a province.
+    let seed = 7;
+    const random = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    for (let i = 0; i < 300; i++) {
+      const centre = { lat: 51.5 + random() * 3.8, lng: -10.4 + random() * 4.8 };
+      const box = bboxAround(centre, 150 + random() ** 3 * 150_000);
+      const tall = { ...box, maxLat: box.maxLat + random() * (box.maxLat - box.minLat) };
+      for (const size of [laptop, phone]) {
+        const camera = fitCamera(tall, size, PADDING);
+        expect(Number.isInteger(camera.zoom)).toBe(true);
+        expect(holds(shown(camera, size, PADDING), tall)).toBe(true);
+        expect(holds(shown({ ...camera, zoom: camera.zoom + 1 }, size, PADDING), tall)).toBe(false);
+      }
+    }
+  });
+
+  it('M127: a point, or a map with no room, still has a view', () => {
+    const point = { minLat: 53.3, maxLat: 53.3, minLng: -6.2, maxLng: -6.2 };
+    expect(fitCamera(point, laptop, PADDING)).toEqual({
+      centre: { lat: expect.closeTo(53.3, 9), lng: -6.2 },
+      zoom: MAX_FIT_ZOOM,
+    });
+    const squeezed = fitCamera(IRELAND, { width: 40, height: 40 }, PADDING);
+    expect(squeezed.zoom).toBe(0);
+    expect(squeezed.centre.lng).toBeCloseTo(-8, 6);
   });
 });
 

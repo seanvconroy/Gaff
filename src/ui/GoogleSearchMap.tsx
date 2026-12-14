@@ -2,9 +2,9 @@
 'use client';
 
 import { AdvancedMarker, AdvancedMarkerAnchorPoint, Map, useMap } from '@vis.gl/react-google-maps';
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { dotName, pinLabel, pinName, stackName } from '@/copy/map';
-import { MAP_BOUNDS } from '@/domain/map/camera';
+import { fitCamera, MAP_BOUNDS } from '@/domain/map/camera';
 import { movedByRenter } from '@/domain/map/gestures';
 import { type MapDot, type MapPill, showsPrice } from '@/domain/map/layout';
 import { groupOf, homesIn, type PinGroup } from '@/domain/map/points';
@@ -35,6 +35,21 @@ function boxOf(bounds: google.maps.LatLngBounds | undefined): BBox | null {
   const ne = bounds.getNorthEast();
   const sw = bounds.getSouthWest();
   return { minLat: sw.lat(), minLng: sw.lng(), maxLat: ne.lat(), maxLng: ne.lng() };
+}
+
+/**
+ * M127: moves the map to show the whole of a box, in one step, to a view Gaff works out. Never
+ * Google's `fitBounds`, which under the map's `restriction` can end in the wrong place
+ * (`fitCamera` says how). False when the map has no size to work a view out for: it is hidden
+ * behind the list.
+ */
+function showBox(map: google.maps.Map, box: BBox): boolean {
+  const element = map.getDiv();
+  const size = { width: element.clientWidth, height: element.clientHeight };
+  if (size.width === 0 || size.height === 0) return false;
+  const { centre, zoom } = fitCamera(box, size, FIT_PADDING);
+  map.moveCamera({ center: centre, zoom });
+  return true;
 }
 
 interface PinProps {
@@ -193,9 +208,9 @@ function Camera({ fit, move, onMoved }: Pick<MapProviderProps, 'fit' | 'move' | 
     if (!map || !move || move.id === moved.current) return;
     moved.current = move.id;
     gestureAt.current = performance.now();
-    const zoom = (map.getZoom() ?? DEFAULT_ZOOM) + move.zoomBy;
-    if (move.around) map.moveCamera({ center: move.around, zoom });
-    else map.setZoom(zoom);
+    // Onto the homes a price or dot stood for, by Gaff's own one move (`showBox`); or a level.
+    if (move.box) showBox(map, move.box);
+    else map.setZoom((map.getZoom() ?? DEFAULT_ZOOM) + (move.zoomBy ?? 0));
   }, [map, move]);
 
   // Only a new fit moves the map: `fit.id` changes when the page asks for one, and never
@@ -205,11 +220,17 @@ function Camera({ fit, move, onMoved }: Pick<MapProviderProps, 'fit' | 'move' | 
   useEffect(() => {
     asked.current = box;
   }, [box]);
-  useEffect(() => {
+  /** A fit asked for while the map had no size (hidden behind the list, below 900px). */
+  const waiting = useRef(false);
+  const fitNow = useCallback(() => {
     if (!map) return;
     pageMoveAt.current = performance.now();
-    map.fitBounds(literal(asked.current), FIT_PADDING);
-  }, [map, id]);
+    // A map with no size is fitted when it's next shown.
+    waiting.current = !showBox(map, asked.current);
+  }, [map]);
+  useEffect(() => {
+    fitNow();
+  }, [fitNow, id]);
 
   useEffect(() => {
     if (!map) return;
@@ -228,6 +249,7 @@ function Camera({ fit, move, onMoved }: Pick<MapProviderProps, 'fit' | 'move' | 
     element.addEventListener('keydown', touched, options);
     const resized = new ResizeObserver(() => {
       pageMoveAt.current = performance.now();
+      if (waiting.current) fitNow();
     });
     resized.observe(element);
     const listeners = [
@@ -255,7 +277,7 @@ function Camera({ fit, move, onMoved }: Pick<MapProviderProps, 'fit' | 'move' | 
       resized.disconnect();
       listeners.forEach((listener) => listener.remove());
     };
-  }, [map, onMoved]);
+  }, [map, onMoved, fitNow]);
   return null;
 }
 

@@ -41,7 +41,7 @@ Considered and not done: the browser's Geolocation API (a prompt before anything
 - `layoutPins` (`src/domain/map/layout.ts`) decides, from where the pins are on the screen and the order of the list: a pin gets its price if the pill fits clear of those already placed; if not it is a dot; dots within 18px share one; and a pin whose point is under a price, where a dot couldn't be seen, makes that price a stack.
 - It runs in `SearchMap` each time the map comes to rest, for the pins within half a screen of the view. Both providers draw what it says, so Google's map and the stand-in behave the same and the rule is tested once, as a pure function.
 - The home being looked at (hovered, focused or chosen) always shows its price, over whatever stands for it.
-- A dot of one home opens its card. A dot of several, and a stack, go in two levels on it.
+- A dot of one home opens its card. A dot of several, and a stack, open the map onto the homes they stand for, all of them, by the map's one move (`showBox`, from the fix for M127).
 - `@googlemaps/markerclusterer` is removed. A pin on Google's map is anchored on its point, as the layout counts it.
 
 ### The map's own controls

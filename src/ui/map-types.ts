@@ -16,11 +16,14 @@ export interface MapProjection {
   toPoint: (x: number, y: number) => Point;
 }
 
-/** A zoom asked for from outside the map: the zoom buttons, or a dot of several homes. */
+/**
+ * A move asked for from outside the map: the zoom buttons go in or out a level (`zoomBy`), and
+ * a price or dot that stands for several homes opens onto those homes (`box`).
+ */
 export interface MapMove {
   id: number;
-  zoomBy: number;
-  around?: Point;
+  zoomBy?: number;
+  box?: BBox;
 }
 
 /**
@@ -40,8 +43,8 @@ export interface MapProviderProps {
   /** A price with other homes right under it was chosen. */
   onStack: (pill: MapPill) => void;
   /**
-   * The renter's move from Gaff's own controls: a new `id` zooms the map by `zoomBy` levels,
-   * round `around` when given. It is their move, as a pinch or a scroll is (M127).
+   * The renter's move from Gaff's own controls: a new `id` zooms the map by `zoomBy` levels, or
+   * shows the whole of `box`. It is their move, as a pinch or a scroll is (M127).
    */
   move: MapMove | null;
   /** The home a card or pin is pointing at, and the home that's chosen. */

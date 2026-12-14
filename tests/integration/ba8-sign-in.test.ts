@@ -264,6 +264,8 @@ describe('AU12: only the routes a browser needs answer over HTTP', () => {
     const calls: [string, unknown, string][] = [
       ['/gaff/sign-in/code', { code }, codeCookie],
       ['/gaff/sign-in/link', { token: 'a'.repeat(43) }, ''],
+      // UX-SI-18: Google's prompt is read by Gaff's own server, never straight from a browser.
+      ['/gaff/sign-in/google', { credential: 'anything', nonce: 'anything' }, ''],
       ['/sign-in/social', { provider: 'google', callbackURL: '/' }, ''],
       ['/link-social', { provider: 'google' }, cookie],
       ['/unlink-account', { providerId: 'google' }, cookie],

@@ -17,8 +17,10 @@
   margin: 0 auto;
 }
 
+/* A screen sits at the top of the column; one that asks to (sign-in) fills it to the foot. */
 .main {
-  align-self: start;
+  display: flex;
+  flex-direction: column;
 }
 
 @media (width <= 900px) {

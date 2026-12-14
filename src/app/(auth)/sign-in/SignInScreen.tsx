@@ -1,14 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useCallback, useEffect, useState, useTransition } from 'react';
 import { signInCopy } from '@/copy/sign-in';
+import type { GooglePrompt as PromptKind } from '@/domain/auth/google-prompt';
 import type { SignInMethod, SignInProvider } from '@/domain/auth/methods';
 import { emptyFormState } from '@/lib/forms';
 import { Button } from '@/ui/Button';
 import { FieldError, TextField } from '@/ui/Field';
+import { Marked } from '@/ui/Marked';
 import { authClient, canOfferPasskeyOnField, deviceCanKeepPasskey } from '../auth-client';
-import { continueWithEmail, continueWithProvider, signInScreenOpened } from './actions';
+import {
+  continueWithEmail,
+  continueWithGooglePrompt,
+  continueWithProvider,
+  signInScreenOpened,
+} from './actions';
+import { GooglePrompt } from './GooglePrompt';
 import { ProviderLogo } from './ProviderLogo';
 import styles from './sign-in.module.css';
 
@@ -58,6 +66,7 @@ export function SignInScreen({
   providers,
   lastMethod,
   providerProblem,
+  googlePrompt,
   invite = null,
 }: {
   attempt: string;
@@ -66,6 +75,8 @@ export function SignInScreen({
   lastMethod: SignInMethod | null;
   /** Google or Apple came back with a problem that wasn't the person cancelling, in words. */
   providerProblem: { provider: SignInProvider; words: string } | null;
+  /** UX-SI-18: Google's own prompt, "Continue as …", or its stand-in. Null where there's none. */
+  googlePrompt: { kind: PromptKind; clientId: string | null; nonce: string } | null;
   /** UX-AG-11: signing in to accept an invite: "Join {agency}", with the address filled in. */
   invite?: { agencyName: string; email: string } | null;
 }) {
@@ -81,6 +92,15 @@ export function SignInScreen({
     emptyFormState,
   );
   const [passkeyPending, setPasskeyPending] = useState(false);
+  // UX-SI-18: "Continue as …" on Google's prompt: the credential goes to the server to be read.
+  const [promptPending, startPrompt] = useTransition();
+  const signInFromPrompt = useCallback(
+    (credential: string) =>
+      startPrompt(async () => {
+        await continueWithGooglePrompt({ credential, attempt: attemptId, next });
+      }),
+    [attemptId, next],
+  );
   useScreenOpened(attemptId);
 
   const passkeyReturn = new URLSearchParams({ method: 'passkey', attempt: attemptId });
@@ -88,11 +108,15 @@ export function SignInScreen({
   usePasskeyOnField(`/sign-in/return?${passkeyReturn.toString()}`, () => setPasskeyPending(true));
 
   // States table, "Loading": the pressed button shows progress and the others are disabled.
-  const busy = emailPending || googlePending || applePending || passkeyPending;
+  const busy = emailPending || googlePending || applePending || passkeyPending || promptPending;
   const provider = {
     google: { action: googleAction, pending: googlePending, error: googleState.errors?.google },
     apple: { action: appleAction, pending: applePending, error: appleState.errors?.apple },
   };
+  // UX-SI-6: the method used last on this device is marked, on the method itself. A passkey is
+  // offered on the email field, so the field carries its mark as it does an email code's.
+  const lastUsed = lastMethod ? signInCopy.lastUsed(lastMethod) : undefined;
+  const lastOnField = lastMethod === 'email_code' || lastMethod === 'passkey';
   const carried = (
     <>
       <input type="hidden" name="attempt" value={attemptId} />
@@ -101,13 +125,10 @@ export function SignInScreen({
   );
 
   return (
-    <div className={styles.screen}>
-      <div className={styles.title}>
-        <h1 className="type-display-mobile">
-          {invite ? signInCopy.joinTitle(invite.agencyName) : signInCopy.title}
-        </h1>
-        {lastMethod ? <p className={styles.lead}>{signInCopy.lastUsed(lastMethod)}</p> : null}
-      </div>
+    <div className={`${styles.screen} ${styles.signIn}`}>
+      <h1 className="type-display-mobile">
+        {invite ? signInCopy.joinTitle(invite.agencyName) : signInCopy.title}
+      </h1>
 
       {/* The field first, then "or", then Google and Apple: one primary button, "Continue". */}
       <div className={styles.methods}>
@@ -118,18 +139,21 @@ export function SignInScreen({
           noValidate
         >
           {carried}
-          <TextField
-            name="email"
-            label={signInCopy.emailLabel}
-            type="email"
-            // UX-SI-5: "webauthn" lets the browser offer a saved passkey on this field.
-            autoComplete="username webauthn"
-            inputMode="email"
-            autoCapitalize="off"
-            spellCheck={false}
-            defaultValue={emailState.values?.email ?? invite?.email}
-            error={emailState.errors?.email}
-          />
+          <Marked on="label" id="email-last-used" mark={lastOnField ? lastUsed : undefined}>
+            <TextField
+              name="email"
+              label={signInCopy.emailLabel}
+              type="email"
+              // UX-SI-5: "webauthn" lets the browser offer a saved passkey on this field.
+              autoComplete="username webauthn"
+              inputMode="email"
+              autoCapitalize="off"
+              spellCheck={false}
+              defaultValue={emailState.values?.email ?? invite?.email}
+              error={emailState.errors?.email}
+              aria-describedby={lastOnField ? 'email-last-used' : undefined}
+            />
+          </Marked>
           <Button type="submit" variant="primary" fullWidth disabled={busy}>
             {emailPending ? signInCopy.sending : signInCopy.continue}
           </Button>
@@ -143,21 +167,30 @@ export function SignInScreen({
                 const error =
                   provider[name].error ??
                   (providerProblem?.provider === name ? providerProblem.words : undefined);
+                const marked = lastMethod === name;
                 return (
                   <form key={name} action={provider[name].action} className={styles.actions}>
                     <input type="hidden" name="provider" value={name} />
                     {carried}
-                    <Button
-                      type="submit"
-                      fullWidth
-                      disabled={busy}
-                      aria-describedby={error ? `${name}-error` : undefined}
-                    >
-                      <ProviderLogo provider={name} />
-                      {provider[name].pending
-                        ? signInCopy.opening(name)
-                        : signInCopy.continueWith(name)}
-                    </Button>
+                    <Marked on="edge" id={`${name}-last-used`} mark={marked ? lastUsed : undefined}>
+                      <Button
+                        type="submit"
+                        fullWidth
+                        disabled={busy}
+                        aria-describedby={
+                          [marked ? `${name}-last-used` : '', error ? `${name}-error` : '']
+                            .filter(Boolean)
+                            .join(' ') || undefined
+                        }
+                      >
+                        <ProviderLogo provider={name} />
+                        {name === 'google' && promptPending
+                          ? signInCopy.signingIn
+                          : provider[name].pending
+                            ? signInCopy.opening(name)
+                            : signInCopy.continueWith(name)}
+                      </Button>
+                    </Marked>
                     {error ? <FieldError id={`${name}-error`}>{error}</FieldError> : null}
                   </form>
                 );
@@ -167,13 +200,20 @@ export function SignInScreen({
         ) : null}
       </div>
 
-      <p className={styles.smallPrint}>
-        {signInCopy.smallPrint.before}
-        <Link href="/terms">{signInCopy.smallPrint.terms}</Link>
-        {signInCopy.smallPrint.between}
-        <Link href="/privacy">{signInCopy.smallPrint.privacy}</Link>
-        {signInCopy.smallPrint.after}
-      </p>
+      {/* Q64: no sentence of agreement. The terms and the privacy notice, a press away. */}
+      <nav className={styles.legal} aria-label={signInCopy.legal.label}>
+        <Link href="/terms">{signInCopy.legal.terms}</Link>
+        <Link href="/privacy">{signInCopy.legal.privacy}</Link>
+      </nav>
+
+      {googlePrompt ? (
+        <GooglePrompt
+          kind={googlePrompt.kind}
+          clientId={googlePrompt.clientId}
+          nonce={googlePrompt.nonce}
+          onCredential={signInFromPrompt}
+        />
+      ) : null}
     </div>
   );
 }

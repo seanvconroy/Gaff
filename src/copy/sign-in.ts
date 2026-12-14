@@ -22,21 +22,19 @@ export const signInCopy = {
   continue: 'Continue',
   sending: 'Sending your code…',
   opening: (provider: SignInProvider) => `Opening ${providerNames[provider]}…`,
-  /** UX-SI-6: which method was used last on this device. */
+  /**
+   * UX-SI-6: which method was used last on this device, said on the method itself. A passkey is
+   * offered on the email field, so the field says which of the two it was.
+   */
   lastUsed: (method: SignInMethod): string =>
-    ({
-      google: 'You used Google last time.',
-      apple: 'You used Apple last time.',
-      email_code: 'You used your email last time.',
-      passkey: 'You used a passkey last time.',
-    })[method],
-  smallPrint: {
-    before: 'By continuing, you agree to Gaff’s ',
-    terms: 'terms',
-    between: ' and ',
-    privacy: 'privacy notice',
-    after: '.',
-  },
+    method === 'passkey' ? 'Last used: passkey' : 'Last used',
+  /** UX-SI-18: "Continue as …" was pressed on Google's own prompt. */
+  signingIn: 'Signing you in…',
+  /**
+   * Q64: no sentence of agreement. The terms and the privacy notice are one press away from the
+   * screen that asks for an email address, which is what the law needs here (GDPR Article 13).
+   */
+  legal: { label: 'Terms and privacy', terms: 'Terms', privacy: 'Privacy' },
   errors: {
     emailInvalid: 'Enter an email address, like ann@example.ie',
     /** States table: "Email didn't send". */

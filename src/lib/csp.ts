@@ -1,3 +1,5 @@
+import { googlePromptSources } from '../domain/auth/google-prompt';
+
 /**
  * The Content Security Policy (next.config.ts). Fonts are self-hosted and no third-party
  * scripts load, so 'self' covers everything, except where a form's answer goes, Google's map
@@ -38,6 +40,13 @@ export function contentSecurityPolicy(
     ...(providers.stripeIdentity ? [stripeIdentityHost] : []),
   ].join(' ');
   const maps = options.maps === true;
+  // UX-SI-18 (ADR-0034): Google's own prompt on the sign-in screen is Google's script. Once
+  // Google sign-in is configured, the policy allows that one script, the frame and requests it
+  // makes, and its style sheet: each a path under Google's sign-in host, as Google's guide
+  // lists them. They are allowed on every page, because a policy comes with its document and
+  // the sign-in screen is reached by in-app links; the script itself is loaded by the sign-in
+  // screen alone (tests/compliance/google-prompt.test.ts).
+  const prompt = providers.google;
   const join = (...parts: string[]) => parts.filter(Boolean).join(' ');
   return [
     "default-src 'self'",
@@ -47,16 +56,22 @@ export function contentSecurityPolicy(
           googleMapHosts,
           'https://*.ggpht.com *.googleusercontent.com',
         )
-      : "script-src 'self' 'unsafe-inline'",
-    "style-src 'self' 'unsafe-inline'",
+      : join("script-src 'self' 'unsafe-inline'", prompt ? googlePromptSources.script : ''),
+    join("style-src 'self' 'unsafe-inline'", prompt ? googlePromptSources.style : ''),
     join("img-src 'self' data:", maps ? `${googleMapHosts} *.googleusercontent.com` : ''),
     "font-src 'self'",
     join(
       "connect-src 'self'",
       options.photoUploads ?? '',
       maps ? `${googleMapHosts} data: blob:` : '',
+      // The map's hosts already cover Google's sign-in host.
+      prompt && !maps ? googlePromptSources.connect : '',
     ),
-    ...(maps ? ['frame-src *.google.com', 'worker-src blob:'] : []),
+    ...(maps
+      ? ['frame-src *.google.com', 'worker-src blob:']
+      : prompt
+        ? [`frame-src 'self' ${googlePromptSources.frame}`]
+        : []),
     "frame-ancestors 'none'",
     "base-uri 'self'",
     `form-action ${formAction}`,

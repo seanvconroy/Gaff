@@ -1,0 +1,41 @@
+/* A control with a mark on it: "Last used" on the way someone signed in last time (UX-SI-6). */
+.marked {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+
+/* The marked button takes the brand's edge, drawn over its own. */
+.edged {
+  border-radius: var(--radius-md);
+  outline: 1px solid var(--color-brand);
+  outline-offset: -1px;
+}
+
+/* The brand's tint with the brand's words. It never takes a press from the control under it. */
+.mark {
+  position: absolute;
+  right: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-brand-bg);
+  color: var(--color-brand-text);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  font-weight: var(--type-label-weight);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* On a button: half above its top edge, half below. */
+.edge {
+  top: 0;
+  transform: translateY(-50%);
+  outline: 1px solid var(--color-brand);
+}
+
+/* On a field: on the label's line, at its right. */
+.label {
+  top: 0;
+  right: 0;
+}

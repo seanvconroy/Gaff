@@ -97,9 +97,13 @@ One screen for new and returning users. The title is "Sign in or sign up" (it wa
 | 2 | "or" divider | |
 | 3 | "Continue with Google" | Standard branded button |
 | 4 | "Continue with Apple" | Standard branded button |
-| 5 | One line of small print | Links to the terms and the privacy notice |
+| 5 | "Terms" and "Privacy", at the foot of the page | Two quiet links. No sentence of agreement (Q64) |
 
 The order was Google and Apple first until 20 November 2026 (Q61).
+
+Where Google sign-in is on, the browser also shows Google's own prompt over the screen, "Continue as …" (UX-SI-18). It is drawn by the browser or by Google, not by Gaff, and is no part of the screen's order.
+
+Until 12 December 2026 the fifth element was a line of small print: "By continuing, you agree to Gaff's terms and privacy notice." (Q64).
 
 **UX-SI-1.** Sign-in offers three methods the user chooses between: an email address with a one-time code, Google, and Apple. There are no passwords. Google and Apple are approved for this (Q30). `[P6, P14]`
 
@@ -111,7 +115,7 @@ The order was Google and Apple first until 20 November 2026 (Q61).
 
 **UX-SI-5.** A returning user with a passkey is offered it first, through the browser's own passkey prompt on the email field. The other methods stay on the screen. `[P6]`
 
-**UX-SI-6.** The screen shows which method the user chose last on this device ("You used Google last time"). `[P7]`
+**UX-SI-6.** The screen marks the method the user chose last on this device, on the method itself: "Last used", in the brand's tint, on the top edge of the Google or Apple button, which takes the brand's edge, or at the right of the email field's label. A passkey is offered on the email field, so there the mark reads "Last used: passkey". The mark is read with its control by a screen reader. It was a sentence under the title ("You used Google last time.") until 12 December 2026 (Q64). `[P7]`
 
 **UX-SI-7.** The sign-in screen carries no description of Gaff, no tagline and no illustration. `[P4]`
 
@@ -135,7 +139,7 @@ The order was Google and Apple first until 20 November 2026 (Q61).
 
 | Screen | Title | The one line | What else is on it |
 | --- | --- | --- | --- |
-| Sign-in | "Sign in or sign up" | None | The email field, "Continue", "or", Google, Apple, the small print |
+| Sign-in | "Sign in or sign up" | None | The email field, "Continue", "or", Google, Apple, with "Last used" on the one used last (UX-SI-6); "Terms" and "Privacy" at the foot of the page |
 | Code | "Enter your code" | "We sent a code to ann@example.ie." Back from Google or Apple: "We sent a code to ann@work.ie, to check it's yours." | The six boxes with no label drawn over them (the title is the label; a screen reader still hears "Six-digit code"), then "Send a new code" and "Use a different email" as quiet buttons |
 | Found | "We've found your account" | "You're signed in." | Two lines, an icon each: the account's email, then what was joined ("Google" or "Apple"), and "Continue" |
 
@@ -144,6 +148,14 @@ How long a code lasts is no longer said on the screen: an expired code says so, 
 When sign-in by text is built again (Q61), a country code is never a field of its own: it sits inside the one field, at its start (Q62).
 
 **UX-SI-17.** "Sign in" in the header brings a person back to the page they were on: the home they were reading, the search they had made. The page travels as `next`, which is followed only if it is a path on this site (UX-SI-8). `[P6, P10 · Q62]`
+
+**UX-SI-18.** Where Google sign-in is on, the sign-in screen shows Google's own prompt: "Sign in to Gaff with google.com", the person's Google account, and "Continue as …", at the top corner of a laptop's screen or the foot of a phone's. One press signs them in, by the rules of "Continue with Google": an address Google looks after signs in or makes a person; any other is sent a code first (UX-SI-15). `[P6, P10 · Q64, ADR-0034]`
+
+- Nobody is signed in without a press.
+- Someone who has just come back from Google or Apple without signing in isn't asked again on that screen.
+- Google's script runs on the sign-in screen and nowhere else. `GOOGLE_SIGN_IN_PROMPT=off` takes the prompt and the script away; the button stays.
+- While the press is being checked, the Google button reads "Signing you in…" and every control is disabled.
+- If it can't sign them in, they are back on the sign-in screen with the words the button would have used.
 
 Why these methods: Google and Apple are one tap and cover most phones and most small-business email. An emailed code keeps the user in the tab they started in, which a link doesn't. Passkeys are the fastest and safest return path but are a poor first step for people who haven't met them, so they're offered after sign-in, not before. Published comparisons of these methods are thin and mostly from vendors, so the mix is a hypothesis: measure completion by method from day one ([section 9](09-activation-growth-measures.md)). Many Irish agencies run on Microsoft 365. "Continue with Microsoft" is added later if more than one in five pilot users signs in with an Outlook or Microsoft-hosted address.
 
@@ -157,6 +169,8 @@ Why these methods: Google and Apple are one tap and cover most phones and most s
 | Email didn't send | "We couldn't send the code. Check the address and try again." at the email field |
 | Google or Apple can't vouch for the address | The code screen: "We sent a code to ann@work.ie, to check it's yours." The email says Google is connected with the same code |
 | Loading | The pressed button shows progress and the others are disabled |
+| "Continue as …" pressed on Google's prompt | The Google button reads "Signing you in…"; every control is disabled |
+| Google's prompt couldn't sign them in | Back on the sign-in screen: "We couldn't sign you in with Google. Try again, or use your email." at the Google button. The prompt isn't shown again on that screen |
 
 ## First run
 

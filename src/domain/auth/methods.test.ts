@@ -59,6 +59,8 @@ describe('BA-8: the method a session begins with', () => {
     expect(methodForPath('/gaff/sign-in/code')).toBe('email_code');
     expect(methodForPath('/gaff/sign-in/link')).toBe('email_code');
     expect(methodForPath('/passkey/verify-authentication')).toBe('passkey');
+    // UX-SI-18: Google's prompt is Google, as its button is.
+    expect(methodForPath('/gaff/sign-in/google')).toBe('google');
     expect(methodForPath('/callback/:id', 'google')).toBe('google');
     expect(methodForPath('/callback/apple')).toBe('apple');
     expect(methodForPath('/callback/:id', 'github')).toBeNull();

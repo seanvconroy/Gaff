@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { GenericOAuthConfig } from 'better-auth/plugins/generic-oauth';
 import type { SignInProvider } from '@/domain/auth/methods';
 import { openJson, sealJson } from '@/lib/crypto';
-import type { ProviderPerson } from '@/ports/sign-in-providers';
+import type { GooglePromptReader, ProviderPerson } from '@/ports/sign-in-providers';
 
 /**
  * A local stand-in for Google and Apple (rule 10: nothing needs a real account to build). It is
@@ -104,4 +104,44 @@ export function standInProviders(
       };
     },
   }));
+}
+
+/**
+ * UX-SI-18: the stand-in for Google's prompt on the sign-in screen. The real prompt hands the
+ * screen a credential Google signed for one try at signing in. Here it is a sealed note of the
+ * made-up person and that try's nonce, which only Gaff can have made, and which reads as nobody
+ * for any other try or once its five minutes are up.
+ */
+interface SealedPromptPerson extends SealedPerson {
+  prompt: true;
+  nonce: string;
+}
+
+export function sealStandInCredential(
+  person: ProviderPerson,
+  nonce: string,
+  now = Date.now(),
+): string {
+  return sealJson({
+    ...person,
+    prompt: true,
+    nonce,
+    expiresAt: now + NOTE_LASTS_MS,
+  } satisfies SealedPromptPerson);
+}
+
+export function standInPromptReader(): GooglePromptReader {
+  return {
+    async read(credential, nonce) {
+      try {
+        const sealed = openJson<SealedPromptPerson>(credential);
+        const { prompt, nonce: madeFor, expiresAt, ...person } = sealed;
+        if (prompt !== true || !nonce || madeFor !== nonce) return null;
+        if (person.provider !== 'google' || expiresAt < Date.now()) return null;
+        return person;
+      } catch {
+        return null;
+      }
+    },
+  };
 }

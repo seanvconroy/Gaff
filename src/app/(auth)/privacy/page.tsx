@@ -10,7 +10,8 @@ export const metadata: Metadata = { title: 'Privacy notice' };
 /**
  * Gaff's own privacy notice, for people with an account: the one the sign-in screen links to
  * (UX-SI-1). DRAFT wording for the solicitor to review before launch (section 11). It covers
- * what signing in keeps, and names Google and Apple, as Q30 asks. A renter's notice for one
+ * what signing in keeps, and names Google and Apple, as Q30 asks, and Google's own prompt on the
+ * sign-in screen (Q64, ADR-0034). A renter's notice for one
  * letting is the operator's, at /privacy/[slug], and is unchanged.
  */
 export default function PrivacyNoticePage() {
@@ -40,6 +41,12 @@ export default function PrivacyNoticePage() {
         else from them. With Apple’s “Hide My Email”, Gaff gets the address Apple gives it, not your
         own.
       </p>
+      <p>
+        The sign-in screen also runs Google’s own sign-in code, so your browser can offer “Continue
+        as …” if you’re signed in to Google. Google sees that a browser opened the screen. Gaff
+        learns nothing about you unless you press it. If you close Google’s prompt, its code may
+        keep one small cookie on this site so it doesn’t keep asking.
+      </p>
 
       <h2 className="type-title">Email codes</h2>
       <p>
@@ -49,11 +56,11 @@ export default function PrivacyNoticePage() {
 
       <h2 className="type-title">On your device</h2>
       <p>
-        Gaff keeps a few small cookies, all needed for signing in: one that keeps you signed in for{' '}
-        {SESSION_LASTS_DAYS} days from when you last used Gaff on that device; one that ties a code
-        to your browser while you sign in; one that remembers which way you signed in last; and one
-        that remembers “Not now” to a passkey for {NOT_NOW_DAYS} days. None is used for advertising
-        or to follow you.
+        Gaff keeps a few small cookies of its own, all needed for signing in: one that keeps you
+        signed in for {SESSION_LASTS_DAYS} days from when you last used Gaff on that device; one
+        that ties a code to your browser while you sign in; one that remembers which way you signed
+        in last; and one that remembers “Not now” to a passkey for {NOT_NOW_DAYS} days. None is used
+        for advertising or to follow you.
       </p>
 
       <h2 className="type-title">Your rights</h2>

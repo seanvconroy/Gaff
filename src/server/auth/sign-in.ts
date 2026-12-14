@@ -5,8 +5,10 @@ import type { Joined, Joining } from '@/domain/auth/joining';
 import type { SignInMethod } from '@/domain/auth/methods';
 import { safeNextPath } from '@/domain/auth/next-path';
 import { passkeyMemoryFrom, shouldOfferPasskey } from '@/domain/auth/passkey-offer';
+import { auth } from './auth';
 import {
   browserKeyFrom,
+  noteWhereNext,
   sendCode,
   SIGN_IN_LINK_PATH,
   waitingCode,
@@ -16,8 +18,14 @@ import {
 import { startRentingIfArriving } from '@/server/accounts/contexts';
 import { acceptInvitesFor } from '@/server/accounts/invites';
 import { cookieLifetimes, cookieNames, cookieOptions } from './cookies';
-import { limitFromAddress, type Limited } from './limits';
-import { noteSignInMethodChosen, noteSignedIn } from './sign-in-steps';
+import { CONFIRM_BY_CODE } from './identity';
+import { limitFromAddress, refusal, type Limited } from './limits';
+import {
+  googlePromptNonce,
+  noteSignInMethodChosen,
+  noteSignedIn,
+  readSignInAttempt,
+} from './sign-in-steps';
 
 /**
  * UX-SI-2: the email path of sign-in, for the screens. These read and set the cookie that ties a
@@ -90,11 +98,79 @@ export type SlowDown = { sent: false; reason: 'slow_down' } & Pick<Limited, 'ret
  * UX-SI-15: gives this browser the random key a sign-in code is tied to, if it has none, before
  * it leaves for Google or Apple. A code sent as the provider comes back then works here only.
  */
-export async function keepBrowserKey(): Promise<void> {
+export async function keepBrowserKey(): Promise<string> {
   const jar = await cookies();
   const key =
     browserKeyFrom(jar.get(cookieNames.signInCode)?.value) ?? randomBytes(32).toString('base64url');
   jar.set(cookieNames.signInCode, key, cookieOptions(cookieLifetimes.code));
+  return key;
+}
+
+/** What pressing "Continue as …" on Google's prompt came to, for the sign-in screen. */
+export type GooglePromptOutcome =
+  /** Signed in: where to go on to. */
+  | { result: 'signed_in'; path: string }
+  /** UX-SI-15: Google can't vouch for the address. A code is on its way to it. */
+  | { result: 'code_sent' }
+  /** Not signed in, with the code the sign-in screen puts into words. */
+  | { result: 'refused'; error: string; wait?: number }
+  /** The try isn't one the server signed: open the screen again. */
+  | { result: 'start_again' };
+
+/**
+ * UX-SI-18 (ADR-0034): the person pressed "Continue as …" on Google's prompt, and the browser
+ * handed the sign-in screen Google's credential. It is read for this try's nonce, and whoever
+ * it names is signed in as "Continue with Google" would sign them in: the same joining rule,
+ * the same limits, the same funnel steps and the same last step.
+ *
+ * UX-SI-15: if Google can't vouch for the address, the code goes to it as it does when Google's
+ * own page comes back, tied to this browser. The browser gets its key here, in the one request,
+ * so the sign-in library is shown it alongside the cookies the browser sent.
+ */
+export async function signInWithGooglePrompt(input: {
+  credential: string;
+  /** The try's signed ID, as the sign-in screen carried it. */
+  attempt: unknown;
+  nextPath: string | null;
+}): Promise<GooglePromptOutcome> {
+  // A try that has run out isn't counted in the funnel; its screen can still sign someone in.
+  const attemptId = readSignInAttempt(input.attempt);
+  const nonce = googlePromptNonce(input.attempt);
+  if (!nonce) return { result: 'start_again' };
+  await noteSignInMethodChosen(attemptId, 'google');
+
+  const browserKey = await keepBrowserKey();
+  const sent = new Headers(await headers());
+  const cookie = `${cookieNames.signInCode}=${browserKey}`;
+  if (!sent.get('cookie')?.includes(cookie)) {
+    sent.set('cookie', [sent.get('cookie'), cookie].filter(Boolean).join('; '));
+  }
+
+  let outcome: Awaited<ReturnType<ReturnType<typeof auth>['api']['signInWithGooglePrompt']>>;
+  try {
+    outcome = await auth().api.signInWithGooglePrompt({
+      body: { credential: input.credential, nonce },
+      headers: sent,
+    });
+  } catch (error) {
+    // AU12: too many tries from here: said plainly, with when to try again.
+    const limited = refusal(error);
+    if (!limited) throw error;
+    return { result: 'refused', error: 'slow_down', wait: limited.retryAfterSeconds };
+  }
+  if (outcome.result === 'signed_in') {
+    const path = await finishSignIn({
+      userId: outcome.userId,
+      method: 'google',
+      attemptId,
+      nextPath: input.nextPath,
+    });
+    return { result: 'signed_in', path };
+  }
+  if (outcome.error !== CONFIRM_BY_CODE) return { result: 'refused', error: outcome.error };
+  // The code was sent before where they were going was known to it.
+  await noteWhereNext(browserKey, { attemptId, nextPath: safeNextPath(input.nextPath) });
+  return { result: 'code_sent' };
 }
 
 /** What the email says the code adds to the account, if it adds anything. */

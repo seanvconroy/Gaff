@@ -5,7 +5,7 @@
  *
  * To bring the timings up to date from a CI run (worth doing when the parts drift apart):
  *   gh run download <run id> --pattern 'e2e-timings-*' --dir /tmp/timings
- *   pnpm exec tsx scripts/ci/e2e-timings.ts write /tmp/timings/e2e-timings-*.json
+ *   pnpm exec tsx scripts/ci/e2e-timings.ts write /tmp/timings/*/results.json
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileSeconds, flakyTests, mergeTimings, type Report, type Timings } from './shards';

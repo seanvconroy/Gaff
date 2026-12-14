@@ -291,7 +291,7 @@ Also:
 - **AI evals** cover a golden set of enquiries, including injection attempts, protected-ground questions and questions outside the facts. They run on demand against the real model; CI uses a fake.
 - **Only synthetic data** in tests, fixtures and CI.
 
-All checks run with one command, `pnpm check`, and in CI on every push.
+All checks run with one command, `pnpm check`, and in CI for every commit that changes more than the documents (ADR-0012).
 
 ## Environments
 

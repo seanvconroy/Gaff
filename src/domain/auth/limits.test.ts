@@ -13,6 +13,7 @@ describe('AU12: limits on signing in', () => {
   it('knows which step each of Gaff’s sign-in calls is', () => {
     expect(stepForPath('/gaff/sign-in/code')).toBe('check_code');
     expect(stepForPath('/gaff/sign-in/link')).toBe('check_code');
+    expect(stepForPath('/gaff/sign-in/google')).toBe('provider');
     expect(stepForPath('/sign-in/social')).toBe('provider');
     expect(stepForPath('/link-social')).toBe('provider');
     expect(stepForPath('/callback/:id')).toBe('provider');

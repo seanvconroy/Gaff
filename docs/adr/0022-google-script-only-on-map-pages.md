@@ -2,6 +2,7 @@
 
 - Status: Accepted. Brought across from the live line's ADR-0028 (the live map's decision 12, 14 November 2026). Builds on ADR-0021. The cost in navigation is the founders' to confirm (the live map's S11).
 - Date: 2026-11-19
+- This is about the map's script. Google's sign-in script is a different one, loaded by the sign-in screen alone: [ADR-0034](0034-googles-prompt-on-the-sign-in-screen.md).
 
 ## Context
 

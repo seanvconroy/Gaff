@@ -15,8 +15,9 @@ import {
 } from './support';
 
 /**
- * UX-SI-1 to UX-SI-12 and UX-SI-15: sign-in, through the real screens, at a phone's width and a laptop's.
- * Google and Apple are the local stand-ins; passkeys use the browser's virtual authenticator.
+ * UX-SI-1 to UX-SI-12, UX-SI-15 and UX-SI-18: sign-in, through the real screens, at a phone's
+ * width and a laptop's. Google and Apple are the local stand-ins, Google's own prompt included;
+ * passkeys use the browser's virtual authenticator.
  */
 const widths = [390, 1280] as const;
 const viewport = (width: number) => ({ width, height: width === 390 ? 844 : 900 });
@@ -105,14 +106,15 @@ test('UX-SI-1, UX-SI-7: one screen to sign in or create an account, with no tagl
     await page.goto('/sign-in');
     await expect(page.getByRole('heading', { name: 'Sign in or sign up', level: 1 })).toBeVisible();
 
-    // In order: the email field and Continue, "or", Google, Apple, then the small print.
+    // In order: the email field and Continue, "or", Google, Apple, then the two quiet links.
+    const legal = page.getByRole('navigation', { name: 'Terms and privacy' });
     const parts = [
       page.getByLabel('Email', { exact: true }),
       page.getByRole('button', { name: 'Continue', exact: true }),
       page.getByText('or', { exact: true }),
       page.getByRole('button', { name: 'Continue with Google' }),
       page.getByRole('button', { name: 'Continue with Apple' }),
-      page.getByText('By continuing, you agree to Gaff’s'),
+      legal,
     ];
     let above = 0;
     for (const part of parts) {
@@ -121,11 +123,19 @@ test('UX-SI-1, UX-SI-7: one screen to sign in or create an account, with no tagl
       expect(box!.y).toBeGreaterThan(above);
       above = box!.y;
     }
-    await expect(page.getByRole('link', { name: 'terms' })).toHaveAttribute('href', '/terms');
-    await expect(page.getByRole('link', { name: 'privacy notice' })).toHaveAttribute(
-      'href',
-      '/privacy',
-    );
+    // Q64: nobody is asked to agree to anything. The terms and the privacy notice are a press
+    // away from the screen that asks for an email address, at the foot of the page.
+    await expect(page.getByText(/By continuing|you agree/i)).toHaveCount(0);
+    await expect(legal.getByRole('link')).toHaveText(['Terms', 'Privacy']);
+    await expect(legal.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms');
+    await expect(legal.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy');
+    const foot = await legal.boundingBox();
+    expect(foot!.y + foot!.height).toBeGreaterThan(viewport(width).height - 120);
+    expect(foot!.y + foot!.height).toBeLessThanOrEqual(viewport(width).height);
+    // UX-SI-6: a device nobody has signed in on marks no method.
+    await expect(page.locator('[data-mark]')).toHaveCount(0);
+    // UX-SI-18: the stand-in for Google's prompt is drawn only when the address asks for it.
+    await expect(page.getByRole('region', { name: 'Stand-in for Google’s prompt' })).toHaveCount(0);
 
     // UX-SI-7: no description of Gaff, no tagline, no illustration.
     await expect(page.getByText(/Gaff runs the letting|from the first enquiry/)).toHaveCount(0);
@@ -144,7 +154,7 @@ test('UX-SI-1, UX-SI-7: one screen to sign in or create an account, with no tagl
     await screenshot(page, `ux-si-sign-in-${width}`);
   }
 
-  // The terms and the privacy notice the small print links to.
+  // The terms and the privacy notice the two links open.
   for (const [path, title] of [
     ['/terms', 'Terms'],
     ['/privacy', 'Privacy notice'],
@@ -218,7 +228,11 @@ test('UX-SI-2, UX-SI-8: a new person signs in by code, and comes back the same w
     // Back again: the same path, the same person, and the method is remembered on the device.
     await signOutHere(context);
     await page.goto('/sign-in');
-    await expect(page.getByText('You used your email last time.')).toBeVisible();
+    // UX-SI-6: the method is marked on the method itself, and read with it.
+    await expect(page.locator('[data-mark]')).toHaveText(['Last used']);
+    await expect(page.getByLabel('Email', { exact: true })).toHaveAccessibleDescription(
+      'Last used',
+    );
     await expectAccessible(page);
     await screenshot(page, `ux-si-sign-in-last-used-${width}`);
     await signIn(page, email);
@@ -390,7 +404,13 @@ test('UX-SI-1, UX-SI-8, UX-SI-11: Google and Apple, joined to one person by a ve
     // UX-SI-6: the device remembers the method, and nothing about the person.
     await signOutHere(context);
     await page.goto('/sign-in');
-    await expect(page.getByText('You used Google last time.')).toBeVisible();
+    await expect(page.locator('[data-mark]')).toHaveText(['Last used']);
+    await expect(
+      page.getByRole('button', { name: 'Continue with Google' }),
+    ).toHaveAccessibleDescription('Last used');
+    await expect(page.getByLabel('Email', { exact: true })).toHaveAccessibleDescription('');
+    await expectAccessible(page);
+    await screenshot(page, `ux-si-sign-in-last-used-google-${width}`);
     const remembered = (await context.cookies()).find((c) => c.name === 'gaff_last_method');
     expect(remembered?.value).toBe('google');
 
@@ -432,7 +452,21 @@ test('UX-SI-1, UX-SI-8, UX-SI-11: Google and Apple, joined to one person by a ve
     // From then on Apple signs her straight in, as the same person.
     await signOutHere(context);
     await page.goto('/sign-in');
-    await expect(page.getByText('You used Apple last time.')).toBeVisible();
+    await expect(page.locator('[data-mark]')).toHaveText(['Last used']);
+    await expect(
+      page.getByRole('button', { name: 'Continue with Apple' }),
+    ).toHaveAccessibleDescription('Last used');
+    await expect(
+      page.getByRole('button', { name: 'Continue with Google' }),
+    ).toHaveAccessibleDescription('');
+    // The mark sits on its button's top edge and never takes a press from it, or its neighbour.
+    const mark = (await page.locator('[data-mark]').boundingBox())!;
+    const google = (await page
+      .getByRole('button', { name: 'Continue with Google' })
+      .boundingBox())!;
+    expect(mark.y).toBeGreaterThan(google.y + google.height);
+    await expectAccessible(page);
+    await screenshot(page, `ux-si-sign-in-last-used-apple-${width}`);
     await throughStandIn(page, 'Apple', { email });
     await signedIn(page);
     expect((await usersWith(email)).map((user) => user.id)).toEqual([person!.id]);
@@ -453,6 +487,97 @@ test('UX-SI-1, UX-SI-8, UX-SI-11: Google and Apple, joined to one person by a ve
       [],
     );
     expect(relayed[0]!.email).toMatch(/^[0-9a-f]{10}@privaterelay\.appleid\.com$/);
+    await context.close();
+  }
+});
+
+/** UX-SI-18: the stand-in for Google's own prompt, where a tester says who pressed "Continue as …". */
+async function continueAsOnPrompt(
+  page: Page,
+  person: { email: string; notHosted?: boolean },
+): Promise<void> {
+  const prompt = page.getByRole('region', { name: 'Stand-in for Google’s prompt' });
+  await prompt.getByLabel('Their Google email').fill(person.email);
+  if (person.notHosted) await prompt.getByLabel('Google doesn’t look after this address').check();
+  await prompt.getByRole('button', { name: 'Continue as them' }).click();
+}
+
+test('UX-SI-18: “Continue as …” on Google’s prompt signs a person in, by the rules of its button', async ({
+  browser,
+}) => {
+  for (const width of widths) {
+    const context = await browser.newContext({ viewport: viewport(width), locale: 'en-IE' });
+    const page = await context.newPage();
+    // An address Google looks after: the stand-in's Google hosts it, as Google Workspace.
+    const email = uniqueEmail('orla');
+    const prompt = page.getByRole('region', { name: 'Stand-in for Google’s prompt' });
+
+    // The prompt is beside the sign-in screen, which is whole and works as it always does.
+    await page.goto('/sign-in?prompt=google&next=%2Fsaved');
+    await expect(prompt).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign in or sign up', level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectAccessible(page);
+    await screenshot(page, `ux-si-google-prompt-${width}`);
+
+    // One press: a new person, signed in, and on to where they were going.
+    await continueAsOnPrompt(page, { email });
+    await signedIn(page);
+    await expect(page).toHaveURL(/\/saved$/);
+    const [person] = await usersWith(email);
+    expect(person).toMatchObject({ email_verified: true, name: 'Ann Power' });
+    // Sign-in only (Q30): nothing Google hands over beyond who it is is kept.
+    expect(
+      await rows<{ provider_id: string; kept: number }>(
+        `select provider_id, num_nonnulls(access_token, refresh_token, id_token, scope) as kept
+         from accounts where user_id = $1`,
+        [person!.id],
+      ),
+    ).toEqual([{ provider_id: 'google', kept: 0 }]);
+    // BA-8: the session began with Google, as it does from the button.
+    expect(
+      await rows('select sign_in_method from sessions where user_id = $1', [person!.id]),
+    ).toEqual([{ sign_in_method: 'google' }]);
+
+    // UX-SI-6: the device remembers Google, and the screen marks its button.
+    await signOutHere(context);
+    await page.goto('/sign-in?prompt=google');
+    await expect(
+      page.getByRole('button', { name: 'Continue with Google' }),
+    ).toHaveAccessibleDescription('Last used');
+    // Back again by the prompt: the same person, by Google's own ID for them.
+    await continueAsOnPrompt(page, { email });
+    await signedIn(page);
+    expect((await usersWith(email)).map((user) => user.id)).toEqual([person!.id]);
+
+    // AU4, UX-SI-15: an address Google doesn't look after. A code goes to it, and nobody is
+    // made or joined until the mailbox says yes.
+    await signOutHere(context);
+    const work = uniqueEmail('aoife');
+    await page.goto('/sign-in?prompt=google&next=%2Fsaved');
+    await continueAsOnPrompt(page, { email: work, notHosted: true });
+    await onCodeScreen(page);
+    await expect(
+      page.getByText(`We sent a code to ${work}, to check it’s yours.`, { exact: true }),
+    ).toBeVisible();
+    expect(await usersWith(work)).toEqual([]);
+    await page.getByLabel('Six-digit code').fill(await latestCodeFor(work));
+    await signedIn(page);
+    // The code was told where she was going, and that she chose Google.
+    await expect(page).toHaveURL(/\/saved$/);
+    expect(await usersWith(work)).toHaveLength(1);
+    expect((await context.cookies()).find((c) => c.name === 'gaff_last_method')?.value).toBe(
+      'google',
+    );
+
+    // Someone who has just come back from Google without signing in isn't asked again.
+    await signOutHere(context);
+    await page.goto('/sign-in?prompt=google&from=google&error=credential_not_read');
+    await expect(
+      page.getByText('We couldn’t sign you in with Google. Try again, or use your email.'),
+    ).toBeVisible();
+    await expect(prompt).toHaveCount(0);
     await context.close();
   }
 });
@@ -583,7 +708,11 @@ test('UX-SI-4, UX-SI-5: a passkey is offered after sign-in, and signs a returnin
     await touch(false);
     await signOutHere(context);
     await page.goto('/sign-in');
-    await expect(page.getByText('You used a passkey last time.')).toBeVisible();
+    // UX-SI-6: a passkey is offered on the email field, so the field says which it was.
+    await expect(page.locator('[data-mark]')).toHaveText(['Last used: passkey']);
+    await expect(page.getByLabel('Email', { exact: true })).toHaveAccessibleDescription(
+      'Last used: passkey',
+    );
     await context.close();
   }
 });

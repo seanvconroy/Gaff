@@ -165,7 +165,9 @@ describe('P37, P38: read by the fake model, and checked at once', () => {
       tx
         .select()
         .from(events)
-        .where(eq(events.subjectId, added.ok ? added.documentId : '')),
+        .where(eq(events.subjectId, added.ok ? added.documentId : ''))
+        // In the order they were written: without one, the database may give them either way.
+        .orderBy(events.id),
     );
     expect(logged.map((e) => [e.type, e.data])).toEqual([
       ['document.added', { documentId: mine.id }],

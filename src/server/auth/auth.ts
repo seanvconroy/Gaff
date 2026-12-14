@@ -4,7 +4,8 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { nextCookies } from 'better-auth/next-js';
 import { genericOAuth } from 'better-auth/plugins/generic-oauth';
-import { standInProviders } from '@/adapters/sign-in/stand-in';
+import { googlePromptReader } from '@/adapters/sign-in/google-prompt';
+import { standInPromptReader, standInProviders } from '@/adapters/sign-in/stand-in';
 import { db } from '@/db/client';
 import { accounts, passkeys, sessions, users, verifications } from '@/db/schema';
 import { openToBrowsers } from '@/domain/auth/browser-routes';
@@ -225,7 +226,16 @@ function createAuth() {
       }),
     },
     plugins: [
-      gaffSignIn(),
+      // UX-SI-18: Google's prompt is read by Google's own check where Google is real, by the
+      // stand-in's where it stands in, and by nothing where there's no Google.
+      gaffSignIn({
+        googlePrompt:
+          modes.google === 'real'
+            ? googlePromptReader(config.GOOGLE_CLIENT_ID!)
+            : modes.google === 'stand_in'
+              ? standInPromptReader()
+              : null,
+      }),
       // UX-SI-4, UX-SI-5: passkeys, for this site only.
       passkey({
         rpID: appUrl.hostname,

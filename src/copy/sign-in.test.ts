@@ -77,11 +77,23 @@ describe('UX-SI-1: the sign-in screen’s words', () => {
     expect(signInCopy.continue).toBe('Continue');
   });
 
-  it('UX-SI-6: says which method was used last, and names nobody', () => {
-    expect(signInCopy.lastUsed('google')).toBe('You used Google last time.');
-    expect(signInCopy.lastUsed('apple')).toBe('You used Apple last time.');
-    expect(signInCopy.lastUsed('email_code')).toBe('You used your email last time.');
-    expect(signInCopy.lastUsed('passkey')).toBe('You used a passkey last time.');
+  it('UX-SI-6: marks the method used last in two words, on the method itself, and names nobody', () => {
+    expect(signInCopy.lastUsed('google')).toBe('Last used');
+    expect(signInCopy.lastUsed('apple')).toBe('Last used');
+    expect(signInCopy.lastUsed('email_code')).toBe('Last used');
+    // A passkey is offered on the email field, so the field says which of the two it was.
+    expect(signInCopy.lastUsed('passkey')).toBe('Last used: passkey');
+  });
+
+  it('Q64: asks nobody to agree to anything, and keeps the terms and the privacy notice a press away', () => {
+    expect(signInCopy.legal).toEqual({
+      label: 'Terms and privacy',
+      terms: 'Terms',
+      privacy: 'Privacy',
+    });
+    for (const sentence of everySentence()) {
+      expect(sentence).not.toMatch(/by continuing|you agree|you accept/i);
+    }
   });
 
   it('UX-SI-7: carries no description of Gaff and no tagline', () => {

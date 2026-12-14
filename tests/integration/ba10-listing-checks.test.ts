@@ -574,6 +574,8 @@ describe('M48: the lister is told, in fixed words', () => {
         ),
       );
     expect(mail?.text).toContain('“English speakers only”');
-    expect(mail?.text).toMatch(/A person on Gaff’s team will look at it by \w+day \d+ \w+, /);
+    expect(mail?.text).toMatch(
+      /A person on Gaff’s team will look at it by \w+day \d+ \w+( \d{4})?, /,
+    );
   });
 });

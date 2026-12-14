@@ -113,7 +113,8 @@ The code needs no change to move from Google's demo map to Gaff's own: it is set
 
 Left open, on purpose:
 
-- **For Sean, in Google's console, Vercel and GitHub:** the projects, keys, Map IDs, caps and settings (`docs/deploy.md`, "The search map"). Now on the launch checklist, which had no line for the map.
+- **Not swapped yet, by Sean's decision (14 December 2026):** the test copy stays on Google's demo key and demo map while Gaff is being tested and isn't live on gaff.ie. The swap is on the launch checklist, which had no line for the map: the projects, keys, Map IDs, caps and settings are Sean's to make in Google's console, Vercel and GitHub (`docs/deploy.md`, "The search map").
+- **Until the test run has a key in GitHub,** the real-map tests are skipped, the one for the fix below among them.
 - **Not seen:** the style on a real map. Google's schema accepts the files; how they look is for a person to judge in Google's preview. Roads in `border` on land in `surface-2` are close in tone.
 - **For the solicitor (Q58):** the draft privacy notice doesn't name Google Maps yet. On the launch checklist.
 

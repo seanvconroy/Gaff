@@ -1,6 +1,6 @@
 'use client';
 
-import { Ellipsis, type LucideIcon } from 'lucide-react';
+import { Check, Ellipsis, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import {
   createContext,
@@ -23,11 +23,15 @@ const MenuContext = createContext<{ close: () => void }>({ close: () => undefine
  * sheet; on a desktop they open beside the button. By keyboard: Enter, Space or the down arrow
  * opens it; the arrows, Home and End move; Enter chooses; Escape or Tab closes it and focus
  * returns to the button (UX-DS-21). Nothing here depends on hover or a long press (UX-DS-17).
+ *
+ * It is also a choice of one from a few, where the button says the one chosen ("Newest first"):
+ * give the button `words`, and mark the chosen `MenuItem` as `current` (UX-SR-22).
  */
 export function Menu({
   label,
   align = 'end',
   trigger,
+  words,
   triggerLabel,
   header,
   children,
@@ -37,6 +41,8 @@ export function Menu({
   align?: 'start' | 'end';
   /** What the button shows in place of the three dots: an `Avatar`, for the account menu. */
   trigger?: ReactNode;
+  /** The button shows words, not an icon: it is as wide as they are, and still 48px high. */
+  words?: boolean;
   /**
    * The button's name for screen readers, where it shows words of its own: the name has to hold
    * the words on screen (WCAG 2.5.3), so an avatar reading "AP" is "AP, account".
@@ -53,7 +59,10 @@ export function Menu({
   const close = () => setOpen(false);
 
   const items = () =>
-    Array.from(list.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+    Array.from(
+      list.current?.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]') ??
+        [],
+    );
 
   // As it opens, the first action takes focus (after the dialog itself has opened).
   useEffect(() => {
@@ -83,7 +92,7 @@ export function Menu({
       <button
         ref={button}
         type="button"
-        className={`${styles.trigger} ${trigger ? styles.round : ''}`}
+        className={`${styles.trigger} ${words ? styles.words : trigger ? styles.round : ''}`}
         aria-label={triggerLabel ?? label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -123,31 +132,42 @@ export function Menu({
   );
 }
 
-/** One action: a link, or a button that does something. `destructive` is for deleting or cancelling. */
+/**
+ * One action: a link, or a button that does something. `destructive` is for deleting or
+ * cancelling. `current` is for a menu that chooses one of a few: true marks the one chosen, with
+ * a tick as well as its weight, and every item in such a menu says whether it is.
+ */
 export function MenuItem({
   href,
   onSelect,
   icon: Icon,
   destructive,
+  current,
   children,
 }: {
   href?: string;
   onSelect?: () => void;
   icon?: LucideIcon;
   destructive?: boolean;
+  current?: boolean;
   children: ReactNode;
 }) {
   const { close } = useContext(MenuContext);
-  const className = `${styles.item} ${destructive ? styles.destructive : ''}`;
+  const className = `${styles.item} ${destructive ? styles.destructive : ''} ${current ? styles.current : ''}`;
+  const choice =
+    current === undefined
+      ? ({ role: 'menuitem' } as const)
+      : ({ role: 'menuitemradio', 'aria-checked': current } as const);
   const content = (
     <>
       {Icon ? <Icon size={20} strokeWidth={1.75} aria-hidden="true" /> : null}
-      <span>{children}</span>
+      <span className={styles.label}>{children}</span>
+      {current ? <Check size={20} strokeWidth={2} aria-hidden="true" /> : null}
     </>
   );
   if (href) {
     return (
-      <Link href={href} role="menuitem" className={className} onClick={close}>
+      <Link href={href} {...choice} className={className} onClick={close}>
         {content}
       </Link>
     );
@@ -155,7 +175,7 @@ export function MenuItem({
   return (
     <button
       type="button"
-      role="menuitem"
+      {...choice}
       className={className}
       onClick={() => {
         close();

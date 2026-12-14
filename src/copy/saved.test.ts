@@ -44,7 +44,7 @@ describe('UX-SR-10, M86: the saved-search emails say exactly this', () => {
         NOW,
         'Greystones, Co. Wicklow',
       ),
-    ).toBe('Greystones, Co. Wicklow · 2 bedrooms · Up to €2,000 a month · No pets');
+    ).toBe('Greystones, Co. Wicklow · 2+ bedrooms · Up to €2,000 a month · No pets');
   });
 
   it('UX-SR-10: the one email that confirms the address', () => {

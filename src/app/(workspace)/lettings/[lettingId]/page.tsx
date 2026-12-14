@@ -2,6 +2,8 @@ import { Share2 } from 'lucide-react';
 import type { Metadata } from 'next';
 import { shareCopy } from '@/copy/owner';
 import { promptFor } from '@/domain/activation/prompts';
+import { readMoreFacts } from '@/domain/lettings/more-facts';
+import { factsLeftOut } from '@/domain/search/left-out';
 import { homePageState } from '@/domain/homes/home-page';
 import { letsOwnHomes } from '@/domain/organisations/kinds';
 import { seeItOnGaffHref } from '@/domain/lettings/links';
@@ -144,7 +146,8 @@ export default async function LettingPage({
       ? 'live_checking'
       : asked;
   const enquiries = enquiryState(letting.enquiriesCloseAt, now);
-  // UX-GR-5: one prompt at most on the letting: viewing times, then the owner's link (UX-OW-1).
+  // UX-GR-5: one prompt at most on the letting: viewing times, then the owner's link (UX-OW-1),
+  // then the facts renters search on that the home leaves out (UX-SR-24).
   const prompt = promptFor(
     'letting',
     {
@@ -165,6 +168,15 @@ export default async function LettingPage({
         },
       ],
       justLiveWithoutOwner: saved === 'live' && hasOwner && !letting.landlordId,
+      // UX-SR-24: a home renters can find, and the facts they search on that it doesn't state.
+      onGaffLeavingOut: shownOnGaff
+        ? factsLeftOut({
+            bathrooms: letting.bathrooms,
+            furnished: letting.furnished,
+            parking: letting.parking,
+            more: readMoreFacts(letting.moreFacts),
+          })
+        : undefined,
     },
     await declinesFor(member),
     now,

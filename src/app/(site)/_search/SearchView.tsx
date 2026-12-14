@@ -6,6 +6,8 @@ import {
   hasFilters,
   searchHref,
   type SearchFilters,
+  type SearchKeep,
+  type SearchOrder,
   without,
 } from '@/domain/search/filters';
 import { defaultNearMetres, type Gazetteer, type SearchPlace } from '@/domain/search/places';
@@ -36,6 +38,7 @@ export function SearchView({
   saver,
   map,
   keepRent,
+  order: asked = 'newest',
   understood,
   intro,
   after,
@@ -53,6 +56,8 @@ export function SearchView({
   map: MapSettings | null;
   /** `rent=1`, carried as the renter moves on. */
   keepRent: boolean;
+  /** UX-SR-22: the order the search's address asks for. */
+  order?: SearchOrder;
   /** Said above the chips: "Did you mean …?", when the words weren't understood. */
   understood?: ReactNode;
   /** Said under the chips: a place's page's one line. */
@@ -61,13 +66,25 @@ export function SearchView({
   after?: ReactNode;
 }) {
   const searching = hasFilters(filters);
+  const near = where?.kind === 'near';
+  // "Nearest first" is for a search near a road or landmark: anywhere else it is newest first.
+  const order: SearchOrder = asked === 'nearest' && !near ? 'newest' : asked;
+  const keep: SearchKeep = { rent: keepRent, order };
   const query = new URLSearchParams(filtersToParams(filters)).toString();
   // Moving the map or reshaping a drawn area swaps the homes in place; any other change of the
   // search shows them loading.
-  const loadingKey = searchHref(without(without(filters, 'box'), 'shapes'));
+  const loadingKey = searchHref(without(without(filters, 'box'), 'shapes'), { order });
   const results = (beside: boolean) => (
     <Suspense key={loadingKey} fallback={<ResultsLoading beside={beside} />}>
-      <Results filters={filters} g={g} saver={saver} beside={beside} />
+      <Results
+        filters={filters}
+        g={g}
+        saver={saver}
+        order={order}
+        near={near}
+        keep={keep}
+        beside={beside}
+      />
     </Suspense>
   );
   const top = (
@@ -94,7 +111,7 @@ export function SearchView({
         near={
           where?.kind === 'near' ? { defaultKm: defaultNearMetres(where.place, g) / 1000 } : null
         }
-        keepRent={keepRent}
+        keep={keep}
         today={irishToday()}
         save={
           searching ? (
@@ -130,7 +147,7 @@ export function SearchView({
               area={mapAreaOf(where, filters.box, filters.shapes)}
               query={query}
               filters={filters}
-              keepRent={keepRent}
+              keep={keep}
             />
           }
         />

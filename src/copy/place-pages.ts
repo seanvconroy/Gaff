@@ -46,12 +46,18 @@ export const resultsOrderCopy = {
     'Gaff puts homes in the same order for everyone who asks for the same thing. Here is that order, and what never changes it.',
   order: {
     heading: 'The order',
-    fits: 'Homes that fit everything you asked come first, newest first.',
+    fits: 'Homes that fit everything you asked come first, newest first unless you choose another order.',
     close:
       'Then come homes close to what you asked. Each one misses on one point and says which, in words: “Up to 2 people. You asked for 3.” They are newest first too.',
     nearest:
       'When no home is where you searched, the nearest homes that fit the rest of what you asked are shown, nearest first, each saying how far it is.',
     nothing: 'With nothing asked, every home on Gaff is shown, newest first.',
+    /** UX-SR-22: the order a renter can choose, and what it leaves alone. */
+    yours:
+      'You can choose another order beside the results: lowest rent first, highest rent first, or soonest to move into. Near a road or a landmark you can also choose nearest first. Homes that fit everything you asked still come before homes that are close.',
+    /** UX-SR-23: a fact a home leaves out. */
+    notSaid:
+      'A home fits something you asked for, such as a dishwasher or outdoor space, only when whoever lists it said it has it. A home that doesn’t say is never hidden for that alone: it is shown as close, and says it doesn’t say.',
   },
   never: {
     heading: 'What never changes it',

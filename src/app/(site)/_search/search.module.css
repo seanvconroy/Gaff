@@ -40,12 +40,16 @@
   color: var(--color-ink-muted);
 }
 
-/* The results' heading, with the way to how they are ordered at its end. */
+/*
+ * The results' heading, with their order and the way to how they are ordered at its end. Where
+ * the two don't fit on one line (a phone), the order takes the next, still at the end.
+ */
 .heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 0 var(--space-3);
   min-width: 0;
 }
 
@@ -96,6 +100,48 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+/* The sheet's foot: when no home fits, what to drop, over the buttons. */
+.sheetFoot {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.offers {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+/* A few controls under one heading: the least and the most rent; bedrooms and bathrooms. */
+.group {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.groupHeading {
+  font-size: var(--type-heading-size);
+  line-height: var(--type-heading-line);
+  font-weight: var(--type-heading-weight);
+}
+
+/* The least and the most rent, side by side at every width. */
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+/* The order of the results, and how they are ordered, at the heading's end. */
+.ordering {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
 }
 
 /* A saved search, said in place of the button that saved it. */

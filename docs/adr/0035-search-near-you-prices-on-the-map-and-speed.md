@@ -53,6 +53,15 @@ Considered and not done: the browser's Geolocation API (a prompt before anything
 - **The pins are laid out for the view the map is in.** A map hands over its projection with each move as it comes to rest (`onMoved`). The stand-in used to lay its pins out for the view before the last move, so prices could touch after zooming out.
 - **A pin's place is essential** (WCAG 2.5.8): the journeys' accessibility check lets two pins sit closer than two buttons may, for an element that says it is a map pin, and for nothing else.
 
+**Changed again the same day (Q71).** Sean, of "From €1,950" on a pin shared by two homes: he would rather the prices overlapped, as Airbnb's do; and of "4 of 5 homes on the map. The others are in the list.": take it out, and every line like it.
+
+- **Prices may overlap.** A pin takes its price if the prices in front of it cover a third of it or less (`MOST_COVERED`), which leaves its figures whole. Before, any touch made it a dot. The pins come in the order of the list, and that is their order front to back (`MapMark.z`): the home being looked at is in front of everything, then the prices, then the small pins. The pins' own order is kept inside the map (`isolation` on the map's canvas), under Gaff's controls and a pin's card.
+- **A small pin is drawn whole or not at all.** A home with too little room whose small pin would be hidden, or only peep out from under a price, goes under that price, which is drawn as a stack. So small pins are the homes squeezed between prices.
+- **Homes at one point each have a pin** (`ownPins` in `src/domain/map/points.ts`): two or three are set one under the other about the point, 24px apart, cheapest at the top and in front, each with its own rent and its own card. A pin's shift from its point is part of the pin (`PinGroup.shift`, `placeOf`), so the layout, the stand-in and Google's marker (its anchor) agree. More than three would be a column down the map: they stay on one pin, with the lowest rent, drawn as a stack, which lists them.
+- **No "From" on a pin.** A pin is a rent and nothing else.
+- **The map's sentence is gone**, with the two numbers the server sent for it (`pinned`, `listed`). A home without a pin is in the list, as before.
+- **With a mouse, a price is pressed where it is seen.** Its reach of 44px is for a finger (`hover: hover`): with a mouse it took the pointer from pins lying just under it.
+
 ### The map's own controls
 
 - Zoom in, Zoom out and "Make the map bigger" are Gaff's buttons in `SearchMap`, top right. A provider is told of a zoom by a `move` it is handed; it counts as the renter's move (M127).

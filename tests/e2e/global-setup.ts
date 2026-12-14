@@ -33,9 +33,7 @@ export default async function globalSetup(config?: FullConfig): Promise<() => Pr
   });
   await admin.connect();
   try {
-    for (const lane of lanes) {
-      await admin.query(`drop database if exists "${nameOf(lane)}" with (force)`);
-    }
+    for (const lane of lanes) await dropDatabase(admin, nameOf(lane));
     await admin.query(`create database "${nameOf(first)}"`);
     await runMigrations(first.databaseUrl);
     // M56 (ADR-0018): the whole place index, loaded as a production deployment loads it.
@@ -64,6 +62,29 @@ export default async function globalSetup(config?: FullConfig): Promise<() => Pr
   return async () => {
     for (const worker of workers) worker.kill('SIGTERM');
   };
+}
+
+/**
+ * Drops a database left by the run before, whoever is still connected to it. Straight after a
+ * run, Postgres's own autovacuum can be at work in it, and the journeys' role may not stop
+ * that: the plain drop asks it to step aside, and a moment later it has.
+ */
+async function dropDatabase(admin: pg.Client, name: string): Promise<void> {
+  for (let tries = 0; ; tries++) {
+    try {
+      await admin.query(`drop database if exists "${name}" with (force)`);
+      return;
+    } catch (error) {
+      const notAllowed = (error as { code?: string }).code === '42501';
+      if (!notAllowed || tries >= 20) throw error;
+    }
+    try {
+      await admin.query(`drop database if exists "${name}"`);
+      return;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
 }
 
 /** `pnpm worker` for one lane: resolves once it says it has started. */

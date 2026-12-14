@@ -48,7 +48,9 @@ async function organisationEvents(member: Member) {
       .select({ type: events.type, data: events.data, actorType: events.actorType })
       .from(events)
       .where(eq(events.organisationId, member.organisationId))
-      .orderBy(events.occurredAt),
+      // In the order they were written. Not by their time: two written in one step share it,
+      // and the database may give those either way.
+      .orderBy(events.id),
   );
 }
 

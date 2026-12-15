@@ -492,6 +492,22 @@ test('Q70, Q72: every kind of pin, on the component page: a rent, a rent behind 
   await section.getByRole('heading', { name: 'List and map' }).hover();
   await single.focus();
   await expect(single).toHaveAttribute('data-on', 'true');
+  // Reached with Tab, the pin itself shows Gaff's focus ring (UX-DS-20).
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(single).toBeFocused();
+  expect(
+    await single.evaluate((el) => {
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--color-focus)';
+      document.body.append(probe);
+      const focus = getComputedStyle(probe).color;
+      probe.remove();
+      const { outlineStyle, outlineWidth, outlineColor } = getComputedStyle(el);
+      return outlineStyle === 'solid' && parseFloat(outlineWidth) >= 2 && outlineColor === focus;
+    }),
+    'the focused pin shows the focus ring',
+  ).toBe(true);
   await page.keyboard.press('Enter');
   const card = section.getByRole('article', { name: 'Chosen home: €1,850 a month' });
   await expect(card).toBeVisible();

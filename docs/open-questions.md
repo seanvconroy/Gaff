@@ -805,3 +805,45 @@ This overrules Q69's "no counts" (that complaint was a bare "3" in another shape
 - **Not seen on Google's map**, as Q70 and Q71. The real-map run has a journey for it that has never run.
 - **Q71's shortlist of commentary** is still Sean's to go through.
 
+### Q73. Terms, privacy and cookies fit to publish (**Drafted**, for the solicitor, with calls to confirm)
+
+Sean, on 15 December 2026: "our terms and privacy pages are very basic and amateur, and just clearly not fit for public purpose. [...] I'd like you to give a first pass at this. Do it for whatever kind of legal-type pages we need. For example, if we also need a cookies policy [...] only really where we need to show it. We're not reinventing the wheel." He named Daft's, Airbnb's, Rightmove's and Zoopla's terms and privacy pages to follow.
+
+**What was read.** Rightmove's terms, privacy policy and cookies page; Zoopla's terms, acceptable use policy and privacy notice; Airbnb's terms and privacy policy. Daft's two pages refused the fetch, so nothing here is taken from them. From those: the shape (who we are, the platform's role, each side's duties, content rules and how they're enforced, liability, changes, law), a short version before the detail (Rightmove), headings that are plain statements (Zoopla), tables for what's kept and for cookies (Zoopla, Rightmove), and thirty days' notice of changes (Airbnb). Their words aren't copied: they are other companies' terms, under other law (three of the four are English), for businesses that sell advertising and track visitors. Gaff does neither, so its pages are shorter.
+
+**Built, as a first draft for the solicitor** (requirements UX-LG-1 to UX-LG-11, [section 11](ux-redesign/11-compliance-and-vendors.md#the-legal-pages)):
+
+- **Terms of use** (`/terms`), one page for both sides, in numbered sections. It replaces the stub.
+- **Privacy notice** (`/privacy`), for what Gaff itself answers for: accounts, profiles, saved homes and searches, verified identities, listers' accounts, reports. It replaces the notice that covered signing in alone, and keeps everything that said.
+- **Cookies** (`/cookies`), new. Every cookie Gaff sets is needed to sign in or to keep a private link private, so the ePrivacy Regulations ask for no consent and **there is no cookie banner**. The page lists each cookie, and a test fails if the code sets one that isn't listed.
+- **Data processing terms** (`/terms/data-processing`), new. GDPR Article 28 requires a written contract between a lister (the controller of their renters' details) and Gaff (their processor). This is it.
+- **Each lister's notice to renters** (`/privacy/<their address>`), rewritten to cover every stage of a letting. The old one covered the first stage only, and said details came "from Daft or MyHome", which stopped being true when renters could enquire on Gaff.
+
+**Where they're shown, and nowhere else:**
+
+- the sign-in screen's two links, as before (Q64);
+- the foot of each legal page, to the others;
+- Help, for anyone signed in;
+- the foot of a home's public page, beside "Report this listing": the one public page that isn't the search, which stays as it is (Q60);
+- the screen that takes a renter's name and email when asking to view, as one link to that lister's notice, "How your details are used". The law asks for the notice at the point of collection (GDPR Article 13), and this screen had none;
+- a lister's first go-live, as one line: "Going live means you agree to Gaff's terms and data processing terms." This is Q64's recommendation for where a lister agrees. It is shown once for each organisation.
+
+**Calls made while drafting. Sean's and the solicitor's to overrule:**
+
+- **One page of terms for both sides**, as Airbnb does, not separate renter and lister terms. A renter reads five short sections; the rest says so by its heading.
+- **Renters agree by using Gaff; listers agree at their first go-live.** Nothing records which version a lister agreed to beyond the go-live event's date and this page's own history. If the solicitor wants more, the version can go on that event.
+- **Liability to a business is capped** at what it paid Gaff in the last 12 months, or €500 if that is more. To a consumer nothing is capped: Gaff answers for foreseeable loss it causes. The figure is a placeholder for the solicitor.
+- **Thirty days' notice** of a change to the terms, of any charge, of a new sub-processor, and before closing a lister's account without cause. The EU's rules for platforms and their business users ask for fifteen.
+- **Gaff tells a lister of a breach within 48 hours.** The law says "without undue delay".
+- **A lister can ask for a decision about a listing to be looked at again for six months**, the time a case is kept.
+- **Periods the code doesn't enforce yet**, written as the notice says them: host logs, 30 days at most; backups, a few weeks; messages to Gaff's team, two years. Each needs checking against the provider's settings, or a job.
+- **Autoaddress and Stripe Identity are named** though their agreements aren't signed (rule 10). A notice should name a company before it is switched on, never after.
+- **"Legitimate interests"** is given as the basis for a private landlord's identity check. The solicitor's list already asks (item 8).
+
+**Open, and blocking publication:**
+
+- **Who runs Gaff.** The registered company name, its number, its registered office, and the email addresses for help, privacy and legal notices aren't in the project. They are typed once, in `src/copy/legal/company.ts`; until then the pages say the details "will be on this page before Gaff opens to everyone", as the stub did, and invent none. A company trading online must show them.
+- **Daft's pages** weren't read. If Sean pastes them in, they can be compared.
+- **Google's map and consent** (Q58) and **Google's `g_state` cookie** (Q64) are still the solicitor's: the cookies page describes both, and says neither needs a banner, which is the question.
+- **None of this is legal advice.** It is a careful first draft that says what the product does. A solicitor reads all five before a real renter does.
+

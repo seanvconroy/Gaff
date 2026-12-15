@@ -101,6 +101,7 @@ export default async function AskToViewPage({
       homeHref={shown.href}
       address={shown.home.addressLine1}
       operatorName={home.operatorName}
+      privacyHref={`/privacy/${home.operatorSlug}`}
       criteria={home.criteria}
       today={today}
       plan={plan}

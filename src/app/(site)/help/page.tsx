@@ -1,5 +1,6 @@
-import { LifeBuoy, Map as MapIcon } from 'lucide-react';
+import { FileText, LifeBuoy, Map as MapIcon } from 'lucide-react';
 import type { Metadata } from 'next';
+import { dataProcessingLink, legalCopy, legalLinks } from '@/copy/legal';
 import { placeDataCopy } from '@/copy/place-data';
 import { ActionList, ActionRow } from '@/ui/ActionList';
 import { EmptyState } from '@/ui/EmptyState';
@@ -13,6 +14,9 @@ export const metadata: Metadata = { title: 'Help' };
  *
  * Q60: what search is built on is here, off the search screen itself: where the map and place
  * data come from (M56).
+ *
+ * UX-LG-9: the terms, the privacy notice, the cookies page and the data processing terms are
+ * here too, for anyone signed in.
  */
 export default function HelpPage() {
   return (
@@ -31,6 +35,24 @@ export default function HelpPage() {
               icon={MapIcon}
               title={placeDataCopy.title}
             />
+          </ActionList>
+        </Stack>
+      </section>
+      <section aria-labelledby="help-legal">
+        <Stack gap={4}>
+          <h2 id="help-legal" className="type-title">
+            {legalCopy.helpHeading}
+          </h2>
+          <ActionList bare labelledBy="help-legal">
+            {[...legalLinks, dataProcessingLink].map((item) => (
+              <ActionRow
+                key={item.href}
+                id={`help${item.href.replaceAll('/', '-')}`}
+                href={item.href}
+                icon={FileText}
+                title={item.label}
+              />
+            ))}
           </ActionList>
         </Stack>
       </section>

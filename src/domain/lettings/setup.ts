@@ -86,6 +86,12 @@ export interface GoLiveAsks {
    * and has none on file. It is offered, never required: UX-LT-14 lets nothing else block.
    */
   phone: 'offered' | null;
+  /**
+   * UX-LG-11 (Q64): where a lister agrees to Gaff's terms and its data processing terms: one
+   * line with the two links, the first time they put a home live. Pressing "Go live" there is
+   * the agreement. It isn't shown again: the lister has agreed, and is emailed before a change.
+   */
+  terms: 'shown' | null;
 }
 
 /*
@@ -104,6 +110,7 @@ export function goLiveAsks(lister: {
   const first = !lister.hasGoneLive;
   return {
     phone: first && !lister.phone ? 'offered' : null,
+    terms: first ? 'shown' : null,
   };
 }
 

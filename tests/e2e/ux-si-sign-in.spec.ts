@@ -154,21 +154,21 @@ test('UX-SI-1, UX-SI-7: one screen to sign in or create an account, with no tagl
     await screenshot(page, `ux-si-sign-in-${width}`);
   }
 
-  // The terms and the privacy notice the two links open.
-  for (const [path, title] of [
-    ['/terms', 'Terms'],
-    ['/privacy', 'Privacy notice'],
+  // The terms and the privacy notice the two links open. The pages themselves are walked in
+  // tests/e2e/ux-lg-legal-pages.spec.ts (UX-LG-3, UX-LG-5).
+  for (const [link, title] of [
+    ['Terms', 'Terms of use'],
+    ['Privacy', 'Privacy notice'],
   ] as const) {
-    for (const width of widths) {
-      await page.setViewportSize(viewport(width));
-      await page.goto(path);
-      await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
-      await expectNoSidewaysScroll(page);
-      await expectAccessible(page);
-      await screenshot(page, `ux-si${path.replace('/', '-')}-${width}`);
-    }
+    await page.goto('/sign-in');
+    await page
+      .getByRole('navigation', { name: 'Terms and privacy' })
+      .getByRole('link', { name: link })
+      .click();
+    await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
   }
-  await expect(page.getByText('Google and Apple')).toBeVisible();
+  // Q30: the notice names Google and Apple, and what each tells Gaff.
+  await expect(page.getByText(/Google or Apple, if you sign in with them/)).toBeVisible();
 });
 
 test('UX-SI-2, UX-SI-8: a new person signs in by code, and comes back the same way', async ({

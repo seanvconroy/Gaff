@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { criterionSteps } from '@/app/_renter/criterion-steps';
 import { askCopy as copy } from '@/copy/ask-to-view';
+import { legalCopy } from '@/copy/legal';
 import { answersInWords, readAnswer, type RenterAnswers } from '@/domain/criteria/answers';
 import type { Criteria } from '@/domain/criteria/criteria';
 import { type AskPlan, askProblems, QUESTION_MAX } from '@/domain/enquiries/ask-to-view';
@@ -58,6 +59,7 @@ export function AskFlow({
   homeHref,
   address,
   operatorName,
+  privacyHref,
   criteria,
   today,
   plan,
@@ -76,6 +78,12 @@ export function AskFlow({
   homeHref: string;
   address: string;
   operatorName: string;
+  /**
+   * UX-LG-10: the lister's privacy notice. It is linked from the screen that takes a name and an
+   * email, and from the one with Send, because that is where the details are collected (GDPR
+   * Article 13). It opens beside the flow, so nothing typed is lost.
+   */
+  privacyHref: string;
   criteria: Criteria;
   today: string;
   plan: AskPlan;
@@ -413,6 +421,14 @@ export function AskFlow({
             errors: each.id === step.id ? errors : {},
             goTo: (id) => open(id, 'forward'),
           })}
+          {each.id === 'you' || (each.id === last.id && !each.aside) ? (
+            <p>
+              <a href={privacyHref} target="_blank" rel="noopener">
+                {legalCopy.howDetailsAreUsed}
+                <span className="visually-hidden"> (opens in a new tab)</span>
+              </a>
+            </p>
+          ) : null}
         </FlowStep>
       ))}
       {errors.form ? <FieldError id="ask-problem">{errors.form}</FieldError> : null}

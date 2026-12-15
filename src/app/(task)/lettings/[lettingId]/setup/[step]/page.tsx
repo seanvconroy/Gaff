@@ -596,6 +596,7 @@ export default async function SetupStepPage({
           needsPhoto={step.onGaffNeeds.includes('photo')}
           photosHref={screenHref(id, 'photos', from, { then: 'go-live' })}
           askPhone={step.asks.phone === 'offered'}
+          showTerms={step.asks.terms === 'shown'}
         />
       );
     }

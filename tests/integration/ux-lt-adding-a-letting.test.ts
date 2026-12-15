@@ -458,7 +458,8 @@ describe('UX-LT-12 to UX-LT-15: the rent check, and going live', () => {
     expect(ready.needs).toEqual([]);
     // No viewing times, letting details, photos, BER, comparable rents or phone number.
     expect(ready.onGaffNeeds).toEqual(['ber', 'photo']);
-    expect(ready.asks).toEqual({ phone: 'offered' });
+    // UX-LG-11: a lister's first go-live is where they agree to the terms.
+    expect(ready.asks).toEqual({ phone: 'offered', terms: 'shown' });
     expect(await startTakingEnquiries(member, id)).toBe('live');
     expect((await getLetting(member, id))?.letting).toMatchObject({
       stage: 'enquiries',
@@ -568,14 +569,14 @@ describe('UX-LT-12 to UX-LT-15: the rent check, and going live', () => {
     });
     const ready = await goLiveStepFor(member, (await getLetting(member, id))!);
     expect(ready.gate).toEqual({ open: true });
-    expect(ready.asks).toEqual({ phone: 'offered' });
+    expect(ready.asks).toEqual({ phone: 'offered', terms: 'shown' });
     expect(await startTakingEnquiries(member, id)).toBe('live');
     // Each is asked once, at the first go-live: not at the second home.
     const second = await aHomeAdded(member);
     await recordRentCheck(member, second, { lastLet: 'never' });
     const next = await goLiveStepFor(member, (await getLetting(member, second))!);
     expect(next.gate).toEqual({ open: true });
-    expect(next.asks).toEqual({ phone: null });
+    expect(next.asks).toEqual({ phone: null, terms: null });
     expect(await startPersonCheck(member.userId, 'go_live', '/lettings')).toEqual({
       problem: 'done',
     });

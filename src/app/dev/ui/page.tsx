@@ -62,6 +62,7 @@ import {
 import { Wordmark, WordmarkImage } from '@/ui/Wordmark';
 import { DirectionsLink } from '@/ui/DirectionsLink';
 import { DocumentView } from '@/ui/Document';
+import { LegalDocumentView } from '@/ui/LegalDocument';
 import { NumberedSteps } from '@/ui/NumberedSteps';
 import { StepList } from '@/ui/StepList';
 import { SetupChecklist } from '@/ui/SetupChecklist';
@@ -1140,6 +1141,52 @@ export default function ComponentsPage() {
                   paragraphs: ['€1,850 a month, paid in advance on the 13th day of each month.'],
                 },
               ]}
+            />
+          </Example>
+          <Example label="A legal page: a short version, then numbered sections with links (UX-LG-1)">
+            <LegalDocumentView
+              updated="Last updated 15 December 2026"
+              contents="On this page"
+              document={{
+                path: '/dev/ui',
+                title: 'Cookies',
+                linkLabel: 'Cookies',
+                description: '',
+                updated: '2026-12-15',
+                intro: ['A cookie is a small file a website keeps in your browser.'],
+                summary: {
+                  title: 'The short version',
+                  points: ['Gaff uses only the cookies it needs to sign you in.'],
+                },
+                sections: [
+                  {
+                    id: 'example-cookies',
+                    title: 'Gaff’s own cookies',
+                    blocks: [
+                      { kind: 'p', text: 'Each of these is needed for something you asked for.' },
+                      {
+                        kind: 'table',
+                        caption: 'An example of cookies',
+                        head: ['Cookie', 'What it’s for', 'How long it lasts'],
+                        rows: [['gaff_last_method', 'Which way you signed in last', '400 days']],
+                      },
+                    ],
+                  },
+                  {
+                    id: 'example-off',
+                    title: 'Turning cookies off',
+                    blocks: [
+                      {
+                        kind: 'list',
+                        items: [
+                          'Your browser’s settings let you delete cookies or block them.',
+                          ['More is in the ', { text: 'privacy notice', href: '/privacy' }, '.'],
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              }}
             />
           </Example>
         </Section>

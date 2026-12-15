@@ -104,6 +104,32 @@ None of this holds up the build. All of it has to be done before a real renter's
 | 5 | The gaff.ie domain, for the site, the inbound addresses and sending |
 | 6 | Everything already on the launch checklist |
 
+## The legal pages
+
+Added on 15 December 2026 (Q73). First drafts for the solicitor, built so that they say what the product does and can't drift from it. The words are data in `src/copy/legal/`, drawn by one component, and held by `tests/compliance/legal-pages.test.ts` and `tests/e2e/ux-lg-legal-pages.spec.ts`.
+
+**UX-LG-1.** Every legal page is drawn the same way: its title, the date it last changed, a short version, then numbered sections, each with a link of its own. On a phone the links to the sections are behind "On this page"; at 900px and up they stay beside the text. The pages have no navigation and ask nothing about who is reading. `[P4, P11]`
+
+**UX-LG-2.** Who runs Gaff, and how to reach them, is typed once (`src/copy/legal/company.ts`) and read by every page. A detail that hasn't been given is never invented: the page says it will be there before Gaff opens to everyone.
+
+**UX-LG-3.** The terms of use (`/terms`) are one page for both sides. They say what Gaff is and isn't (rules 4 and 5), that an AI assistant says so and a person decides (rules 1 and 6), what a lister may not do (rule 3, every ground by name), the rules for listings and how they're checked, reported, decided and appealed (Q53), how search results are ordered and that nobody can pay to be higher (Q67), and what the screens no longer say (Q46). Their numbers are the code's own.
+
+**UX-LG-4.** The companies that handle personal details for Gaff are one list (`src/copy/legal/providers.ts`), read by the privacy notice and the data processing terms. A test holds it to the approved vendors (rule 10), and each one that is outside the EEA names what makes the transfer lawful.
+
+**UX-LG-5.** The privacy notice (`/privacy`) is for what Gaff itself answers for: accounts, profiles, saved homes and searches, verified identities, listers' accounts and reports. It opens by saying who is responsible for what, and has a table of what is kept, why, on what legal basis and for how long. Its periods are the retention job's (rule 9).
+
+**UX-LG-6.** The cookies page (`/cookies`) lists every cookie Gaff sets. All are needed for signing in or for a private link, so there is no cookie banner. A test fails if the code sets a cookie the page doesn't list. A cookie that isn't strictly needed can't be added without asking first.
+
+**UX-LG-7.** The data processing terms (`/terms/data-processing`) are the contract GDPR Article 28 requires between a lister and Gaff, point by point, and name Gaff's sub-processors.
+
+**UX-LG-8.** Each lister's notice to renters (`/privacy/<their address>`) covers every stage of a letting: what is asked for and when (rule 2), where it came from, who sees it, and when it's deleted.
+
+**UX-LG-9.** The legal pages are linked from the sign-in screen (Terms and Privacy, Q64), from each other, from Help, and from the foot of a home's public page. Nowhere else: not on Search (Q60), and not in a banner.
+
+**UX-LG-10.** The screen that takes a renter's name and email when asking to view, and the one with Send, link to that lister's notice: "How your details are used". It opens beside the flow, so nothing typed is lost. (GDPR Article 13.)
+
+**UX-LG-11.** A lister agrees to the terms and the data processing terms at their first go-live, in one line with the two links (Q64). It is shown once for each organisation.
+
 ## Sources for the legal points in this PRD
 
 These are the public sources the design relies on. They were gathered by web search on 14 November 2026. Not every page could be opened from the build environment, so each is on the solicitor's list above before it's relied on.

@@ -1,0 +1,57 @@
+/* A legal page: the wordmark, the page, and links to the others. White, with room to read. */
+.page {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--space-10);
+  min-height: 100vh;
+  padding: var(--space-6) var(--space-6) var(--space-12);
+  background-color: var(--color-surface-0);
+}
+
+.header,
+.main,
+.footer {
+  width: 100%;
+  max-width: var(--size-page);
+  margin: 0 auto;
+}
+
+.footer {
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-border);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-target);
+  color: var(--color-ink-muted);
+  text-decoration: none;
+}
+
+.link:hover {
+  color: var(--color-ink);
+  text-decoration: underline;
+}
+
+@media (width <= 900px) {
+  .page {
+    gap: var(--space-8);
+    padding-inline: var(--space-4);
+  }
+}
+
+@media print {
+  .footer {
+    display: none;
+  }
+}

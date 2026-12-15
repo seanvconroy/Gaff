@@ -805,3 +805,31 @@ This overrules Q69's "no counts" (that complaint was a bare "3" in another shape
 - **Not seen on Google's map**, as Q70 and Q71. The real-map run has a journey for it that has never run.
 - **Q71's shortlist of commentary** is still Sean's to go through.
 
+### Q73. The search filters, made world-class (**Decided**, with calls to confirm)
+
+Sean, on 15 December 2026, after looking again at the search and filters on Daft, Airbnb, Rightmove and Zoopla: "let's be very tactical and deliberate with regard to our search and filter UX. We need to make it world-class. I think if in doubt, in terms of UI/UX, Airbnb is the gold standard, and then Daft, Zoopla, and Rightmove are the specifics for the leasing filters that we should strive to replicate, if stuck." His points, one by one, are in [section 14](ux-redesign/14-search-filters.md#the-second-pass-15-december-2026).
+
+**Decision (Sean, 15 December 2026), built the same day (UX-SR-29 to UX-SR-34):**
+
+- **Where:** up to five places in one search, and a distance round them in kilometres ("This area only", or + 500 m to + 10 km).
+- **Rent, bedrooms and bathrooms: from and to.** "Exactly this many" is gone.
+- **Move in: between two dates**, the earliest and the latest day, beside "Now" and "Within a month".
+- **"Lease length"** in place of "How long"; **furnishing** as furnished, part furnished and unfurnished; **"Listed"** up to the last 30 days.
+- **"Do you have a pet?" is gone.** "Pets considered" is a must-have, asked of the home.
+- **"People" is gone** from search.
+- **Must-haves stay under "Must have"**, each one an answer a lister gives.
+- **The screen:** a chip's choices open beside it on a desktop; three must-haves are on the bar to be turned on with one press; the Filters sheet is wider, in parts with a heading and a hairline.
+
+This overrules three earlier calls: "Bedrooms: at least, with Exactly this many" (Q65, choice 3), "Pets is as it was: Any, Yes, No" (Q65), and "Choices are chips, not dropdowns" for the rent and the rooms (UX-SR-18). It answers Q65's open choices 5 and 9.
+
+**Chosen in the build. Sean's to overrule** (each is set out in section 14):
+
+- **No keyword search.** Sean said it "could make sense". Gaff's must-haves are facts listers give, so a keyword finds nothing a chip doesn't; and words in a description are where "no pets" is found for "pets" and where protected grounds turn up.
+- **A distance round an area is a circle** from the place's middle, since the place index has no boundary lines.
+- **The rent is two lists**, not Airbnb's chart and slider.
+- **A home free before the renter's earliest day is shown as close**, not hidden.
+- **"Pets considered", not "Pets allowed".**
+- **Asking to view carries only the stay and the earliest day from a search.**
+- **Older links and saved searches are read into the new values**, not migrated in the database.
+
+**Not seen from the build session:** Daft and Zoopla, which turn away a browser that isn't a person's. Sean sent screenshots of both.

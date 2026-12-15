@@ -1,0 +1,153 @@
+/* A legal page: a readable measure, plain headings, and links to each section. One column on a
+   phone; at 900px and up the section links stay beside the text. */
+.document {
+  display: grid;
+  gap: var(--space-8);
+  width: 100%;
+  max-width: var(--size-page);
+  margin: 0 auto;
+}
+
+.header {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.updated {
+  color: var(--color-ink-muted);
+}
+
+.body {
+  display: grid;
+  gap: var(--space-10);
+  min-width: 0;
+}
+
+/* Words keep to a measure; a table may use the whole column. */
+.text {
+  max-width: 68ch;
+  margin: 0;
+}
+
+/* The short version: one object, on the quiet fill. */
+.summary {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 68ch;
+  padding: var(--space-5);
+  background-color: var(--color-surface-2);
+  border-radius: var(--radius-lg);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+/* A section reached by its link stops clear of the top of the screen. */
+.section {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  scroll-margin-top: var(--space-6);
+}
+
+.subheading {
+  margin-top: var(--space-2);
+}
+
+.links {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each link is a line of its own, and a full 44px target. */
+.link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-target);
+  padding-block: var(--space-2);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.link:hover {
+  color: var(--color-brand-text);
+  text-decoration: underline;
+}
+
+.number {
+  flex: none;
+  min-width: var(--space-6);
+  color: var(--color-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.besideTitle {
+  padding-bottom: var(--space-2);
+  font-weight: var(--type-title-weight);
+}
+
+@media (width <= 900px) {
+  .title {
+    font-size: var(--type-display-mobile-size);
+    line-height: var(--type-display-mobile-line);
+    letter-spacing: var(--type-display-mobile-tracking);
+  }
+
+  .beside {
+    display: none;
+  }
+
+  .body {
+    gap: var(--space-8);
+  }
+}
+
+@media (width > 900px) {
+  .document {
+    grid-template-columns: var(--size-field-medium) minmax(0, 1fr);
+    column-gap: var(--space-12);
+  }
+
+  .header {
+    grid-column: 2;
+  }
+
+  /* Beside the text, and still there as it scrolls. Taller than the screen, it scrolls itself. */
+  .beside {
+    position: sticky;
+    top: var(--space-6);
+    grid-row: 1 / span 2;
+    grid-column: 1;
+    align-self: start;
+    max-height: calc(100vh - var(--space-12));
+    overflow-y: auto;
+  }
+
+  .body {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  .above {
+    display: none;
+  }
+}
+
+@media print {
+  .document {
+    display: block;
+    max-width: none;
+  }
+
+  .beside,
+  .above {
+    display: none;
+  }
+}

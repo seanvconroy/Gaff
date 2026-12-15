@@ -753,8 +753,17 @@ test('UX-DS-20: with reduced motion on, sheets, steps and toasts arrive without 
   // Wait for it, and hold that it was one of the stops, so it is checked on every run.
   const pin = page.getByRole('button', { name: 'The home’s pin' });
   await expect(pin).toBeVisible();
+  // The search map draws its pins once it is on screen. It is brought there and waited for, so
+  // its pins are stops on every run, not only when the map happens to have loaded by then.
+  const searchMap = page.getByRole('region', { name: 'List and map' });
+  await searchMap.scrollIntoViewIfNeeded();
+  await expect(searchMap.getByRole('button', { name: /^€1,850 a month/ })).toBeVisible();
   const stops = await expectFocusRings(page);
   expect(stops, 'the stops that were checked').toContain('The home’s pin');
+  expect(
+    stops.some((stop) => / a month|homes: zoom in/.test(stop)),
+    'a pin of the search map was one of the stops',
+  ).toBe(true);
 });
 
 test('UX-NV-14, UX-NV-15: the thread and reply box: one screen at a time on a phone, the list beside the conversation on a desktop, with the draft and its gap in the reply box', async ({

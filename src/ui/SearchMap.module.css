@@ -254,8 +254,8 @@
   color: var(--color-ink-inverse);
 }
 
-:global(gmp-advanced-marker):focus-visible .pin,
-.mark:focus-visible .pin {
+/* Google's marker takes the focus: the ring is drawn round the pill inside it. */
+:global(gmp-advanced-marker):focus-visible .pin {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -314,8 +314,15 @@
   top: 0;
   left: 0;
   display: block;
+  border-radius: var(--radius-pill);
   outline: none;
   pointer-events: auto;
+}
+
+/* The stand-in's pin takes the focus itself, and is the pill's size: the ring is its own. */
+.mark:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .standIn {

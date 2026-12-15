@@ -459,7 +459,7 @@ for (const [width, viewport] of widths) {
       'Dungarvan, Co. Waterford',
     ]);
     await where.getByRole('combobox', { name: 'Add another place' }).fill('Lismore');
-    await where.getByRole('option', { name: /^Lismore.*Co\. Waterford/ }).click();
+    await where.getByRole('option', { name: 'Lismore Co. Waterford', exact: true }).click();
     await expect(where.getByRole('list', { name: 'Where' }).getByRole('listitem')).toHaveText([
       'Dungarvan, Co. Waterford',
       'Lismore, Co. Waterford',

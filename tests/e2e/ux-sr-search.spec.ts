@@ -494,18 +494,40 @@ test('M56, M113: a street opens a search near it, chosen with the keys', async (
   ).toHaveAttribute('aria-selected', 'true');
   await whereBox(page).press('Enter');
   const sheet = page.getByRole('dialog', { name: 'Filters' });
-  // UX-SR-29: the street joins the search's places, with how far "near" reaches under it.
+  // UX-SR-29: the street joins the search's places. How far "near" reaches isn't asked yet: it
+  // is known once the search is shown, and nothing is written that the renter didn't choose.
   await expect(sheet.getByRole('list', { name: 'Where' }).getByRole('listitem')).toHaveText([
     'Near Highfield Road, Rathgar',
   ]);
-  await expect(sheet.getByLabel('Distance').locator('option').first()).toHaveText('Within 500 m');
+  await expect(sheet.getByLabel('Distance')).toHaveCount(0);
   await sheet.getByRole('button', { name: /^Show / }).click();
   // In Dublin "near" is 1 km, said or not.
-  await expect(page).toHaveURL(/\/\?where=highfield-road-rathgar-dublin-6$/);
-  await expect(
-    understood(page).getByRole('button', { name: /^Near Highfield Road, Rathgar/ }),
-  ).toBeVisible();
+  await expect(page).toHaveURL('/?where=highfield-road-rathgar-dublin-6');
+  const chip = understood(page).getByRole('button', { name: 'Near Highfield Road, Rathgar' });
+  await expect(chip).toBeVisible();
   await expectAccessible(page);
+  // On its own chip the distance is asked from what "near" already reaches, and one the renter
+  // didn't change isn't carried.
+  await chip.click();
+  const where = page.getByRole('dialog', { name: 'Where' });
+  await expect(where.getByLabel('Distance').locator('option')).toHaveText([
+    'Within 500 m',
+    'Within 1 km',
+    'Within 2 km',
+    'Within 3 km',
+    'Within 5 km',
+    'Within 10 km',
+  ]);
+  await expect(where.getByLabel('Distance')).toHaveValue('1');
+  await where.getByRole('button', { name: /^Show / }).click();
+  await expect(page).toHaveURL('/?where=highfield-road-rathgar-dublin-6');
+  await chip.click();
+  await where.getByLabel('Distance').selectOption('2');
+  await where.getByRole('button', { name: /^Show / }).click();
+  await expect(page).toHaveURL('/?where=highfield-road-rathgar-dublin-6&km=2');
+  await expect(
+    understood(page).getByRole('button', { name: 'Near Highfield Road, Rathgar, within 2 km' }),
+  ).toBeVisible();
 });
 
 for (const [width, viewport] of widths) {

@@ -4,10 +4,12 @@ import { isArea, type Gazetteer, type Place } from '@/domain/places/gazetteer';
 import { joinSurnames, normaliseQuery, placeQuery } from '@/domain/places/normalise';
 import { rankSuggestions } from '@/domain/places/suggest';
 import {
+  MAX_PLACES,
   type SearchFilters,
   searchFiltersSchema,
   searchHref,
   type SearchKeep,
+  wholeSearch,
 } from '@/domain/search/filters';
 import { placeFragments, placeNamed } from '@/domain/search/named';
 import { parseSearch } from '@/domain/search/parse';
@@ -30,6 +32,12 @@ const wordsSchema = z.object({
   rent: z.literal('1').optional().catch(undefined),
   /** UX-SR-14: the place picked from the suggestions, as its slug. It is the search's place. */
   place: z.string().max(MAX_PLACE_SLUG).optional().catch(undefined),
+  /** Q74: the places already in the box, as slugs. They stand unless the words name others. */
+  places: z
+    .string()
+    .max(6 * MAX_PLACE_SLUG)
+    .optional()
+    .catch(undefined),
 });
 
 export type WordsOutcome = { href: string; understood: boolean };
@@ -77,16 +85,28 @@ export async function searchFromWords(
   input: unknown,
   now: Date = new Date(),
 ): Promise<WordsOutcome> {
-  const { words, rent, place } = wordsSchema.parse(input);
+  const { words, rent, place, places: inBox } = wordsSchema.parse(input);
   const keep: SearchKeep = { rent: rent === '1' };
   // The index's areas, which a sentence's place is looked for among (ADR-0018), and the place
   // that was picked from the suggestions, whatever kind it is.
   const g: Gazetteer = await loadGazetteer(place ? [place] : []);
-  const { filters, order, understood, didYouMean } = parseSearch(words, irishToday(now), g);
+  const read = parseSearch(words, irishToday(now), g);
+  const { order, didYouMean } = read;
+  // Q74: the places already in the box stand, and a place the words name joins them.
+  const boxed = (inBox ?? '').split(',').filter(Boolean);
+  const joined = (named: readonly string[]): string[] =>
+    [...new Set([...boxed, ...named])].slice(0, MAX_PLACES);
+  const filters: SearchFilters =
+    boxed.length > 0
+      ? wholeSearch(
+          searchFiltersSchema.parse({ ...read.filters, where: joined(read.filters.where ?? []) }),
+        )
+      : read.filters;
+  const understood = read.understood || (boxed.length > 0 && words.trim() === '');
   const withPlace = (slug: string): SearchFilters =>
-    searchFiltersSchema.parse({ ...filters, where: [slug] });
+    wholeSearch(searchFiltersSchema.parse({ ...filters, where: joined([slug]) }));
   // UX-SR-29: the sentence named several places itself ("Rathgar and Donnybrook"): they stand.
-  if (!place && (filters.where?.length ?? 0) > 1) {
+  if (!place && (read.filters.where?.length ?? 0) > 1) {
     return { href: searchHref(filters, { ...keep, order }), understood: true };
   }
 
@@ -96,7 +116,7 @@ export async function searchFromWords(
 
   // Nothing but a place's name: "Highfield Road", "ucd", "Kinsael". The place search's own
   // first suggestion is the place; a near spelling is offered, never assumed.
-  const others = Object.keys(filters).filter((key) => key !== 'where');
+  const others = Object.keys(read.filters).filter((key) => key !== 'where');
   const alone = others.length === 0;
   // "near Trinity College" is asked as "trinity college".
   const fragments = placeFragments(words);
@@ -106,10 +126,10 @@ export async function searchFromWords(
     // An area the sentence reader found ("Ranelagh") stands, unless the index has an exact
     // match that is more than the area: "Highfield Road, Rathgar" is the road.
     const exact = placeNamed({ text: typed, cued: false, last: true }, places, true);
-    if (exact && (!filters.where || !isArea(exact))) {
+    if (exact && (!read.filters.where || !isArea(exact))) {
       return { href: searchHref(withPlace(exact.slug), keep), understood: true };
     }
-    if (!filters.where && places[0]) {
+    if (!read.filters.where && places[0]) {
       if (!near) return { href: searchHref(withPlace(places[0].slug), keep), understood: true };
       const params = new URLSearchParams({
         unclear: '1',
@@ -119,7 +139,7 @@ export async function searchFromWords(
       return { href: `/?${params.toString()}`, understood: false };
     }
   } else if (!alone) {
-    const area = filters.where?.[0] ? (g.bySlug(filters.where[0]) ?? null) : null;
+    const area = read.filters.where?.[0] ? (g.bySlug(read.filters.where[0]) ?? null) : null;
     const named = await namedInIndex(words, area, false);
     if (named) return { href: searchHref(withPlace(named.slug), keep), understood: true };
   }

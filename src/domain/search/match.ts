@@ -13,7 +13,6 @@ import {
   musts,
   type SearchFilters,
   type SearchType,
-  type Stay,
 } from './filters';
 import { type Gazetteer, type HomeAddress, placeHasHome, searchPlaces } from './places';
 import { inShapes } from './shapes';
@@ -91,7 +90,8 @@ export type Miss =
   | { point: 'moveFrom'; availableFrom: string; asked: string }
   | { point: 'moveInBy'; moveInBy: string; asked: string }
   | { point: 'moveWhen'; availableFrom: string; asked: MoveWhen }
-  | { point: 'stay'; minStayMonths: number; asked: Stay }
+  /** `least`: what was asked is the least lease, and the home's is shorter, or isn't said. */
+  | { point: 'stay'; minStayMonths: number | null; asked: number; least?: true }
   | { point: 'pets' }
   | { point: 'furnishing'; furnished: string | null; asked: Furnishing[] }
   | { point: 'parking'; parking: string | null }
@@ -225,6 +225,14 @@ export function missesOf(
   const minStay = home.criteria?.minStayMonths;
   if (filters.stay !== undefined && minStay && minStay > filters.stay) {
     misses.push({ point: 'stay', minStayMonths: minStay, asked: filters.stay });
+  } else if (filters.minLease !== undefined && (!minStay || minStay < filters.minLease)) {
+    // Q74: a home that doesn't say its shortest lease can't be said to give this one (UX-SR-23).
+    misses.push({
+      point: 'stay',
+      minStayMonths: minStay ?? null,
+      asked: filters.minLease,
+      least: true,
+    });
   }
   // Assistance dogs are never pets (rule 3): "Pets considered" asks only about pets.
   if (filters.pets === true && home.criteria?.noPets) misses.push({ point: 'pets' });

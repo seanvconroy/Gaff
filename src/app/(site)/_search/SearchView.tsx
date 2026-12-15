@@ -26,8 +26,8 @@ import { ListAndMap } from '@/ui/ListAndMap';
 import { Results, ResultsLoading, type Saver } from './Results';
 import { ResultsMap } from './ResultsMap';
 import { SaveSearchChip } from './Saving';
-import { type ChosenPlace, SearchControls } from './SearchControls';
-import { SearchField } from './SearchField';
+import { SearchControls } from './SearchControls';
+import { type ChosenPlace, SearchField } from './SearchField';
 import styles from './search.module.css';
 
 /** The most pins a page carries itself: past this the map asks for them, once for a search. */
@@ -144,14 +144,15 @@ export function SearchView({
       key={`${query}|${understood ? 'unclear' : ''}`}
       labelledBy="search-question"
       primary={!searching}
-      keepRent={keepRent}
+      filters={filters}
+      keep={keep}
+      places={chosen}
+      placeName={placeName}
     />
   );
   const controls = (
     <SearchControls
       filters={filters}
-      placeName={placeName}
-      places={chosen}
       keep={keep}
       today={irishToday()}
       save={

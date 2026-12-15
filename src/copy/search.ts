@@ -5,6 +5,7 @@ import {
   type BerBand,
   type FilterKey,
   type Furnishing,
+  type Lease,
   type ListedDays,
   type MoveWhen,
   musts,
@@ -39,6 +40,8 @@ export const searchCopy = {
     notFound: (typed: string) =>
       `We couldn’t find ‘${typed}’. Try a town, a road, a Dublin district or a county.`,
     clear: 'Clear the search box',
+    chosen: 'Where',
+    remove: (place: string) => `Remove ${place}`,
   },
   filters: 'Filters',
   /** UX-SR-17: said after the number on "Filters", for a screen reader: "3 in use". */
@@ -67,20 +70,18 @@ export const searchCopy = {
     /** UX-SR-19: the count on the button, as each choice is made. */
     showCount: (homes: number) =>
       homes === 1 ? 'Show 1 home' : `Show ${homes.toLocaleString('en-IE')} homes`,
-    /** UX-SR-20: no home fits: the button shows what is close instead. */
-    showClosest: 'Show the closest homes',
-    /** UX-SR-20: said above the offers to drop a filter. */
-    none: 'No home has all of this yet.',
-    clear: 'Clear all',
-    remove: 'Remove',
+    /** No home fits: the button shows what is close instead, and says nothing more (Q74). */
+    showClosest: 'Show closest homes',
+    /** Q74: one word, on the whole sheet and on a chip's own. */
+    clear: 'Clear',
   },
   labels: {
     where: 'Where',
     within: 'Distance',
     box: 'Map area',
     shapes: 'Drawn area',
-    minRent: 'At least',
-    maxRent: 'At most',
+    minRent: 'Min',
+    maxRent: 'Max',
     beds: 'Bedrooms',
     maxBeds: 'Bedrooms',
     baths: 'Bathrooms',
@@ -89,6 +90,7 @@ export const searchCopy = {
     moveTo: 'Latest',
     moveWhen: 'Move in',
     stay: 'Lease length',
+    minLease: 'Lease length',
     pets: 'Pets considered',
     type: 'Type of home',
     furnishing: 'Furnishing',
@@ -108,33 +110,41 @@ export const searchCopy = {
   /** UX-SR-34: the sheet's sections, in order. */
   groups: {
     rent: 'Rent a month',
+    rooms: 'Bedrooms and bathrooms',
     beds: 'Bedrooms',
     baths: 'Bathrooms',
     move: 'Move in',
-    musts: 'Must have',
+    musts: 'Features',
   },
   /** UX-SR-17: the three chips that are always on the bar, before they are set. */
   pinned: { rent: 'Rent', beds: 'Bedrooms', moveIn: 'Move in' },
-  /** UX-SR-30: the first choice of each list asked from and to. */
-  noLeast: 'No min',
-  noMost: 'No max',
-  least: 'At least',
-  most: 'At most',
-  /** UX-SR-29: the places a search names, in the Filters sheet. */
+  /** Q74: what is asked from and to is "Min" and "Max", as everywhere else renters search. */
+  min: 'Min',
+  max: 'Max',
+  /** What an empty rent box says. */
+  noMin: 'No min',
+  noMax: 'No max',
+  any: 'Any',
+  /** A stepper's two buttons, for a screen reader: "Fewer bedrooms", "More bedrooms". */
+  fewer: (what: string) => `Fewer: ${what}`,
+  more: (what: string) => `More: ${what}`,
+  /** Under the first few features. */
+  showMore: 'Show more',
+  moreFeatures: 'More features',
+  showLess: 'Show less',
+  /** Q74: the places a search names, in the search bar itself. */
   places: {
+    /** What the box says once a place is in it. */
     add: 'Add a place',
-    another: 'Add another place',
     remove: (place: string) => `Remove ${place}`,
-    /** The list is full. */
-    full: 'A search can look in up to 5 places.',
+    distance: 'Distance',
     /** The distance's first choice, round a town or neighbourhood. */
     only: 'This area only',
   },
-  /** UX-SR-32: what "Lease length" asks. */
-  stayQuestion: 'How long you plan to stay',
+  rentProblem: 'Enter the rent a month in euro, like 2,400.',
+  rentOrder: 'Min can’t be more than Max.',
   /** UX-SR-31: the two dates, when they are the wrong way round. */
   dateOrder: 'The earliest day can’t be after the latest.',
-  berHint: 'The BER. A is the cheapest to heat.',
   /** UX-SR-22: the order of the results. */
   orderBy: 'Order',
   orders: {
@@ -179,12 +189,13 @@ export const searchCopy = {
     duplex: 'Duplex',
     studio: 'Studio',
   } satisfies Record<SearchType, string>,
-  /** UX-SR-31: for a renter with no date in mind. "dates" opens the two dates themselves. */
-  moveOptions: [
-    { value: 'now', label: 'Now' },
-    { value: 'month', label: 'Within a month' },
-    { value: 'dates', label: 'Choose dates' },
-  ],
+  /** A lease's length, as a stepper and a chip say it. */
+  leases: {
+    6: '6 months',
+    12: '1 year',
+    24: '2 years',
+    36: '3 years',
+  } satisfies Record<Lease, string>,
   berOptions: {
     A: 'A',
     B: 'B or better',
@@ -327,11 +338,22 @@ const listedWords: Record<ListedDays, string> = {
   30: 'Listed in the last 30 days',
 };
 
-const stayWords: Record<Stay, string> = {
-  6: 'Staying 6 months',
-  12: 'Staying a year',
-  24: 'Staying 2 years',
-};
+/** Q74: the lease asked for, on its chip: "Lease 6 months to 1 year", "Lease up to 1 year". */
+export function leaseWords(filters: Pick<SearchFilters, 'minLease' | 'stay'>): string {
+  const { minLease, stay } = filters;
+  const said = (months: Lease) => searchCopy.leases[months];
+  if (minLease !== undefined && stay !== undefined) {
+    return minLease === stay ? `Lease ${said(stay)}` : `Lease ${said(minLease)} to ${said(stay)}`;
+  }
+  if (minLease !== undefined) return `Lease from ${said(minLease)}`;
+  return `Lease up to ${said(stay ?? 12)}`;
+}
+
+/** Q74: the features asked for, on their one chip: the feature's own name, or how many. */
+export function featureWords(filters: SearchFilters): string {
+  const asked = musts.filter((must) => filters[must]);
+  return asked.length === 1 ? searchCopy.labels[asked[0]!] : `${asked.length} features`;
+}
 
 /**
  * UX-SR-31: when a search asks to move in, short enough for a chip: "Move in now", "Move in
@@ -403,7 +425,8 @@ export function chipLabel(
     case 'moveWhen':
       return moveWords(filters, now);
     case 'stay':
-      return stayWords[filters.stay ?? 12];
+    case 'minLease':
+      return leaseWords(filters);
     case 'type':
       return either((filters.type ?? []).map((type) => searchCopy.types[type]));
     case 'furnishing':
@@ -431,6 +454,7 @@ const TOGETHER: ReadonlyArray<readonly FilterKey[]> = [
   ['beds', 'maxBeds'],
   ['baths', 'maxBaths'],
   ['moveFrom', 'moveTo', 'moveWhen'],
+  ['minLease', 'stay'],
 ];
 
 /**
@@ -468,6 +492,7 @@ export function dropWords(offer: Pick<DropOffer, 'key' | 'homes'>): string {
     moveTo: 'the move-in dates',
     moveWhen: 'the move-in date',
     stay: 'the lease length',
+    minLease: 'the lease length',
     type: 'the type of home',
     furnishing: 'furnishing',
     ber: 'the energy rating',
@@ -510,12 +535,6 @@ export function cardLine(home: {
 export function freeFrom(availableFrom: string, today: string, now = new Date()): string {
   return availableFrom <= today ? 'Free now' : `Free from ${formatDate(availableFrom, now)}`;
 }
-
-const stayAsked: Record<Stay, string> = {
-  6: '6 months',
-  12: 'a year',
-  24: '2 years',
-};
 
 function stayOffered(months: number): string {
   const stay = describeStay(months);
@@ -581,8 +600,14 @@ export function missWords(miss: Miss, now = new Date()): string {
       return `Move in by ${formatDate(miss.moveInBy, now)}. You asked for ${formatDate(miss.asked, now)}.`;
     case 'moveWhen':
       return `Free from ${formatDate(miss.availableFrom, now)}. You asked for ${miss.asked === 'now' ? 'now' : 'within a month'}.`;
-    case 'stay':
-      return `${stayOffered(miss.minStayMonths)}. You asked for ${stayAsked[miss.asked]}.`;
+    case 'stay': {
+      const offered =
+        miss.minStayMonths === null
+          ? 'Doesn’t say its shortest lease'
+          : stayOffered(miss.minStayMonths);
+      const asked = searchCopy.leases[miss.asked as Lease] ?? `${miss.asked} months`;
+      return `${offered}. You asked for ${miss.least ? 'at least' : 'up to'} ${asked}.`;
+    }
     case 'pets':
       return `${NO_PETS_DETAIL}. You asked for pets considered.`;
     case 'furnishing':

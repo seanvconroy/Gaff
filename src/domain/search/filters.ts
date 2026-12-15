@@ -29,6 +29,13 @@ import { readShapes, shapesSchema, writeShapes } from './shapes';
  */
 export const stays = [6, 12, 24] as const;
 export type Stay = (typeof stays)[number];
+/**
+ * Q74: "Lease length" is asked as a range over the one thing a lister says, the shortest lease
+ * they'll give (as Daft does). `stay` is the most: the home's shortest lease is no longer than
+ * this. `minLease` is the least: it is at least this long, in months.
+ */
+export const leases = [6, 12, 24, 36] as const;
+export type Lease = (typeof leases)[number];
 
 /** UX-SR-29: the most places one search may name. */
 export const MAX_PLACES = 5;
@@ -214,6 +221,7 @@ export const searchFiltersSchema = z
     /** Or, with no date in mind: now, or within a month. A date takes its place. */
     moveWhen: z.enum(moveWhens).optional(),
     stay: z.union(stays.map((months) => z.literal(months))).optional(),
+    minLease: z.union(leases.map((months) => z.literal(months))).optional(),
     /** UX-SR-32: pets are considered. A must-have like the rest, from the letting's own terms. */
     pets: z.literal(true).optional(),
     /** Any of these kinds of home. One on its own, as an older search holds it, is a list of one. */
@@ -285,6 +293,7 @@ export const filterKeys = [
   'access',
   'fibre',
   'tour',
+  'minLease',
   'stay',
   'ber',
   'listed',
@@ -309,6 +318,7 @@ export const paramNames: Record<FilterKey, string> = {
   moveTo: 'latest',
   moveWhen: 'when',
   stay: 'stay',
+  minLease: 'minlease',
   pets: 'pets',
   furnishing: 'furnishing',
   parking: 'parking',
@@ -353,6 +363,8 @@ export function wholeSearch(filters: SearchFilters): SearchFilters {
   if (whole.shapes) delete whole.box;
   if (whole.box || whole.shapes) delete whole.where;
   if (!whole.where) delete whole.within;
+  // Q74: a distance goes with one place. With several, each is searched as it is.
+  if ((whole.where?.length ?? 0) > 1) delete whole.within;
   if (whole.moveFrom !== undefined || whole.moveTo !== undefined) delete whole.moveWhen;
   if (whole.garden) delete whole.outdoor;
   if (whole.furnishing?.length === furnishings.length) delete whole.furnishing;
@@ -361,6 +373,7 @@ export function wholeSearch(filters: SearchFilters): SearchFilters {
     ['beds', 'maxBeds'],
     ['baths', 'maxBaths'],
     ['moveFrom', 'moveTo'],
+    ['minLease', 'stay'],
   ] as const;
   for (const [least, most] of pairs) {
     const [low, high] = [whole[least], whole[most]];
@@ -463,6 +476,7 @@ export function filtersFromParams(given: Params): SearchFilters {
     moveTo: first(params[paramNames.moveTo]),
     moveWhen: first(params[paramNames.moveWhen]),
     stay: wholeNumber(first(params[paramNames.stay])),
+    minLease: wholeNumber(first(params[paramNames.minLease])),
     // Each kind is checked on its own, so one that isn't a kind doesn't lose the others.
     type: listOf(first(params[paramNames.type]), searchTypes),
     furnishing: listOf(first(params[paramNames.furnishing]), furnishings),

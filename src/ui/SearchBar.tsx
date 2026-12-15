@@ -1,7 +1,16 @@
 'use client';
 
 import { Search, X } from 'lucide-react';
-import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { buttonProps } from './Button';
 import { controlClass } from './Field';
 import { placeIcons, type PlaceOption, type PlaceSuggestions, withTyped } from './PlaceSearch';
@@ -23,6 +32,19 @@ export interface SearchBarWords {
   /** Under the list when nothing matches a place that was typed. */
   notFound: (typed: string) => string;
   clear: string;
+  /** What the places in the box are, for a screen reader: "Where". */
+  chosen?: string;
+  /** A chosen place's button, which takes it out: "Remove Rathgar, Dublin 6". */
+  remove?: (name: string) => string;
+}
+
+/** A place the search already looks in, shown in the box. */
+export interface ChosenInBar {
+  id: string;
+  /** On the chip, short: "Rathgar", "Rathgar + 2 km". */
+  label: string;
+  /** In full, for its button's name: "Rathgar, Dublin 6". */
+  name: string;
 }
 
 /**
@@ -44,6 +66,13 @@ export interface SearchBarWords {
  * blink shut between letters. `suggest`, `placeIn` and `reads` are the page's: this component
  * knows nothing about who finds places or how a sentence is read. What is typed goes only to
  * `action`, never into the page's address.
+ *
+ * Q74: the places a search looks in are in the box itself (`chosen`), as Daft has them: each is
+ * a chip, pressed to take it out, and the box after them takes the next one. With `onPlace`,
+ * picking a place from the list adds it and leaves the rest of the search alone, where without
+ * it a pick starts a search of that place. `aside` is shown at the head of the open list: what
+ * goes with the places already chosen (the distance round one place). The list stays open while
+ * the keyboard is anywhere in the box or the list, so `aside` can be reached with Tab.
  */
 export function SearchBar({
   labelledBy,
@@ -56,6 +85,10 @@ export function SearchBar({
   placeIn,
   reads,
   onPick,
+  chosen = [],
+  onRemove,
+  onPlace,
+  aside,
   words,
 }: {
   /** The id of the heading or label that names the search. */
@@ -75,11 +108,20 @@ export function SearchBar({
   reads: (typed: string) => string[];
   /** A place was picked from the list. */
   onPick?: (option: PlaceOption) => void;
+  /** The places the search looks in already, as chips in the box. */
+  chosen?: ReadonlyArray<ChosenInBar>;
+  onRemove?: (id: string) => void;
+  /** Picking a place adds it to the search, and nothing is sent. */
+  onPlace?: (option: PlaceOption) => void;
+  /** At the head of the open list: what goes with the places chosen. */
+  aside?: ReactNode;
   words: SearchBarWords;
 }) {
   const listId = useId();
   const form = useRef<HTMLFormElement>(null);
   const place = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const [typed, setTyped] = useState('');
   /** What to offer before anything is typed, as it was last given: on show at once, then renewed. */
   const [start, setStart] = useState<PlaceSuggestions | null>(null);
@@ -156,7 +198,14 @@ export function SearchBar({
   const sentence = open && understood.length > 0;
   const rows = (sentence ? 1 : 0) + options.length;
   const nothing = open && Boolean(query) && current !== null && options.length === 0 && !sentence;
-  const shown = open && (rows > 0 || nothing);
+  const shown = open && (rows > 0 || nothing || Boolean(aside) || chosen.length > 1);
+
+  /** The list closes once the keyboard, or a press, is out of both the box and the list. */
+  function leaves(event: FocusEvent) {
+    const to = event.relatedTarget;
+    if (to instanceof Node && (field.current?.contains(to) || panel.current?.contains(to))) return;
+    setOpen(false);
+  }
 
   function write(value: string) {
     setTyped(value);
@@ -166,6 +215,14 @@ export function SearchBar({
   }
 
   function send(option?: PlaceOption) {
+    if (option && onPlace) {
+      // Added to the search as it stands: the box is emptied for the next place.
+      onPick?.(option);
+      write('');
+      setOpen(false);
+      onPlace(option);
+      return;
+    }
     if (place.current) place.current.value = option?.id ?? '';
     if (option) onPick?.(option);
     setOpen(false);
@@ -209,8 +266,29 @@ export function SearchBar({
       aria-labelledby={labelledBy}
       className={styles.form}
     >
-      <div className={styles.field}>
+      <div
+        ref={field}
+        className={`${styles.field} ${chosen.length > 0 ? styles.filled : ''}`}
+        onBlur={leaves}
+      >
         <Search className={styles.icon} size={20} strokeWidth={1.75} aria-hidden="true" />
+        {chosen.length > 0 ? (
+          <ul className={styles.chosen} aria-label={words.chosen}>
+            {chosen.map((each) => (
+              <li key={each.id}>
+                <button
+                  type="button"
+                  className={styles.place}
+                  aria-label={words.remove?.(each.name) ?? each.name}
+                  onClick={() => onRemove?.(each.id)}
+                >
+                  <span>{each.label}</span>
+                  <X size={14} strokeWidth={2.5} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <input
           name="words"
           type="text"
@@ -232,7 +310,6 @@ export function SearchBar({
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
-          onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
         />
         {typed ? (
@@ -248,7 +325,26 @@ export function SearchBar({
           </button>
         ) : null}
       </div>
-      <div className={styles.panel} hidden={!shown}>
+      <div ref={panel} className={styles.panel} hidden={!shown} onBlur={leaves}>
+        {/* Several places may not all fit in the box: open, the list starts with every one. */}
+        {chosen.length > 1 ? (
+          <ul className={styles.everyPlace} aria-label={words.chosen}>
+            {chosen.map((each) => (
+              <li key={each.id}>
+                <button
+                  type="button"
+                  className={styles.place}
+                  aria-label={words.remove?.(each.name) ?? each.name}
+                  onClick={() => onRemove?.(each.id)}
+                >
+                  <span>{each.name}</span>
+                  <X size={14} strokeWidth={2.5} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {aside ? <div className={styles.aside}>{aside}</div> : null}
         <ul id={listId} role="listbox" aria-labelledby={labelledBy} className={styles.list}>
           {sentence ? (
             <li

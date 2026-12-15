@@ -316,10 +316,15 @@ function missesCondition(filters: SearchFilters, now: Date): SQL {
       when ${early} and ${by} is null then 'moveFrom'
       when ${by} collate "C" < ${moving.from ?? today} collate "C" then 'moveInBy' end`);
   }
-  if (filters.stay !== undefined) {
-    points.push(
-      sql`case when (${crit('minStayMonths')})::numeric > ${filters.stay} then 'stay' end`,
-    );
+  if (filters.stay !== undefined || filters.minLease !== undefined) {
+    const lease = sql`(${crit('minStayMonths')})::numeric`;
+    const long = filters.stay !== undefined ? sql`${lease} > ${filters.stay}` : sql`false`;
+    // A home that doesn't say its shortest lease (null, or 0) misses a least asked for.
+    const short =
+      filters.minLease !== undefined
+        ? sql`coalesce(${lease}, 0) < ${filters.minLease}`
+        : sql`false`;
+    points.push(sql`case when coalesce(${long}, false) or ${short} then 'stay' end`);
   }
   // Assistance dogs are never pets (rule 3): "Pets considered" asks only about pets.
   if (filters.pets === true) {

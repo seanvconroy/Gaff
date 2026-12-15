@@ -31,7 +31,7 @@ export const filtersOf: Record<MissPoint, readonly FilterKey[]> = {
   moveFrom: ['moveFrom', 'moveTo', 'moveWhen'],
   moveInBy: ['moveFrom', 'moveTo', 'moveWhen'],
   moveWhen: ['moveFrom', 'moveTo', 'moveWhen'],
-  stay: ['stay'],
+  stay: ['minLease', 'stay'],
   pets: ['pets'],
   type: ['type'],
   furnishing: ['furnishing'],

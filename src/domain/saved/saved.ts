@@ -52,6 +52,7 @@ export const KEPT_FILTER_KEYS = [
   'moveTo',
   'moveWhen',
   'stay',
+  'minLease',
   'pets',
   'type',
   'furnishing',

@@ -151,6 +151,14 @@ describe('Step 9: what the go-live screen asks, each once', () => {
     expect(goLiveAsks({ kind: 'agency', phone: null, hasGoneLive: true }).phone).toBe(null);
   });
 
+  it('UX-LG-11: the terms are shown at a lister’s first go-live, whoever they are, and not again', () => {
+    expect(goLiveAsks({ kind: 'agency', phone: null, hasGoneLive: false }).terms).toBe('shown');
+    expect(
+      goLiveAsks({ kind: 'private_landlord', phone: '087 123 4567', hasGoneLive: false }).terms,
+    ).toBe('shown');
+    expect(goLiveAsks({ kind: 'agency', phone: null, hasGoneLive: true }).terms).toBe(null);
+  });
+
   it('Q43: for someone letting their own home, the number is optional in so many words', () => {
     expect(phoneIsOptionalFor('private_landlord')).toBe(true);
     expect(phoneIsOptionalFor('landlord')).toBe(true);

@@ -67,6 +67,8 @@ export interface AskHome {
   organisationId: string;
   lettingId: string;
   operatorName: string;
+  /** UX-LG-10: the lister's Gaff address, which names their privacy notice (`/privacy/<slug>`). */
+  operatorSlug: string;
   criteria: Criteria;
   /** When viewings start, if any are set: the Sent screen says so. */
   firstViewing: Date | null;
@@ -80,7 +82,11 @@ export async function askableHome(ref: string): Promise<AskHome | null> {
   const { enquiriesClosed: _open, ...found } = resolved;
   return withOrg(found.organisationId, async (tx) => {
     const [row] = await tx
-      .select({ criteria: lettings.criteria, operatorName: organisations.name })
+      .select({
+        criteria: lettings.criteria,
+        operatorName: organisations.name,
+        operatorSlug: organisations.inboundSlug,
+      })
       .from(lettings)
       .innerJoin(organisations, eq(organisations.id, lettings.organisationId))
       .where(eq(lettings.id, found.lettingId));
@@ -94,6 +100,7 @@ export async function askableHome(ref: string): Promise<AskHome | null> {
     return {
       ...found,
       operatorName: row.operatorName,
+      operatorSlug: row.operatorSlug,
       criteria: row.criteria ?? { noPets: false },
       firstViewing: firstSlot?.startsAt ?? null,
     };

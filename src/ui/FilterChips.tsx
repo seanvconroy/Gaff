@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, ChevronDown, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import type { ReactNode } from 'react';
 import styles from './FilterChips.module.css';
 
@@ -10,10 +10,8 @@ import styles from './FilterChips.module.css';
  * use, then one chip per filter. A chip that is set carries its value in the selected tint; one
  * that isn't yet is plain, with what it asks ("Move in").
  *
- * There are two kinds. One opens that filter's own choices, and has a chevron: it tells its
- * owner which button was pressed, so the choices can open beside it. The other (`toggle`) is a
- * yes or no asked of a home ("Parking"): one press turns it on, another turns it off, and it is
- * a pressed button with a tick while it's on.
+ * A chip opens that filter's own choices, and has a chevron: it tells its owner which button
+ * was pressed, so the choices can open beside it.
  *
  * The row is one line at every width: it scrolls sideways, with a fade, where it doesn't fit.
  * Each chip is 36px to look at and 44px to press. Below 900px "Filters" is its icon and its
@@ -30,8 +28,6 @@ export interface FilterChip {
   label: string;
   /** False: not set yet, so it says what it asks, not a value. */
   applied?: boolean;
-  /** A yes or no: pressing it turns it on or off, and opens nothing. */
-  toggle?: boolean;
 }
 
 export function FilterChips({
@@ -83,27 +79,15 @@ export function FilterChips({
           const on = chip.applied !== false;
           return (
             <li key={chip.key}>
-              {chip.toggle ? (
-                <button
-                  type="button"
-                  className={`${styles.chip} ${on ? styles.applied : ''}`}
-                  aria-pressed={on}
-                  onClick={(event) => onChip(chip.key, event.currentTarget)}
-                >
-                  {on ? <Check size={16} strokeWidth={2.5} aria-hidden="true" /> : null}
-                  <span>{chip.label}</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className={`${styles.chip} ${on ? styles.applied : ''}`}
-                  aria-haspopup="dialog"
-                  onClick={(event) => onChip(chip.key, event.currentTarget)}
-                >
-                  <span>{chip.label}</span>
-                  <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
-                </button>
-              )}
+              <button
+                type="button"
+                className={`${styles.chip} ${on ? styles.applied : ''}`}
+                aria-haspopup="dialog"
+                onClick={(event) => onChip(chip.key, event.currentTarget)}
+              >
+                <span>{chip.label}</span>
+                <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
             </li>
           );
         })}

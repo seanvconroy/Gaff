@@ -1,9 +1,8 @@
 import { z } from 'zod';
 import type { RenterAnswers } from '@/domain/criteria/answers';
-import { stayChoices } from '@/domain/criteria/answers';
 import type { CriterionQuestion } from '@/domain/criteria/criteria';
 import { EMAIL_NEEDED, NAME_NEEDED } from '@/domain/applications/apply';
-import type { SearchFilters, Stay } from '@/domain/search/filters';
+import type { SearchFilters } from '@/domain/search/filters';
 import { irishToday } from '@/lib/format';
 
 /**
@@ -88,31 +87,20 @@ export function askProblems(
   return problems;
 }
 
-/** A stay searched for, as the answer the questions take: two years is "Longer". */
-const stayMonthsFor: Record<Stay, number> = {
-  6: stayChoices[0].months,
-  12: stayChoices[1].months,
-  24: stayChoices[2].months,
-};
-
 /**
- * UX-AV-3: what the renter told search, as answers to the questions this home asks, and nothing
- * more. They're offered for the renter to confirm, never sent as they are: "You searched for a
- * stay of a year. Is that right?" Only what the renter said of their own plans is carried: how
- * long they'd stay, and the earliest day they can move in. "Pets considered" is asked of a
- * home, and says nothing of who is asking (UX-SR-32), so it answers nothing here. A move-in
- * date that isn't one the questions can take (in the past, or more than a year away) is left
- * for them to answer.
+ * UX-AV-3: what the renter told search, as an answer to the questions this home asks, and
+ * nothing more. It is offered for the renter to confirm, never sent as it is. Only what the
+ * renter said of their own plans is carried, which is one thing: the earliest day they can move
+ * in. What a search asks of a home ("Pets considered", the lease it gives: Q74) says nothing of
+ * who is asking, so it answers nothing here. A date the questions can't take (in the past, or
+ * more than a year away) is left for them to answer.
  */
 export function answersFromSearch(
-  filters: Pick<SearchFilters, 'moveFrom' | 'stay'>,
+  filters: Pick<SearchFilters, 'moveFrom'>,
   asked: readonly CriterionQuestion[],
   now: Date = new Date(),
 ): RenterAnswers {
   const answers: RenterAnswers = {};
-  if (asked.includes('stayMonths') && filters.stay !== undefined) {
-    answers.stayMonths = stayMonthsFor[filters.stay];
-  }
   if (asked.includes('moveInDate') && filters.moveFrom !== undefined) {
     const today = irishToday(now);
     const inAYear = irishToday(new Date(now.getTime() + 366 * 24 * 60 * 60 * 1000));
@@ -166,7 +154,7 @@ export function askPlan(input: {
 }
 
 /** The search filters that answer a home's questions, and so travel to its page (UX-AV-3). */
-export const CARRIED_FILTERS = ['moveFrom', 'stay'] as const;
+export const CARRIED_FILTERS = ['moveFrom'] as const;
 
 export function carriedFilters(filters: SearchFilters): SearchFilters {
   const carried: SearchFilters = {};

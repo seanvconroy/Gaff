@@ -575,12 +575,10 @@ function SearchBoxParts() {
         count={4}
         countSuffix="in use"
         chips={[
-          { key: 'where', label: 'Ranelagh and Rathmines + 2 km' },
           { key: 'maxRent', label: 'Up to €2,400 a month' },
-          { key: 'beds', label: '2 to 3 bedrooms' },
+          { key: 'beds', label: '2+ bedrooms' },
           { key: 'moveIn', label: 'Move in', applied: false },
-          { key: 'pets', label: 'Pets considered', applied: true, toggle: true },
-          { key: 'parking', label: 'Parking', applied: false, toggle: true },
+          { key: 'musts', label: '2 features' },
         ]}
         onFilters={() => toast.show({ message: 'Filters pressed' })}
         onChip={(key) => toast.show({ message: `Chip pressed: ${key}` })}
@@ -674,7 +672,7 @@ const demoPins: MapPins = {
     demoHome('c', 53.32793, -6.2629, 1750, 'Studio'),
     demoHome('9', 53.32775, -6.2637, 1800, '1-bed apartment'),
     demoHome('d', 53.32661, -6.25255, 1950, '1-bed apartment'),
-    demoHome('e', 53.32661, -6.25255, 2100, '2-bed duplex'),
+    demoHome('e', 53.32661, -6.25255, 2100, '2-bed apartment'),
     demoHome('f', 53.32392, -6.26245, 1700, '1-bed apartment'),
     demoHome('0', 53.32366, -6.26029, 1600, 'Studio'),
     demoHome('1', 53.32285, -6.25345, 1500, 'Studio'),

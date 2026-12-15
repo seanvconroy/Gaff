@@ -1,6 +1,7 @@
 import {
   type BerBand,
   type Furnishing,
+  type Lease,
   MAX_BATHS,
   MAX_BEDS,
   type MoveWhen,
@@ -10,7 +11,6 @@ import {
   type SearchOrder,
   type SearchType,
   searchTypes,
-  type Stay,
   wholeSearch,
 } from './filters';
 import { type Gazetteer, guessPlace, normalise, placesInSentence } from './places';
@@ -153,11 +153,10 @@ const BED = '(?:bed|beds|bedroom|bedrooms|bedroomed|br|bdr|bdrm)';
 const BATH = '(?:bath|baths|bathroom|bathrooms)';
 
 /**
- * UX-SR-30: a number of rooms, from and to. "2 bed" is two or more; "2 to 3 bed" and "2 or 3
- * bed" are from two to three; "up to 3 bed" is three at most; "exactly 2" and "2-bed only" are
- * two and no more.
+ * Q74: a number of rooms is the least asked for: "2 bed" is two or more. Where the words give
+ * two numbers ("2 to 3 bed", "2 or 3 bed") the smaller is the least.
  */
-function rooms(text: string, room: string, most: number): { min?: number; max?: number } {
+function rooms(text: string, room: string, most: number): number | undefined {
   const capped = (word: string | undefined): number | undefined => {
     if (word === undefined) return undefined;
     const count = toNumber(word);
@@ -168,22 +167,17 @@ function rooms(text: string, room: string, most: number): { min?: number; max?: 
   );
   if (between) {
     const [low, high] = [capped(between[1]), capped(between[2])];
-    if (low !== undefined && high !== undefined) {
-      return { min: Math.min(low, high), max: Math.max(low, high) };
-    }
+    if (low !== undefined && high !== undefined) return Math.min(low, high);
   }
-  const upTo = new RegExp(
-    `\\b(?:up to|upto|at most|max|maximum|no more than)\\s+${NUMBER}\\s*-?\\s*${room}\\b`,
-  ).exec(text);
-  if (upTo) return { max: capped(upTo[1]) };
-  const said = new RegExp(`\\b${NUMBER}\\s*-?\\s*${room}\\b`).exec(text);
-  const count = capped(said?.[1]);
-  if (count === undefined) return {};
-  const exact = new RegExp(
-    `\\b(?:exactly|only|just)\\s+${NUMBER}\\s*-?\\s*${room}\\b|\\b${NUMBER}\\s*-?\\s*${room}\\s+(?:only|exactly)\\b`,
-  ).test(text);
-  // The most asked for is "or more": exactly that many can't be said.
-  return exact && count < most ? { min: count, max: count } : { min: count };
+  // "Up to 3 bed" asks for no least.
+  if (
+    new RegExp(
+      `\\b(?:up to|upto|at most|max|maximum|no more than)\\s+${NUMBER}\\s*-?\\s*${room}\\b`,
+    ).test(text)
+  ) {
+    return undefined;
+  }
+  return capped(new RegExp(`\\b${NUMBER}\\s*-?\\s*${room}\\b`).exec(text)?.[1]);
 }
 
 /**
@@ -203,7 +197,8 @@ function pets(text: string): true | undefined {
   return undefined;
 }
 
-function stay(text: string): Stay | undefined {
+/** Q74: how long a stay the words speak of: the longest shortest-lease a home may ask for. */
+function lease(text: string): Lease | undefined {
   // "My 2 year old" is somebody's age, never a length of stay (rule 3).
   const plain = text.replace(new RegExp(`\\b${NUMBER}[- ](?:year|month)s?[- ]old\\b`, 'g'), ' ');
   if (
@@ -346,10 +341,9 @@ function homeTypes(text: string): SearchType[] | undefined {
     ' ',
   );
   const named: Record<SearchType, RegExp> = {
-    apartment: /\b(?:apartments?|flats?|apt)\b/,
+    apartment: /\b(?:apartments?|flats?|apt|duplex(?:es)?)\b/,
     house:
       /\b(?:houses?|bungalow|cottage|townhouse|terraced|semi[- ]detached|semi[- ]d|detached)\b/,
-    duplex: /\bduplex(?:es)?\b/,
     studio: /\b(?:studio|bedsit)s?\b/,
   };
   const found = searchTypes.filter((type) => named[type].test(plain));
@@ -471,18 +465,15 @@ export function parseSearch(sentence: string, today: string, g: Gazetteer): Pars
   const text = prepare(sentence.slice(0, 500));
   const places = placesInSentence(text, g);
   const asked = rent(text);
-  const [beds, baths] = [rooms(text, BED, MAX_BEDS), rooms(text, BATH, MAX_BATHS)];
   const candidate: Record<string, unknown> = {
     where: places.length > 0 ? places.map((place) => place.slug) : undefined,
     minRent: asked.min,
     maxRent: asked.max,
-    beds: beds.min,
-    maxBeds: beds.max,
-    baths: baths.min,
-    maxBaths: baths.max,
+    beds: rooms(text, BED, MAX_BEDS),
+    baths: rooms(text, BATH, MAX_BATHS),
     ...moveDates(text, today),
     moveWhen: moveWhen(text),
-    stay: stay(text),
+    maxLease: lease(text),
     pets: pets(text),
     furnishing: furnishing(text),
     parking: parking(text),

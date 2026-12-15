@@ -2,8 +2,8 @@
  * The search bar: the box and its button side by side, both 48px, at every width. Its list of
  * suggestions floats under the whole bar, over the page, so nothing below moves as it opens and
  * a place's name has the bar's full width on a phone. Inside the list there are no lines: space
- * sets one group apart from the next (Q68). One layout serves both widths, so there is no
- * breakpoint here.
+ * sets one group apart from the next (Q68). One layout serves both widths, but for how many
+ * chosen places the box shows: one below 900px, two above it.
  */
 .form {
   position: relative;
@@ -77,17 +77,17 @@
 
 .chosen {
   display: flex;
-  flex: 0 1 auto;
+  flex: none;
   gap: var(--space-1);
-  max-width: calc(100% - 13ch);
   margin: 0;
-  padding: 0 var(--space-4) 0 0;
-  overflow-x: auto;
+  padding: 0;
   list-style: none;
+}
 
-  /* Where there are more than fit, the last one thins out: the open list shows them all. */
-  mask-image: linear-gradient(to right, var(--color-ink) calc(100% - var(--space-4)), transparent);
-  scrollbar-width: none;
+/* Past what the box shows at either width: it is in the open list. */
+.never,
+.wideOnly {
+  display: none;
 }
 
 /* Every chosen place, at the head of the open list, wrapping so all are in view. */
@@ -257,4 +257,15 @@
 
 .description {
   color: var(--color-ink-muted);
+}
+
+/* Above 900px the box has room for two places before "+N"; below it, for one. */
+@media (width > 900px) {
+  .wideOnly {
+    display: block;
+  }
+
+  .narrowOnly {
+    display: none;
+  }
 }

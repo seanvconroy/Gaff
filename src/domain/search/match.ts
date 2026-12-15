@@ -8,6 +8,7 @@ import {
   type BerBand,
   berBands,
   type Furnishing,
+  type Lease,
   type MoveWhen,
   type Must,
   musts,
@@ -81,9 +82,8 @@ export type FactPoint = Exclude<Must, 'parking' | 'pets'>;
 export type Miss =
   | { point: 'minRent'; rentCents: number; asked: number }
   | { point: 'maxRent'; rentCents: number; asked: number }
-  /** `most`: what was asked is the most bedrooms, not the least. */
-  | { point: 'beds'; bedrooms: number; asked: number; most?: true }
-  | { point: 'baths'; bathrooms: number | null; asked: number; most?: true }
+  | { point: 'beds'; bedrooms: number; asked: number }
+  | { point: 'baths'; bathrooms: number | null; asked: number }
   /** Free later than the latest day asked for. */
   | { point: 'moveIn'; availableFrom: string; asked: string }
   /** UX-SR-31: free earlier than the earliest day asked for. */
@@ -91,7 +91,7 @@ export type Miss =
   | { point: 'moveInBy'; moveInBy: string; asked: string }
   | { point: 'moveWhen'; availableFrom: string; asked: MoveWhen }
   /** `least`: what was asked is the least lease, and the home's is shorter, or isn't said. */
-  | { point: 'stay'; minStayMonths: number | null; asked: number; least?: true }
+  | { point: 'lease'; minStayMonths: number | null; asked: Lease; least?: true }
   | { point: 'pets' }
   | { point: 'furnishing'; furnished: string | null; asked: Furnishing[] }
   | { point: 'parking'; parking: string | null }
@@ -176,25 +176,12 @@ export function missesOf(
   if (filters.maxRent !== undefined && home.rentCents > filters.maxRent * 100) {
     misses.push({ point: 'maxRent', rentCents: home.rentCents, asked: filters.maxRent });
   }
-  // UX-SR-30: one point, the bedrooms, whichever of the least and the most the home is past.
   if (filters.beds !== undefined && home.bedrooms < filters.beds) {
     misses.push({ point: 'beds', bedrooms: home.bedrooms, asked: filters.beds });
-  } else if (filters.maxBeds !== undefined && home.bedrooms > filters.maxBeds) {
-    misses.push({ point: 'beds', bedrooms: home.bedrooms, asked: filters.maxBeds, most: true });
   }
-  // A home that doesn't say how many bathrooms it has can't be said to fit either (UX-SR-23).
+  // A home that doesn't say how many bathrooms it has can't be said to fit (UX-SR-23).
   if (filters.baths !== undefined && (home.bathrooms === null || home.bathrooms < filters.baths)) {
     misses.push({ point: 'baths', bathrooms: home.bathrooms, asked: filters.baths });
-  } else if (
-    filters.maxBaths !== undefined &&
-    (home.bathrooms === null || home.bathrooms > filters.maxBaths)
-  ) {
-    misses.push({
-      point: 'baths',
-      bathrooms: home.bathrooms,
-      asked: filters.maxBaths,
-      most: true,
-    });
   }
   // UX-SR-31: one point, when the home is free, whichever side of what was asked it is on.
   const today = irishToday(now);
@@ -221,15 +208,15 @@ export function missesOf(
       // after it ("move in by" that day or later): it fits.
     }
   }
-  // UX-SR-32: the shortest stay the lister asks for is longer than the renter plans.
-  const minStay = home.criteria?.minStayMonths;
-  if (filters.stay !== undefined && minStay && minStay > filters.stay) {
-    misses.push({ point: 'stay', minStayMonths: minStay, asked: filters.stay });
-  } else if (filters.minLease !== undefined && (!minStay || minStay < filters.minLease)) {
-    // Q74: a home that doesn't say its shortest lease can't be said to give this one (UX-SR-23).
+  // Q74: the lease, as a range over the shortest one the lister gives. One point either way.
+  const lease = home.criteria?.minStayMonths;
+  if (filters.maxLease !== undefined && lease && lease > filters.maxLease) {
+    misses.push({ point: 'lease', minStayMonths: lease, asked: filters.maxLease });
+  } else if (filters.minLease !== undefined && (!lease || lease < filters.minLease)) {
+    // A home that doesn't say its shortest lease can't be said to give this one (UX-SR-23).
     misses.push({
-      point: 'stay',
-      minStayMonths: minStay ?? null,
+      point: 'lease',
+      minStayMonths: lease ?? null,
       asked: filters.minLease,
       least: true,
     });

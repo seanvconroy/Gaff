@@ -46,7 +46,7 @@ import {
   searchHref,
   type SearchKeep,
   type SearchType,
-  stays,
+  searchTypes,
   whereKeys,
   wholeSearch,
 } from '@/domain/search/filters';
@@ -79,13 +79,13 @@ import styles from './search.module.css';
 /** What a sheet shows: every filter, or the few asked together that a chip opens. */
 const panels = {
   rent: ['minRent', 'maxRent'],
-  beds: ['beds', 'maxBeds'],
-  baths: ['baths', 'maxBaths'],
+  beds: ['beds'],
+  baths: ['baths'],
   moveIn: ['moveFrom', 'moveTo', 'moveWhen'],
   type: ['type'],
   furnishing: ['furnishing'],
   musts,
-  lease: ['minLease', 'stay'],
+  lease: ['minLease', 'maxLease'],
   ber: ['ber'],
   listed: ['listed'],
 } as const satisfies Record<string, readonly FilterKey[]>;
@@ -99,9 +99,7 @@ const panelOf = (key: FilterKey): OnePanel =>
 
 /** UX-SR-17: always on the bar, set or not. */
 const pinned = ['rent', 'beds', 'moveIn'] as const satisfies readonly OnePanel[];
-/** Q74: the kinds of home offered: a duplex is no longer one of them. */
-const offeredTypes = ['apartment', 'studio', 'house'] as const satisfies readonly SearchType[];
-const typeIcons: Record<(typeof offeredTypes)[number], LucideIcon> = {
+const typeIcons: Record<SearchType, LucideIcon> = {
   apartment: Building2,
   studio: BedSingle,
   house: House,
@@ -259,7 +257,7 @@ const titles: Record<Panel, string> = {
   type: searchCopy.labels.type,
   furnishing: searchCopy.labels.furnishing,
   musts: searchCopy.groups.musts,
-  lease: searchCopy.labels.stay,
+  lease: searchCopy.labels.minLease,
   ber: searchCopy.labels.ber,
   listed: searchCopy.labels.listed,
 };
@@ -425,7 +423,7 @@ function FilterForm({
       earliest: from,
       latest: to,
       minlease: text('minlease'),
-      stay: text('stay'),
+      maxlease: text('maxlease'),
       type: data.getAll('type').join(',') || undefined,
       furnishing: data.getAll('furnishing').join(',') || undefined,
       ber: text('ber'),
@@ -565,7 +563,7 @@ function FilterForm({
             legend={words.type}
             hideLegend
             wrap
-            options={offeredTypes.map((type) => ({
+            options={searchTypes.map((type) => ({
               value: type,
               label: searchCopy.types[type],
               icon: typeIcons[type],
@@ -625,7 +623,7 @@ function FilterForm({
         </Section>
       ) : null}
       {shows('lease') ? (
-        <Section heading={all ? words.stay : null}>
+        <Section heading={all ? words.minLease : null}>
           <Stepper
             name="minlease"
             label={searchCopy.min}
@@ -637,24 +635,24 @@ function FilterForm({
               })),
             ]}
             defaultValue={base.minLease ? String(base.minLease) : ''}
-            fewer={searchCopy.fewer(`${words.stay}, ${searchCopy.min}`)}
-            more={searchCopy.more(`${words.stay}, ${searchCopy.min}`)}
+            fewer={searchCopy.fewer(`${words.minLease}, ${searchCopy.min}`)}
+            more={searchCopy.more(`${words.minLease}, ${searchCopy.min}`)}
             onChange={(value) => hold('minlease', value)}
           />
           <Stepper
-            name="stay"
+            name="maxlease"
             label={searchCopy.max}
             steps={[
               anyStep,
-              ...stays.map((months) => ({
+              ...leases.map((months) => ({
                 value: String(months),
                 label: searchCopy.leases[months],
               })),
             ]}
-            defaultValue={base.stay ? String(base.stay) : ''}
-            fewer={searchCopy.fewer(`${words.stay}, ${searchCopy.max}`)}
-            more={searchCopy.more(`${words.stay}, ${searchCopy.max}`)}
-            onChange={(value) => hold('stay', value)}
+            defaultValue={base.maxLease ? String(base.maxLease) : ''}
+            fewer={searchCopy.fewer(`${words.minLease}, ${searchCopy.max}`)}
+            more={searchCopy.more(`${words.minLease}, ${searchCopy.max}`)}
+            onChange={(value) => hold('maxlease', value)}
           />
         </Section>
       ) : null}

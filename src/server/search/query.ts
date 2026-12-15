@@ -284,17 +284,13 @@ function missesCondition(filters: SearchFilters, now: Date): SQL {
   if (filters.maxRent !== undefined) {
     points.push(sql`case when h.rent_cents > ${filters.maxRent * 100} then 'maxRent' end`);
   }
-  // UX-SR-30: one point for the bedrooms, and one for the bathrooms, from and to.
-  if (filters.beds !== undefined || filters.maxBeds !== undefined) {
-    const few = filters.beds !== undefined ? sql`h.bedrooms < ${filters.beds}` : sql`false`;
-    const many = filters.maxBeds !== undefined ? sql`h.bedrooms > ${filters.maxBeds}` : sql`false`;
-    points.push(sql`case when ${few} or ${many} then 'beds' end`);
+  if (filters.beds !== undefined) {
+    points.push(sql`case when h.bedrooms < ${filters.beds} then 'beds' end`);
   }
-  if (filters.baths !== undefined || filters.maxBaths !== undefined) {
-    const few = filters.baths !== undefined ? sql`h.bathrooms < ${filters.baths}` : sql`false`;
-    const many =
-      filters.maxBaths !== undefined ? sql`h.bathrooms > ${filters.maxBaths}` : sql`false`;
-    points.push(sql`case when h.bathrooms is null or ${few} or ${many} then 'baths' end`);
+  if (filters.baths !== undefined) {
+    points.push(
+      sql`case when h.bathrooms is null or h.bathrooms < ${filters.baths} then 'baths' end`,
+    );
   }
   // UX-SR-31: one point for when the home is free, in the domain's order (`moveWindow`).
   const today = irishToday(now);
@@ -316,15 +312,16 @@ function missesCondition(filters: SearchFilters, now: Date): SQL {
       when ${early} and ${by} is null then 'moveFrom'
       when ${by} collate "C" < ${moving.from ?? today} collate "C" then 'moveInBy' end`);
   }
-  if (filters.stay !== undefined || filters.minLease !== undefined) {
+  // Q74: the lease, as a range over the shortest one the lister gives.
+  if (filters.maxLease !== undefined || filters.minLease !== undefined) {
     const lease = sql`(${crit('minStayMonths')})::numeric`;
-    const long = filters.stay !== undefined ? sql`${lease} > ${filters.stay}` : sql`false`;
+    const long = filters.maxLease !== undefined ? sql`${lease} > ${filters.maxLease}` : sql`false`;
     // A home that doesn't say its shortest lease (null, or 0) misses a least asked for.
     const short =
       filters.minLease !== undefined
         ? sql`coalesce(${lease}, 0) < ${filters.minLease}`
         : sql`false`;
-    points.push(sql`case when coalesce(${long}, false) or ${short} then 'stay' end`);
+    points.push(sql`case when coalesce(${long}, false) or ${short} then 'lease' end`);
   }
   // Assistance dogs are never pets (rule 3): "Pets considered" asks only about pets.
   if (filters.pets === true) {
@@ -698,12 +695,12 @@ export async function similarCandidates(target: {
   bedrooms: number;
   rentCents: number;
 }): Promise<HomeOnGaff[]> {
-  const flats = ['apartment', 'studio', 'duplex'];
+  const flats = ['apartment', 'studio'];
   const kinds = flats.includes(target.propertyType)
-    ? sql`h.property_type in ('apartment', 'studio', 'duplex')`
+    ? sql`h.property_type in ('apartment', 'studio')`
     : target.propertyType === 'house'
       ? sql`h.property_type = 'house'`
-      : sql`h.property_type not in ('apartment', 'studio', 'duplex', 'house')`;
+      : sql`h.property_type not in ('apartment', 'studio', 'house')`;
   return withSystem(async (tx) => {
     const result = await tx.execute<Row>(sql`
       select h.*, array[]::text[] as misses from (${publicRows()}) h

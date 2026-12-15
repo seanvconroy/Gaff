@@ -105,6 +105,27 @@ a.chip::after {
   color: var(--color-brand);
 }
 
+/* With an icon: the tick takes its place when chosen, so the chip keeps its width. */
+.icon {
+  flex: none;
+  color: var(--color-ink-muted);
+}
+
+.withIcon,
+.withIcon:has(.input:checked) {
+  gap: var(--space-2);
+  padding-inline: var(--space-3) var(--space-4);
+}
+
+.withIcon:has(.input:checked) .icon {
+  display: none;
+}
+
+/* All in view: it wraps at every width. */
+.wrapped {
+  min-width: 0;
+}
+
 .chip:has(.input:focus-visible) {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
@@ -124,7 +145,7 @@ a.chip::after {
   }
 
   /* A little room at the start too, so the first chip's focus ring isn't clipped. */
-  .row {
+  .scroller .row {
     flex-wrap: nowrap;
     width: max-content;
     padding-inline: var(--space-1) var(--space-10);

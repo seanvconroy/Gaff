@@ -151,16 +151,16 @@ describe('M111, M58: what search engines are told', () => {
   it('M58: a search for a place alone has that place’s page as its address', () => {
     const where = (slug: string) => searchPlace(slug, g);
     expect(canonicalSearchPath({}, null)).toBe('/');
-    expect(canonicalSearchPath({ where: 'ranelagh' }, where('ranelagh'))).toBe(
+    expect(canonicalSearchPath({ where: ['ranelagh'] }, where('ranelagh'))).toBe(
       '/to-rent/dublin/ranelagh',
     );
-    expect(canonicalSearchPath({ where: 'cork' }, where('cork'))).toBe('/to-rent/cork');
+    expect(canonicalSearchPath({ where: ['cork'] }, where('cork'))).toBe('/to-rent/cork');
     // Filters, a place searched near, an Eircode area: no canonical page, never indexed.
-    expect(canonicalSearchPath({ where: 'ranelagh', beds: 2 }, where('ranelagh'))).toBeNull();
+    expect(canonicalSearchPath({ where: ['ranelagh'], beds: 2 }, where('ranelagh'))).toBeNull();
     expect(canonicalSearchPath({ beds: 2 }, null)).toBeNull();
     const street = 'highfield-road-rathgar-dublin-6';
-    expect(canonicalSearchPath({ where: street }, where(street))).toBeNull();
-    expect(canonicalSearchPath({ where: 'p17' }, where('p17'))).toBeNull();
+    expect(canonicalSearchPath({ where: [street] }, where(street))).toBeNull();
+    expect(canonicalSearchPath({ where: ['p17'] }, where('p17'))).toBeNull();
   });
 
   it('M111, UX-LS-11: a place’s page is indexed only with SEARCH_INDEXING on and a home in it', () => {

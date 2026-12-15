@@ -7,6 +7,7 @@ import {
   expectAccessible,
   expectNoSidewaysScroll,
   isoDateInDays,
+  pickDate,
   screenshot,
   settled,
 } from './support';
@@ -15,7 +16,9 @@ import {
  * Q65, the first stage of the search filters (UX-SR-16 to UX-SR-27): the bar with Rent, Bedrooms
  * and Move in always on it, the Filters sheet with the count on its button, what to drop when
  * no home fits, the order of the results, a home that doesn't state a fact, and the words the
- * search box reads. Four made-up homes in Dungarvan, which no other journey uses, put live
+ * search box reads. And Q73 (UX-SR-29 to UX-SR-34): several places with a distance, the rent
+ * and the rooms asked from and to, moving in between two dates, what a home must have turned on
+ * with one press, and a chip's choices opening beside it. Four made-up homes in Dungarvan, which no other journey uses, put live
  * straight into the database, so what each search finds is known. Every journey is signed out.
  */
 const phone = { width: 390, height: 844 };
@@ -188,6 +191,7 @@ for (const [width, viewport] of widths) {
     await page.setViewportSize(viewport);
     await page.goto(HERE);
     // UX-SR-17: Rent, Bedrooms and Move in are on the bar before they are set.
+    // UX-SR-33: then what a home either has or hasn't, each turned on with one press.
     await expect(bar(page).getByRole('button')).toHaveText([
       'Filters1 in use',
       'Save search',
@@ -195,30 +199,35 @@ for (const [width, viewport] of widths) {
       'Rent',
       'Bedrooms',
       'Move in',
+      'Pets considered',
+      'Parking',
+      'Outdoor space',
     ]);
     await expectNoSidewaysScroll(page);
 
     await bar(page).getByRole('button', { name: 'Filters' }).click();
     const sheet = page.getByRole('dialog', { name: 'Filters' });
-    // UX-SR-18: the common choices first, the rare ones last.
+    // UX-SR-34: one part for each thing asked, the common choices first, the rare ones last.
     await expect(sheet.getByRole('heading', { level: 3 })).toHaveText([
+      'Where',
       'Rent a month',
-      'Rooms',
-      'Your move',
-    ]);
-    await expect(sheet.getByRole('group').locator('legend')).toHaveText([
       'Bedrooms',
-      'Exactly this many',
       'Bathrooms',
       'Move in',
-      'How long',
-      'Do you have a pet?',
       'Type of home',
       'Furnishing',
       'Must have',
+      'Lease length',
       'Energy rating',
       'Listed',
     ]);
+    // UX-SR-32: what a home must have is the facts its lister is asked, pets among them.
+    await expect(sheet.getByRole('group', { name: 'Must have' }).getByRole('checkbox')).toHaveCount(
+      11,
+    );
+    await expect(sheet.getByRole('checkbox', { name: 'Pets considered' })).toBeVisible();
+    await expect(sheet.getByText('Do you have a pet?')).toHaveCount(0);
+    await expect(sheet.getByText('People')).toHaveCount(0);
     // UX-SR-19: the count is on the button, and changes with each choice.
     await expect(sheet.getByRole('button', { name: 'Show 4 homes' })).toBeVisible();
     await sheet.getByRole('checkbox', { name: 'Dishwasher' }).check();
@@ -308,7 +317,7 @@ for (const [width, viewport] of widths) {
     // The order stays as the search changes.
     await bar(page).getByRole('button', { name: 'Bedrooms' }).click();
     const beds = page.getByRole('dialog', { name: 'Bedrooms' });
-    await beds.getByRole('radio', { name: '2+', exact: true }).check();
+    await beds.getByLabel('At least').selectOption('2');
     await beds.getByRole('button', { name: 'Show 3 homes' }).click();
     await expect(page).toHaveURL(`${HERE}&beds=2&sort=rent`);
     await expect(rents(page)).toHaveText(['€1,500 a month', '€1,800 a month', '€2,200 a month']);
@@ -317,43 +326,191 @@ for (const [width, viewport] of widths) {
   });
 }
 
-test('UX-SR-16: the rent from and to, said at the field when the least is more than the most', async ({
-  page,
-}) => {
+test('UX-SR-30: the rent from and to, chosen from two lists that can’t cross', async ({ page }) => {
   await page.setViewportSize(phone);
   await page.goto(HERE);
   await bar(page).getByRole('button', { name: 'Rent' }).click();
   const sheet = page.getByRole('dialog', { name: 'Rent a month' });
-  await sheet.getByLabel('At least').fill('2000');
-  await sheet.getByLabel('At most').fill('1500');
-  await sheet.getByRole('button', { name: /^Show / }).click();
-  await expect(sheet.getByText('The least rent can’t be more than the most.')).toBeVisible();
+  await expect(sheet.getByLabel('At least')).toHaveValue('');
+  await sheet.getByLabel('At least').selectOption({ label: '€2,000' });
+  // A most below the least brings the least down to it: the two never cross.
+  await sheet.getByLabel('At most').selectOption({ label: '€1,500' });
+  await expect(sheet.getByLabel('At least')).toHaveValue('1500');
   await expectAccessible(page);
-  await sheet.getByLabel('At least').fill('1,400');
-  await sheet.getByLabel('At most').fill('1,900');
+  await sheet.getByLabel('At least').selectOption({ label: '€1,400' });
+  await sheet.getByLabel('At most').selectOption({ label: '€1,900' });
   await sheet.getByRole('button', { name: 'Show 2 homes' }).click();
   await expect(page).toHaveURL(`${HERE}&min=1400&max=1900`);
   await expect(bar(page).getByRole('button', { name: '€1,400 to €1,900 a month' })).toBeVisible();
   await expect(rents(page)).toHaveText(['€1,500 a month', '€1,800 a month']);
 });
 
-test('UX-SR-16: "Now" and "Within a month" beside the move-in date', async ({ page }) => {
+for (const [width, viewport] of widths) {
+  test(`UX-SR-30, UX-SR-33: bedrooms and bathrooms from and to, each chip’s choices beside it (${width})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto(HERE);
+    await bar(page).getByRole('button', { name: 'Bedrooms' }).click();
+    const beds = page.getByRole('dialog', { name: 'Bedrooms' });
+    await expect(beds.getByText('Exactly this many')).toHaveCount(0);
+    await beds.getByLabel('At least').selectOption('2');
+    await beds.getByLabel('At most').selectOption('2');
+    await expect(beds.getByRole('button', { name: 'Show 2 homes' })).toBeVisible();
+    // UX-SR-33: above 900px the choices open beside their chip, with the page still in view.
+    const chip = await bar(page).getByRole('button', { name: 'Bedrooms' }).boundingBox();
+    const box = await beds.boundingBox();
+    if (width === '1280') {
+      expect(box!.y).toBeGreaterThan(chip!.y + chip!.height - 1);
+      expect(box!.width).toBeLessThan(480);
+    } else {
+      expect(box!.width).toBe(phone.width);
+    }
+    await settled(page);
+    await screenshot(page, `ux-sr-filters-beds-${width}`);
+    await expectAccessible(page);
+    await beds.getByRole('button', { name: 'Show 2 homes' }).click();
+    await expect(page).toHaveURL(`${HERE}&beds=2&maxbeds=2`);
+    await expect(bar(page).getByRole('button', { name: '2 bedrooms' })).toBeVisible();
+    await expect(rents(page)).toHaveText(['€1,500 a month', '€2,200 a month']);
+    await expect(closeList(page).getByText('3 bedrooms. You asked for 2 at most.')).toBeVisible();
+    // Bathrooms are asked the same way, from the sheet.
+    await bar(page).getByRole('button', { name: 'Filters' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Filters' });
+    await sheet.getByRole('group', { name: 'Bathrooms' }).getByLabel('At least').selectOption('2');
+    await sheet.getByRole('button', { name: 'Show 1 home' }).click();
+    await expect(page).toHaveURL(`${HERE}&beds=2&maxbeds=2&baths=2`);
+    await expect(bar(page).getByRole('button', { name: '2+ bathrooms' })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+  });
+}
+
+test('UX-SR-33: what a home must have is turned on and off with one press', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto(HERE);
+  const parking = bar(page).getByRole('button', { name: 'Parking' });
+  await expect(parking).toHaveAttribute('aria-pressed', 'false');
+  await parking.click();
+  await expect(page).toHaveURL(`${HERE}&parking=yes`);
+  await expect(parking).toHaveAttribute('aria-pressed', 'true');
+  await expect(rents(page)).toHaveText(['€1,500 a month', '€2,200 a month']);
+  await expectAccessible(page);
+  // UX-SR-32: "Pets considered" is asked of the home, like the rest.
+  await bar(page).getByRole('button', { name: 'Pets considered' }).click();
+  await expect(page).toHaveURL(`${HERE}&pets=yes&parking=yes`);
+  await parking.click();
+  await expect(page).toHaveURL(`${HERE}&pets=yes`);
+  await expect(parking).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('UX-SR-31: "Now" and "Within a month", or the earliest and the latest day to move in', async ({
+  page,
+}) => {
   await page.setViewportSize(phone);
   await page.goto(HERE);
   await bar(page).getByRole('button', { name: 'Move in' }).click();
   const sheet = page.getByRole('dialog', { name: 'Move in' });
   await expect(sheet.getByRole('radio')).toHaveCount(4);
-  // The date itself is asked only of someone who has one in mind.
-  await expect(sheet.getByRole('button', { name: /^Move in from/ })).toHaveCount(0);
-  await sheet.getByRole('radio', { name: 'Choose a date' }).check();
-  await expect(sheet.getByRole('button', { name: /^Move in from/ })).toBeVisible();
+  // The dates themselves are asked only of someone who has them in mind.
+  await expect(sheet.getByRole('button', { name: /^Earliest/ })).toHaveCount(0);
+  await sheet.getByRole('radio', { name: 'Choose dates' }).check();
+  await expect(sheet.getByRole('button', { name: /^Earliest/ })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /^Latest/ })).toBeVisible();
+  await settled(page);
+  await screenshot(page, 'ux-sr-filters-dates-390');
   await expectAccessible(page);
+  // Chosen from the calendar, the count follows: one home comes free between the two days.
+  await pickDate(page, 'Earliest', isoDateInDays(30), sheet);
+  await pickDate(page, 'Latest', isoDateInDays(60), sheet);
+  await expect(sheet.getByRole('button', { name: 'Show 1 home' })).toBeVisible();
   await sheet.getByRole('radio', { name: 'Now', exact: true }).check();
   await sheet.getByRole('button', { name: 'Show 3 homes' }).click();
   await expect(page).toHaveURL(`${HERE}&when=now`);
   await expect(bar(page).getByRole('button', { name: 'Move in now' })).toBeVisible();
   // The home that isn't free for six weeks is close, and says when it is.
   await expect(closeList(page).getByText(/^Free from .+\. You asked for now\.$/)).toBeVisible();
+
+  // Between two days: only the home that comes free between them fits. The three free now are
+  // close, each saying so.
+  const [from, to] = [isoDateInDays(30), isoDateInDays(60)];
+  await page.goto(`${HERE}&earliest=${from}&latest=${to}`);
+  await expect(rents(page)).toHaveText(['€2,200 a month']);
+  await expect(closeList(page).getByText(/^Free now\. You asked to move in from /)).toHaveCount(3);
+  await expect(bar(page).getByRole('button', { name: /^Move in \d/ })).toBeVisible();
+  // Up to a day: the homes free by then, the ones free now among them.
+  await page.goto(`${HERE}&latest=${isoDateInDays(20)}`);
+  await expect(rents(page)).toHaveText(['€1,500 a month', '€1,800 a month', '€1,300 a month']);
+  await expect(bar(page).getByRole('button', { name: /^Move in by / })).toBeVisible();
+  await expect(closeList(page).getByText(/ at the latest\.$/)).toBeVisible();
+  // An address from before the two dates still opens the search it was: free by that day.
+  await page.goto(`${HERE}&from=${isoDateInDays(20)}`);
+  await expect(page.getByRole('heading', { name: '3 homes fit what you asked' })).toBeVisible();
+});
+
+for (const [width, viewport] of widths) {
+  test(`UX-SR-29: several places in one search, and a distance round them (${width})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto(HERE);
+    await bar(page).getByRole('button', { name: 'Dungarvan, Co. Waterford' }).click();
+    const where = page.getByRole('dialog', { name: 'Where' });
+    await expect(where.getByRole('list', { name: 'Where' }).getByRole('listitem')).toHaveText([
+      'Dungarvan, Co. Waterford',
+    ]);
+    await where.getByRole('combobox', { name: 'Add another place' }).fill('Lismore');
+    await where.getByRole('option', { name: /^Lismore.*Co\. Waterford/ }).click();
+    await expect(where.getByRole('list', { name: 'Where' }).getByRole('listitem')).toHaveText([
+      'Dungarvan, Co. Waterford',
+      'Lismore, Co. Waterford',
+    ]);
+    // The field is empty again, for the next place.
+    await expect(where.getByRole('combobox', { name: 'Add another place' })).toHaveValue('');
+    await expect(where.getByLabel('Distance')).toHaveValue('');
+    await where.getByLabel('Distance').selectOption({ label: '+ 5 km' });
+    await settled(page);
+    await screenshot(page, `ux-sr-filters-places-${width}`);
+    await expectAccessible(page);
+    await where.getByRole('button', { name: 'Show 4 homes' }).click();
+    await expect(page).toHaveURL(`/?where=dungarvan%2Clismore&km=5`);
+    await expect(
+      bar(page).getByRole('button', { name: 'Dungarvan and Lismore + 5 km' }),
+    ).toBeVisible();
+    await expect(rents(page)).toHaveCount(4);
+    // One place is taken off with its own button; the other stays.
+    await bar(page).getByRole('button', { name: 'Dungarvan and Lismore + 5 km' }).click();
+    await where.getByRole('button', { name: 'Remove Lismore, Co. Waterford' }).click();
+    await where.getByRole('button', { name: 'Show 4 homes' }).click();
+    await expect(page).toHaveURL(`${HERE}&km=5`);
+    await expectNoSidewaysScroll(page);
+  });
+}
+
+test('UX-SR-32: lease length, furnishing as the lister answers it, and a link from before', async ({
+  page,
+}) => {
+  await page.setViewportSize(phone);
+  await page.goto(HERE);
+  await bar(page).getByRole('button', { name: 'Filters' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Filters' });
+  await expect(
+    sheet.getByRole('group', { name: 'How long you plan to stay' }).getByRole('radio'),
+  ).toHaveCount(4);
+  await sheet.getByRole('checkbox', { name: 'Part furnished' }).check();
+  await sheet.getByRole('checkbox', { name: 'Unfurnished', exact: true }).check();
+  await sheet.getByRole('radio', { name: 'Last 14 days' }).check();
+  await sheet.getByRole('button', { name: 'Show 2 homes' }).click();
+  await expect(page).toHaveURL(`${HERE}&furnishing=part_furnished%2Cunfurnished&new=14`);
+  await expect(
+    bar(page).getByRole('button', { name: 'Part furnished or unfurnished' }),
+  ).toBeVisible();
+  await expect(rents(page)).toHaveText(['€1,800 a month', '€2,200 a month']);
+  // An address from before still opens the search it was.
+  await page.goto(`${HERE}&furnished=yes&exact=yes&beds=2&stay=year&people=3`);
+  await expect(bar(page).getByRole('button', { name: 'Furnished', exact: true })).toBeVisible();
+  await expect(bar(page).getByRole('button', { name: '2 bedrooms' })).toBeVisible();
+  await expect(bar(page).getByRole('button', { name: 'Staying a year' })).toBeVisible();
+  await expect(rents(page)).toHaveText(['€1,500 a month']);
 });
 
 test('UX-SR-16, UX-SR-23: "Ground floor or a lift", and "Listed", from a search’s address', async ({

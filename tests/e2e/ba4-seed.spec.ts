@@ -101,7 +101,7 @@ for (const journey of journeys) {
       .getByRole('button', { name: 'Filters' })
       .click();
     const sheet = page.getByRole('dialog', { name: 'Filters' });
-    const where = sheet.getByRole('combobox', { name: 'Where' });
+    const where = sheet.getByRole('combobox', { name: 'Add a place' });
     await where.fill(journey.typed);
     await sheet
       .getByRole('option', { name: new RegExp(`^${journey.typed}\\b`) })

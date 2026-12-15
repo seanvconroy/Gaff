@@ -296,11 +296,22 @@ test('UX-AV-3: what the renter told search is carried in, and nothing is sent un
   const home = await aLiveHomeOnGaff(page, address);
   const renter = uniqueEmail('niamh');
 
+  // This home's lister also asks for a stay of a year or longer: a term set on the letting.
+  await asSystem(
+    `update lettings set criteria = criteria || '{"minStayMonths": 12}'::jsonb where id = $1`,
+    [home.lettingPath.split('/').at(-1)],
+  );
+
   const { context, page: phone } = await visitor(browser, widths[0][1]);
-  await phone.goto('/?people=2&pets=no');
-  // The card links to the home with the search's answers, and nothing else of the search.
+  // The card links to the home with what the renter said of their own plans, and nothing else
+  // of the search: not where, and not the rent.
   const card = phone.locator(`a[href^="${home.homePath}"]`).first();
-  await expect(card).toHaveAttribute('href', `${home.homePath}?people=2&pets=no`);
+  await phone.goto('/?where=ranelagh&max=5000&stay=12');
+  await expect(card).toHaveAttribute('href', `${home.homePath}?stay=12`);
+  // UX-SR-32: nor "Pets considered", which is asked of a home and says nothing of who asks.
+  // (This home's lister said no pets, so it is close to that search, and says so.)
+  await phone.goto('/?where=ranelagh&pets=yes&stay=12');
+  await expect(card).toHaveAttribute('href', `${home.homePath}?stay=12`);
   await card.click();
   await phone
     .getByRole('complementary', { name: 'Ask to view' })
@@ -310,9 +321,21 @@ test('UX-AV-3: what the renter told search is carried in, and nothing is sent un
   await phone.getByLabel('Your email').fill(renter);
   await phone.getByRole('button', { name: 'Next', exact: true }).click();
 
-  // "Is this right?" with what they searched for, each with "Change". Not asked again.
+  // What search didn't say is asked, as ever: how many people, and pets. Searching for homes
+  // where pets are considered never answers "Do you have any pets?" for anyone.
+  await expect(
+    phone.getByRole('heading', { name: 'How many people would live here, including you?' }),
+  ).toBeVisible();
+  await phone.getByRole('radio', { name: '2', exact: true }).check();
+  await phone.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(phone.getByRole('heading', { name: 'Do you have any pets?' })).toBeVisible();
+  await expect(phone.getByRole('radio', { checked: true })).toHaveCount(0);
+  await phone.getByRole('radio', { name: 'No', exact: true }).check();
+  await phone.getByRole('button', { name: 'Next', exact: true }).click();
+
+  // "Is this right?" with what they searched for, with "Change". Not asked again.
   await expect(phone.getByRole('heading', { level: 1, name: 'Is this right?' })).toBeVisible();
-  await expect(phone.getByText('You searched for 2 people and no pets.')).toBeVisible();
+  await expect(phone.getByText('You searched for a stay of a year.')).toBeVisible();
   await expectAccessible(phone);
   await screenshot(phone, 'wp22-08-is-this-right-390');
   await phone.setViewportSize(widths[1][1]);
@@ -320,15 +343,16 @@ test('UX-AV-3: what the renter told search is carried in, and nothing is sent un
   await screenshot(phone, 'wp22-08-is-this-right-1280');
   await phone.setViewportSize(widths[0][1]);
 
-  // Change one: it opens that question, and Done comes back.
-  await phone.getByRole('button', { name: 'Change people' }).click();
+  // Change it: it opens that question, and Done comes back.
+  await phone.getByRole('button', { name: 'Change stay' }).click();
   await expect(
-    phone.getByRole('heading', { name: 'How many people would live here, including you?' }),
+    phone.getByRole('heading', { name: 'How long would you like to stay?' }),
   ).toBeVisible();
-  await phone.getByRole('radio', { name: '3', exact: true }).check();
+  await expect(phone.getByRole('radio', { name: 'A year', exact: true })).toBeChecked();
+  await phone.getByRole('radio', { name: 'Longer', exact: true }).check();
   await phone.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(phone.getByRole('heading', { level: 1, name: 'Is this right?' })).toBeVisible();
-  await expect(phone.getByText('3 people')).toBeVisible();
+  await expect(phone.getByText('Longer than a year')).toBeVisible();
 
   // Nothing has reached the letting, or even waits, until they press Send.
   expect(await stored(home.lettingPath, renter)).toEqual([]);
@@ -341,7 +365,7 @@ test('UX-AV-3: what the renter told search is carried in, and nothing is sent un
   await expect(phone.getByRole('heading', { name: /^Thanks/ })).toBeVisible();
   await context.close();
   expect(await stored(home.lettingPath, renter)).toMatchObject([
-    { answers: { occupants: 3, hasPets: false }, sources: ['gaff'] },
+    { answers: { occupants: 2, hasPets: false, stayMonths: 36 }, sources: ['gaff'] },
   ]);
 });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureGazetteer } from '@/domain/places/fixture';
 import { countOf, dropOffers, dropped } from './count';
-import { berFits, missesOf, saysOf, type SearchableHome, searchHomes } from './match';
+import { berFits, missesOf, moveWindow, saysOf, type SearchableHome, searchHomes } from './match';
 import { orderHomes, ordersFor } from './order';
 
 let n = 0;
@@ -41,10 +41,10 @@ describe('UX-SR-7: homes that fit first, then "Close to what you asked"', () => 
   });
 
   it('UX-SR-7: a home that misses on one point follows, saying the point', () => {
-    const small = aHome({ criteria: { maxOccupants: 2, noPets: false } });
-    const { fits, close } = searchHomes([small], { people: 3 }, g);
+    const small = aHome({ bedrooms: 2 });
+    const { fits, close } = searchHomes([small], { beds: 3 }, g);
     expect(fits).toEqual([]);
-    expect(close).toEqual([{ home: small, miss: { point: 'people', maxOccupants: 2, asked: 3 } }]);
+    expect(close).toEqual([{ home: small, miss: { point: 'beds', bedrooms: 2, asked: 3 } }]);
   });
 
   it('UX-SR-7: a home that misses on two points isn’t shown', () => {
@@ -54,7 +54,7 @@ describe('UX-SR-7: homes that fit first, then "Close to what you asked"', () => 
 
   it('UX-SR-7: a home somewhere else is never "close"', () => {
     const cork = aHome({ area: 'Douglas', county: 'Cork' });
-    expect(searchHomes([cork], { where: 'ranelagh' }, g)).toEqual({ fits: [], close: [] });
+    expect(searchHomes([cork], { where: ['ranelagh'] }, g)).toEqual({ fits: [], close: [] });
   });
 
   it('UX-SR-2: with no filters, every home fits, newest first', () => {
@@ -72,37 +72,39 @@ describe('UX-MT-14, UX-MT-15: matching reads only the home’s facts and fixed t
     expect(missesOf(home, { maxRent: 1850 })).toEqual([]);
     expect(missesOf(home, { beds: 3 })).toEqual([{ point: 'beds', bedrooms: 2, asked: 3 }]);
     expect(missesOf(home, { beds: 1 })).toEqual([]);
-    expect(missesOf(home, { moveIn: '2026-11-20' })).toEqual([
+    const then = new Date('2026-11-17T12:00:00Z');
+    expect(missesOf(home, { moveTo: '2026-11-20' }, then)).toEqual([
       { point: 'moveIn', availableFrom: '2026-12-01', asked: '2026-11-20' },
     ]);
-    expect(missesOf(home, { moveIn: '2026-12-01' })).toEqual([]);
-    expect(missesOf(home, { stay: 'under_year' })).toEqual([
-      { point: 'stay', minStayMonths: 12, asked: 'under_year' },
-    ]);
-    expect(missesOf(home, { stay: 'year' })).toEqual([]);
+    expect(missesOf(home, { moveTo: '2026-12-01' }, then)).toEqual([]);
+    expect(missesOf(home, { stay: 6 })).toEqual([{ point: 'stay', minStayMonths: 12, asked: 6 }]);
+    expect(missesOf(home, { stay: 12 })).toEqual([]);
     expect(missesOf(home, { pets: true })).toEqual([{ point: 'pets' }]);
-    expect(missesOf(home, { pets: false })).toEqual([]);
     expect(missesOf(home, { type: ['house'] })).toEqual([
       { point: 'type', propertyType: 'apartment', asked: ['house'] },
     ]);
-    expect(missesOf(aHome({ furnished: 'part_furnished' }), { furnished: true })).toEqual([
-      { point: 'furnished', furnished: 'part_furnished' },
-    ]);
+    expect(missesOf(aHome({ furnished: 'part_furnished' }), { furnishing: ['furnished'] })).toEqual(
+      [{ point: 'furnishing', furnished: 'part_furnished', asked: ['furnished'] }],
+    );
     expect(missesOf(aHome({ parking: null }), { parking: true })).toEqual([
       { point: 'parking', parking: null },
     ]);
   });
 
   it('UX-SR-7: the lister’s move-in date counts as the same point', () => {
+    // The lister wants someone in by a day that has gone: the home can't be moved into now.
     const home = aHome({ criteria: { moveInBy: '2026-12-15', noPets: false } });
-    expect(missesOf(home, { moveIn: '2027-01-10' })).toEqual([
-      { point: 'moveInBy', moveInBy: '2026-12-15', asked: '2027-01-10' },
+    const now = new Date('2026-12-20T12:00:00Z');
+    expect(missesOf(home, { moveTo: '2027-01-10' }, now)).toEqual([
+      { point: 'moveInBy', moveInBy: '2026-12-15', asked: '2026-12-20' },
     ]);
+    // While that day is still to come, the home fits.
+    expect(missesOf(home, { moveTo: '2027-01-10' }, new Date('2026-12-10T12:00:00Z'))).toEqual([]);
   });
 
   it('UX-SR-4: a home whose lister asked nothing about a point fits on it', () => {
     const open = aHome({ criteria: null });
-    expect(missesOf(open, { people: 6, pets: true, stay: 'under_year' })).toEqual([]);
+    expect(missesOf(open, { pets: true, stay: 6 })).toEqual([]);
   });
 });
 
@@ -120,7 +122,7 @@ describe('M57, M113: where a home is, by its pin', () => {
   it('M113: "near" a street finds the pinned homes within the distance asked', () => {
     const onIt = aHome({ point: { lat: 53.3158, lng: -6.267 } });
     const twoKm = aHome({ point: { lat: 53.3336, lng: -6.264 } });
-    const where = 'highfield-road-rathgar-dublin-6';
+    const where = ['highfield-road-rathgar-dublin-6'];
     expect(searchHomes([onIt, twoKm], { where }, g).fits.map((h) => h.id)).toEqual([onIt.id]);
     expect(
       searchHomes([onIt, twoKm], { where, within: 3 }, g)
@@ -133,7 +135,7 @@ describe('M57, M113: where a home is, by its pin', () => {
 describe('UX-SR-16: the filters added beside Daft, Rightmove, Zoopla, Zillow and Airbnb', () => {
   const NOW = new Date('2026-12-12T12:00:00Z');
 
-  it('UX-SR-16: the least rent, bathrooms, and exactly so many bedrooms', () => {
+  it('UX-SR-16: the least rent, and the least bathrooms', () => {
     const home = aHome();
     expect(missesOf(home, { minRent: 1900 })).toEqual([
       { point: 'minRent', rentCents: 1_850_00, asked: 1900 },
@@ -141,14 +143,6 @@ describe('UX-SR-16: the filters added beside Daft, Rightmove, Zoopla, Zillow and
     expect(missesOf(home, { minRent: 1850, maxRent: 1850 })).toEqual([]);
     expect(missesOf(home, { baths: 2 })).toEqual([{ point: 'baths', bathrooms: 1, asked: 2 }]);
     expect(missesOf(home, { baths: 1 })).toEqual([]);
-    // "At least 1" takes a 2-bed; "exactly 1" doesn't.
-    expect(missesOf(home, { beds: 1 })).toEqual([]);
-    expect(missesOf(home, { beds: 1, exactBeds: true })).toEqual([
-      { point: 'beds', bedrooms: 2, asked: 1, exact: true },
-    ]);
-    expect(missesOf(home, { beds: 2, exactBeds: true })).toEqual([]);
-    // "4" is four or more, exactly or not.
-    expect(missesOf(aHome({ bedrooms: 5 }), { beds: 4, exactBeds: true })).toEqual([]);
   });
 
   it('UX-SR-16: any of several kinds of home', () => {
@@ -159,11 +153,20 @@ describe('UX-SR-16: the filters added beside Daft, Rightmove, Zoopla, Zillow and
     ]);
   });
 
-  it('UX-SR-16: unfurnished takes a part furnished home, and never a furnished one', () => {
-    expect(missesOf(aHome({ furnished: 'unfurnished' }), { furnished: false })).toEqual([]);
-    expect(missesOf(aHome({ furnished: 'part_furnished' }), { furnished: false })).toEqual([]);
-    expect(missesOf(aHome(), { furnished: false })).toEqual([
-      { point: 'furnished', furnished: 'furnished', asked: 'unfurnished' },
+  it('UX-SR-32: furnishing is any of the kinds asked for, as the lister answered', () => {
+    const either = { furnishing: ['part_furnished' as const, 'unfurnished' as const] };
+    expect(missesOf(aHome({ furnished: 'unfurnished' }), either)).toEqual([]);
+    expect(missesOf(aHome({ furnished: 'part_furnished' }), either)).toEqual([]);
+    expect(missesOf(aHome(), either)).toEqual([
+      { point: 'furnishing', furnished: 'furnished', asked: ['part_furnished', 'unfurnished'] },
+    ]);
+    // Part furnished is its own answer now: asking for unfurnished alone doesn't take it.
+    expect(
+      missesOf(aHome({ furnished: 'part_furnished' }), { furnishing: ['unfurnished'] }),
+    ).toEqual([{ point: 'furnishing', furnished: 'part_furnished', asked: ['unfurnished'] }]);
+    // A home that doesn't say can't be said to fit (UX-SR-23).
+    expect(missesOf(aHome({ furnished: null }), { furnishing: ['furnished'] })).toEqual([
+      { point: 'furnishing', furnished: null, asked: ['furnished'] },
     ]);
   });
 
@@ -369,22 +372,384 @@ describe('UX-SR-19, UX-SR-20: how many homes, and which filter to drop', () => {
     expect(dropped(filters, offer!)).toEqual({ dryer: true, dishwasher: true });
   });
 
-  it('UX-SR-20: at most two offers, and "exactly" goes with the bedrooms', () => {
+  it('UX-SR-20: at most two offers, and what is asked from and to is dropped together', () => {
     const count = { fits: 0, close: { beds: 3, moveIn: 1, moveInBy: 2, pets: 1, ber: 5 } };
     const filters = {
       beds: 2,
-      exactBeds: true as const,
-      moveIn: '2027-01-01',
-      pets: true,
+      maxBeds: 2,
+      moveFrom: '2027-01-01',
+      moveTo: '2027-01-31',
+      pets: true as const,
       ber: 'A' as const,
     };
     expect(dropOffers(count, filters)).toEqual([
       { key: 'ber', keys: ['ber'], homes: 5 },
-      { key: 'beds', keys: ['beds', 'exactBeds'], homes: 3 },
+      { key: 'beds', keys: ['beds', 'maxBeds'], homes: 3 },
     ]);
-    // The two sides of the move-in date are one filter to drop.
-    expect(dropOffers({ fits: 0, close: { moveIn: 1, moveInBy: 2 } }, filters)).toEqual([
-      { key: 'moveIn', keys: ['moveIn'], homes: 3 },
+    // Every side of the move-in dates is one filter to drop.
+    const moving = { fits: 0, close: { moveIn: 1, moveFrom: 4, moveInBy: 2 } };
+    const [offer] = dropOffers(moving, filters);
+    expect(offer).toEqual({ key: 'moveFrom', keys: ['moveFrom', 'moveTo'], homes: 7 });
+    expect(dropped(filters, offer!)).toEqual({ beds: 2, maxBeds: 2, pets: true, ber: 'A' });
+    // "Now" or "within a month" is the same filter.
+    expect(dropOffers({ fits: 0, close: { moveWhen: 2 } }, { moveWhen: 'now' })).toEqual([
+      { key: 'moveWhen', keys: ['moveWhen'], homes: 2 },
     ]);
+    // Bathrooms from and to go together; furnishing and pets each on their own.
+    expect(
+      dropOffers(
+        { fits: 0, close: { baths: 2, furnishing: 1 } },
+        { baths: 1, maxBaths: 2, furnishing: ['furnished'] },
+      ),
+    ).toEqual([
+      { key: 'baths', keys: ['baths', 'maxBaths'], homes: 2 },
+      { key: 'furnishing', keys: ['furnishing'], homes: 1 },
+    ]);
+  });
+});
+
+describe('UX-SR-29: several places, and a distance round them', () => {
+  const ranelagh = aHome();
+  const donnybrook = aHome({ addressLine1: '3 Marlborough Road', area: 'Donnybrook, Dublin 4' });
+  const cork = aHome({ addressLine1: '5 Church Road', area: 'Douglas', county: 'Cork' });
+  const ids = (found: { fits: SearchableHome[] }) => found.fits.map((h) => h.id).sort();
+
+  it('UX-SR-29: a home is where the search looks when it is in any of its places', () => {
+    const all = [ranelagh, donnybrook, cork];
+    expect(ids(searchHomes(all, { where: ['ranelagh', 'donnybrook'] }, g))).toEqual(
+      [ranelagh.id, donnybrook.id].sort(),
+    );
+    expect(ids(searchHomes(all, { where: ['donnybrook'] }, g))).toEqual([donnybrook.id]);
+    expect(ids(searchHomes(all, { where: ['ranelagh', 'cork'] }, g))).toEqual(
+      [ranelagh.id, cork.id].sort(),
+    );
+  });
+
+  it('UX-SR-29: a place the index doesn’t know is left out; with none known, nowhere', () => {
+    const all = [ranelagh, donnybrook, cork];
+    expect(ids(searchHomes(all, { where: ['ranelagh', 'no-such-place-at-all'] }, g))).toEqual([
+      ranelagh.id,
+    ]);
+    expect(searchHomes(all, { where: ['no-such-place-at-all'] }, g)).toEqual({
+      fits: [],
+      close: [],
+    });
+  });
+
+  it('UX-SR-29: what a home misses is asked the same, whichever place it is in', () => {
+    const dear = aHome({ rentCents: 2_600_00, area: 'Donnybrook, Dublin 4' });
+    const { fits, close } = searchHomes(
+      [ranelagh, dear, cork],
+      { where: ['ranelagh', 'donnybrook'], maxRent: 2000 },
+      g,
+    );
+    expect(fits).toEqual([ranelagh]);
+    expect(close).toEqual([
+      { home: dear, miss: { point: 'maxRent', rentCents: 2_600_00, asked: 2000 } },
+    ]);
+  });
+
+  // Rathgar's centre is 53.3138, -6.274, and it reaches 1 km from it.
+  const terenure = { addressLine1: '4 Fergus Road', area: 'Terenure, Dublin 6W' };
+  const nearby = aHome({ ...terenure, point: { lat: 53.3003, lng: -6.274 } }); // 1.5 km south
+  const further = aHome({ ...terenure, point: { lat: 53.2868, lng: -6.274 } }); // 3 km south
+  const unpinned = aHome({ ...terenure });
+  const inRathgar = aHome({ addressLine1: '9 Rathgar Road', area: 'Rathgar, Dublin 6' });
+
+  it('UX-SR-29: "this area only" is the homes whose address names the place', () => {
+    const found = searchHomes([nearby, further, unpinned, inRathgar], { where: ['rathgar'] }, g);
+    expect(ids(found)).toEqual([inRathgar.id]);
+  });
+
+  it('UX-SR-29: a distance also takes the homes whose pin is within it of the place’s edge', () => {
+    const all = [nearby, further, unpinned, inRathgar];
+    expect(ids(searchHomes(all, { where: ['rathgar'], within: 1 }, g))).toEqual(
+      [nearby.id, inRathgar.id].sort(),
+    );
+    expect(ids(searchHomes(all, { where: ['rathgar'], within: 3 }, g))).toEqual(
+      [nearby.id, further.id, inRathgar.id].sort(),
+    );
+    // A home whose pin isn't placed is found by its address alone, whatever the distance.
+    expect(ids(searchHomes(all, { where: ['rathgar'], within: 10 }, g))).not.toContain(unpinned.id);
+  });
+
+  it('UX-SR-29: a home past the place is never "close": it isn’t where the search looks', () => {
+    const { fits, close } = searchHomes([further], { where: ['rathgar'], within: 1 }, g);
+    expect(fits).toEqual([]);
+    expect(close).toEqual([]);
+  });
+
+  it('UX-SR-29: one distance goes round every place that can take one', () => {
+    // 1.5 km east of Donnybrook's centre (53.322, -6.237), which reaches 1 km.
+    const sandymount = aHome({
+      addressLine1: '2 Park Avenue',
+      area: 'Sandymount, Dublin 4',
+      point: { lat: 53.322, lng: -6.2144 },
+    });
+    const all = [nearby, sandymount, cork];
+    expect(ids(searchHomes(all, { where: ['rathgar', 'donnybrook'], within: 1 }, g))).toEqual(
+      [nearby.id, sandymount.id].sort(),
+    );
+    expect(searchHomes(all, { where: ['rathgar', 'donnybrook'] }, g).fits).toEqual([]);
+  });
+
+  it('UX-SR-29: a county takes no distance: it is its own edge', () => {
+    // Bray is in Wicklow, a few kilometres past Dublin's edge and well inside 40 km of its middle.
+    const bray = aHome({
+      addressLine1: '7 Quinsborough Road',
+      area: 'Bray',
+      county: 'Wicklow',
+      point: { lat: 53.2009, lng: -6.1111 },
+    });
+    expect(ids(searchHomes([ranelagh, bray], { where: ['dublin'], within: 10 }, g))).toEqual([
+      ranelagh.id,
+    ]);
+  });
+
+  it('UX-SR-29: round a road the distance is how far "near" reaches, as before', () => {
+    const onIt = aHome({ point: { lat: 53.3158, lng: -6.267 } });
+    const found = searchHomes(
+      [onIt, donnybrook, cork],
+      { where: ['highfield-road-rathgar-dublin-6', 'donnybrook'], within: 0.5 },
+      g,
+    );
+    expect(ids(found)).toEqual([onIt.id, donnybrook.id].sort());
+  });
+});
+
+describe('UX-SR-30: bedrooms and bathrooms, from and to', () => {
+  it('UX-SR-30: the most bedrooms, the least, both, and exactly so many', () => {
+    const two = aHome({ bedrooms: 2 });
+    expect(missesOf(two, { maxBeds: 2 })).toEqual([]);
+    expect(missesOf(two, { maxBeds: 1 })).toEqual([
+      { point: 'beds', bedrooms: 2, asked: 1, most: true },
+    ]);
+    expect(missesOf(two, { beds: 1, maxBeds: 3 })).toEqual([]);
+    expect(missesOf(two, { beds: 3, maxBeds: 4 })).toEqual([
+      { point: 'beds', bedrooms: 2, asked: 3 },
+    ]);
+    // The same number from and to: exactly that many.
+    expect(missesOf(two, { beds: 2, maxBeds: 2 })).toEqual([]);
+    expect(missesOf(aHome({ bedrooms: 3 }), { beds: 2, maxBeds: 2 })).toEqual([
+      { point: 'beds', bedrooms: 3, asked: 2, most: true },
+    ]);
+    expect(missesOf(aHome({ bedrooms: 1 }), { beds: 2, maxBeds: 2 })).toEqual([
+      { point: 'beds', bedrooms: 1, asked: 2 },
+    ]);
+  });
+
+  it('UX-SR-30: as the least, "5" is five or more; a studio has no bedroom', () => {
+    expect(missesOf(aHome({ bedrooms: 7 }), { beds: 5 })).toEqual([]);
+    expect(missesOf(aHome({ bedrooms: 7 }), { maxBeds: 5 })).toEqual([
+      { point: 'beds', bedrooms: 7, asked: 5, most: true },
+    ]);
+    const studio = aHome({ bedrooms: 0, propertyType: 'studio' });
+    expect(missesOf(studio, { maxBeds: 1 })).toEqual([]);
+    expect(missesOf(studio, { beds: 1 })).toEqual([{ point: 'beds', bedrooms: 0, asked: 1 }]);
+  });
+
+  it('UX-SR-30: bathrooms the same way, and one point whichever side is missed', () => {
+    const one = aHome({ bathrooms: 1 });
+    expect(missesOf(one, { maxBaths: 1 })).toEqual([]);
+    expect(missesOf(aHome({ bathrooms: 3 }), { maxBaths: 2 })).toEqual([
+      { point: 'baths', bathrooms: 3, asked: 2, most: true },
+    ]);
+    expect(missesOf(one, { baths: 2, maxBaths: 3 })).toEqual([
+      { point: 'baths', bathrooms: 1, asked: 2 },
+    ]);
+    expect(missesOf(aHome({ bathrooms: 2 }), { baths: 2, maxBaths: 2 })).toEqual([]);
+  });
+
+  it('UX-SR-30, UX-SR-23: a home that doesn’t say how many bathrooms misses either way', () => {
+    const silent = aHome({ bathrooms: null });
+    expect(missesOf(silent, { baths: 1 })).toEqual([{ point: 'baths', bathrooms: null, asked: 1 }]);
+    expect(missesOf(silent, { maxBaths: 2 })).toEqual([
+      { point: 'baths', bathrooms: null, asked: 2, most: true },
+    ]);
+    expect(missesOf(silent, { baths: 1, maxBaths: 2 })).toHaveLength(1);
+    // It is close, never hidden.
+    expect(searchHomes([silent], { maxBaths: 2 }, g).close).toHaveLength(1);
+  });
+});
+
+describe('UX-SR-31: moving in between two dates', () => {
+  const NOW = new Date('2026-12-12T12:00:00Z');
+  const freeNow = aHome({ availableFrom: '2026-12-01' });
+  const mid = aHome({ availableFrom: '2027-01-20' });
+  const late = aHome({ availableFrom: '2027-02-10' });
+
+  it('UX-SR-31: the days a search asks a home to be free between', () => {
+    expect(moveWindow({}, '2026-12-12')).toBeNull();
+    expect(moveWindow({ moveFrom: '2027-01-15', moveTo: '2027-01-30' }, '2026-12-12')).toEqual({
+      from: '2027-01-15',
+      to: '2027-01-30',
+    });
+    expect(moveWindow({ moveTo: '2027-01-30' }, '2026-12-12')).toEqual({
+      from: null,
+      to: '2027-01-30',
+    });
+    expect(moveWindow({ moveFrom: '2027-01-15' }, '2026-12-12')).toEqual({
+      from: '2027-01-15',
+      to: null,
+    });
+    // An earliest day that has come, or is today, is today: it asks nothing more.
+    expect(moveWindow({ moveFrom: '2026-12-01' }, '2026-12-12')).toEqual({ from: null, to: null });
+    expect(moveWindow({ moveFrom: '2026-12-12' }, '2026-12-12')).toEqual({ from: null, to: null });
+    expect(moveWindow({ moveWhen: 'now' }, '2026-12-12')).toEqual({
+      from: null,
+      to: '2026-12-12',
+    });
+    expect(moveWindow({ moveWhen: 'month' }, '2026-12-12')).toEqual({
+      from: null,
+      to: '2027-01-12',
+    });
+    // A date takes the place of "now".
+    expect(moveWindow({ moveWhen: 'now', moveTo: '2027-03-01' }, '2026-12-12')).toEqual({
+      from: null,
+      to: '2027-03-01',
+    });
+  });
+
+  it('UX-SR-31: a home fits when the day it’s free from is between the two', () => {
+    const between = { moveFrom: '2027-01-15', moveTo: '2027-01-30' };
+    expect(missesOf(mid, between, NOW)).toEqual([]);
+    expect(missesOf(aHome({ availableFrom: '2027-01-15' }), between, NOW)).toEqual([]);
+    expect(missesOf(aHome({ availableFrom: '2027-01-30' }), between, NOW)).toEqual([]);
+    expect(missesOf(late, between, NOW)).toEqual([
+      { point: 'moveIn', availableFrom: '2027-02-10', asked: '2027-01-30' },
+    ]);
+    expect(missesOf(freeNow, between, NOW)).toEqual([
+      { point: 'moveFrom', availableFrom: '2026-12-01', asked: '2027-01-15' },
+    ]);
+  });
+
+  it('UX-SR-31: only a latest day: free now, or by then', () => {
+    const by = { moveTo: '2027-01-30' };
+    expect(missesOf(freeNow, by, NOW)).toEqual([]);
+    expect(missesOf(mid, by, NOW)).toEqual([]);
+    expect(missesOf(late, by, NOW)).toEqual([
+      { point: 'moveIn', availableFrom: '2027-02-10', asked: '2027-01-30' },
+    ]);
+  });
+
+  it('UX-SR-31: only an earliest day: free from then on, and not before', () => {
+    const from = { moveFrom: '2027-01-15' };
+    expect(missesOf(mid, from, NOW)).toEqual([]);
+    expect(missesOf(late, from, NOW)).toEqual([]);
+    expect(missesOf(freeNow, from, NOW)).toEqual([
+      { point: 'moveFrom', availableFrom: '2026-12-01', asked: '2027-01-15' },
+    ]);
+    // Once that day has come it asks nothing: every home free by now fits.
+    expect(missesOf(freeNow, from, new Date('2027-01-16T12:00:00Z'))).toEqual([]);
+  });
+
+  it('UX-SR-31: one point, so a home on the wrong side of the dates is close, not hidden', () => {
+    const between = { moveFrom: '2027-01-15', moveTo: '2027-01-30' };
+    const { fits, close } = searchHomes([freeNow, mid, late], between, g, NOW);
+    expect(fits).toEqual([mid]);
+    expect(close.map((c) => c.miss.point).sort()).toEqual(['moveFrom', 'moveIn']);
+    // With another miss beside it, the home isn't shown.
+    expect(searchHomes([freeNow], { ...between, beds: 3 }, g, NOW)).toEqual({
+      fits: [],
+      close: [],
+    });
+  });
+
+  it('UX-SR-31: the lister’s own "move in by" is the same one point', () => {
+    // Free now, but the lister wanted someone in by a day that has gone.
+    const gone = aHome({
+      availableFrom: '2026-12-01',
+      criteria: { moveInBy: '2026-12-05', noPets: false },
+    });
+    expect(missesOf(gone, { moveTo: '2027-01-30' }, NOW)).toEqual([
+      { point: 'moveInBy', moveInBy: '2026-12-05', asked: '2026-12-12' },
+    ]);
+    // Free too late is said first: one point, never two.
+    const lateAndGone = aHome({
+      availableFrom: '2027-02-10',
+      criteria: { moveInBy: '2026-12-05', noPets: false },
+    });
+    expect(missesOf(lateAndGone, { moveTo: '2027-01-30' }, NOW)).toEqual([
+      { point: 'moveIn', availableFrom: '2027-02-10', asked: '2027-01-30' },
+    ]);
+  });
+
+  it('UX-SR-31: a home free before the earliest day fits when its lister would wait that long', () => {
+    const from = { moveFrom: '2027-01-15' };
+    // Free now, and the lister takes someone moving in up to the end of January: it fits.
+    const waits = aHome({
+      availableFrom: '2026-12-01',
+      criteria: { moveInBy: '2027-01-31', noPets: false },
+    });
+    expect(missesOf(waits, from, NOW)).toEqual([]);
+    // The lister's own day is the renter's earliest: still in time.
+    const just = aHome({
+      availableFrom: '2026-12-01',
+      criteria: { moveInBy: '2027-01-15', noPets: false },
+    });
+    expect(missesOf(just, from, NOW)).toEqual([]);
+    // The lister wants someone in before the renter can come: that is what the home says.
+    const sooner = aHome({
+      availableFrom: '2026-12-01',
+      criteria: { moveInBy: '2027-01-10', noPets: false },
+    });
+    expect(missesOf(sooner, from, NOW)).toEqual([
+      { point: 'moveInBy', moveInBy: '2027-01-10', asked: '2027-01-15' },
+    ]);
+    // A lister who hasn't said how long they would wait: free before the day asked for.
+    expect(missesOf(freeNow, from, NOW)).toEqual([
+      { point: 'moveFrom', availableFrom: '2026-12-01', asked: '2027-01-15' },
+    ]);
+  });
+});
+
+describe('UX-SR-32: lease length and pets considered', () => {
+  const stayOf = (minStayMonths: 6 | 12 | 24 | 36) =>
+    aHome({ criteria: { minStayMonths, noPets: false } });
+
+  it('UX-SR-32: a home fits when the shortest stay it asks for is no longer than planned', () => {
+    expect(missesOf(stayOf(6), { stay: 6 })).toEqual([]);
+    expect(missesOf(stayOf(12), { stay: 6 })).toEqual([
+      { point: 'stay', minStayMonths: 12, asked: 6 },
+    ]);
+    expect(missesOf(stayOf(12), { stay: 12 })).toEqual([]);
+    expect(missesOf(stayOf(24), { stay: 12 })).toEqual([
+      { point: 'stay', minStayMonths: 24, asked: 12 },
+    ]);
+    expect(missesOf(stayOf(24), { stay: 24 })).toEqual([]);
+    expect(missesOf(stayOf(36), { stay: 24 })).toEqual([
+      { point: 'stay', minStayMonths: 36, asked: 24 },
+    ]);
+    // A home that asks for no stay fits any.
+    expect(missesOf(aHome({ criteria: { noPets: false } }), { stay: 6 })).toEqual([]);
+  });
+
+  it('UX-SR-32: "pets considered" is the letting’s own answer, and nothing about the renter', () => {
+    expect(missesOf(aHome({ criteria: { noPets: true } }), { pets: true })).toEqual([
+      { point: 'pets' },
+    ]);
+    expect(missesOf(aHome({ criteria: { noPets: false } }), { pets: true })).toEqual([]);
+    expect(missesOf(aHome({ criteria: null }), { pets: true })).toEqual([]);
+    const { fits, close } = searchHomes(
+      [aHome({ criteria: { noPets: true } }), aHome({ criteria: { noPets: false } })],
+      { pets: true },
+      g,
+    );
+    expect(fits).toHaveLength(1);
+    expect(close.map((c) => c.miss)).toEqual([{ point: 'pets' }]);
+  });
+
+  it('UX-SR-32: "Listed" reaches back 14 and 30 days', () => {
+    const NOW = new Date('2026-12-12T12:00:00Z');
+    const tenDays = aHome({ liveAt: new Date('2026-12-02T09:00:00Z') });
+    const twentyDays = aHome({ liveAt: new Date('2026-11-22T09:00:00Z') });
+    const old = aHome({ liveAt: new Date('2026-10-01T09:00:00Z') });
+    const all = [tenDays, twentyDays, old];
+    expect(searchHomes(all, { listed: 7 }, g, NOW).fits).toEqual([]);
+    expect(searchHomes(all, { listed: 14 }, g, NOW).fits).toEqual([tenDays]);
+    expect(searchHomes(all, { listed: 30 }, g, NOW)).toEqual({
+      fits: [tenDays, twentyDays],
+      close: [],
+    });
   });
 });

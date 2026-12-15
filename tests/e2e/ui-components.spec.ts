@@ -546,6 +546,61 @@ test('a toast says what happened and offers Undo, bottom left on a desktop and a
   }
 });
 
+test('UX-DS-21, UX-SR-33, UX-SR-34: a control’s own sheet opens beside it on a desktop and is a sheet on a phone; a wide sheet is wider on a desktop only', async ({
+  page,
+}) => {
+  for (const [name, viewport] of widths) {
+    await open(page, '/dev/ui', viewport);
+    const opener = page.getByRole('button', { name: 'Rent', exact: true });
+    await opener.focus();
+    await page.keyboard.press('Enter');
+    // Named for what it holds at both widths, though only a phone shows the name.
+    const beside = page.getByRole('dialog', { name: 'Rent a month' });
+    await expect(beside).toBeVisible();
+    await settled(page);
+    const box = (await beside.boundingBox())!;
+    const anchor = (await opener.boundingBox())!;
+    if (name === '390') {
+      expect(box.width).toBe(390);
+      expect(box.y + box.height).toBeCloseTo(844, 0);
+      await expect(beside.getByRole('heading', { name: 'Rent a month' })).toBeVisible();
+    } else {
+      // Under its control, lined up with it, and no wider than it needs.
+      expect(box.x).toBeCloseTo(anchor.x, 0);
+      expect(box.y).toBeGreaterThan(anchor.y + anchor.height);
+      expect(box.width).toBeLessThan(480);
+      await expect(beside.getByRole('heading', { name: 'Rent a month' })).toBeHidden();
+    }
+    await expect(beside.getByLabel('At least')).toBeVisible();
+    await expect(beside.getByRole('button', { name: 'Show 12 homes' })).toBeVisible();
+    await expectAccessible(page);
+    await screenshot(page, `ui-sheet-beside-${name}`);
+    // Focus stays inside, Escape closes it, and focus goes back to the control.
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press('Tab');
+      expect(await focusEscaped(beside), 'focus left the sheet').toBe(false);
+    }
+    await page.keyboard.press('Escape');
+    await expect(beside).toBeHidden();
+    await expect(opener).toBeFocused();
+
+    await page.getByRole('button', { name: 'Every filter' }).click();
+    const wide = page.getByRole('dialog', { name: 'Filters' });
+    await expect(wide).toBeVisible();
+    await settled(page);
+    const wideBox = (await wide.boundingBox())!;
+    if (name === '390') {
+      expect(wideBox.width).toBe(390);
+    } else {
+      expect(wideBox.width).toBe(720);
+      expect(wideBox.x + wideBox.width / 2).toBeCloseTo(640, 0);
+    }
+    await expectAccessible(page);
+    await page.keyboard.press('Escape');
+    await expect(wide).toBeHidden();
+  }
+});
+
 test('UX-DS-27: chips scroll sideways on a phone and wrap on a desktop; segmented progress names the current part on a phone and every part on a desktop', async ({
   page,
 }) => {
@@ -558,6 +613,16 @@ test('UX-DS-27: chips scroll sideways on a phone and wrap on a desktop; segmente
       .evaluate((el) => el.scrollWidth > el.clientWidth);
   expect(await scrolls(chips)).toBe(true);
   await expectNoSidewaysScroll(page);
+  // UX-SR-34: chips with icons, for things to recognise at a glance, are all in view at every
+  // width: the row wraps on a phone too, and never scrolls sideways.
+  const has = page.getByRole('group', {
+    name: 'Must have (with icons, all in view at every width)',
+  });
+  await expect(has.getByRole('checkbox')).toHaveCount(6);
+  expect(await scrolls(has)).toBe(false);
+  await has.getByRole('checkbox', { name: 'Apartment' }).check();
+  await expect(has.getByRole('checkbox', { name: 'Apartment' })).toBeChecked();
+  await expect(has.getByRole('checkbox', { name: 'Parking' })).toBeChecked();
   // The last chip can be reached: it scrolls into view and takes the choice.
   await chips.getByRole('radio', { name: 'I’m not sure yet' }).check();
   await expect(chips.getByRole('radio', { name: 'I’m not sure yet' })).toBeChecked();

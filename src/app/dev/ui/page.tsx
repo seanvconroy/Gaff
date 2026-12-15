@@ -1,16 +1,20 @@
 import {
   Building2,
   CalendarClock,
+  CircleParking,
   ClipboardList,
   House,
   KeyRound,
   MessagesSquare,
+  PawPrint,
   Plus,
   Send,
   Sparkles,
   Trash2,
+  Trees,
   UserRound,
   Users,
+  WashingMachine,
 } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -79,6 +83,7 @@ import {
   PhotoUploaderDemo,
   PickerDemos,
   QuestionStepsDemo,
+  AnchoredSheetDemo,
   SheetDemo,
   ThemeSwitch,
   ToastDemo,
@@ -489,6 +494,21 @@ export default function ComponentsPage() {
               { value: '4', label: '4 or more' },
             ]}
           />
+          <Chips
+            name="ui-has"
+            legend="Must have (with icons, all in view at every width)"
+            type="checkbox"
+            wrap
+            defaultValue={['parking']}
+            options={[
+              { value: 'pets', label: 'Pets considered', icon: PawPrint },
+              { value: 'parking', label: 'Parking', icon: CircleParking },
+              { value: 'outdoor', label: 'Outdoor space', icon: Trees },
+              { value: 'washer', label: 'Washing machine', icon: WashingMachine },
+              { value: 'house', label: 'House', icon: House },
+              { value: 'apartment', label: 'Apartment', icon: Building2 },
+            ]}
+          />
           <ChipLinks
             label="People"
             items={[
@@ -531,6 +551,9 @@ export default function ComponentsPage() {
         >
           <Example label="Sheet / dialog">
             <SheetDemo />
+          </Example>
+          <Example label="A control’s own sheet: beside it on a desktop, a sheet on a phone. And a wide sheet, for one with a lot in it">
+            <AnchoredSheetDemo />
           </Example>
           <Example label="Menu">
             <MenuDemo />

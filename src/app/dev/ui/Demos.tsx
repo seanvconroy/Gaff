@@ -1,17 +1,17 @@
 'use client';
 
 import { Bell, ChevronDown, Copy, Pencil, Share2, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { listedRent } from '@/copy/map';
 import type { AccountMenu as AccountMenuRows } from '@/domain/navigation/account-menu';
 import { AccountMenu } from '@/ui/AccountMenu';
 import { type AddressOption, AddressSearch } from '@/ui/AddressSearch';
 import { Button } from '@/ui/Button';
 import { Chips } from '@/ui/Chips';
-import { FilterChips, filterChipClass } from '@/ui/FilterChips';
+import { FilterChips, filterChipClass, filterChipWideOnly } from '@/ui/FilterChips';
 import { HeartButton } from '@/ui/HeartButton';
 import { CodeInput } from '@/ui/CodeInput';
-import { ChoiceGroup, TextField } from '@/ui/Field';
+import { ChoiceGroup, SelectField, TextField } from '@/ui/Field';
 import { Menu, MenuItem } from '@/ui/Menu';
 import { OptionRow } from '@/ui/OptionRow';
 import { PhotoUploader, type UploadedPhoto } from '@/ui/PhotoUploader';
@@ -46,6 +46,61 @@ export function ThemeSwitch() {
         else document.documentElement.setAttribute('data-theme', theme);
       }}
     />
+  );
+}
+
+/** A control's own sheet (beside it above 900px), and a wide one. */
+export function AnchoredSheetDemo() {
+  const [open, setOpen] = useState<'beside' | 'wide' | null>(null);
+  const chip = useRef<HTMLButtonElement>(null);
+  const rents = ['€1,500', '€2,000', '€2,500'].map((rent) => ({ value: rent, label: rent }));
+  const fields = (
+    <div className={styles.row}>
+      <SelectField
+        name="ui-least"
+        label="At least"
+        options={[{ value: '', label: 'No min' }, ...rents]}
+      />
+      <SelectField
+        name="ui-most"
+        label="At most"
+        options={[{ value: '', label: 'No max' }, ...rents]}
+      />
+    </div>
+  );
+  return (
+    <div className={styles.row}>
+      <Button ref={chip} onClick={() => setOpen('beside')}>
+        Rent
+      </Button>
+      <Button onClick={() => setOpen('wide')}>Every filter</Button>
+      <Sheet
+        open={open === 'beside'}
+        onClose={() => setOpen(null)}
+        title="Rent a month"
+        anchor={chip}
+        footer={
+          <Button variant="primary" onClick={() => setOpen(null)}>
+            Show 12 homes
+          </Button>
+        }
+      >
+        {fields}
+      </Sheet>
+      <Sheet
+        open={open === 'wide'}
+        onClose={() => setOpen(null)}
+        title="Filters"
+        wide
+        footer={
+          <Button variant="primary" fullWidth="phone" onClick={() => setOpen(null)}>
+            Show 12 homes
+          </Button>
+        }
+      >
+        {fields}
+      </Sheet>
+    </div>
   );
 }
 
@@ -512,17 +567,20 @@ function SearchBoxParts() {
             onClick={() => toast.show({ message: 'Save search pressed' })}
           >
             <Bell size={16} strokeWidth={2} aria-hidden="true" />
-            <span>Save search</span>
+            <span>
+              Save<span className={filterChipWideOnly}> search</span>
+            </span>
           </button>
         }
         count={4}
         countSuffix="in use"
         chips={[
-          { key: 'where', label: 'Ranelagh, Dublin 6' },
+          { key: 'where', label: 'Ranelagh and Rathmines + 2 km' },
           { key: 'maxRent', label: 'Up to €2,400 a month' },
-          { key: 'beds', label: '2+ bedrooms' },
+          { key: 'beds', label: '2 to 3 bedrooms' },
           { key: 'moveIn', label: 'Move in', applied: false },
-          { key: 'pets', label: 'No pets' },
+          { key: 'pets', label: 'Pets considered', applied: true, toggle: true },
+          { key: 'parking', label: 'Parking', applied: false, toggle: true },
         ]}
         onFilters={() => toast.show({ message: 'Filters pressed' })}
         onChip={(key) => toast.show({ message: `Chip pressed: ${key}` })}

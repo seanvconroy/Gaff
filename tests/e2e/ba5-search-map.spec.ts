@@ -908,7 +908,7 @@ test('M57, M119: below 900px the list comes first, complete, and "Map" swaps it 
   await context.close();
 });
 
-test('M113, M137: near a street, the homes whose pin is within the distance, which the renter changes with "Within"', async ({
+test('M113, M137, UX-SR-29: near a street, the homes whose pin is within the distance, which the renter changes under "Where"', async ({
   browser,
 }) => {
   for (const viewport of [phone, desktop]) {
@@ -924,17 +924,25 @@ test('M113, M137: near a street, the homes whose pin is within the distance, whi
 
     await page.getByRole('button', { name: 'Filters' }).click();
     const sheet = page.getByRole('dialog', { name: 'Filters' });
-    const within = sheet.getByRole('group', { name: 'Within' });
-    await expect(within.getByRole('radio', { name: 'Within 3 km' })).toBeChecked();
+    // UX-SR-29: the distance is one list under the search's places. Round a street it is how
+    // far "near" reaches, and starts at what "near" is there.
+    await expect(sheet.getByRole('list', { name: 'Where' }).getByRole('listitem')).toHaveCount(1);
+    const within = sheet.getByLabel('Distance');
+    await expect(within).toHaveValue('3');
+    await expect(within.locator('option:checked')).toHaveText('Within 3 km');
     await expectAccessible(page);
     await screenshot(page, `ba5-within-${viewport.width}`);
-    await within.getByRole('radio', { name: 'Within 5 km' }).check();
+    await within.selectOption({ label: 'Within 5 km' });
+    await expect(sheet.getByRole('button', { name: 'Show 4 homes' })).toBeVisible();
     await sheet.getByRole('button', { name: /^Show / }).click();
     await page.waitForURL(/km=5/);
     await expect(fits(page).getByRole('listitem')).toHaveCount(4);
-    await expect(page.getByRole('list', { name: 'What Gaff understood' })).toContainText(
-      'Within 5 km',
-    );
+    // The distance is said with the place, on its one chip.
+    await expect(
+      page
+        .getByRole('list', { name: 'What Gaff understood' })
+        .getByRole('button', { name: /^Near Main Street.*, within 5 km$/ }),
+    ).toBeVisible();
     if (viewport === desktop) {
       // The street is drawn on the map, with its credit (M137).
       await expect(map(page)).toBeVisible();

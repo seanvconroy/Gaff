@@ -1,15 +1,44 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import {
-  chipLabel,
+  ArrowUpDown,
+  Bath,
+  BedSingle,
+  Building,
+  Building2,
+  CircleParking,
+  Flower2,
+  House,
+  type LucideIcon,
+  PawPrint,
+  Trees,
+  Utensils,
+  Video,
+  WashingMachine,
+  Wifi,
+  Wind,
+  X,
+} from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import {
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
+import {
+  bedWords,
   chipsOf,
   distanceCopy,
   dropWords,
-  mustOptions,
+  moveWords,
+  plusWords,
   rentWords,
   searchCopy,
+  searchedWhere,
   withinWords,
 } from '@/copy/search';
 import { type DropOffer, dropped } from '@/domain/search/count';
@@ -19,57 +48,79 @@ import {
   filterKeys,
   filtersFromParams,
   filtersToParams,
+  furnishings,
   LISTED_DAYS,
-  MAX_PEOPLE,
+  MAX_BATHS,
+  MAX_BEDS,
+  MAX_PLACES,
+  type Must,
   musts,
   paramNames,
+  RENT_STEPS,
+  saysWhere,
   type SearchFilters,
   searchHref,
   type SearchKeep,
+  type SearchType,
   searchTypes,
+  stays,
+  whereKeys,
   wholeSearch,
   WITHIN_KM,
   writeBBox,
 } from '@/domain/search/filters';
+import { type PlaceReach, reachOfKind } from '@/domain/search/places';
 import { writeShapes } from '@/domain/search/shapes';
+import { formatEuro } from '@/lib/format';
 import { Button } from '@/ui/Button';
 import { Chips } from '@/ui/Chips';
-import { ChoiceGroup, SelectField, TextField } from '@/ui/Field';
-import { FilterChips } from '@/ui/FilterChips';
+import { FieldError, SelectField } from '@/ui/Field';
+import { type FilterChip, FilterChips } from '@/ui/FilterChips';
 import { DateField } from '@/ui/Pickers';
 import { PlaceSearch } from '@/ui/PlaceSearch';
+import { Sheet } from '@/ui/Sheet';
 import { findPlaces } from './places-client';
 import { rememberPlace } from './recent';
-import { Sheet } from '@/ui/Sheet';
 import styles from './search.module.css';
 
 /**
- * UX-SR-3, UX-SR-17 to UX-SR-20: the chips that say what a search asks, and the controls behind
- * them. "Filters" opens every filter as an ordinary control, in the order people decide; a chip
- * opens just its own. Rent, Bedrooms and Move in are always on the bar, set or not. The sheet's
- * button says how many homes fit as each choice is made, and when none does, offers a filter to
- * drop. Pressing it makes the search's address from the controls' values alone (UX-SR-12).
+ * UX-SR-3, UX-SR-17 to UX-SR-20, UX-SR-33, UX-SR-34: the chips that say what a search asks, and
+ * the controls behind them.
+ *
+ * The bar: "Filters", which opens every filter in one sheet, in the order people decide; where
+ * the search looks; Rent, Bedrooms and Move in, which are always there; three things a home
+ * either has or hasn't, each turned on and off with one press; then a chip for whatever else is
+ * in use. A chip with choices opens them beside itself above 900px, and as a sheet below it.
+ *
+ * Every set of choices has one button, which says how many homes fit as each choice is made,
+ * and when none does, offers a filter to drop. Pressing it makes the search's address from the
+ * controls' values alone (UX-SR-12).
  *
  * The place search asks Gaff's own place index and nothing else (./places-client.ts). The count
  * is asked of Gaff with the same values a search's address holds, and nothing else.
  */
 
-/** What a sheet shows: every filter, or the one (or the few asked together) a chip opens. */
+/** A place the search names, as the sheet lists it, and what a distance means to it. */
+export interface ChosenPlace {
+  slug: string;
+  /** "Ranelagh, Dublin 6". */
+  label: string;
+  reach: PlaceReach;
+  /** For a place searched near: how far "near" reaches when no distance is chosen. */
+  nearKm?: number;
+}
+
+/** What a sheet shows: every filter, or the few asked together that a chip opens. */
 const panels = {
-  where: ['where'],
-  within: ['within'],
-  box: ['box'],
-  shapes: ['shapes'],
+  where: whereKeys,
   rent: ['minRent', 'maxRent'],
-  beds: ['beds', 'exactBeds'],
-  baths: ['baths'],
-  moveIn: ['moveIn', 'moveWhen'],
-  stay: ['stay'],
-  people: ['people'],
-  pets: ['pets'],
+  beds: ['beds', 'maxBeds'],
+  baths: ['baths', 'maxBaths'],
+  moveIn: ['moveFrom', 'moveTo', 'moveWhen'],
   type: ['type'],
-  furnished: ['furnished'],
+  furnishing: ['furnishing'],
   musts,
+  stay: ['stay'],
   ber: ['ber'],
   listed: ['listed'],
 } as const satisfies Record<string, readonly FilterKey[]>;
@@ -81,10 +132,31 @@ const panelOf = (key: FilterKey): OnePanel =>
     (panels[panel] as readonly FilterKey[]).includes(key),
   )!;
 
-/** Where a search looks: said first on the bar. */
-const placeKeys: readonly FilterKey[] = ['where', 'within', 'box', 'shapes'];
 /** UX-SR-17: always on the bar, set or not. */
-const pinned: readonly OnePanel[] = ['rent', 'beds', 'moveIn'];
+const pinned = ['rent', 'beds', 'moveIn'] as const satisfies readonly OnePanel[];
+/** UX-SR-33: on the bar to be turned on with one press. Each is asked of a home, yes or no. */
+const quick = ['pets', 'parking', 'outdoor'] as const satisfies readonly Must[];
+
+const typeIcons: Record<SearchType, LucideIcon> = {
+  apartment: Building2,
+  house: House,
+  duplex: Building,
+  studio: BedSingle,
+};
+
+const mustIcons: Record<Must, LucideIcon> = {
+  pets: PawPrint,
+  parking: CircleParking,
+  outdoor: Trees,
+  garden: Flower2,
+  washer: WashingMachine,
+  dryer: Wind,
+  dishwasher: Utensils,
+  ensuite: Bath,
+  access: ArrowUpDown,
+  fibre: Wifi,
+  tour: Video,
+};
 
 const withoutKeys = (filters: SearchFilters, keys: readonly FilterKey[]): SearchFilters => {
   const rest = { ...filters };
@@ -103,19 +175,16 @@ function notFound(typed: string, near: boolean) {
 export function SearchControls({
   filters,
   placeName,
-  near,
+  places,
   keep,
   today,
   save,
 }: {
   filters: SearchFilters;
-  /** The search's place as the index names it: "Ranelagh, Dublin 6". */
+  /** The search's places as the index names them: "Ranelagh, Dublin 6", "Rathgar and Donnybrook". */
   placeName: string;
-  /**
-   * M113: the place is a street, landmark or townland searched near, and how far by default:
-   * "Within" is offered only then.
-   */
-  near: { defaultKm: number } | null;
+  /** UX-SR-29: each place the search names. */
+  places: readonly ChosenPlace[];
   /** What the search's address carries beside its filters: the order, and `rent=1`. */
   keep: SearchKeep;
   /** Today in Ireland: the earliest move-in date. */
@@ -125,42 +194,83 @@ export function SearchControls({
 }) {
   const router = useRouter();
   const [panel, setPanel] = useState<Panel | null>(null);
+  /** The chip a panel was opened from: its choices open beside it, and focus comes back to it. */
+  const from = useRef<HTMLElement | null>(null);
+  const close = () => {
+    setPanel(null);
+    // The sheet is gone with its state, so focus is put back by hand (UX-DS-21).
+    const opener = from.current;
+    requestAnimationFrame(() => {
+      if (opener?.isConnected) opener.focus();
+    });
+  };
   const now = new Date();
   const inUse = (keys: readonly FilterKey[]) => keys.some((key) => filters[key] !== undefined);
-  const pinnedLabel: Record<string, () => string> = {
+  const near = places.length > 0 && places.every((place) => place.reach === 'near');
+  const whereLabel = filters.box
+    ? searchCopy.labels.box
+    : filters.shapes
+      ? placeName || searchCopy.labels.shapes
+      : searchedWhere(placeName, filters.within, near);
+  const pinnedLabel: Record<(typeof pinned)[number], () => string> = {
     rent: () => rentWords(filters),
-    beds: () => chipLabel('beds', filters),
-    moveIn: () => chipLabel(filters.moveIn !== undefined ? 'moveIn' : 'moveWhen', filters, now),
+    beds: () => bedWords(filters),
+    moveIn: () => moveWords(filters, now),
   };
-  const pinnedKeys = pinned.flatMap((each) => panels[each] as readonly FilterKey[]);
-  const chips = [
-    ...chipsOf(filters, placeKeys, now, placeName).map((chip) => ({ ...chip, applied: true })),
+  const onBar: readonly FilterKey[] = [
+    ...whereKeys,
+    ...pinned.flatMap((each) => panels[each] as readonly FilterKey[]),
+    ...musts,
+  ];
+  const chips: FilterChip[] = [
+    ...(saysWhere(filters) ? [{ key: 'where', label: whereLabel, applied: true }] : []),
     ...pinned.map((each) => {
       const applied = inUse(panels[each]);
       return {
-        key: panels[each][0] as FilterKey,
-        label: applied
-          ? pinnedLabel[each]!()
-          : searchCopy.pinned[each as keyof typeof searchCopy.pinned],
+        key: each,
+        label: applied ? pinnedLabel[each]() : searchCopy.pinned[each],
         applied,
       };
     }),
+    ...quick.map((must) => ({
+      key: must,
+      label: searchCopy.labels[must],
+      applied: filters[must] === true,
+      toggle: true,
+    })),
+    // Whatever else a home must have: each its own chip, taken off with one press.
+    ...musts
+      .filter((must) => filters[must] && !(quick as readonly Must[]).includes(must))
+      .map((must) => ({ key: must, label: searchCopy.labels[must], applied: true, toggle: true })),
     ...chipsOf(
       filters,
-      filterKeys.filter((key) => !placeKeys.includes(key) && !pinnedKeys.includes(key)),
+      filterKeys.filter((key) => !onBar.includes(key)),
       now,
-    ).map((chip) => ({ ...chip, applied: true })),
+    ).map((chip) => ({ key: panelOf(chip.key), label: chip.label, applied: true })),
   ];
-  // The least and the most rent are one filter to a renter, and so are bedrooms and "exactly".
-  const count = chipsOf(filters, filterKeys, now, placeName).length;
+  // Where a search looks is one filter to a renter, however many places and whatever distance.
+  const count =
+    (saysWhere(filters) ? 1 : 0) +
+    chipsOf(
+      filters,
+      filterKeys.filter((key) => !(whereKeys as readonly FilterKey[]).includes(key)),
+      now,
+    ).length;
   const go = (next: SearchFilters) => {
-    setPanel(null);
-    router.push(searchHref(next, keep));
+    if (panel) close();
+    router.push(searchHref(wholeSearch(next), keep));
   };
   const remove = () => {
     if (!panel || panel === 'all') return go({});
-    // A place goes with its "Within".
-    go(withoutKeys(filters, panel === 'where' ? ['where', 'within'] : panels[panel]));
+    go(withoutKeys(filters, panels[panel]));
+  };
+  const press = (key: string, button: HTMLElement) => {
+    if ((musts as readonly string[]).includes(key)) {
+      const must = key as Must;
+      return go(filters[must] ? withoutKeys(filters, [must]) : { ...filters, [must]: true });
+    }
+    from.current = button;
+    setPanel(key as OnePanel);
   };
   return (
     <>
@@ -171,18 +281,21 @@ export function SearchControls({
         countSuffix={searchCopy.inUse}
         extra={save}
         chips={chips}
-        onFilters={() => setPanel('all')}
-        onChip={(key) => setPanel(panelOf(key as FilterKey))}
+        onFilters={(button) => {
+          from.current = button;
+          setPanel('all');
+        }}
+        onChip={press}
       />
       {panel ? (
         <FilterSheet
           key={panel}
           panel={panel}
+          anchor={panel === 'all' ? undefined : from}
           filters={filters}
-          placeName={placeName}
-          near={near}
+          places={places}
           today={today}
-          onClose={() => setPanel(null)}
+          onClose={close}
           onShow={go}
           onRemove={remove}
         />
@@ -197,6 +310,21 @@ interface Counted {
   offers: DropOffer[];
 }
 
+const titles: Record<Panel, string> = {
+  all: searchCopy.filters,
+  where: searchCopy.labels.where,
+  rent: searchCopy.groups.rent,
+  beds: searchCopy.groups.beds,
+  baths: searchCopy.groups.baths,
+  moveIn: searchCopy.groups.move,
+  type: searchCopy.labels.type,
+  furnishing: searchCopy.labels.furnishing,
+  musts: searchCopy.groups.musts,
+  stay: searchCopy.labels.stay,
+  ber: searchCopy.labels.ber,
+  listed: searchCopy.labels.listed,
+};
+
 /**
  * The sheet. It holds the search as it would be if "Show homes" were pressed now (`draft`), asks
  * how many homes that is, and says so on the button (UX-SR-19). Its controls are an ordinary
@@ -204,18 +332,18 @@ interface Counted {
  */
 function FilterSheet({
   panel,
+  anchor,
   filters,
-  placeName,
-  near,
+  places,
   today,
   onClose,
   onShow,
   onRemove,
 }: {
   panel: Panel;
+  anchor?: RefObject<HTMLElement | null>;
   filters: SearchFilters;
-  placeName: string;
-  near: { defaultKm: number } | null;
+  places: readonly ChosenPlace[];
   today: string;
   onClose: () => void;
   onShow: (filters: SearchFilters) => void;
@@ -258,22 +386,13 @@ function FilterSheet({
     setVersion((was) => was + 1);
     setDraft(queryOf(next));
   };
-  const words = searchCopy.labels;
-  const title =
-    panel === 'all'
-      ? searchCopy.filters
-      : panel === 'rent'
-        ? searchCopy.groups.rent
-        : panel === 'musts'
-          ? searchCopy.groups.musts
-          : panel === 'moveIn'
-            ? searchCopy.pinned.moveIn
-            : words[panels[panel][0]];
   return (
     <Sheet
       open
       onClose={onClose}
-      title={title}
+      title={titles[panel]}
+      anchor={anchor}
+      wide={panel === 'all'}
       footer={
         <div className={styles.sheetFoot}>
           {offers.length > 0 ? (
@@ -308,9 +427,8 @@ function FilterSheet({
         id={formId}
         panel={panel}
         base={base}
-        // The place's name is known for the place the page was opened with.
-        placeName={base.where === filters.where ? placeName : ''}
-        near={base.where === filters.where ? near : null}
+        // The places' names are known for the places the page was opened with.
+        places={places.filter((place) => base.where?.includes(place.slug))}
         today={today}
         onChange={(next) => setDraft(next ? queryOf(next) : null)}
         onShow={onShow}
@@ -319,15 +437,45 @@ function FilterSheet({
   );
 }
 
-const RENT_PROBLEM = 'Enter the rent a month in euro, like 2,400.';
+const anyChoice = { value: '', label: 'Any' };
+
+/** One to `most`, as a list's choices. */
+const counts = (most: number) =>
+  Array.from({ length: most }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }));
+
+/** The rents offered, with the search's own where it isn't one of them ("under €2,350"). */
+function rentChoices(held: number | undefined) {
+  const rents =
+    held === undefined || RENT_STEPS.includes(held) ? RENT_STEPS : [...RENT_STEPS, held];
+  return [...rents]
+    .sort((a, b) => a - b)
+    .map((rent) => ({ value: String(rent), label: formatEuro(rent * 100) }));
+}
+
+/**
+ * UX-SR-29: what a distance means to the places chosen. Past a town or neighbourhood it is asked
+ * from "This area only". Round roads and landmarks alone it is how far "near" reaches, asked
+ * from the distance they already reach (`nearKm`); that isn't known for one just picked, so the
+ * distance is asked once the search is shown.
+ */
+function distanceOf(places: readonly ChosenPlace[]): {
+  asked: boolean;
+  nearOnly: boolean;
+  nearKm: number | null;
+} {
+  const reaching = places.filter((place) => place.reach !== 'none');
+  const nearOnly = reaching.length > 0 && reaching.every((place) => place.reach === 'near');
+  if (!nearOnly) return { asked: reaching.length > 0, nearOnly, nearKm: null };
+  const known = reaching.every((place) => place.nearKm !== undefined);
+  return { asked: known, nearOnly, nearKm: known ? reaching[0]!.nearKm! : null };
+}
 
 /** The sheet's controls: an ordinary form, read whole whenever anything in it changes. */
 function FilterForm({
   id,
   panel,
   base,
-  placeName,
-  near,
+  places: named,
   today,
   onChange,
   onShow,
@@ -336,26 +484,31 @@ function FilterForm({
   panel: Panel;
   /** The search the controls start from. */
   base: SearchFilters;
-  placeName: string;
-  near: { defaultKm: number } | null;
+  places: readonly ChosenPlace[];
   today: string;
   /** The search the controls hold now. Null: a value in them is wrong. */
   onChange: (filters: SearchFilters | null) => void;
   onShow: (filters: SearchFilters) => void;
 }) {
   const form = useRef<HTMLFormElement>(null);
-  const [where, setWhere] = useState(base.where ?? '');
-  const [moving, setMoving] = useState(base.moveIn !== undefined ? 'date' : (base.moveWhen ?? ''));
-  const [errors, setErrors] = useState<{ min?: string; max?: string }>({});
+  const [places, setPlaces] = useState<readonly ChosenPlace[]>(named);
+  /** Remade after each pick, so the field is empty for the next place. */
+  const [adding, setAdding] = useState(0);
+  const [moving, setMoving] = useState(
+    base.moveFrom !== undefined || base.moveTo !== undefined ? 'dates' : (base.moveWhen ?? ''),
+  );
+  /** The two dates as chosen: a date just picked isn't in the form yet when it tells us. */
+  const dates = useRef({ from: base.moveFrom ?? '', to: base.moveTo ?? '' });
+  const [earliest, setEarliest] = useState(base.moveFrom ?? '');
+  const [problem, setProblem] = useState<string | undefined>();
   const shows = (key: OnePanel) => panel === 'all' || panel === key;
   const words = searchCopy.labels;
+  const all = panel === 'all';
 
   /** The search as the controls hold it, with what isn't in this sheet kept as it was. */
   function read(
-    place: string,
-    problems?: { min?: string; max?: string },
-    /** A date just chosen, before the form holds it. */
-    date?: string,
+    chosen: readonly ChosenPlace[],
+    problems?: { dates?: string },
   ): SearchFilters | null {
     if (!form.current) return null;
     const data = new FormData(form.current);
@@ -363,302 +516,394 @@ function FilterForm({
       const value = data.get(name);
       return typeof value === 'string' && value !== '' ? value : undefined;
     };
-    const euro = (name: 'min' | 'max') => {
-      const typed = text(name)?.replace(/[€,\s]/g, '');
-      const key = name === 'min' ? 'minRent' : 'maxRent';
-      if (typed !== undefined && filtersFromParams({ [name]: typed })[key] === undefined) {
-        if (problems) problems[name] = RENT_PROBLEM;
-        return null;
-      }
-      return typed;
-    };
-    const [min, max] = [euro('min'), euro('max')];
-    if (min === null || max === null) return null;
-    if (min !== undefined && max !== undefined && Number(min) > Number(max)) {
-      if (problems) problems.min = searchCopy.rentOrder;
+    const dated = text('when') === 'dates';
+    const { from, to } = dates.current;
+    if (dated && from && to && from > to) {
+      if (problems) problems.dates = searchCopy.dateOrder;
       return null;
     }
     const has = data.getAll('has');
+    // The distance "near" reaches unless the renter says otherwise isn't theirs to carry.
+    const usual = distanceOf(chosen).nearKm;
+    const km = usual !== null && base.within === undefined && text('km') === String(usual);
     const shown = filtersFromParams({
-      where: place || undefined,
-      km: place && place === base.where ? text('km') : undefined,
-      min,
-      max,
+      where: chosen.map((place) => place.slug).join(',') || undefined,
+      km: chosen.length > 0 && !km ? text('km') : undefined,
+      min: text('min'),
+      max: text('max'),
       beds: text('beds'),
-      exact: text('exact'),
+      maxbeds: text('maxbeds'),
       baths: text('baths'),
-      from: text('when') === 'date' ? (date ?? text('from')) : undefined,
-      when: text('when'),
+      maxbaths: text('maxbaths'),
+      earliest: dated ? from || undefined : undefined,
+      latest: dated ? to || undefined : undefined,
+      when: dated ? undefined : text('when'),
       stay: text('stay'),
-      people: text('people'),
-      pets: text('pets'),
       type: data.getAll('type').join(',') || undefined,
-      furnished: text('furnished'),
+      furnishing: data.getAll('furnishing').join(',') || undefined,
       ber: text('ber'),
       new: text('new'),
       ...Object.fromEntries(
         musts.map((must) => [paramNames[must], has.includes(must) ? 'yes' : undefined]),
       ),
     });
-    if (panel === 'all') {
-      // A map area or drawn areas stay until a place is chosen in their stead (they have no
-      // field of their own here).
-      const kept = filtersFromParams({
-        area: !place && base.box ? writeBBox(base.box) : undefined,
-        draw: !place && base.shapes ? writeShapes(base.shapes) : undefined,
-      });
-      return wholeSearch({ ...kept, ...shown });
-    }
-    // One chip's sheet: the rest of the search as it was; a new place replaces a map area,
-    // drawn areas and its distance.
-    const rest = withoutKeys(
-      base,
-      panel === 'where' ? ['where', 'within', 'box', 'shapes'] : panels[panel],
-    );
-    const mine: Record<string, unknown> = {};
-    const keys: readonly FilterKey[] = panel === 'where' ? ['where', 'within'] : panels[panel];
-    for (const key of keys) if (shown[key] !== undefined) mine[key] = shown[key];
+    // A map area or drawn areas stay until a place is chosen in their stead (they have no
+    // field of their own here).
+    const kept = filtersFromParams({
+      area: chosen.length === 0 && base.box ? writeBBox(base.box) : undefined,
+      draw: chosen.length === 0 && base.shapes ? writeShapes(base.shapes) : undefined,
+    });
+    if (all) return wholeSearch({ ...kept, ...shown });
+    // One chip's sheet: the rest of the search as it was.
+    const rest = withoutKeys(base, panels[panel]);
+    const mine: Record<string, unknown> = panel === 'where' ? { ...kept } : {};
+    for (const key of panels[panel]) if (shown[key] !== undefined) mine[key] = shown[key];
     return wholeSearch({ ...rest, ...(mine as SearchFilters) });
   }
 
-  const changed = (place = where, date?: string) => onChange(read(place, undefined, date));
+  const changed = (chosen = places) => {
+    setProblem(undefined);
+    onChange(read(chosen));
+  };
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const problems: { min?: string; max?: string } = {};
-    const next = read(where, problems);
-    setErrors(problems);
+    const problems: { dates?: string } = {};
+    const next = read(places, problems);
+    setProblem(problems.dates);
     if (next) onShow(next);
   }
 
-  const any = { value: '', label: 'Any' };
-  const options = (labels: Record<string, string>) =>
-    Object.entries(labels).map(([value, label]) => ({ value, label }));
-  const grouped = panel === 'all';
+  const choose = (next: readonly ChosenPlace[]) => {
+    setPlaces(next);
+    changed(next);
+  };
+
+  const { asked, nearOnly, nearKm } = distanceOf(places);
   return (
     <form
       id={id}
       ref={form}
-      className={styles.sheetForm}
+      className={all ? styles.sheetForm : styles.panelForm}
       onSubmit={submit}
-      onChange={() => {
-        setErrors({});
-        changed();
-      }}
+      onChange={() => changed()}
       noValidate
     >
       {shows('where') ? (
-        <PlaceSearch
-          name="where-place"
-          label={words.where}
-          defaultValue={placeName}
-          suggest={findPlaces}
-          onPick={(option) => {
-            setWhere(option.id);
-            rememberPlace(option);
-            changed(option.id);
-          }}
-          onQueryChange={(query) => {
-            if (!query.trim() && where) {
-              setWhere('');
-              changed('');
-            }
-          }}
-          notFound={notFound}
-          didYouMeanLabel={searchCopy.where.didYouMean}
-          foundWords={searchCopy.where.found}
-        />
-      ) : null}
-      {shows('within') && near && where === base.where ? (
-        <Chips
-          name="km"
-          legend={words.within}
-          options={WITHIN_KM.map((km) => ({ value: String(km), label: withinWords(km) }))}
-          defaultValue={String(base.within ?? near.defaultKm)}
-        />
-      ) : null}
-      {panel === 'box' ? <p>{distanceCopy.box}</p> : null}
-      {panel === 'shapes' ? <p>{distanceCopy.shapes}</p> : null}
-      {shows('rent') ? (
-        <Group heading={grouped ? searchCopy.groups.rent : null}>
-          <div className={styles.pair}>
-            <TextField
-              name="min"
-              label={words.minRent}
-              prefix="€"
-              width="short"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="Any"
-              defaultValue={base.minRent ? String(base.minRent) : ''}
-              error={errors.min}
-            />
-            <TextField
-              name="max"
-              label={words.maxRent}
-              prefix="€"
-              width="short"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="Any"
-              defaultValue={base.maxRent ? String(base.maxRent) : ''}
-              error={errors.max}
-            />
-          </div>
-        </Group>
-      ) : null}
-      {shows('beds') || shows('baths') ? (
-        <Group heading={grouped ? searchCopy.groups.rooms : null}>
-          {shows('beds') ? (
-            <>
-              <Chips
-                name="beds"
-                legend={words.beds}
-                options={[any, ...searchCopy.bedOptions]}
-                defaultValue={base.beds ? String(base.beds) : ''}
-              />
-              <ChoiceGroup
-                name="exact"
-                type="checkbox"
-                legend={words.exactBeds}
-                hideLegend
-                options={[{ value: 'yes', label: words.exactBeds }]}
-                defaultValue={base.exactBeds ? 'yes' : ''}
-              />
-            </>
+        <Section heading={all ? words.where : null}>
+          {panel === 'where' && places.length === 0 && base.box ? <p>{distanceCopy.box}</p> : null}
+          {panel === 'where' && places.length === 0 && base.shapes ? (
+            <p>{distanceCopy.shapes}</p>
           ) : null}
-          {shows('baths') ? (
-            <Chips
-              name="baths"
-              legend={words.baths}
-              options={[any, ...searchCopy.bathOptions]}
-              defaultValue={base.baths ? String(base.baths) : ''}
+          {places.length > 0 ? (
+            <ul className={styles.places} aria-label={words.where}>
+              {places.map((place) => (
+                <li key={place.slug} className={styles.place}>
+                  <span>{place.label}</span>
+                  <button
+                    type="button"
+                    className={styles.placeRemove}
+                    aria-label={searchCopy.places.remove(place.label)}
+                    onClick={() => choose(places.filter((each) => each.slug !== place.slug))}
+                  >
+                    <X size={16} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {places.length < MAX_PLACES ? (
+            <PlaceSearch
+              key={adding}
+              name="where-place"
+              label={places.length === 0 ? searchCopy.places.add : searchCopy.places.another}
+              suggest={findPlaces}
+              onPick={(option) => {
+                rememberPlace(option);
+                setAdding((was) => was + 1);
+                if (places.some((place) => place.slug === option.id)) return;
+                choose([
+                  ...places,
+                  {
+                    slug: option.id,
+                    label: option.label,
+                    reach: reachOfKind(
+                      option.kind ?? (option.icon === 'place' ? 'area' : option.icon),
+                    ),
+                  },
+                ]);
+              }}
+              notFound={notFound}
+              didYouMeanLabel={searchCopy.where.didYouMean}
+              foundWords={searchCopy.where.found}
             />
-          ) : null}
-        </Group>
-      ) : null}
-      {shows('moveIn') || shows('stay') || shows('people') || shows('pets') ? (
-        <Group heading={grouped ? searchCopy.groups.move : null}>
-          {shows('moveIn') ? (
-            <>
-              <Chips
-                name="when"
-                legend={words.moveWhen}
-                options={[any, ...searchCopy.moveOptions]}
-                defaultValue={moving}
-                onChange={(event) => setMoving(event.target.value)}
-              />
-              {moving === 'date' ? (
-                <DateField
-                  name="from"
-                  label={words.moveIn}
-                  min={today}
-                  width="medium"
-                  defaultValue={base.moveIn ?? ''}
-                  placeholder="Any date"
-                  onChange={(date) => changed(where, date)}
-                />
-              ) : null}
-            </>
-          ) : null}
-          {shows('stay') ? (
-            <Chips
-              name="stay"
-              legend={words.stay}
-              options={[any, ...options(searchCopy.stays)]}
-              defaultValue={base.stay ?? ''}
-            />
-          ) : null}
-          {shows('people') ? (
+          ) : (
+            <p className={styles.quiet}>{searchCopy.places.full}</p>
+          )}
+          {asked ? (
             <SelectField
-              name="people"
-              label={words.people}
-              width="short"
-              defaultValue={base.people ? String(base.people) : ''}
+              // The choices change with the kind of place: start again from what the search holds.
+              key={nearOnly ? 'near' : 'area'}
+              name="km"
+              label={words.within}
+              width="medium"
+              defaultValue={
+                base.within !== undefined ? String(base.within) : nearKm ? String(nearKm) : ''
+              }
               options={[
-                { value: '', label: searchCopy.peopleAny },
-                ...Array.from({ length: MAX_PEOPLE }, (_, i) => ({
-                  value: String(i + 1),
-                  label: String(i + 1),
+                ...(nearOnly ? [] : [{ value: '', label: searchCopy.places.only }]),
+                ...WITHIN_KM.map((km) => ({
+                  value: String(km),
+                  label: nearOnly ? withinWords(km) : plusWords(km),
                 })),
               ]}
             />
           ) : null}
-          {shows('pets') ? (
-            <Chips
-              name="pets"
-              legend={words.pets}
-              options={[any, ...searchCopy.yesNo]}
-              defaultValue={base.pets === undefined ? '' : base.pets ? 'yes' : 'no'}
+        </Section>
+      ) : null}
+      {shows('rent') ? (
+        <FromTo
+          legend={searchCopy.groups.rent}
+          heading={all}
+          least={{ name: 'min', value: base.minRent, options: rentChoices(base.minRent) }}
+          most={{ name: 'max', value: base.maxRent, options: rentChoices(base.maxRent) }}
+        />
+      ) : null}
+      {shows('beds') || shows('baths') ? (
+        <div className={all ? styles.columns : undefined}>
+          {shows('beds') ? (
+            <FromTo
+              legend={searchCopy.groups.beds}
+              heading={all}
+              least={{ name: 'beds', value: base.beds, options: counts(MAX_BEDS) }}
+              most={{ name: 'maxbeds', value: base.maxBeds, options: counts(MAX_BEDS) }}
             />
           ) : null}
-        </Group>
+          {shows('baths') ? (
+            <FromTo
+              legend={searchCopy.groups.baths}
+              heading={all}
+              least={{ name: 'baths', value: base.baths, options: counts(MAX_BATHS) }}
+              most={{ name: 'maxbaths', value: base.maxBaths, options: counts(MAX_BATHS) }}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      {shows('moveIn') ? (
+        <Section heading={all ? searchCopy.groups.move : null}>
+          <Chips
+            name="when"
+            legend={searchCopy.groups.move}
+            hideLegend
+            wrap
+            options={[anyChoice, ...searchCopy.moveOptions]}
+            defaultValue={moving}
+            onChange={(event) => setMoving(event.target.value)}
+          />
+          {moving === 'dates' ? (
+            <div className={styles.pair}>
+              <DateField
+                name="earliest"
+                label={words.moveFrom}
+                min={today}
+                defaultValue={base.moveFrom ?? ''}
+                placeholder="Today"
+                onChange={(date) => {
+                  dates.current.from = date;
+                  setEarliest(date);
+                  changed();
+                }}
+              />
+              <DateField
+                name="latest"
+                label={words.moveTo}
+                min={earliest && earliest > today ? earliest : today}
+                defaultValue={base.moveTo ?? ''}
+                placeholder="Any date"
+                onChange={(date) => {
+                  dates.current.to = date;
+                  changed();
+                }}
+              />
+            </div>
+          ) : null}
+          {problem ? <FieldError id={`${id}-dates`}>{problem}</FieldError> : null}
+        </Section>
       ) : null}
       {shows('type') ? (
-        <Chips
-          name="type"
-          type="checkbox"
-          legend={words.type}
-          options={searchTypes.map((type) => ({ value: type, label: searchCopy.types[type] }))}
-          defaultValue={base.type ?? []}
-        />
+        <Section heading={all ? words.type : null}>
+          <Chips
+            name="type"
+            type="checkbox"
+            legend={words.type}
+            hideLegend
+            wrap
+            options={searchTypes.map((type) => ({
+              value: type,
+              label: searchCopy.types[type],
+              icon: typeIcons[type],
+            }))}
+            defaultValue={base.type ?? []}
+          />
+        </Section>
       ) : null}
-      {shows('furnished') ? (
-        <Chips
-          name="furnished"
-          legend={words.furnished}
-          options={[any, ...searchCopy.furnishOptions]}
-          defaultValue={base.furnished === undefined ? '' : base.furnished ? 'yes' : 'no'}
-        />
+      {shows('furnishing') ? (
+        <Section heading={all ? words.furnishing : null}>
+          <Chips
+            name="furnishing"
+            type="checkbox"
+            legend={words.furnishing}
+            hideLegend
+            wrap
+            options={furnishings.map((each) => ({
+              value: each,
+              label: searchCopy.furnishings[each],
+            }))}
+            defaultValue={base.furnishing ?? []}
+          />
+        </Section>
       ) : null}
       {shows('musts') ? (
-        <ChoiceGroup
-          name="has"
-          type="checkbox"
-          legend={searchCopy.groups.musts}
-          hideLegend={!grouped}
-          inline="pairs"
-          options={mustOptions}
-          defaultValue={musts.filter((must) => base[must])}
-        />
+        <Section heading={all ? searchCopy.groups.musts : null}>
+          <Chips
+            name="has"
+            type="checkbox"
+            legend={searchCopy.groups.musts}
+            hideLegend
+            wrap
+            options={musts.map((must) => ({
+              value: must,
+              label: words[must],
+              icon: mustIcons[must],
+            }))}
+            defaultValue={musts.filter((must) => base[must])}
+          />
+        </Section>
+      ) : null}
+      {shows('stay') ? (
+        <Section heading={all ? words.stay : null}>
+          <Chips
+            name="stay"
+            legend={searchCopy.stayQuestion}
+            wrap
+            options={[
+              anyChoice,
+              ...stays.map((months) => ({
+                value: String(months),
+                label: searchCopy.stays[months],
+              })),
+            ]}
+            defaultValue={base.stay ? String(base.stay) : ''}
+          />
+        </Section>
       ) : null}
       {shows('ber') ? (
-        <Chips
-          name="ber"
-          legend={words.ber}
-          hint={searchCopy.berHint}
-          options={[
-            any,
-            ...berBands.map((band) => ({ value: band, label: searchCopy.berOptions[band] })),
-          ]}
-          defaultValue={base.ber ?? ''}
-        />
+        <Section heading={all ? words.ber : null}>
+          <Chips
+            name="ber"
+            legend={words.ber}
+            hideLegend
+            hint={searchCopy.berHint}
+            wrap
+            options={[
+              anyChoice,
+              ...berBands.map((band) => ({ value: band, label: searchCopy.berOptions[band] })),
+            ]}
+            defaultValue={base.ber ?? ''}
+          />
+        </Section>
       ) : null}
       {shows('listed') ? (
-        <Chips
-          name="new"
-          legend={words.listed}
-          options={[
-            { value: '', label: 'Any time' },
-            ...LISTED_DAYS.map((days) => ({
-              value: String(days),
-              label: searchCopy.listedOptions[days],
-            })),
-          ]}
-          defaultValue={base.listed ? String(base.listed) : ''}
-        />
+        <Section heading={all ? words.listed : null}>
+          <Chips
+            name="new"
+            legend={words.listed}
+            hideLegend
+            wrap
+            options={[
+              { value: '', label: 'Any time' },
+              ...LISTED_DAYS.map((days) => ({
+                value: String(days),
+                label: searchCopy.listedOptions[days],
+              })),
+            ]}
+            defaultValue={base.listed ? String(base.listed) : ''}
+          />
+        </Section>
       ) : null}
     </form>
   );
 }
 
-/** UX-SR-18: a few controls under one heading, in the whole sheet; on their own in a chip's. */
-function Group({ heading, children }: { heading: string | null; children: ReactNode }) {
-  if (!heading) return <>{children}</>;
+/**
+ * UX-SR-34: one part of the sheet, under its heading. In the whole sheet a hairline parts it
+ * from the one before; in a chip's own sheet there is no heading, since the chip said it.
+ */
+function Section({ heading, children }: { heading: string | null; children: ReactNode }) {
+  if (!heading) return <div className={styles.group}>{children}</div>;
   return (
-    <section className={styles.group}>
+    <section className={styles.part}>
       <h3 className={styles.groupHeading}>{heading}</h3>
       {children}
     </section>
+  );
+}
+
+interface Bound {
+  name: string;
+  value: number | undefined;
+  options: ReadonlyArray<{ value: string; label: string }>;
+}
+
+/**
+ * UX-SR-30: one thing asked from and to: the rent, the bedrooms, the bathrooms. Two lists side
+ * by side, "At least" and "At most". Choosing a least above the most moves the most up to it,
+ * and the other way round, so the two can't cross.
+ */
+function FromTo({
+  legend,
+  heading,
+  least,
+  most,
+}: {
+  legend: string;
+  /** In the whole sheet the legend is the part's heading; in a chip's own it is only read out. */
+  heading: boolean;
+  least: Bound;
+  most: Bound;
+}) {
+  const low = useRef<HTMLSelectElement>(null);
+  const high = useRef<HTMLSelectElement>(null);
+  const legendId = useId();
+  const keepApart = (moved: 'low' | 'high') => {
+    const [a, b] = [low.current, high.current];
+    if (!a || !b || a.value === '' || b.value === '' || Number(a.value) <= Number(b.value)) return;
+    if (moved === 'low') b.value = a.value;
+    else a.value = b.value;
+  };
+  return (
+    <div role="group" aria-labelledby={legendId} className={heading ? styles.part : styles.group}>
+      <h3 id={legendId} className={heading ? styles.groupHeading : 'visually-hidden'}>
+        {legend}
+      </h3>
+      <div className={styles.pair}>
+        <SelectField
+          ref={low}
+          name={least.name}
+          label={searchCopy.least}
+          defaultValue={least.value === undefined ? '' : String(least.value)}
+          options={[{ value: '', label: searchCopy.noLeast }, ...least.options]}
+          onChange={() => keepApart('low')}
+        />
+        <SelectField
+          ref={high}
+          name={most.name}
+          label={searchCopy.most}
+          defaultValue={most.value === undefined ? '' : String(most.value)}
+          options={[{ value: '', label: searchCopy.noMost }, ...most.options]}
+          onChange={() => keepApart('high')}
+        />
+      </div>
+    </div>
   );
 }

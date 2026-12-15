@@ -11,7 +11,13 @@ import {
   type SearchOrder,
   without,
 } from '@/domain/search/filters';
-import { defaultNearMetres, type Gazetteer, type SearchPlace } from '@/domain/search/places';
+import {
+  defaultNearMetres,
+  type Gazetteer,
+  placeLabel,
+  reachOf,
+  type SearchPlace,
+} from '@/domain/search/places';
 import { irishToday } from '@/lib/format';
 import type { MapSettings } from '@/lib/map';
 import { mapPins, pinsSearch } from '@/server/search/map';
@@ -20,7 +26,7 @@ import { ListAndMap } from '@/ui/ListAndMap';
 import { Results, ResultsLoading, type Saver } from './Results';
 import { ResultsMap } from './ResultsMap';
 import { SaveSearchChip } from './Saving';
-import { SearchControls } from './SearchControls';
+import { type ChosenPlace, SearchControls } from './SearchControls';
 import { SearchField } from './SearchField';
 import styles from './search.module.css';
 
@@ -43,6 +49,7 @@ export function SearchView({
   g,
   placeName,
   where,
+  places: given,
   saver,
   map,
   keepRent,
@@ -59,7 +66,10 @@ export function SearchView({
   filters: SearchFilters;
   g: Gazetteer;
   placeName: string;
+  /** The search's one place, when it names exactly one. */
   where: SearchPlace | null;
+  /** UX-SR-29: every place the search names. Left out, it is `where` alone. */
+  places?: readonly SearchPlace[];
   saver: Saver;
   /** The map's settings, or null for the list alone (a robot, or the map switched off). */
   map: MapSettings | null;
@@ -81,7 +91,15 @@ export function SearchView({
   nearby?: BBox | null;
 }) {
   const searching = hasFilters(filters);
+  const places = given ?? (where ? [where] : []);
   const near = where?.kind === 'near';
+  // What the Filters sheet lists under "Where": each place, and what a distance means to it.
+  const chosen: ChosenPlace[] = places.map((place) => ({
+    slug: place.slug,
+    label: placeLabel(place),
+    reach: reachOf(place),
+    ...(place.kind === 'near' ? { nearKm: defaultNearMetres(place.place, g) / 1000 } : {}),
+  }));
   // "Nearest first" is for a search near a road or landmark: anywhere else it is newest first.
   const order: SearchOrder = asked === 'nearest' && !near ? 'newest' : asked;
   const keep: SearchKeep = { rent: keepRent, order };
@@ -90,7 +108,7 @@ export function SearchView({
   const saveQuery = new URLSearchParams(
     filtersToParams(nearby ? { ...filters, box: nearby } : filters),
   ).toString();
-  const area = mapAreaOf(where, filters.box, filters.shapes, nearby);
+  const area = mapAreaOf(places, filters.box, filters.shapes, nearby);
   // The map's pins are the search's homes wherever the map looks, so moving it asks for nothing
   // more. They are on their way with the page, so the map never has to ask for its first ones.
   // A search with a great many is left for the map to ask for, once: every redraw of the page
@@ -133,7 +151,7 @@ export function SearchView({
     <SearchControls
       filters={filters}
       placeName={placeName}
-      near={where?.kind === 'near' ? { defaultKm: defaultNearMetres(where.place, g) / 1000 } : null}
+      places={chosen}
       keep={keep}
       today={irishToday()}
       save={

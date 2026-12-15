@@ -82,4 +82,14 @@
   .phoneOnly {
     display: none;
   }
+
+  /* Beside its control: no title above it, so its own room at the top, and a steady width. */
+  .beside {
+    width: 360px;
+    padding: var(--space-5) var(--space-5) var(--space-5);
+  }
+
+  .beside + .footer {
+    padding: var(--space-4) var(--space-5);
+  }
 }

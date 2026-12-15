@@ -92,11 +92,85 @@
   gap: var(--space-1);
 }
 
-/* A few controls under one heading: the least and the most rent; bedrooms and bathrooms. */
+/* A few controls that are asked together, in a chip's own sheet. */
 .group {
   display: grid;
   gap: var(--space-4);
   min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/*
+ * UX-SR-34: one part of the Filters sheet, under its heading, with a hairline between it and the
+ * part before.
+ */
+.part {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-6) 0 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.sheetForm > .part:first-child,
+.sheetForm > .columns:first-child > .part {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* Bedrooms and bathrooms: one under the other on a phone, side by side above it. */
+.columns {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+/* The places a search names: each on its own line, with a button to take it off. */
+.places {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--size-control);
+  padding-inline-start: var(--space-4);
+  background-color: var(--color-surface-2);
+  border-radius: var(--radius-md);
+  font-weight: var(--type-title-weight);
+}
+
+.placeRemove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-control);
+  height: var(--size-control);
+  padding: 0;
+  background-color: transparent;
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.placeRemove:hover {
+  background-color: var(--color-surface-1);
+}
+
+.quiet {
+  color: var(--color-ink-muted);
 }
 
 .groupHeading {
@@ -105,10 +179,10 @@
   font-weight: var(--type-heading-weight);
 }
 
-/* The least and the most rent, side by side at every width. */
+/* What is asked from and to, side by side at every width, each taking half. */
 .pair {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
 }
 
@@ -131,7 +205,26 @@
   gap: var(--space-6);
 }
 
+/* A chip's own choices. */
+.panelForm {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
 @media (width > 900px) {
+  .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8);
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .columns > .part {
+    padding-top: 0;
+    border-top: 0;
+  }
+
   .skeletons {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

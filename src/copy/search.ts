@@ -4,6 +4,7 @@ import type { DropOffer } from '@/domain/search/count';
 import {
   type BerBand,
   type FilterKey,
+  type Furnishing,
   type ListedDays,
   type MoveWhen,
   musts,
@@ -15,7 +16,7 @@ import {
 import type { FactPoint, Miss } from '@/domain/search/match';
 import { contextWords } from '@/domain/places/context';
 import { normalise } from '@/domain/places/normalise';
-import { formatDate, formatEuro, formatRent } from '@/lib/format';
+import { formatDate, formatEuro, formatRent, formatShortDate, irishToday } from '@/lib/format';
 
 /**
  * The words of the public site's first screen and of search (UX-SR-1 to UX-SR-9). Plain, warm
@@ -75,27 +76,28 @@ export const searchCopy = {
   },
   labels: {
     where: 'Where',
-    within: 'Within',
+    within: 'Distance',
     box: 'Map area',
     shapes: 'Drawn area',
-    beds: 'Bedrooms',
-    exactBeds: 'Exactly this many',
-    baths: 'Bathrooms',
     minRent: 'At least',
     maxRent: 'At most',
-    moveIn: 'Move in from',
+    beds: 'Bedrooms',
+    maxBeds: 'Bedrooms',
+    baths: 'Bathrooms',
+    maxBaths: 'Bathrooms',
+    moveFrom: 'Earliest',
+    moveTo: 'Latest',
     moveWhen: 'Move in',
-    stay: 'How long',
-    people: 'People',
-    pets: 'Do you have a pet?',
+    stay: 'Lease length',
+    pets: 'Pets considered',
     type: 'Type of home',
-    furnished: 'Furnishing',
+    furnishing: 'Furnishing',
     parking: 'Parking',
     outdoor: 'Outdoor space',
     garden: 'Private garden',
     washer: 'Washing machine',
-    dishwasher: 'Dishwasher',
     dryer: 'Dryer',
+    dishwasher: 'Dishwasher',
     ensuite: 'En-suite',
     access: 'Ground floor or a lift',
     fibre: 'Fibre broadband',
@@ -103,20 +105,36 @@ export const searchCopy = {
     ber: 'Energy rating',
     listed: 'Listed',
   } satisfies Record<FilterKey, string>,
-  /** UX-SR-18: the sheet's sections, in order. */
+  /** UX-SR-34: the sheet's sections, in order. */
   groups: {
     rent: 'Rent a month',
-    rooms: 'Rooms',
-    move: 'Your move',
+    beds: 'Bedrooms',
+    baths: 'Bathrooms',
+    move: 'Move in',
     musts: 'Must have',
   },
   /** UX-SR-17: the three chips that are always on the bar, before they are set. */
   pinned: { rent: 'Rent', beds: 'Bedrooms', moveIn: 'Move in' },
-  /** UX-SR-18: "Must have" shows its first five, then the rest. */
-  more: (count: number) => `Show ${count} more`,
-  fewer: 'Show fewer',
+  /** UX-SR-30: the first choice of each list asked from and to. */
+  noLeast: 'No min',
+  noMost: 'No max',
+  least: 'At least',
+  most: 'At most',
+  /** UX-SR-29: the places a search names, in the Filters sheet. */
+  places: {
+    add: 'Add a place',
+    another: 'Add another place',
+    remove: (place: string) => `Remove ${place}`,
+    /** The list is full. */
+    full: 'A search can look in up to 5 places.',
+    /** The distance's first choice, round a town or neighbourhood. */
+    only: 'This area only',
+  },
+  /** UX-SR-32: what "Lease length" asks. */
+  stayQuestion: 'How long you plan to stay',
+  /** UX-SR-31: the two dates, when they are the wrong way round. */
+  dateOrder: 'The earliest day can’t be after the latest.',
   berHint: 'The BER. A is the cheapest to heat.',
-  rentOrder: 'The least rent can’t be more than the most.',
   /** UX-SR-22: the order of the results. */
   orderBy: 'Order',
   orders: {
@@ -145,38 +163,27 @@ export const searchCopy = {
   },
   /** States table: the words were nearly a place's name. */
   didYouMean: (place: string) => `Did you mean ${place}?`,
-  peopleAny: 'Any',
   stays: {
-    under_year: 'Under a year',
-    year: 'A year',
-    longer: 'Longer',
+    6: '6 months',
+    12: 'A year',
+    24: '2 years',
   } satisfies Record<Stay, string>,
+  furnishings: {
+    furnished: 'Furnished',
+    part_furnished: 'Part furnished',
+    unfurnished: 'Unfurnished',
+  } satisfies Record<Furnishing, string>,
   types: {
     apartment: 'Apartment',
     house: 'House',
     duplex: 'Duplex',
     studio: 'Studio',
   } satisfies Record<SearchType, string>,
-  bedOptions: [
-    { value: '1', label: '1+' },
-    { value: '2', label: '2+' },
-    { value: '3', label: '3+' },
-    { value: '4', label: '4+' },
-  ],
-  bathOptions: [
-    { value: '1', label: '1+' },
-    { value: '2', label: '2+' },
-    { value: '3', label: '3+' },
-  ],
-  /** UX-SR-16: for a renter with no date in mind. "date" opens the date itself. */
+  /** UX-SR-31: for a renter with no date in mind. "dates" opens the two dates themselves. */
   moveOptions: [
     { value: 'now', label: 'Now' },
     { value: 'month', label: 'Within a month' },
-    { value: 'date', label: 'Choose a date' },
-  ],
-  furnishOptions: [
-    { value: 'yes', label: 'Furnished' },
-    { value: 'no', label: 'Unfurnished' },
+    { value: 'dates', label: 'Choose dates' },
   ],
   berOptions: {
     A: 'A',
@@ -184,19 +191,38 @@ export const searchCopy = {
     C: 'C or better',
   } satisfies Record<BerBand, string>,
   listedOptions: {
-    1: 'Today',
+    1: 'Last 24 hours',
     3: 'Last 3 days',
     7: 'Last 7 days',
+    14: 'Last 14 days',
+    30: 'Last 30 days',
   } satisfies Record<ListedDays, string>,
-  yesNo: [
-    { value: 'yes', label: 'Yes' },
-    { value: 'no', label: 'No' },
-  ],
 } as const;
 
 /** M113: "Within 500 m", "Within 2 km". */
 export function withinWords(km: number): string {
   return km < 1 ? `Within ${Math.round(km * 1000)} m` : `Within ${km} km`;
+}
+
+/** UX-SR-29: "+ 500 m", "+ 2 km": how far past a place a search also looks. */
+export function plusWords(km: number): string {
+  return km < 1 ? `+ ${Math.round(km * 1000)} m` : `+ ${km} km`;
+}
+
+/**
+ * UX-SR-29: where a search looks, on its one chip: its places, and the distance round them
+ * where one was asked. "Rathgar and Donnybrook + 2 km"; "Near Highfield Road, Rathgar, within
+ * 2 km".
+ */
+export function searchedWhere(
+  placeName: string,
+  within: number | undefined,
+  near: boolean,
+): string {
+  if (within === undefined) return placeName;
+  return near
+    ? `${placeName}, ${withinWords(within).toLowerCase()}`
+    : `${placeName} ${plusWords(within)}`;
 }
 
 /** M113, M57: the words of "Within" and of a map area, in the Filters sheet. */
@@ -258,9 +284,27 @@ export function homesHeading(count: number): string {
   return count > 1000 ? 'Over 1,000 homes' : homesCount(count);
 }
 
-/** "2+ bedrooms" is two or more; "2 bedrooms" is exactly two. "4+" is four or more either way. */
-const bedWords = (beds: number, exact = false) =>
-  exact && beds < 4 ? plural(beds, 'bedroom', 'bedrooms') : `${beds}+ bedrooms`;
+/**
+ * UX-SR-30: a number of rooms asked from and to: "2+ bedrooms" is two or more, "Up to 3
+ * bedrooms" three at most, "2 to 3 bedrooms" both, and "2 bedrooms" exactly two.
+ */
+export function roomWords(
+  least: number | undefined,
+  most: number | undefined,
+  one: string,
+  many: string,
+): string {
+  if (least !== undefined && most !== undefined) {
+    return least === most ? plural(least, one, many) : `${least} to ${most} ${many}`;
+  }
+  if (most !== undefined) return `Up to ${plural(most, one, many)}`;
+  return `${least ?? 1}+ ${many}`;
+}
+
+export const bedWords = (filters: Pick<SearchFilters, 'beds' | 'maxBeds'>) =>
+  roomWords(filters.beds, filters.maxBeds, 'bedroom', 'bedrooms');
+export const bathWords = (filters: Pick<SearchFilters, 'baths' | 'maxBaths'>) =>
+  roomWords(filters.baths, filters.maxBaths, 'bathroom', 'bathrooms');
 
 /** "Apartment, house or duplex". */
 function either(words: readonly string[]): string {
@@ -279,7 +323,41 @@ const listedWords: Record<ListedDays, string> = {
   1: 'Listed today',
   3: 'Listed in the last 3 days',
   7: 'Listed in the last 7 days',
+  14: 'Listed in the last 14 days',
+  30: 'Listed in the last 30 days',
 };
+
+const stayWords: Record<Stay, string> = {
+  6: 'Staying 6 months',
+  12: 'Staying a year',
+  24: 'Staying 2 years',
+};
+
+/**
+ * UX-SR-31: when a search asks to move in, short enough for a chip: "Move in now", "Move in
+ * from 15 January", "Move in by 30 January", or both days, "Move in 15 to 30 January". The
+ * year is said when it isn't this one.
+ */
+export function moveWords(
+  filters: Pick<SearchFilters, 'moveFrom' | 'moveTo' | 'moveWhen'>,
+  now = new Date(),
+): string {
+  const { moveFrom, moveTo, moveWhen } = filters;
+  if (moveFrom !== undefined && moveTo !== undefined) {
+    // The first day's month and year go unsaid where the second day's are the same.
+    const sameMonth = moveFrom.slice(0, 7) === moveTo.slice(0, 7);
+    const first = sameMonth
+      ? String(Number(moveFrom.slice(8)))
+      : formatShortDate(
+          moveFrom,
+          moveFrom.slice(0, 4) === moveTo.slice(0, 4) ? new Date(`${moveFrom}T12:00:00Z`) : now,
+        );
+    return `Move in ${first} to ${formatShortDate(moveTo, now)}`;
+  }
+  if (moveFrom !== undefined) return `Move in from ${formatShortDate(moveFrom, now)}`;
+  if (moveTo !== undefined) return `Move in by ${formatShortDate(moveTo, now)}`;
+  return moveWhenWords[moveWhen ?? 'now'];
+}
 
 /** UX-SR-16: "€1,800 to €2,400 a month", "Up to €2,400 a month", "From €1,800 a month". */
 export function rentWords(filters: Pick<SearchFilters, 'minRent' | 'maxRent'>): string {
@@ -312,29 +390,24 @@ export function chipLabel(
     case 'shapes':
       return placeName || drawnAreaName(filters.shapes?.length ?? 1, null);
     case 'beds':
-      return bedWords(filters.beds ?? 1, filters.exactBeds);
-    case 'exactBeds':
-      return searchCopy.labels.exactBeds;
+    case 'maxBeds':
+      return bedWords(filters);
     case 'baths':
-      return `${filters.baths ?? 1}+ bathrooms`;
+    case 'maxBaths':
+      return bathWords(filters);
     case 'minRent':
-      return rentWords({ minRent: filters.minRent });
     case 'maxRent':
-      return rentWords({ maxRent: filters.maxRent });
-    case 'moveIn':
-      return `From ${formatDate(filters.moveIn ?? '', now)}`;
+      return rentWords(filters);
+    case 'moveFrom':
+    case 'moveTo':
     case 'moveWhen':
-      return moveWhenWords[filters.moveWhen ?? 'now'];
+      return moveWords(filters, now);
     case 'stay':
-      return filters.stay === 'longer' ? 'Longer than a year' : searchCopy.stays[filters.stay!];
-    case 'people':
-      return plural(filters.people ?? 1, 'person', 'people');
-    case 'pets':
-      return filters.pets ? 'With a pet' : 'No pets';
+      return stayWords[filters.stay ?? 12];
     case 'type':
       return either((filters.type ?? []).map((type) => searchCopy.types[type]));
-    case 'furnished':
-      return filters.furnished === false ? 'Unfurnished' : 'Furnished';
+    case 'furnishing':
+      return either((filters.furnishing ?? []).map((each) => searchCopy.furnishings[each]));
     case 'ber':
       return `BER ${searchCopy.berOptions[filters.ber ?? 'A']}`;
     case 'listed':
@@ -352,10 +425,18 @@ export interface SearchChip {
   label: string;
 }
 
+/** What is asked from and to, or between two days: one chip for each, where its first key stands. */
+const TOGETHER: ReadonlyArray<readonly FilterKey[]> = [
+  ['minRent', 'maxRent'],
+  ['beds', 'maxBeds'],
+  ['baths', 'maxBaths'],
+  ['moveFrom', 'moveTo', 'moveWhen'],
+];
+
 /**
- * UX-SR-3, UX-SR-17: what a search asks, as chips, in the order of `filterKeys`. The least and
- * the most rent are one chip, and so are the bedrooms with "exactly". A saved search is said in
- * the same words (src/copy/saved.ts).
+ * UX-SR-3, UX-SR-17: what a search asks, as chips, in the order of `filterKeys`. What is asked
+ * from and to is one chip: the rent, the bedrooms, the bathrooms, and when to move in. A saved
+ * search is said in the same words (src/copy/saved.ts).
  */
 export function chipsOf(
   filters: SearchFilters,
@@ -366,13 +447,9 @@ export function chipsOf(
   const chips: SearchChip[] = [];
   for (const key of keys) {
     if (filters[key] === undefined) continue;
-    if (key === 'exactBeds') continue;
-    if (key === 'minRent' || key === 'maxRent') {
-      // One chip for the rent, where the first of the two stands.
-      if (key === 'maxRent' && filters.minRent !== undefined) continue;
-      chips.push({ key, label: rentWords(filters) });
-      continue;
-    }
+    const group = TOGETHER.find((keys) => keys.includes(key));
+    // One chip for the group, where the first of its keys in use stands.
+    if (group && group.find((each) => filters[each] !== undefined) !== key) continue;
     chips.push({ key, label: chipLabel(key, filters, now, placeName) });
   }
   return chips;
@@ -384,14 +461,15 @@ export function dropWords(offer: Pick<DropOffer, 'key' | 'homes'>): string {
     minRent: 'the least rent',
     maxRent: 'the most rent',
     beds: 'bedrooms',
+    maxBeds: 'bedrooms',
     baths: 'bathrooms',
-    moveIn: 'the move-in date',
+    maxBaths: 'bathrooms',
+    moveFrom: 'the move-in dates',
+    moveTo: 'the move-in dates',
     moveWhen: 'the move-in date',
-    stay: 'how long',
-    people: 'the number of people',
-    pets: 'a pet',
+    stay: 'the lease length',
     type: 'the type of home',
-    furnished: 'furnishing',
+    furnishing: 'furnishing',
     ber: 'the energy rating',
   };
   const name = names[offer.key] ?? `‘${searchCopy.labels[offer.key]}’`;
@@ -434,9 +512,9 @@ export function freeFrom(availableFrom: string, today: string, now = new Date())
 }
 
 const stayAsked: Record<Stay, string> = {
-  under_year: 'under a year',
-  year: 'a year',
-  longer: 'longer than a year',
+  6: '6 months',
+  12: 'a year',
+  24: '2 years',
 };
 
 function stayOffered(months: number): string {
@@ -491,25 +569,24 @@ export function missWords(miss: Miss, now = new Date()): string {
       return `${formatRent(miss.rentCents)}. You asked for up to ${formatEuro(miss.asked * 100)}.`;
     case 'beds': {
       const has = miss.bedrooms === 0 ? 'A studio' : plural(miss.bedrooms, 'bedroom', 'bedrooms');
-      if (miss.exact) return `${has}. You asked for exactly ${miss.asked}.`;
-      return `${has}. You asked for ${miss.asked >= 4 ? '4 or more' : `${miss.asked} or more`}.`;
+      return `${has}. You asked for ${miss.asked} ${miss.most ? 'at most' : 'or more'}.`;
     }
     case 'baths':
-      return `${miss.bathrooms === null ? 'Doesn’t say how many bathrooms' : plural(miss.bathrooms, 'bathroom', 'bathrooms')}. You asked for ${miss.asked} or more.`;
+      return `${miss.bathrooms === null ? 'Doesn’t say how many bathrooms' : plural(miss.bathrooms, 'bathroom', 'bathrooms')}. You asked for ${miss.asked} ${miss.most ? 'at most' : 'or more'}.`;
     case 'moveIn':
-      return `Free from ${formatDate(miss.availableFrom, now)}. You asked for ${formatDate(miss.asked, now)}.`;
+      return `Free from ${formatDate(miss.availableFrom, now)}. You asked for ${formatDate(miss.asked, now)} at the latest.`;
+    case 'moveFrom':
+      return `${freeFrom(miss.availableFrom, irishToday(now), now)}. You asked to move in from ${formatDate(miss.asked, now)}.`;
     case 'moveInBy':
       return `Move in by ${formatDate(miss.moveInBy, now)}. You asked for ${formatDate(miss.asked, now)}.`;
     case 'moveWhen':
       return `Free from ${formatDate(miss.availableFrom, now)}. You asked for ${miss.asked === 'now' ? 'now' : 'within a month'}.`;
     case 'stay':
       return `${stayOffered(miss.minStayMonths)}. You asked for ${stayAsked[miss.asked]}.`;
-    case 'people':
-      return `Up to ${plural(miss.maxOccupants, 'person', 'people')}. You asked for ${miss.asked}.`;
     case 'pets':
-      return `${NO_PETS_DETAIL}. You said you have a pet.`;
-    case 'furnished':
-      return `${miss.furnished ? (furnishing[miss.furnished as keyof typeof furnishing] ?? 'Not furnished') : 'Furnishing not given'}. You asked for ${miss.asked ?? 'furnished'}.`;
+      return `${NO_PETS_DETAIL}. You asked for pets considered.`;
+    case 'furnishing':
+      return `${miss.furnished ? (furnishing[miss.furnished as keyof typeof furnishing] ?? 'Furnishing not given') : 'Furnishing not given'}. You asked for ${either(miss.asked.map((each) => searchCopy.furnishings[each])).toLowerCase()}.`;
     case 'parking':
       return `${miss.parking === 'none' ? 'No parking' : 'Parking not given'}. You asked for parking.`;
     case 'type':

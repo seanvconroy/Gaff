@@ -10,23 +10,21 @@ const g = fixtureGazetteer();
 
 describe('UX-SR-3, UX-MT-12: a sentence becomes filters', () => {
   it('UX-SR-3: the PRD’s example becomes its chips', () => {
+    // "No pets" asks nothing of a home (UX-SR-32): it is no longer a chip.
     expect(parse('2-bed in Ranelagh under €2,400, from January, no pets')).toEqual({
-      where: 'ranelagh',
+      where: ['ranelagh'],
       beds: 2,
       maxRent: 2400,
-      moveIn: '2027-01-01',
-      pets: false,
+      moveFrom: '2027-01-01',
     });
   });
 
-  it('UX-MT-12: the founder’s example: "me and my partner" is 2 people, and nothing more', () => {
+  it('UX-MT-12: the founder’s example: who is moving in is never read, only the home and its let', () => {
     expect(parse('two-bed flat in Ranelagh for me and my partner, 12 months, no pets')).toEqual({
-      where: 'ranelagh',
+      where: ['ranelagh'],
       beds: 2,
       type: ['apartment'],
-      people: 2,
-      stay: 'year',
-      pets: false,
+      stay: 12,
     });
   });
 
@@ -35,34 +33,31 @@ describe('UX-SR-3, UX-MT-12: a sentence becomes filters', () => {
     expect(parse('budget is 2.4k')).toEqual({ maxRent: 2400 });
     expect(parse('€1,800 to €2,200 a month')).toEqual({ minRent: 1800, maxRent: 2200 });
     expect(parse('3 bedroom house')).toEqual({ beds: 3, type: ['house'] });
-    expect(parse('5 bed')).toEqual({ beds: 4 });
+    expect(parse('5 bed')).toEqual({ beds: 5 });
+    expect(parse('7 bed')).toEqual({ beds: 5 });
     expect(parse('a studio')).toEqual({ type: ['studio'] });
-    expect(parse('3 of us')).toEqual({ people: 3 });
-    expect(parse('just me')).toEqual({ people: 1 });
-    expect(parse('furnished with parking')).toEqual({ furnished: true, parking: true });
-    expect(parse('unfurnished')).toEqual({ furnished: false });
-    expect(parse('part furnished')).toEqual({});
+    expect(parse('furnished with parking')).toEqual({ furnishing: ['furnished'], parking: true });
+    expect(parse('unfurnished')).toEqual({ furnishing: ['unfurnished'] });
     expect(parse('I have a dog')).toEqual({ pets: true });
     expect(parse('pet friendly')).toEqual({ pets: true });
-    expect(parse('6 months')).toEqual({ stay: 'under_year' });
-    expect(parse('long term')).toEqual({ stay: 'longer' });
-    expect(parse('2 years')).toEqual({ stay: 'longer' });
-    expect(parse('a year or longer')).toEqual({ stay: 'longer' });
+    expect(parse('6 months')).toEqual({ stay: 6 });
+    expect(parse('short term')).toEqual({ stay: 6 });
+    expect(parse('2 years')).toEqual({ stay: 24 });
   });
 
   it('UX-SR-4: a move-in date is the next time that day comes round', () => {
-    expect(parse('from 15 January')).toEqual({ moveIn: '2027-01-15' });
-    expect(parse('from 1st december')).toEqual({ moveIn: '2026-12-01' });
-    expect(parse('moving in march 2027')).toEqual({ moveIn: '2027-03-01' });
-    expect(parse('in November')).toEqual({ moveIn: TODAY });
+    expect(parse('from 15 January')).toEqual({ moveFrom: '2027-01-15' });
+    expect(parse('from 1st december')).toEqual({ moveFrom: '2026-12-01' });
+    expect(parse('moving in march 2027')).toEqual({ moveTo: '2027-03-01' });
+    expect(parse('in November')).toEqual({ moveTo: TODAY });
     // UX-SR-16: no date in mind is "Now", which stays now however long the search is kept.
     expect(parse('asap')).toEqual({ moveWhen: 'now' });
     expect(parse('in the next month')).toEqual({ moveWhen: 'month' });
-    expect(parse('next month')).toEqual({ moveIn: '2026-12-01' });
-    expect(parse('from 20/12')).toEqual({ moveIn: '2026-12-20' });
+    expect(parse('next month')).toEqual({ moveTo: '2026-12-01' });
+    expect(parse('from 20/12')).toEqual({ moveFrom: '2026-12-20' });
     // "May" is a month only where a sentence says it is a date.
     expect(parse('I may need parking')).toEqual({ parking: true });
-    expect(parse('from may')).toEqual({ moveIn: '2027-05-01' });
+    expect(parse('from may')).toEqual({ moveFrom: '2027-05-01' });
   });
 });
 
@@ -77,16 +72,25 @@ describe('UX-MT-12: anything else is dropped', () => {
     const filters = parse(
       'Hi, I’m Siobhán, a 34 year old Catholic nurse on HAP with my husband and our baby, 2-bed in Rathmines under €2,000',
     );
-    expect(filters).toEqual({ where: 'rathmines', beds: 2, maxRent: 2000 });
+    expect(filters).toEqual({ where: ['rathmines'], beds: 2, maxRent: 2000 });
   });
 
   it('UX-MT-12: an age is never a length of stay', () => {
     expect(parse('me and my 2 year old')).toEqual({});
   });
 
+  it('UX-SR-32, rule 3: how many people, and who they are, is never read', () => {
+    expect(parse('3 of us')).toEqual({});
+    expect(parse('just me')).toEqual({});
+    expect(parse('me and my partner')).toEqual({});
+    expect(parse('at least 2 people')).toEqual({});
+    expect(parse('2 bed for 4 people')).toEqual({ beds: 2 });
+  });
+
   it('rule 3: an assistance dog is never a pet, and isn’t kept at all', () => {
     expect(parse('I have an assistance dog')).toEqual({});
-    expect(parse('no pets, but I have a guide dog')).toEqual({ pets: false });
+    expect(parse('no pets, but I have a guide dog')).toEqual({});
+    expect(parse('pet friendly, and I have a guide dog')).toEqual({ pets: true });
   });
 
   it('UX-SR-25, UX-MT-12: step-free access or a lift is read as a fact about the home, never about the renter', () => {
@@ -103,7 +107,7 @@ describe('UX-MT-12: anything else is dropped', () => {
       TODAY,
       g,
     );
-    expect(filters).toEqual({ where: 'galway', beds: 1 });
+    expect(filters).toEqual({ where: ['galway'], beds: 1 });
   });
 
   it('UX-MT-12: whatever is written, the result holds the allowed fields only', () => {
@@ -127,7 +131,7 @@ describe('UX-MT-12: anything else is dropped', () => {
 describe('UX-SR-3 states: Gaff didn’t understand the words', () => {
   it('UX-SR-3: the words are tried as a place search', () => {
     expect(parseSearch('ranelag', TODAY, g)).toEqual({
-      filters: { where: 'ranelagh' },
+      filters: { where: ['ranelagh'] },
       understood: true,
     });
   });
@@ -145,16 +149,88 @@ describe('UX-SR-25: the box reads the new filters in a sentence', () => {
     expect(parse('at least 1500 euro')).toEqual({ minRent: 1500 });
     expect(parse('over €1,500 and under €2,200')).toEqual({ minRent: 1500, maxRent: 2200 });
     // "Over a year" and "at least 2 people" aren't rents.
-    expect(parse('over a year')).toEqual({ stay: 'longer' });
-    expect(parse('at least 2 people')).toEqual({ people: 2 });
+    expect(parse('over a year')).toEqual({});
+    expect(parse('at least 2 people')).toEqual({});
+    // Nor is a number of rooms, or a number of days or weeks.
+    expect(parse('up to 3 bed')).toEqual({ maxBeds: 3 });
+    expect(parse('max 2 bathrooms')).toEqual({ maxBaths: 2 });
   });
 
-  it('UX-SR-25: bathrooms, and exactly so many bedrooms', () => {
+  it('UX-SR-25: bathrooms', () => {
     expect(parse('2 bed 2 bath')).toEqual({ beds: 2, baths: 2 });
     expect(parse('three bathrooms')).toEqual({ baths: 3 });
     expect(parse('5 bathrooms')).toEqual({ baths: 3 });
-    expect(parse('exactly 2 bedrooms')).toEqual({ beds: 2, exactBeds: true });
-    expect(parse('2-bed only')).toEqual({ beds: 2, exactBeds: true });
+  });
+
+  it('UX-SR-30: a number of rooms from and to, at most, and exactly', () => {
+    expect(parse('2 to 3 bed')).toEqual({ beds: 2, maxBeds: 3 });
+    expect(parse('2-3 bed apartment')).toEqual({ beds: 2, maxBeds: 3, type: ['apartment'] });
+    expect(parse('one or two bedrooms')).toEqual({ beds: 1, maxBeds: 2 });
+    expect(parse('3 to 2 bed')).toEqual({ beds: 2, maxBeds: 3 });
+    expect(parse('up to 3 bed')).toEqual({ maxBeds: 3 });
+    expect(parse('no more than 2 bedrooms')).toEqual({ maxBeds: 2 });
+    // "Exactly 2" and "2-bed only" are from 2 to 2.
+    expect(parse('exactly 2 bedrooms')).toEqual({ beds: 2, maxBeds: 2 });
+    expect(parse('exactly 2 bed')).toEqual({ beds: 2, maxBeds: 2 });
+    expect(parse('2-bed only')).toEqual({ beds: 2, maxBeds: 2 });
+    // The most that can be asked for is "or more": exactly that many can't be said.
+    expect(parse('exactly 5 bedrooms')).toEqual({ beds: 5 });
+    expect(parse('1 to 2 bathrooms')).toEqual({ baths: 1, maxBaths: 2 });
+    expect(parse('2 bed, 1 to 2 bath')).toEqual({ beds: 2, baths: 1, maxBaths: 2 });
+    // A range of rooms is never a rent, and a rent is never a range of rooms.
+    expect(parse('2 to 3 bed, €1,800 to €2,400')).toEqual({
+      beds: 2,
+      maxBeds: 3,
+      minRent: 1800,
+      maxRent: 2400,
+    });
+  });
+
+  it('UX-SR-31: the earliest day, the latest day, or both', () => {
+    expect(parse('from 15 January')).toEqual({ moveFrom: '2027-01-15' });
+    expect(parse('after the 15th of January')).toEqual({ moveFrom: '2027-01-15' });
+    expect(parse('by 30 January')).toEqual({ moveTo: '2027-01-30' });
+    expect(parse('before 30 January')).toEqual({ moveTo: '2027-01-30' });
+    expect(parse('15 to 30 January')).toEqual({ moveFrom: '2027-01-15', moveTo: '2027-01-30' });
+    expect(parse('between 15 and 30 January')).toEqual({
+      moveFrom: '2027-01-15',
+      moveTo: '2027-01-30',
+    });
+    expect(parse('from 15 January to 2 February')).toEqual({
+      moveFrom: '2027-01-15',
+      moveTo: '2027-02-02',
+    });
+    expect(parse('2 bed in Ranelagh, 15th - 30th January 2027')).toEqual({
+      where: ['ranelagh'],
+      beds: 2,
+      moveFrom: '2027-01-15',
+      moveTo: '2027-01-30',
+    });
+    // A day said with neither is the day to be in by, as it has always been read.
+    expect(parse('1 February')).toEqual({ moveTo: '2027-02-01' });
+    // A date takes the place of "now".
+    expect(parse('asap, by 30 January')).toEqual({ moveTo: '2027-01-30' });
+  });
+
+  it('UX-SR-32: each kind of furnishing, pets considered, and how long', () => {
+    expect(parse('part furnished')).toEqual({ furnishing: ['part_furnished'] });
+    expect(parse('partly-furnished')).toEqual({ furnishing: ['part_furnished'] });
+    expect(parse('furnished or part furnished')).toEqual({
+      furnishing: ['furnished', 'part_furnished'],
+    });
+    expect(parse('unfurnished or part furnished')).toEqual({
+      furnishing: ['part_furnished', 'unfurnished'],
+    });
+    expect(parse('pets allowed')).toEqual({ pets: true });
+    expect(parse('with my cat')).toEqual({ pets: true });
+    expect(parse('no pets')).toEqual({});
+    expect(parse('12 months')).toEqual({ stay: 12 });
+    expect(parse('18 months')).toEqual({ stay: 24 });
+    expect(parse('under a year')).toEqual({ stay: 6 });
+    // Three years, "long term" and "a year or longer" fit every home: they ask nothing.
+    expect(parse('3 years')).toEqual({});
+    expect(parse('long term')).toEqual({});
+    expect(parse('a year or longer')).toEqual({});
   });
 
   it('UX-SR-25: more than one kind of home', () => {
@@ -187,13 +263,19 @@ describe('UX-SR-25: the box reads the new filters in a sentence', () => {
     expect(parse('listed today')).toEqual({ listed: 1 });
     expect(parse('added in the last 3 days')).toEqual({ listed: 3 });
     expect(parse('new this week')).toEqual({ listed: 7 });
+    expect(parse('listed in the last week')).toEqual({ listed: 7 });
+    // UX-SR-32: two weeks, and a month.
+    expect(parse('listed in the last 2 weeks')).toEqual({ listed: 14 });
+    expect(parse('added in the past fortnight')).toEqual({ listed: 14 });
+    expect(parse('added in the last 30 days')).toEqual({ listed: 30 });
+    expect(parse('new this month')).toEqual({ listed: 30 });
     // "This week" alone says nothing about when a home was listed.
     expect(parse('this week')).toEqual({});
   });
 
   it('UX-SR-22: the order asked for, beside the filters', () => {
     expect(parseSearch('2 bed in Ranelagh, cheapest first', TODAY, g)).toEqual({
-      filters: { where: 'ranelagh', beds: 2 },
+      filters: { where: ['ranelagh'], beds: 2 },
       order: 'rent',
       understood: true,
     });
@@ -218,5 +300,35 @@ describe('UX-SR-25: the box reads the new filters in a sentence', () => {
       order: 'rent',
       understood: true,
     });
+  });
+});
+
+describe('UX-SR-29: several places in one sentence', () => {
+  const places = (sentence: string) => [...(parse(sentence).where ?? [])].sort();
+
+  it('UX-SR-29: places the sentence joins itself are all searched', () => {
+    expect(places('2 bed in Rathgar and Donnybrook')).toEqual(['donnybrook', 'rathgar']);
+    expect(parse('2 bed in Rathgar and Donnybrook').beds).toBe(2);
+    expect(places('Rathgar, Ranelagh or Milltown under €2,000')).toEqual([
+      'milltown',
+      'ranelagh',
+      'rathgar',
+    ]);
+    expect(parse('Rathgar, Ranelagh or Milltown under €2,000').maxRent).toBe(2000);
+  });
+
+  it('UX-SR-29: a place with the place it is in is still one place', () => {
+    expect(parse('Ranelagh, Dublin 6')).toEqual({ where: ['ranelagh'] });
+    expect(parse('2 bed in Ranelagh, Dublin')).toEqual({ where: ['ranelagh'], beds: 2 });
+  });
+
+  it('UX-SR-29: the result is a search the schema takes', () => {
+    const { filters } = parseSearch(
+      'Rathgar, Ranelagh, Rathmines, Milltown, Donnybrook and Terenure',
+      TODAY,
+      g,
+    );
+    expect(() => searchFiltersSchema.parse(filters)).not.toThrow();
+    expect(filters.where).toHaveLength(5);
   });
 });

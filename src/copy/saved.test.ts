@@ -40,11 +40,34 @@ describe('UX-SR-10, M86: the saved-search emails say exactly this', () => {
     // The place's name comes from Gaff's place index, looked up on the server.
     expect(
       searchWords(
-        { where: 'greystones', beds: 2, maxRent: 2000, pets: false },
+        { where: ['greystones'], beds: 2, maxRent: 2000, pets: true },
         NOW,
         'Greystones, Co. Wicklow',
       ),
-    ).toBe('Greystones, Co. Wicklow · 2+ bedrooms · Up to €2,000 a month · No pets');
+    ).toBe('Greystones, Co. Wicklow · Up to €2,000 a month · 2+ bedrooms · Pets considered');
+  });
+
+  it('UX-SR-29 to UX-SR-32: several places, a distance, and what is asked from and to', () => {
+    expect(
+      searchWords(
+        {
+          where: ['rathgar', 'donnybrook'],
+          within: 2,
+          minRent: 1800,
+          maxRent: 2400,
+          beds: 2,
+          maxBeds: 3,
+          moveFrom: '2027-01-15',
+          moveTo: '2027-01-30',
+          stay: 12,
+          furnishing: ['furnished', 'part_furnished'],
+        },
+        NOW,
+        'Rathgar and Donnybrook',
+      ),
+    ).toBe(
+      'Rathgar and Donnybrook · Within 2 km · €1,800 to €2,400 a month · 2 to 3 bedrooms · Move in 15 to 30 January 2027 · Furnished or part furnished · Staying a year',
+    );
   });
 
   it('UX-SR-10: the one email that confirms the address', () => {

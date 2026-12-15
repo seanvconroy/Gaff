@@ -72,7 +72,7 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
   if (onwards) redirect(onwards);
 
   // A place the index doesn't know is left out of the search (UX-SR-12).
-  const { filters, g, placeName, where } = await resolveSearch(filtersFromParams(query));
+  const { filters, g, placeName, where, places } = await resolveSearch(filtersFromParams(query));
   coldMark('search');
   const searching = hasFilters(filters);
   const unclear = query.unclear === '1' && !searching;
@@ -101,6 +101,7 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
       g={g}
       placeName={placeName}
       where={where}
+      places={places}
       saver={saver}
       map={map}
       nearby={nearby}

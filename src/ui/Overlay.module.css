@@ -70,6 +70,11 @@
     border-radius: var(--radius-xl);
   }
 
+  /* A sheet with a lot in it: room for two columns of choices. */
+  .sheet.wide {
+    width: min(100% - 2 * var(--space-8), 720px);
+  }
+
   /* Beside its control: Overlay.tsx sets where. No scrim, as nothing else is covered. */
   .popover {
     inset: auto;
@@ -82,6 +87,11 @@
 
   .popover[open] {
     animation-duration: var(--motion-fast);
+  }
+
+  /* A short form with its button: taller than a list of things to pick. */
+  .popover.tall {
+    max-height: min(640px, 100dvh - 2 * var(--space-2));
   }
 
   .popover::backdrop {

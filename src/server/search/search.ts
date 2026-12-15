@@ -84,7 +84,11 @@ export async function searchFromWords(
   const g: Gazetteer = await loadGazetteer(place ? [place] : []);
   const { filters, order, understood, didYouMean } = parseSearch(words, irishToday(now), g);
   const withPlace = (slug: string): SearchFilters =>
-    searchFiltersSchema.parse({ ...filters, where: slug });
+    searchFiltersSchema.parse({ ...filters, where: [slug] });
+  // UX-SR-29: the sentence named several places itself ("Rathgar and Donnybrook"): they stand.
+  if (!place && (filters.where?.length ?? 0) > 1) {
+    return { href: searchHref(filters, { ...keep, order }), understood: true };
+  }
 
   // A place picked from the suggestions is the place, whatever else the words say.
   const picked = place ? searchPlace(place, g) : null;
@@ -115,7 +119,7 @@ export async function searchFromWords(
       return { href: `/?${params.toString()}`, understood: false };
     }
   } else if (!alone) {
-    const area = filters.where ? (g.bySlug(filters.where) ?? null) : null;
+    const area = filters.where?.[0] ? (g.bySlug(filters.where[0]) ?? null) : null;
     const named = await namedInIndex(words, area, false);
     if (named) return { href: searchHref(withPlace(named.slug), keep), understood: true };
   }

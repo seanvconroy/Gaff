@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { Check, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import type { ChangeEventHandler, ReactNode } from 'react';
 import styles from './Chips.module.css';
@@ -12,6 +12,10 @@ import { describedBy, FieldError, FieldHint, fieldIds } from './Field';
  * `Chips` are answers inside a form: real radios (one answer) or checkboxes (several), so they
  * work with a keyboard, a screen reader and a form with no script. A question that must be
  * answered says so under itself, as any field does (UX-FL-3): give it `error`.
+ *
+ * An option may carry an icon, for a list of things to recognise at a glance (what a home has).
+ * Chosen, its tick takes the icon's place, so the chip keeps its width. `wrap` is for a list
+ * that should all be in view: it wraps at every width, and never scrolls sideways.
  */
 export function Chips({
   name,
@@ -24,14 +28,17 @@ export function Chips({
   optional,
   hint,
   error,
+  wrap,
 }: {
   name: string;
+  /** All in view at every width: the row wraps on a phone too. */
+  wrap?: boolean;
   /** The question the chips answer. */
   legend: ReactNode;
   /** One line of help under the question: "The BER. A is the cheapest to heat." */
   hint?: ReactNode;
   type?: 'radio' | 'checkbox';
-  options: ReadonlyArray<{ value: string; label: string }>;
+  options: ReadonlyArray<{ value: string; label: string; icon?: LucideIcon }>;
   defaultValue?: string | readonly string[];
   onChange?: ChangeEventHandler<HTMLInputElement>;
   /** Where a heading just above already asks the question: the legend is for screen readers. */
@@ -49,10 +56,13 @@ export function Chips({
         {optional ? <span className={styles.optional}> (optional)</span> : null}
       </legend>
       <FieldHint name={name} hint={hint} />
-      <div className={styles.scroller}>
+      <div className={wrap ? styles.wrapped : styles.scroller}>
         <div className={styles.row}>
           {options.map((option) => (
-            <label key={option.value} className={styles.chip}>
+            <label
+              key={option.value}
+              className={`${styles.chip} ${option.icon ? styles.withIcon : ''}`}
+            >
               <input
                 className={styles.input}
                 type={type}
@@ -63,6 +73,9 @@ export function Chips({
                 aria-invalid={error ? true : undefined}
               />
               <Check className={styles.tick} size={16} strokeWidth={2.5} aria-hidden="true" />
+              {option.icon ? (
+                <option.icon className={styles.icon} size={16} strokeWidth={2} aria-hidden="true" />
+              ) : null}
               <span>{option.label}</span>
             </label>
           ))}

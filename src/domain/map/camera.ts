@@ -32,14 +32,17 @@ export type MapArea =
  * round about the renter where that is known (`nearby`), or all of Ireland.
  */
 export function mapAreaOf(
-  where: SearchPlace | null,
+  asked: SearchPlace | readonly SearchPlace[] | null,
   box: BBox | null | undefined,
   shapes?: Shape[] | null,
   nearby?: BBox | null,
 ): MapArea {
   if (shapes?.length) return { kind: 'shapes', shapes, box: shapesBox(shapes) };
   if (box) return { kind: 'box', box };
-  if (!where) return nearby ? { kind: 'nearby', box: nearby } : { kind: 'everywhere' };
+  const places = asked === null ? [] : 'kind' in asked ? [asked] : asked;
+  if (places.length === 0) return nearby ? { kind: 'nearby', box: nearby } : { kind: 'everywhere' };
+  if (places.length > 1) return severalPlaces(places);
+  const where = places[0]!;
   if (where.kind === 'routing_key') return { kind: 'everywhere' };
   const { place } = where;
   if (where.kind === 'near') {
@@ -53,10 +56,43 @@ export function mapAreaOf(
       box: place.bbox ? expandBBox(place.bbox, where.withinMetres) : around,
     };
   }
+  return { kind: 'place', slug: placeKey(where), box: placeBox(where)! };
+}
+
+/** A place's box on the map, with the distance asked round it. Null: an Eircode area has none. */
+function placeBox(where: SearchPlace): BBox | null {
+  if (where.kind === 'routing_key') return null;
+  const { place } = where;
+  if (where.kind === 'near') {
+    return place.bbox
+      ? expandBBox(place.bbox, where.withinMetres)
+      : bboxAround(place.centre, where.withinMetres);
+  }
+  const box = place.bbox ?? bboxAround(place.centre, place.radiusMetres);
+  return where.plusMetres ? expandBBox(box, where.plusMetres) : box;
+}
+
+/** What the map's view goes by for a place: itself, and the distance asked round it. */
+const placeKey = (where: SearchPlace): string =>
+  where.kind === 'area' && where.plusMetres ? `${where.slug}+${where.plusMetres}` : where.slug;
+
+/** UX-SR-29: several places: the map takes them all in. */
+function severalPlaces(places: readonly SearchPlace[]): MapArea {
+  const boxes = places.flatMap((where) => placeBox(where) ?? []);
+  if (boxes.length === 0) return { kind: 'everywhere' };
   return {
     kind: 'place',
-    slug: where.slug,
-    box: place.bbox ?? bboxAround(place.centre, place.radiusMetres),
+    slug: places
+      .map((where) =>
+        where.kind === 'near' ? `${where.slug}~${where.withinMetres}` : placeKey(where),
+      )
+      .join(','),
+    box: {
+      minLat: Math.min(...boxes.map((b) => b.minLat)),
+      minLng: Math.min(...boxes.map((b) => b.minLng)),
+      maxLat: Math.max(...boxes.map((b) => b.maxLat)),
+      maxLng: Math.max(...boxes.map((b) => b.maxLng)),
+    },
   };
 }
 

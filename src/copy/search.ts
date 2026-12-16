@@ -140,6 +140,8 @@ export const searchCopy = {
     /** The distance's first choice, round a town or neighbourhood. */
     only: 'This area only',
   },
+  /** UX-SR-41: the two handles on the price chart, for a screen reader. */
+  price: { lowest: 'Minimum price', highest: 'Maximum price' },
   rentProblem: 'Enter a price in euro, like 2,400.',
   rentOrder: 'Min can’t be more than Max.',
   /** UX-SR-31: the two dates, when they are the wrong way round. */

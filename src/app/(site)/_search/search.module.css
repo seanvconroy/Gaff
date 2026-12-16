@@ -179,6 +179,13 @@
   font-weight: var(--type-heading-weight);
 }
 
+/* The price: its chart and handles, then the two boxes. */
+.price {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
 /* What is asked from and to, side by side at every width, each taking half. */
 .pair {
   display: grid;

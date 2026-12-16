@@ -52,11 +52,12 @@ import {
 } from '@/domain/search/filters';
 import { Button } from '@/ui/Button';
 import { Chips } from '@/ui/Chips';
-import { FieldError, TextField } from '@/ui/Field';
+import { FieldError } from '@/ui/Field';
 import { type FilterChip, FilterChips } from '@/ui/FilterChips';
 import { DateField } from '@/ui/Pickers';
 import { Sheet } from '@/ui/Sheet';
 import { Stepper } from '@/ui/Stepper';
+import { PriceFilter } from './PriceFilter';
 import styles from './search.module.css';
 
 /**
@@ -377,6 +378,9 @@ function FilterForm({
    * the new value yet, so it is read from here.
    */
   const held = useRef<Record<string, string>>({});
+  const [others, setOthers] = useState(() =>
+    queryOf({ ...base, minRent: undefined, maxRent: undefined }),
+  );
   const [earliest, setEarliest] = useState(base.moveFrom ?? '');
   const [errors, setErrors] = useState<{ min?: string; max?: string; dates?: string }>({});
   const [allFeatures, setAllFeatures] = useState(() =>
@@ -447,7 +451,10 @@ function FilterForm({
 
   const changed = () => {
     setErrors({});
-    onChange(read());
+    const now = read();
+    onChange(now);
+    // What the price chart is counted over: the search as it stands, less its price.
+    if (now) setOthers(queryOf({ ...now, minRent: undefined, maxRent: undefined }));
   };
   /** A stepper or a calendar has a new value. */
   const hold = (name: string, value: string) => {
@@ -479,28 +486,17 @@ function FilterForm({
     >
       {shows('rent') ? (
         <Section heading={all ? searchCopy.groups.rent : null}>
-          <div className={styles.pair}>
-            <TextField
-              name="min"
-              label={searchCopy.min}
-              prefix="€"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder={searchCopy.noMin}
-              defaultValue={base.minRent ? String(base.minRent) : ''}
-              error={errors.min}
-            />
-            <TextField
-              name="max"
-              label={searchCopy.max}
-              prefix="€"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder={searchCopy.noMax}
-              defaultValue={base.maxRent ? String(base.maxRent) : ''}
-              error={errors.max}
-            />
-          </div>
+          <PriceFilter
+            min={base.minRent}
+            max={base.maxRent}
+            others={others}
+            errors={errors}
+            onPrice={(min, max) => {
+              held.current.min = min;
+              held.current.max = max;
+              changed();
+            }}
+          />
         </Section>
       ) : null}
       {shows('beds') || shows('baths') ? (

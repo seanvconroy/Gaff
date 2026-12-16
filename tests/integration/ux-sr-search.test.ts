@@ -2,6 +2,7 @@ import { eq, like, sql } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
 import { describe, expect, it, vi } from 'vitest';
 import { GET as searchCount } from '@/app/api/search/count/route';
+import { GET as searchPrices } from '@/app/api/search/prices/route';
 import { withOrg, withSystem } from '@/db/client';
 import { funnelEvents, lettings, places } from '@/db/schema';
 import type { Place } from '@/domain/places/gazetteer';
@@ -11,6 +12,7 @@ import { setHomePoint } from '@/server/lettings/location';
 import { addPhoto } from '@/server/lettings/photos';
 import { rowFromPlace } from '@/server/places/places';
 import { countHomes, findHomes, liveHomesOnGaff } from '@/server/search/homes';
+import { rentsOnGaff } from '@/server/search/query';
 import { countSearch, searchFromWords } from '@/server/search/search';
 import { resolveSearch, suggestWhere } from '@/server/search/where';
 import { daysFromToday } from '../fixtures/lettings';
@@ -466,6 +468,72 @@ describe('UX-SR-30 to UX-SR-32, Q75: the rooms, move-in dates, and the terms of 
     });
     const { close } = await findHomes(unfurnished.filters, unfurnished.g);
     expect(close.find((each) => each.home.id === ref)?.miss.point).toBe('furnishing');
+  });
+});
+
+describe('UX-SR-41, Q77: the chart of rents a price is chosen on', () => {
+  it('UX-SR-41: the chart counts the homes that fit everything else asked, whatever their rent, and says nothing else', async () => {
+    const member = await createTestMember();
+    // Three homes in Balbriggan, which no other test uses: two with two bedrooms, one with one.
+    const home = async (addressLine1: string, rentCents: number, bedrooms: string) => {
+      const { lettingId } = await aHomeOnGaff(member, {
+        addressLine1,
+        area: 'Balbriggan, Co. Dublin',
+        eircode: '',
+        bedrooms,
+      });
+      // Going live sets a test home's rent, so each is given its own here.
+      await withOrg(member.organisationId, (tx) =>
+        tx.update(lettings).set({ monthlyRentCents: rentCents }).where(eq(lettings.id, lettingId)),
+      );
+    };
+    await home('1 Strand Street', 145_000, '2');
+    await home('2 Strand Street', 215_000, '2');
+    await home('3 Strand Street', 120_000, '1');
+    // A draft is no part of it.
+    const { createLetting } = await import('@/server/lettings/create-letting');
+    const { aLetting } = await import('../fixtures/lettings');
+    await createLetting(
+      member,
+      aLetting({ addressLine1: '4 Strand Street', area: 'Balbriggan, Co. Dublin', rent: '900' }),
+    );
+
+    const rents = async (asked: Parameters<typeof resolveSearch>[0]) => {
+      const { filters, g } = await resolveSearch(asked);
+      return (await rentsOnGaff(filters, g)).sort((a, b) => a - b);
+    };
+    expect(await rents({ where: ['balbriggan'] })).toEqual([120_000, 145_000, 215_000]);
+    // The price asked for is left out of it: the bars show what moving a handle would bring in.
+    expect(await rents({ where: ['balbriggan'], minRent: 1400, maxRent: 1500 })).toEqual([
+      120_000, 145_000, 215_000,
+    ]);
+    // Everything else asked is kept to.
+    expect(await rents({ where: ['balbriggan'], beds: 2 })).toEqual([145_000, 215_000]);
+    expect(await rents({ where: ['balbriggan'], beds: 2, maxRent: 1500 })).toEqual([
+      145_000, 215_000,
+    ]);
+    expect(await rents({ where: ['balbriggan'], beds: 4 })).toEqual([]);
+
+    const chart = async (query: string) => {
+      const response = await searchPrices(
+        new NextRequest(`http://localhost:3000/api/search/prices?${query}`),
+      );
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toContain('public');
+      return (await response.json()) as Record<string, unknown>;
+    };
+    const answer = await chart('where=balbriggan&beds=2&min=1400&max=1500');
+    // The line's ends, a step, and a count for each bar: no home, and nothing about anyone.
+    expect(Object.keys(answer)).toEqual(['chart']);
+    expect(Object.keys(answer.chart as object).sort()).toEqual(['bars', 'max', 'min', 'step']);
+    expect(answer.chart).toMatchObject({ min: 1300, max: 2300, step: 50 });
+    const bars = (answer.chart as { bars: number[] }).bars;
+    expect(bars).toHaveLength(20);
+    expect(bars.reduce((sum, bar) => sum + bar, 0)).toBe(2);
+    expect(bars[3]).toBe(1); // €1,450
+    expect(bars[17]).toBe(1); // €2,150
+    // Nothing fits the rest: no chart, and the two boxes do the job alone.
+    expect(await chart('where=balbriggan&beds=4')).toEqual({ chart: null });
   });
 });
 

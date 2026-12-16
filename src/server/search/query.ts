@@ -573,6 +573,25 @@ export async function countOnGaff(
   return withSystem((tx) => countIn(tx, filters, g, now));
 }
 
+/**
+ * UX-SR-41: the rents, in cents, of the homes that fit everything a search asks but its price:
+ * what the price chart is drawn from. One query that reads one number a home, and nothing else.
+ */
+export async function rentsOnGaff(
+  filters: SearchFilters,
+  g: Gazetteer,
+  now: Date = new Date(),
+): Promise<number[]> {
+  const { minRent: _least, maxRent: _most, ...asked } = filters;
+  const found = matched(asked, g, now);
+  if (!found) return [];
+  return withSystem(async (tx) => {
+    const result = await tx.execute<{ rent_cents: number }>(sql`
+      select m.rent_cents from (${found}) m where cardinality(m.misses) = 0`);
+    return result.rows.map((row) => Number(row.rent_cents));
+  });
+}
+
 export async function countIn(
   tx: Tx,
   filters: SearchFilters,

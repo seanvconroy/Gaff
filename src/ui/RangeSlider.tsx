@@ -126,7 +126,6 @@ export function RangeSlider({
     const value = valueAt(event.clientX);
     const end: End = Math.abs(value - from) <= Math.abs(value - to) ? 'low' : 'high';
     move(end, value);
-    (end === 'low' ? lowHandle : highHandle).current?.focus({ preventScroll: true });
   };
 
   const width = span / bars.length;

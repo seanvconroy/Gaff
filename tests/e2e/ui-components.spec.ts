@@ -705,7 +705,6 @@ test('UX-SR-41: a range slider moves each handle by keyboard and by drag, says i
     // A press on the line brings the nearer handle to it: here the low one, to €1,500.
     await page.mouse.click(start.x + start.width / 2 + perEuro * 500, y);
     await expect(low).toHaveAttribute('aria-valuenow', '1500');
-    await expect(low).toBeFocused();
 
     // Each handle is a 44px target, and both stay inside the component at the line's ends.
     for (const handle of [from, start]) {

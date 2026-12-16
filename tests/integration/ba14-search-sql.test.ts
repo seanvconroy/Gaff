@@ -121,6 +121,32 @@ function written(name: string, r: Random): string {
   ]);
 }
 
+const descriptions = [
+  null,
+  null,
+  '',
+  'A bright flat with a south-facing Balcony.\nGarage & garden; short-term lets considered.',
+  'Beside the café — with a CONSERVATORY, and a garage at the back.',
+  'Quiet house. No balcony, no garage: a garden, and O’Brien’s shop on the main street.',
+  'Short term only. Parking (off-street), sauna.',
+];
+/** Q81: some said by a description, some by an address, some by neither; and parts of words. */
+const someKeywords = [
+  'balcony',
+  'garage',
+  'short term',
+  'cafe',
+  'conservatory',
+  'garage and garden',
+  'obriens shop',
+  'main street',
+  'church road',
+  'park',
+  'term short',
+  'sauna',
+  'swimming pool',
+];
+
 const streets = ['Main Street', 'Church Rd', 'St. Patrick’s Tce', 'Dún Laoghaire Ave', 'The Mall'];
 const counties = ['Dublin', 'Cork', 'Galway', 'Wicklow', 'Kerry', 'Waterford'];
 const keys = ['D06', 'D04', 'D14', 'D02', 'T12', 'P17', 'A94', 'H91', 'X91'];
@@ -165,7 +191,7 @@ function aHome(r: Random, place: Place, members: { agency: Member; private: Memb
         noPets: r.chance(0.4),
         // Some already past, as a letting left live a while has it.
         ...(r.chance(0.3) ? { moveInBy: day(r.int(-10, 90)) } : {}),
-        ...(r.chance(0.5) ? { minStayMonths: r.pick([6, 12, 24, 36] as const) } : {}),
+        ...(r.chance(0.5) ? { minStayMonths: r.pick([3, 6, 9, 12, 24, 36] as const) } : {}),
         ...(r.chance(0.4) ? { maxOccupants: r.int(1, 6) } : {}),
       };
   // UX-SR-16: the facts a lister may give, each given or left out; some as a lister can't
@@ -228,6 +254,9 @@ function aHome(r: Random, place: Place, members: { agency: Member; private: Memb
     parking: r.pick([null, 'none', 'street', 'space']),
     berRating: r.pick(['A2', 'A3', 'B1', 'B3', 'C1', 'C3', 'D2', 'G', 'exempt']),
     moreFacts: (odd ?? moreFacts) as MoreFacts | null,
+    // Q81: what keywords are looked for in, written as listers write: capitals, fadas,
+    // hyphens, an ampersand, a line break; or nothing at all.
+    description: r.pick(descriptions),
     criteria,
     status: 'live',
     // Ties on purpose: homes that went live at the same moment are ordered by reference.
@@ -352,6 +381,12 @@ function aSearch(r: Random): SearchFilters {
   for (const must of musts) if (r.chance(0.07)) raw[must] = true;
   if (r.chance(0.12)) raw.ber = r.pick(berBands);
   if (r.chance(0.12)) raw.listed = r.pick(LISTED_DAYS);
+  // Q81: one keyword, now and then two or three.
+  if (r.chance(0.2)) {
+    raw.keywords = [
+      ...new Set(Array.from({ length: r.pick([1, 1, 2, 3]) }, () => r.pick(someKeywords))),
+    ];
+  }
   return wholeSearch(searchFiltersSchema.parse(raw));
 }
 
@@ -642,6 +677,8 @@ describe('M58, M59, M61: search answered by the database', () => {
     // searches of one, two and three places.
     expect(outcome.points).toEqual(
       expect.arrayContaining([
+        // Q81.
+        'keywords',
         'minRent',
         'maxRent',
         'beds',

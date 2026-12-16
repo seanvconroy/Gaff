@@ -7,8 +7,10 @@ import {
   filtersToParams,
   fromOlderSearch,
   hasFilters,
+  keywordsOf,
   leases,
   LISTED_DAYS,
+  MAX_KEYWORDS,
   MAX_PLACES,
   musts,
   olderParams,
@@ -59,8 +61,9 @@ describe('UX-SR-12: a search’s address can be shared and reopened', () => {
         max: '2400',
         earliest: 'soon',
         latest: '2027-02-30',
-        minlease: '9',
+        minlease: '7',
         maxlease: '18',
+        kw: 'x, ,!!',
         pets: 'maybe',
         q: 'I am a nurse',
         name: 'Aoife',
@@ -102,6 +105,8 @@ describe('UX-SR-12: a search’s address can be shared and reopened', () => {
       'maxLease',
       // What is it like?
       ...musts,
+      // Q81: and what its lister wrote of it.
+      'keywords',
       'ber',
     ]);
   });
@@ -436,8 +441,8 @@ describe('UX-SR-32: lease length, furnishing, pets considered and "Listed"', () 
     expect(reopened(filters)).toEqual(filters);
   });
 
-  it('Q75: the lease is asked as a least and a most, each 6, 12, 24 or 36 months', () => {
-    expect([...leases]).toEqual([6, 12, 24, 36]);
+  it('Q75, Q81: the lease is asked as a least and a most, in the lengths Daft asks', () => {
+    expect([...leases]).toEqual([3, 6, 9, 12, 24, 36]);
     for (const months of leases) {
       expect(filtersFromParams({ minlease: String(months) })).toEqual({ minLease: months });
       expect(filtersFromParams({ maxlease: String(months) })).toEqual({ maxLease: months });
@@ -446,7 +451,7 @@ describe('UX-SR-32: lease length, furnishing, pets considered and "Listed"', () 
         maxLease: months,
       });
     }
-    expect(filtersFromParams({ minlease: '9', maxlease: '18' })).toEqual({});
+    expect(filtersFromParams({ minlease: '7', maxlease: '18' })).toEqual({});
     expect(filtersFromParams({ minlease: 'long', maxlease: '' })).toEqual({});
     expect(searchHref({ minLease: 12 })).toBe('/?minlease=12');
     expect(searchHref({ maxLease: 24 })).toBe('/?maxlease=24');
@@ -622,5 +627,35 @@ describe('UX-SR-32 (Q74, Q75): an address or a saved search from before still re
       type: ['apartment'],
       furnishing: ['furnished'],
     });
+  });
+});
+
+describe('Q81: keywords', () => {
+  it('Q81: a keyword is kept as plain lower-case words, whatever was typed', () => {
+    expect(keywordsOf('Garage, Short-Term ,  CONSERVATORY')).toEqual([
+      'garage',
+      'short term',
+      'conservatory',
+    ]);
+    // A fada or an apostrophe is dropped, as a home's own words are read.
+    expect(keywordsOf('Dún Laoghaire, O’Connell')).toEqual(['dun laoghaire', 'oconnell']);
+  });
+
+  it('Q81: one too short, said twice or past the fifth is left out', () => {
+    expect(keywordsOf('a, garage, Garage, , !!')).toEqual(['garage']);
+    expect(keywordsOf('one, two, three, four, five, six')).toHaveLength(MAX_KEYWORDS);
+    expect(keywordsOf('x'.repeat(41))).toEqual([]);
+    expect(keywordsOf('')).toEqual([]);
+  });
+
+  it('Q81: keywords are in a search’s address, and reopen as they were', () => {
+    expect(searchHref({ keywords: ['garage', 'short term'] })).toBe('/?kw=garage%2Cshort+term');
+    expect(filtersFromParams({ kw: 'Garage,short term' })).toEqual({
+      keywords: ['garage', 'short term'],
+    });
+    expect(reopened({ beds: 2, keywords: ['garage'] })).toEqual({ beds: 2, keywords: ['garage'] });
+    // Nothing a keyword can hold reaches the database as anything but letters, digits and spaces.
+    expect(filtersFromParams({ kw: '%_\\’;--' })).toEqual({});
+    expect(hasFilters({ keywords: ['garage'] })).toBe(true);
   });
 });

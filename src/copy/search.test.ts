@@ -21,6 +21,7 @@ import {
   fitHeading,
   freeFrom,
   homesHeading,
+  keywordWords,
   leaseWords,
   missWords,
   moveWords,
@@ -533,8 +534,11 @@ describe('UX-SR-32, Q75: lease length, furnishing, features and "Listed", in wor
   });
 
   it('Q75: a lease’s length, as a stepper and a chip say it', () => {
+    // Q81: the lengths Daft asks in.
     expect(searchCopy.leases).toEqual({
+      3: '3 months',
       6: '6 months',
+      9: '9 months',
       12: '1 year',
       24: '2 years',
       36: '3 years',
@@ -619,5 +623,29 @@ describe('UX-SR-32, Q75: lease length, furnishing, features and "Listed", in wor
     expect(missWords({ point: 'furnishing', furnished: null, asked: ['furnished'] })).toBe(
       'Furnishing not given. You asked for furnished.',
     );
+  });
+});
+
+describe('Q81: keywords, in words', () => {
+  it('Q81: one keyword is its own chip, in quotes; several are counted', () => {
+    expect(keywordWords({ keywords: ['garage'] })).toBe('‘garage’');
+    expect(keywordWords({ keywords: ['garage', 'short term'] })).toBe('2 keywords');
+    expect(chipLabel('keywords', { keywords: ['garage'] })).toBe('‘garage’');
+    expect(
+      chipsOf({ beds: 2, keywords: ['garage'] }, filterKeys).map((chip) => chip.label),
+    ).toEqual(['2+ bedrooms', '‘garage’']);
+  });
+
+  it('Q81: a close home says which keywords it doesn’t mention', () => {
+    expect(missWords({ point: 'keywords', missing: ['garage'] })).toBe(
+      'Doesn’t mention ‘garage’. You asked for it.',
+    );
+    expect(missWords({ point: 'keywords', missing: ['garage', 'short term', 'sauna'] })).toBe(
+      'Doesn’t mention ‘garage’, ‘short term’ or ‘sauna’. You asked for them.',
+    );
+  });
+
+  it('Q81: the bar opens on Price and Bedrooms; moving in is a chip once it is asked', () => {
+    expect(searchCopy.pinned).toEqual({ rent: 'Price', beds: 'Bedrooms' });
   });
 });

@@ -234,14 +234,13 @@ for (const [width, viewport] of widths) {
     await page.goto('/');
     await searchFor(page, SENTENCE);
     await expect(page).toHaveURL(SENT_HREF);
-    // UX-SR-17, Q75: Price, Bedrooms and Move in are always on the row, set or not, and
+    // UX-SR-17, Q75, Q81: Price and Bedrooms are always on the row, set or not, and
     // nothing else is until it is asked for. The place is in the search box.
     await expect(understood(page).getByRole('button')).toHaveText([
       'Filters2 in use',
       'Save search',
       'Up to €2,000 a month',
       '2+ bedrooms',
-      'Move in',
     ]);
     await expect(placeInBox(page, 'Greystones, Co. Wicklow')).toHaveText('Greystones');
     // UX-SR-32: nothing on the bar is about who is asking.
@@ -413,7 +412,6 @@ test('UX-SR-12: a shared address reopens the same search, with no account', asyn
       'Save search',
       'Up to €2,000 a month',
       '2+ bedrooms',
-      'Move in',
     ]);
     await expect(placeInBox(page, 'Greystones, Co. Wicklow')).toBeVisible();
     await expect(fits(page).getByRole('heading')).toHaveText(['€1,950 a month', '€1,900 a month']);
@@ -635,7 +633,6 @@ for (const [width, viewport] of widths) {
       'Save search',
       'Price',
       'Bedrooms',
-      'Move in',
     ]);
     await expect(box(page)).toHaveValue('');
     await expect(box(page)).toHaveAttribute('placeholder', 'Add');

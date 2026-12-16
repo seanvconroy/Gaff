@@ -80,6 +80,7 @@ import {
   SearchMapDemo,
   SearchBoxDemo,
   CodeDemo,
+  KeywordsDemo,
   MenuDemo,
   OptionRowDemo,
   PhotoUploaderDemo,
@@ -499,12 +500,21 @@ export default function ComponentsPage() {
             label="Min"
             steps={[
               { value: '', label: 'Any' },
+              { value: '3', label: '3 months' },
               { value: '6', label: '6 months' },
               { value: '12', label: '1 year' },
             ]}
             fewer="Fewer: Lease length, Min"
             more="More: Lease length, Min"
           />
+        </Section>
+
+        <Section
+          id="keywords"
+          title="Keywords"
+          lead="A few words or phrases to look for. Enter, a comma or Add adds what is typed; pressing a keyword takes it out."
+        >
+          <KeywordsDemo />
         </Section>
 
         <Section

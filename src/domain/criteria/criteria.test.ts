@@ -56,7 +56,7 @@ describe('R2: criteria come from a fixed list of lawful options', () => {
 
   it.each([
     [{ moveInBy: '2026-10-01', pets: 'considered' }, 'can’t be in the past'],
-    [{ minStayMonths: '9', pets: 'considered' }, 'lengths of stay'],
+    [{ minStayMonths: '7', pets: 'considered' }, 'lengths of stay'],
     [{ maxOccupants: '0', pets: 'considered' }, 'from 1 to 10'],
     [{ maxOccupants: '11', pets: 'considered' }, 'from 1 to 10'],
     [{}, 'whether pets are considered'],

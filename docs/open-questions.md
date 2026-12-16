@@ -866,7 +866,7 @@ This overrules three earlier calls: "Bedrooms: at least, with Exactly this many"
 
 **Chosen in the build. Sean's to overrule** (each is set out in section 14):
 
-- **No keyword search.** Sean said it "could make sense". Gaff's must-haves are facts listers give, so a keyword finds nothing a chip doesn't; and words in a description are where "no pets" is found for "pets" and where protected grounds turn up.
+- **No keyword search (reversed on 16 December 2026: Q81).** Sean said it "could make sense". Gaff's must-haves are facts listers give, so a keyword finds nothing a chip doesn't; and words in a description are where "no pets" is found for "pets" and where protected grounds turn up.
 - **A distance round an area is a circle** from the place's middle, since the place index has no boundary lines.
 - **The rent is two lists**, not Airbnb's chart and slider.
 - **A home free before the renter's earliest day is shown as close**, not hidden.
@@ -997,3 +997,22 @@ Sean, on 16 December 2026, when hiding the price chart (Q79) took over twenty mi
 **Decision (Sean, 16 December 2026).** A small change, one a revert undoes and that adds nothing, takes the fast lane in `CLAUDE.md`: the smallest edit, typecheck and lint and its one journey file, one line in the status, and a merge when CI is green without asking again. Everything else goes as before (Q75, Q76).
 
 **What is given up.** A small change is no longer run against the database tests or the build before it is pushed; CI finds those five minutes later.
+
+### Q81. Lease lengths as Daft has them, keywords, and Price and Bedrooms on the bar (**Decided**)
+
+Sean, on 16 December 2026, as final feedback on the search filters. The plan was put to him first and the screens as screenshots before their tests and docs (Q75).
+
+**Decisions (Sean, 16 December 2026).**
+
+- **Lease length is 3, 6 and 9 months, then 1, 2 and 3 years**, as Daft has it. A lister can say the same six as their shortest stay, so a search for 3 or 9 months has homes to find.
+- **Keywords.** "This is common across rental marketplaces, where people can search keywords like short term, conservatory, garage." This reverses "No keyword search" in Q75. Up to five words or phrases, typed under Features, looked for as whole words in a home's description and its address.
+- **A home that doesn't say a keyword is close, never hidden**, like every other filter (UX-SR-23).
+- **Keywords are kept with a saved search.** "The user is saving a search that they have carefully curated, so we shouldn't just dismiss that."
+- **The bar opens on Filters, Price and Bedrooms.** Move in is a chip once it is set.
+
+**Calls made in the build. Sean's to overrule.**
+
+- A keyword that touches a protected ground ("hap", "students") or asks what "Ground floor or a lift" asks ("wheelchair") is searched, and left out of the saved copy, so Gaff never holds such a word against a person (rule 3). Descriptions pass the protected-ground check before they are public, so such a word finds nothing in them anyway.
+- "Under a year", a renter's answer to "How long would you like to stay?", is kept as 9 months and read as 9 where it was kept as 6. It stays the longest stay it can mean, so it is never counted against someone who might meet a lister's 9 months.
+- A sentence in the search box that says "3 months" or "9 months" is read as that length; before, anything under a year was 6.
+- A keyword is plain text matching in the database, with no model. "Pets" still finds "no pets": the Pets considered chip is the way to ask that.

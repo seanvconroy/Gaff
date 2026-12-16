@@ -168,7 +168,9 @@ test('UX-SI-1, UX-SI-7: one screen to sign in or create an account, with no tagl
     await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
   }
   // Q30: the notice names Google and Apple, and what each tells Gaff.
-  await expect(page.getByText(/Google or Apple, if you sign in with them/)).toBeVisible();
+  await expect(
+    page.getByText(/from Google or Apple if you sign in with them \(your name and email address\)/),
+  ).toBeVisible();
 });
 
 test('UX-SI-2, UX-SI-8: a new person signs in by code, and comes back the same way', async ({

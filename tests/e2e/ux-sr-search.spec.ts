@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
+import { searchCopy } from '../../src/copy/search';
 import { aPng } from '../fixtures/photos';
 import { E2E_DATABASE_URL } from '../../playwright.config';
 import {
@@ -602,14 +603,90 @@ for (const [width, viewport] of widths) {
 }
 
 for (const [width, viewport] of widths) {
+  test(`Q81: the empty search box shows example searches in turn, once round, and stops for typing (${width})`, async ({
+    page,
+  }) => {
+    test.slow();
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    const phone = width === '390';
+    const examples = searchCopy.examples.map((example) => (phone ? example.short : example.long));
+    const shown = (words: string) => page.getByText(words, { exact: true });
+    await expect(shown(examples[0]!)).toBeVisible();
+
+    // Each example is read whole: none is cut short, here or on the narrowest phone.
+    for (const narrow of phone ? [360, 390] : [901, 1280]) {
+      await page.setViewportSize({ ...viewport, width: narrow });
+      const cut = await shown(examples[0]!).evaluate((span, all) => {
+        const text = span.firstChild as Text;
+        const was = text.data;
+        const tooLong = all.filter((words) => {
+          text.data = words;
+          return span.scrollWidth > span.clientWidth;
+        });
+        text.data = was;
+        return tooLong;
+      }, examples);
+      expect(cut, `at ${narrow}px`).toEqual([]);
+    }
+    await page.setViewportSize(viewport);
+
+    // The next takes its place by itself, and the one before is gone.
+    await expect(shown(examples[1]!)).toBeVisible({ timeout: 8_000 });
+    await expect(shown(examples[0]!)).toHaveCount(0);
+
+    // In the box, they stop: the one on show stays, as a placeholder does. Typed over, it goes.
+    await box(page).focus();
+    const onShow = page.locator('span[aria-hidden="true"] > span > span').filter({ visible: true });
+    await expect(onShow).toHaveCount(1);
+    const staying = (await onShow.textContent())!;
+    expect(examples).toContain(staying);
+    await page.waitForTimeout(4_000);
+    await expect(shown(staying)).toBeVisible();
+    await box(page).fill('Cork');
+    await expect(shown(staying)).toHaveCount(0);
+    await box(page).fill('');
+    await expect(shown(staying)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await box(page).blur();
+
+    // Once round, and it rests on the first: nothing loops.
+    await expect(shown(examples[0]!)).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(4_500);
+    await expect(shown(examples[0]!)).toBeVisible();
+    await expectAccessible(page);
+    await screenshot(page, `q81-search-example-${width}`);
+  });
+
+  test(`Q81: for someone who has asked for less motion, the example stays still (${width})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    const first = searchCopy.examples[0]!;
+    const words = width === '390' ? first.short : first.long;
+    await expect(page.getByText(words, { exact: true })).toBeVisible();
+    await page.waitForTimeout(4_500);
+    await expect(page.getByText(words, { exact: true })).toBeVisible();
+  });
+}
+
+for (const [width, viewport] of widths) {
   test(`UX-SR-14: a road typed in the search box is found, by Enter or from the suggestions (${width})`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
     await page.goto('/');
-    // Q68: the box itself says what it takes; opened, it offers places to start from, and no
-    // paragraph about how to search.
-    await expect(box(page)).toHaveAttribute('placeholder', 'Area, road or Eircode');
+    // Q81: the empty box shows a search someone might type; opened, it offers places to start
+    // from, and no paragraph about how to search (Q68).
+    await expect(box(page)).toHaveAttribute('placeholder', 'Area, road or what you’re looking for');
+    await expect(
+      page.getByText(
+        width === '390' ? '2-bed in Ranelagh' : '2-bed in Ranelagh with a balcony under €2,000',
+        { exact: true },
+      ),
+    ).toBeVisible();
     await box(page).click();
     await expect(page.getByRole('group', { name: 'Suggested' })).toBeVisible();
     await expect(page.getByText(/^Type an area/)).toHaveCount(0);

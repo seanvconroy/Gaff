@@ -544,7 +544,11 @@ function SearchBoxParts() {
       </h3>
       <SearchBar
         labelledBy="ui-search-question"
-        placeholder="Area, road or Eircode"
+        placeholder="Area, road or what you’re looking for"
+        examples={[
+          { long: '2-bed in Ranelagh with a balcony under €2,000', short: '2-bed in Ranelagh' },
+          { long: 'Studio in Galway city, pets allowed', short: 'Galway, pets allowed' },
+        ]}
         submitLabel="Search"
         action={() => toast.show({ message: 'Searched' })}
         primary={false}

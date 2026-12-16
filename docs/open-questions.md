@@ -809,6 +809,16 @@ This overrules Q69's "no counts" (that complaint was a bare "3" in another shape
 
 Sean, on 15 December 2026: "our terms and privacy pages are very basic and amateur, and just clearly not fit for public purpose. [...] I'd like you to give a first pass at this. Do it for whatever kind of legal-type pages we need. For example, if we also need a cookies policy [...] only really where we need to show it. We're not reinventing the wheel." He named Daft's, Airbnb's, Rightmove's and Zoopla's terms and privacy pages to follow.
 
+**Changed on 16 December 2026: general, not a description of the product.** Sean: "I'd like to keep it more generic for now. [...] keep it high-level and generic, such that it satisfies legal and compliance requirements but doesn't go too into the weeds of our half-built product." The five pages are rewritten at about a third of their length:
+
+- **Privacy notice:** the kinds of details kept, a short table of why and on what legal basis, the kinds of company that handle them (from `providers`, by `kinds`), and the rules for how long they're kept ("as long as we need them, or the law requires"), as GDPR Article 13(2)(a) allows ("the period, or the criteria used to determine it"). The list of companies is given on request. The table of fifteen rows, each with its own period, is gone.
+- **Terms:** the usual shape, without the product's workings or numbers (enquiries and reports a day, "Still available?" after 14 days, review within a working day). Kept because the law asks terms to say them: how listings are checked and appealed, with at least six months to appeal (Digital Services Act, articles 14 and 20), and the main things that order search results (article 27).
+- **Cookies:** what cookies are for (signing in, security, private links), no advertising or analytics, no banner. No table. `gaffCookies` stays as Gaff's own record, and a test holds every cookie the code sets to it and to one of the needs the page names.
+- **Data processing terms:** Article 28(3)'s points, each said briefly; the kinds of sub-processor, the list on request, 30 days' notice of a change. The deletion period and the 48 hours for a breach stay.
+- **Each lister's notice to renters:** a short list of what each stage asks for (rule 2), where details come from (Article 14), and the deletion period.
+
+What still stays specific, because it's a product rule and a promise: renters never pay; Gaff never holds money; an AI says so and a person decides; no protected grounds, named once, citing the Equal Status Acts. The calls below still stand, apart from the periods the code didn't enforce (host logs, backups, messages to the team), which the notice no longer states.
+
 **What was read.** Rightmove's terms, privacy policy and cookies page; Zoopla's terms, acceptable use policy and privacy notice; Airbnb's terms and privacy policy. Daft's two pages refused the fetch, so nothing here is taken from them. From those: the shape (who we are, the platform's role, each side's duties, content rules and how they're enforced, liability, changes, law), a short version before the detail (Rightmove), headings that are plain statements (Zoopla), tables for what's kept and for cookies (Zoopla, Rightmove), and thirty days' notice of changes (Airbnb). Their words aren't copied: they are other companies' terms, under other law (three of the four are English), for businesses that sell advertising and track visitors. Gaff does neither, so its pages are shorter.
 
 **Built, as a first draft for the solicitor** (requirements UX-LG-1 to UX-LG-11, [section 11](ux-redesign/11-compliance-and-vendors.md#the-legal-pages)):
@@ -836,7 +846,7 @@ Sean, on 15 December 2026: "our terms and privacy pages are very basic and amate
 - **Thirty days' notice** of a change to the terms, of any charge, of a new sub-processor, and before closing a lister's account without cause. The EU's rules for platforms and their business users ask for fifteen.
 - **Gaff tells a lister of a breach within 48 hours.** The law says "without undue delay".
 - **A lister can ask for a decision about a listing to be looked at again for six months**, the time a case is kept.
-- **Periods the code doesn't enforce yet**, written as the notice says them: host logs, 30 days at most; backups, a few weeks; messages to Gaff's team, two years. Each needs checking against the provider's settings, or a job.
+- ~~**Periods the code doesn't enforce yet**~~: no longer stated (16 December 2026). The notice says logs are kept "for a short time".
 - **Autoaddress and Stripe Identity are named** though their agreements aren't signed (rule 10). A notice should name a company before it is switched on, never after.
 - **"Legitimate interests"** is given as the basis for a private landlord's identity check. The solicitor's list already asks (item 8).
 
@@ -844,7 +854,7 @@ Sean, on 15 December 2026: "our terms and privacy pages are very basic and amate
 
 - **Who runs Gaff.** The registered company name, its number, its registered office, and the email addresses for help, privacy and legal notices aren't in the project. They are typed once, in `src/copy/legal/company.ts`; until then the pages say the details "will be on this page before Gaff opens to everyone", as the stub did, and invent none. A company trading online must show them.
 - **Daft's pages** weren't read. If Sean pastes them in, they can be compared.
-- **Google's map and consent** (Q58) and **Google's `g_state` cookie** (Q64) are still the solicitor's: the cookies page describes both, and says neither needs a banner, which is the question.
+- **Google's map and consent** (Q58) and **Google's `g_state` cookie** (Q64) are still the solicitor's: the cookies page says other companies may use their own cookies when you sign in with them or use the map, and that no banner is needed, which is the question.
 - **None of this is legal advice.** It is a careful first draft that says what the product does. A solicitor reads all five before a real renter does.
 
 ### Q74. The search filters, made world-class (**Decided**, with calls to confirm)
@@ -997,3 +1007,21 @@ Sean, on 16 December 2026, when hiding the price chart (Q79) took over twenty mi
 **Decision (Sean, 16 December 2026).** A small change, one a revert undoes and that adds nothing, takes the fast lane in `CLAUDE.md`: the smallest edit, typecheck and lint and its one journey file, one line in the status, and a merge when CI is green without asking again. Everything else goes as before (Q75, Q76).
 
 **What is given up.** A small change is no longer run against the database tests or the build before it is pushed; CI finds those five minutes later.
+
+### Q81. The empty search box shows example searches, in turn (**Decided**, built)
+
+Sean, on 16 December 2026, with Rightmove's search beside Gaff's: a renter can type "a two-bed flat in Ranelagh with a balcony for under €2,000 a month" and see that search made, but nothing tells them so. "Area, road or Eircode" (Q68) says only the half of it. A separate "AI search" and a chat were looked at and turned down: Gaff's reader is plain code, not a model (ADR-0032), so the label would be untrue, and one box that takes both is simpler than a mode to choose.
+
+**Decision (Sean, 16 December 2026), built the same day.** The empty box shows a search someone might type, and the examples take turns, as Rightmove's do.
+
+- **Four examples** (`searchCopy.examples`), each a search Gaff reads in full, about a home and never about who is looking (rule 3). A test holds both.
+- **Each leaves and the next rises into its place**, on the motion tokens. They go round **once** and rest on the first: nothing loops (the design system's rule). They stop while the box is in use, and don't move at all under reduced motion.
+- **Fewer words on a phone.** The box at phone width holds about twenty characters, so each example has a short form ("2-bed in Ranelagh") for below 900px and a long one ("2-bed in Ranelagh with a balcony under €2,000") above. This is the one place the same thing is said in different words at the two widths. A journey fails if any example is cut short, down to 360px.
+- **With a place chosen there are none.** The box then says "Add", as Q75 has it.
+- **A screen reader hears the placeholder**, "Area, road or what you’re looking for". The examples are drawn over the box and hidden from it.
+
+**How the build read it. Sean's to overrule:**
+
+- **Once round, then still**, where Rightmove's keep going. To go round for longer, raise the count in `SearchBar` (`turns`); to never stop would need the motion rule changed.
+- **The first example is the one Sean gave**, Ranelagh with a balcony under €2,000, and it is where they rest.
+- **Not built:** example searches to tap when the box opens, and what Gaff understood shown as chips while typing. Both were offered and left for now.

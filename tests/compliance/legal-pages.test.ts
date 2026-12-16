@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  browserStorage,
   cookiesDocument,
   dataProcessingDocument,
   gaffCookies,
@@ -14,21 +15,18 @@ import {
   termsDocument,
 } from '@/copy/legal';
 import { reachGaff, whoWeAre } from '@/copy/legal/company';
+import { cookieNeeds } from '@/copy/legal/cookies';
+import { providerKinds } from '@/copy/legal/providers';
 import { allWords, type LegalDocument, linksIn } from '@/copy/legal/types';
-import { ASKS_TO_VIEW_PER_DAY } from '@/domain/auth/limits';
-import { SESSION_LASTS_DAYS } from '@/domain/auth/session';
 import { groundLabels } from '@/domain/compliance/protected-grounds';
-import { REPORT_KEPT_DAYS } from '@/domain/homes/report';
 import { OFFER_COOKIE } from '@/domain/auth/passkey-offer';
-import { PROFILE_NOTICE_DAYS } from '@/domain/profile/retention';
-import { BACKSTOP_DAYS } from '@/domain/retention/retention';
-import { REPORTS_PER_ADDRESS } from '@/domain/trust/cases';
 
 /**
- * UX-LG-1 to UX-LG-11: Gaff's legal pages say what the product does, and can't drift from it.
- * The words are a first draft for the solicitor; these tests hold what is checkable by a
- * machine: that every cookie the code sets is listed, that every company named is an approved
- * one, that the numbers are the code's own, and that the voice rules hold here as anywhere.
+ * UX-LG-1 to UX-LG-11: Gaff's legal pages. They are general on purpose (Q73, 16 December 2026):
+ * they don't list each cookie, company or period. These tests hold what the general words still
+ * promise: that every cookie the code sets is one of the needs the cookies page names, that every
+ * company Gaff uses is approved and of a kind the pages name, that a transfer outside the EEA is
+ * said whenever there is one, that the product rules are stated, and that the voice rules hold.
  */
 const dataProcessing = dataProcessingDocument({ personal: 30, recordMonths: 12 });
 const documents: LegalDocument[] = [
@@ -183,12 +181,9 @@ describe('UX-LG-3: the terms say what the product does', () => {
     expect(Object.keys(groundLabels).length).toBeLessThanOrEqual(11);
   });
 
-  it('its limits are the code’s limits', () => {
-    expect(terms).toContain(`up to ${ASKS_TO_VIEW_PER_DAY.max} enquiries a day`);
-    expect(terms).toContain(`up to ${REPORTS_PER_ADDRESS.max} reports a day`);
-    // Six months to ask for a decision to be looked at again: as long as a case is kept.
-    expect(Math.round(REPORT_KEPT_DAYS / 30.5)).toBe(6);
+  it('DSA article 20: a decision can be appealed for at least six months, to someone else', () => {
     expect(terms).toContain('within six months of the decision');
+    expect(terms).toContain('Someone who didn’t make the first decision decides it');
   });
 
   it('Q67: it says how search results are ordered, and that nobody can pay to be higher', () => {
@@ -205,11 +200,12 @@ describe('UX-LG-3: the terms say what the product does', () => {
     expect(terms).toContain('ring the lister and check the bank details');
   });
 
-  it('it says how a listing is reported, decided and appealed', () => {
-    for (const id of ['content-rules', 'checks', 'reporting', 'complaints', 'contact']) {
+  it('it says how a listing is checked, reported and decided, and where to complain', () => {
+    for (const id of ['content-rules', 'checks', 'complaints', 'contact']) {
       expect(termsDocument.sections.map((section) => section.id)).toContain(id);
     }
-    expect(terms).toContain('Someone who didn’t make the first decision decides it');
+    expect(terms).toContain('only a person decides');
+    expect(terms).toContain('Anyone can report a listing');
   });
 
   it('the map’s terms are Google’s, and the terms say so', () => {
@@ -222,7 +218,7 @@ describe('UX-LG-3: the terms say what the product does', () => {
 describe('UX-LG-4, UX-LG-5: the privacy notice', () => {
   const notice = allWords(privacyDocument);
 
-  it('rule 10: names every company that handles details for Gaff, and only approved ones', () => {
+  it('rule 10: every company Gaff uses is an approved one', () => {
     expect(providers.map((provider) => provider.name).sort()).toEqual(
       [
         'Amazon Web Services (Amazon Bedrock)',
@@ -236,18 +232,27 @@ describe('UX-LG-4, UX-LG-5: the privacy notice', () => {
         'Vercel',
       ].sort(),
     );
-    for (const provider of providers) expect(notice, provider.name).toContain(provider.name);
   });
 
-  it('says where each company is, so a transfer outside the EEA is never unnamed', () => {
+  it('names every kind of company that handles details for Gaff, and offers the list', () => {
     for (const provider of providers) {
-      expect(provider.where.length, provider.name).toBeGreaterThan(5);
+      for (const kind of provider.kinds)
+        expect(notice, provider.name).toContain(providerKinds[kind]);
+    }
+    expect(notice).toContain('You can ask us for the current list of the companies we use');
+  });
+
+  it('says what makes a transfer outside the EEA lawful, for every company outside it', () => {
+    for (const provider of providers) {
+      expect(provider.where.length, provider.name).toBeGreaterThan(3);
       if (/United States|US company/.test(provider.where)) {
         expect(provider.where, provider.name).toMatch(
           /Data Privacy Framework|standard contractual clauses/,
         );
       }
     }
+    expect(notice).toContain('EU–US Data Privacy Framework');
+    expect(notice).toContain('standard contractual clauses');
   });
 
   it('has what GDPR Article 13 asks a notice to have', () => {
@@ -255,6 +260,7 @@ describe('UX-LG-4, UX-LG-5: the privacy notice', () => {
     for (const id of [
       'who',
       'what-we-keep',
+      'why',
       'where-from',
       'ai',
       'who-sees',
@@ -270,21 +276,14 @@ describe('UX-LG-4, UX-LG-5: the privacy notice', () => {
     expect(notice).toContain('Legal basis');
   });
 
-  it('rule 9: its periods are the code’s own', () => {
-    expect(notice).toContain(`${SESSION_LASTS_DAYS} days after you last used Gaff on that device`);
-    expect(notice).toContain(`We email you ${PROFILE_NOTICE_DAYS} days before`);
-    expect(notice).toContain('Six months after the decision');
+  it('rule 9: details are deleted by the system itself', () => {
+    expect(notice).toContain('deleted automatically, by the system itself');
   });
 
-  it('rule 3: says the protected grounds are never asked about or worked out', () => {
-    expect(notice).toContain('We don’t ask, and we don’t work it out');
+  it('rule 1, rule 3: a person decides, and the protected grounds are never asked about', () => {
+    expect(notice).toContain('No decision about you is made by a computer alone');
+    expect(notice).toContain('We never ask about, or try to work out');
     expect(notice).toContain('Housing Assistance Payment');
-  });
-
-  it('Q30, Q64, Q69: keeps what the earlier notice said about Google, Apple and search near you', () => {
-    expect(notice).toContain('Hide My Email');
-    expect(notice).toContain('“Continue as …”');
-    expect(notice).toContain('Your browser is never asked for your location');
   });
 
   it('there is no analytics or advertising vendor to name', () => {
@@ -294,12 +293,13 @@ describe('UX-LG-4, UX-LG-5: the privacy notice', () => {
   });
 });
 
-describe('UX-LG-6: the cookies page lists every cookie the code sets', () => {
+describe('UX-LG-6: every cookie the code sets is in the record, and is one the page names', () => {
   const listed = gaffCookies.map((cookie) => cookie.name);
   const covers = (name: string) =>
     listed.some((row) => (row.endsWith('…') ? name.startsWith(row.slice(0, -1)) : row === name));
+  const page = allWords(cookiesDocument);
 
-  it('every cookie name in the code is on the page', () => {
+  it('every cookie name in the code is in the record', () => {
     // A cookie's name is a string that starts "gaff_" (Gaff's own) or the library's two.
     const names = new Set<string>();
     for (const { text } of source) {
@@ -315,7 +315,7 @@ describe('UX-LG-6: the cookies page lists every cookie the code sets', () => {
     expect(unlisted).toEqual([]);
   });
 
-  it('every cookie on the page is one the code can set', () => {
+  it('every cookie in the record is one the code can set', () => {
     const all = source.map((file) => file.text).join('\n');
     for (const name of listed) {
       if (name.startsWith('better-auth')) continue;
@@ -323,21 +323,24 @@ describe('UX-LG-6: the cookies page lists every cookie the code sets', () => {
     }
   });
 
-  it('says there is no banner because nothing needs consent, and what would change that', () => {
-    const page = allWords(cookiesDocument);
-    expect(page).toContain('no advertising cookies and no analytics cookies');
-    expect(page).toContain('we’ll ask you first');
-    expect(page).toContain('g_state');
-    expect(page).toContain('gaff-recent-places');
+  it('every cookie is strictly needed, for a need the page names', () => {
+    for (const cookie of gaffCookies) expect(page, cookie.name).toContain(cookieNeeds[cookie.need]);
   });
 
-  it('nothing in the browser’s storage goes unlisted', () => {
+  it('says there is no banner because nothing needs consent, and what would change that', () => {
+    expect(page).toContain('There are no advertising cookies and no analytics cookies');
+    expect(page).toContain('we’ll ask you first');
+  });
+
+  it('nothing in the browser’s storage goes unrecorded', () => {
     const keys = new Set<string>();
     for (const { text } of source) {
       if (!/sessionStorage|localStorage/.test(text)) continue;
       for (const found of text.matchAll(/const KEY = '([^']+)'/g)) keys.add(found[1]!);
     }
-    for (const key of keys) expect(allWords(cookiesDocument), key).toContain(key);
+    const recorded: string[] = browserStorage.map((entry) => entry.key);
+    for (const key of keys) expect(recorded, key).toContain(key);
+    expect(page).toContain('browser’s own storage');
   });
 });
 
@@ -362,23 +365,21 @@ describe('UX-LG-7: the data processing terms', () => {
     }
   });
 
-  it('its sub-processors are the companies that handle a lister’s renters, and no others', () => {
-    const section = dataProcessing.sections.find((each) => each.id === 'sub-processors')!;
-    const listed = section.blocks.flatMap((block) =>
-      block.kind === 'table' ? block.rows.map((row) => row[0]) : [],
-    );
-    expect(listed).toEqual(
-      providers.filter((provider) => provider.forListers).map((provider) => provider.name),
-    );
+  it('names the kinds of sub-processor, offers the list, and gives notice of a change', () => {
+    const subProcessors = providers.filter((provider) => provider.forListers);
+    for (const provider of subProcessors) {
+      for (const kind of provider.kinds)
+        expect(terms, provider.name).toContain(providerKinds[kind]);
+    }
     // Google and Apple decide for themselves what they do with a sign-in: not sub-processors.
-    expect(listed).not.toContain('Google');
-    expect(listed).not.toContain('Apple');
+    expect(subProcessors.map((provider) => provider.name)).not.toContain('Google');
+    expect(subProcessors.map((provider) => provider.name)).not.toContain('Apple');
+    expect(terms).toContain('We’ll give you the current list on request');
     expect(terms).toContain('at least 30 days before we add or replace one');
   });
 
   it('rule 9: its deletion dates are the retention job’s', () => {
-    expect(terms).toContain('30 days after the letting closes');
-    expect(terms).toContain(`${BACKSTOP_DAYS} days after that person last got in touch`);
+    expect(terms).toContain('automatically 30 days after the letting closes');
     expect(terms).toContain('kept for 12 months');
   });
 });
@@ -402,10 +403,13 @@ describe('UX-LG-8: the lister’s notice to renters', () => {
   });
 
   it('rule 1, rule 9: a person decides, and details go on the retention job’s dates', () => {
-    expect(notice).toContain('A person at Halcyon Lettings makes every decision');
+    expect(notice).toContain('a person at Halcyon Lettings makes every decision');
     expect(notice).toContain('deleted automatically 30 days after it’s let or the letting closes');
-    expect(notice).toContain(`${BACKSTOP_DAYS} days after you were last in touch`);
     expect(notice).toContain('Data Protection Commission');
+  });
+
+  it('GDPR Article 14: says where details came from when not from the renter', () => {
+    expect(notice).toContain('If you enquired on Daft or MyHome');
   });
 
   it('names the lister as the one responsible, and Gaff as working for them', () => {

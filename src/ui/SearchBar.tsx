@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { buttonProps } from './Button';
 import { controlClass } from './Field';
+import { reducedMotion } from './motion';
 import { placeIcons, type PlaceOption, type PlaceSuggestions, withTyped } from './PlaceSearch';
 import styles from './SearchBar.module.css';
 
@@ -24,6 +25,18 @@ const KEEP_ANSWERS = 20;
 /** How many chosen places the box shows before "+N": below 900px, and above it. */
 const IN_BOX = 1;
 const IN_BOX_WIDE = 2;
+/** How long each example search is on show in the empty box before the next takes its place. */
+const EXAMPLE_MS = 3200;
+
+/**
+ * A search someone might type, shown in the empty box: "2-bed in Ranelagh with a balcony under
+ * €2,000". `short` is said in fewer words, for the box at phone width, where the whole of
+ * `long` can't be read.
+ */
+export interface SearchExample {
+  long: string;
+  short: string;
+}
 
 export interface SearchBarWords {
   /** The row that searches for what was typed as a sentence: "Search for". */
@@ -62,8 +75,13 @@ export interface ChosenInBar {
  *   understood, so a renter can see that a sentence works;
  * - Enter, or Search, sends the words as they are.
  *
- * The placeholder says what the box takes; the list holds only things to pick (Q68). Before
- * anything is typed that is whatever `suggest('')` gives: recent searches, then suggested places.
+ * The empty box shows what can be typed by example (Q81): `examples` take turns in it, each rising
+ * into the last one's place. They go round once and come to rest on the first, so nothing loops;
+ * they stop while the box is in use, and don't move at all for someone who has asked for less
+ * motion. They are drawn over the box and hidden from a screen reader, which hears `placeholder`.
+ * With a place chosen there are none: the box says `placeholder`, as it is given then.
+ * The list holds only things to pick (Q68). Before anything is typed that is whatever
+ * `suggest('')` gives: recent searches, then suggested places.
  *
  * It is a combobox: ↓ and ↑ move through the list, Enter picks, Escape closes it and then clears
  * the box. The list floats over the page, under the whole bar, so nothing under the box moves.
@@ -85,6 +103,7 @@ export interface ChosenInBar {
 export function SearchBar({
   labelledBy,
   placeholder,
+  examples = [],
   submitLabel,
   action,
   primary = true,
@@ -101,7 +120,10 @@ export function SearchBar({
 }: {
   /** The id of the heading or label that names the search. */
   labelledBy: string;
+  /** What the empty box says to a screen reader, and to everyone when there are no examples. */
   placeholder: string;
+  /** Searches to show in the empty box, in turn. The first is where they come to rest. */
+  examples?: readonly SearchExample[];
   submitLabel: string;
   action: (formData: FormData) => void | Promise<void>;
   /** The Search button is the view's one primary button, unless something else is (UX-DS-2). */
@@ -137,6 +159,14 @@ export function SearchBar({
   const [answer, setAnswer] = useState<{ for: string; found: PlaceSuggestions } | null>(null);
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
+  /**
+   * The example on show; the one it took over from, while that is on its way out; and whether
+   * any has moved yet, because the first is simply there.
+   */
+  const [example, setExample] = useState({ at: 0, was: -1, moved: false });
+  /** How many times the example has changed: once round, and no more. */
+  const turns = useRef(0);
   /** Only the newest answer is shown, whichever comes back first. */
   const latest = useRef(0);
   const answers = useRef(new Map<string, PlaceSuggestions>());
@@ -189,6 +219,20 @@ export function SearchBar({
     return () => clearTimeout(timer);
   }, [open, query, ask]);
 
+  /** The examples stand in the box only while it holds nothing: no words and no chosen place. */
+  const byExample = examples.length > 0 && chosen.length === 0;
+  // They take turns while the box is empty and nobody is in it.
+  const resting = !byExample || typed !== '' || focused;
+  useEffect(() => {
+    if (resting || examples.length < 2 || turns.current >= examples.length) return;
+    if (reducedMotion()) return;
+    const timer = setTimeout(() => {
+      turns.current += 1;
+      setExample(({ at }) => ({ at: (at + 1) % examples.length, was: at, moved: true }));
+    }, EXAMPLE_MS);
+    return () => clearTimeout(timer);
+  }, [resting, examples.length, example.at]);
+
   /**
    * The answer on show. While the places for the next letter are on their way, the last ones
    * stay: a list that shuts and opens between letters is harder to read than one a letter behind.
@@ -218,6 +262,8 @@ export function SearchBar({
   function write(value: string) {
     setTyped(value);
     setActive(-1);
+    // An example that was on its way out when typing began doesn't come back to leave again.
+    setExample((now) => (now.was < 0 ? now : { ...now, was: -1 }));
     // An emptied box starts again: the next word's places never follow the last word's.
     if (!value.trim()) setAnswer(null);
   }
@@ -325,7 +371,7 @@ export function SearchBar({
           type="text"
           role="combobox"
           aria-labelledby={labelledBy}
-          className={`${controlClass} ${styles.input}`}
+          className={`${controlClass} ${styles.input} ${byExample ? styles.byExample : ''}`}
           placeholder={placeholder}
           value={typed}
           autoComplete="off"
@@ -340,9 +386,37 @@ export function SearchBar({
             write(event.target.value);
             setOpen(true);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            setOpen(true);
+            setFocused(true);
+          }}
+          onBlur={() => setFocused(false)}
           onKeyDown={onKeyDown}
         />
+        {byExample && !typed ? (
+          <span className={styles.examples} aria-hidden="true">
+            {[example.was, example.at].map((index, slot) => {
+              const shownExample = examples[index];
+              if (!shownExample) return null;
+              const leaving = slot === 0;
+              return (
+                <span
+                  key={`${index}-${leaving ? 'out' : 'in'}`}
+                  className={`${styles.example} ${
+                    leaving ? styles.leaving : example.moved ? styles.arriving : ''
+                  }`}
+                  // Once it has gone, it is taken away: only the one on show is in the box.
+                  onAnimationEnd={
+                    leaving ? () => setExample((now) => ({ ...now, was: -1 })) : undefined
+                  }
+                >
+                  <span className={styles.long}>{shownExample.long}</span>
+                  <span className={styles.short}>{shownExample.short}</span>
+                </span>
+              );
+            })}
+          </span>
+        ) : null}
         {typed ? (
           <button
             type="button"

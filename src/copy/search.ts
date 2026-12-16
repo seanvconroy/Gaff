@@ -25,11 +25,19 @@ export const searchCopy = {
   title: 'Search',
   question: 'What are you looking for?',
   /**
-   * UX-SR-14, Q68: what the box takes, said in the box itself and nowhere else. Short enough to
-   * be read whole on a phone 360px wide, which "Area, road or describe it" wasn't. A sentence
-   * still works: what Gaff reads in it is shown as it's typed.
+   * UX-SR-14, Q81: the empty box shows what can be typed, by example. They take turns, and rest
+   * on the first. Each is a search Gaff reads in full (a test holds that), about a home and never
+   * about a person (rule 3). `short` is the same kind of search in fewer words, for the box at
+   * phone width: it must be read whole on a phone 360px wide (Q68).
    */
-  placeholder: 'Area, road or Eircode',
+  examples: [
+    { long: '2-bed in Ranelagh with a balcony under €2,000', short: '2-bed in Ranelagh' },
+    { long: '1-bed apartment in Dublin 6 under €1,500', short: '1-bed under €1,500' },
+    { long: 'Studio in Galway city, pets allowed', short: 'Galway, pets allowed' },
+    { long: 'House in Cork with a garden and parking', short: 'Cork with a garden' },
+  ],
+  /** What a screen reader hears for the empty box, where the examples are drawn for everyone else. */
+  placeholder: 'Area, road or what you’re looking for',
   search: 'Search',
   bar: {
     searchFor: 'Search for',

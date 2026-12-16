@@ -847,3 +847,39 @@ Sean, on 15 December 2026: "our terms and privacy pages are very basic and amate
 - **Google's map and consent** (Q58) and **Google's `g_state` cookie** (Q64) are still the solicitor's: the cookies page describes both, and says neither needs a banner, which is the question.
 - **None of this is legal advice.** It is a careful first draft that says what the product does. A solicitor reads all five before a real renter does.
 
+### Q74. Saved searches and alerts, as good as the best (**Decided**, with calls to confirm)
+
+Sean, on 16 December 2026: "We need best-in-class save search and search alerts functionality. It needs to be at least as good as world-class tools like Zillow and certainly better than tools like Daft.ie."
+
+**What was found first.** Saved search worked end to end, and its tests passed. Three things were wrong:
+
+- **A link in an email changed things by being opened.** "Stop these", the switch to once a day and the confirm link were plain web addresses that acted at once. Company mail filters open every link in an email, so a renter's first alert could delete their searches.
+- **Some homes were never told.** Only going live and a lower rent queued an alert. A home switched on to gaff.ie later, or put back after a hold, queued nothing, and a search saved in between never heard of it.
+- **One person could be emailed twice.** A search saved with only an email never joined the account that address later made.
+
+**Built** (requirements UX-SR-29 to UX-SR-37, [section 5](ux-redesign/05-renter-owner-referee-flows.md#saved-searches-and-their-alerts-q74); [ADR-0037](adr/0037-saved-searches-links-that-only-read-and-homes-a-search-knows.md)):
+
+- **Links that only read.** Each link opens a page with one button. Every alert also has the mail app's own one-click unsubscribe.
+- **Every home that becomes public is told**, and a search knows the homes it was saved beside.
+- **One person, one set of searches.**
+- **One sheet to save a search**, signed in or out, which asks how often: as soon as one is listed, daily, weekly, or no emails.
+- **An alert of photo cards**, which says when a rent has come down. A long list is one email.
+- **Saved says what is new** in each search, and each search's emails are set there.
+- **A saved search can be changed** where it was opened from Saved.
+
+**Calls made while building. Sean's to overrule:**
+
+- **No typed names for a search.** Rightmove, Zoopla, Zillow and Daft let a renter name one. Gaff calls a search by its filters, because a typed name is free text on a renter's own data (rule 3, UX-MT-13).
+- **"Stop these" is now two presses from an email**, the link and then the page's button, where UX-SR-10 said one. The mail app's own unsubscribe is still one.
+- **Weekly is Mondays at 8am**, the same morning for everyone. "Every three days" isn't offered: homes go faster than that.
+- **"Stop these" on an account still switches every search's emails off**, as before. One search is silenced on Saved, with "No emails".
+- **How often, changed from an email, changes every search of that person**, as before.
+- **A search remembers the homes that fitted as it was saved**, by their public references. This is a list of homes and nothing about the renter.
+- **Opening a search you keep marks it as looked at.** This is the one thing Gaff keeps about a search being run, and only for a search the renter saved (UX-SR-11 stands for every other search).
+- **The alert's words changed**, and the confirm, stop and how-often pages are new: new wording for the solicitor.
+
+**Open, and Sean's:**
+
+- **Emails about saved homes.** Zillow emails when a saved home's price drops or it goes. M85 decided Saved shows this and nothing is emailed. Recommended: email a rent drop on a saved home. Not built.
+- **Push and text alerts** need an app, or sign-in by text back (Q61). Not built.
+

@@ -1,17 +1,17 @@
 'use client';
 
 import { Bell, ChevronDown, Copy, Pencil, Share2, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { listedRent } from '@/copy/map';
 import type { AccountMenu as AccountMenuRows } from '@/domain/navigation/account-menu';
 import { AccountMenu } from '@/ui/AccountMenu';
 import { type AddressOption, AddressSearch } from '@/ui/AddressSearch';
 import { Button } from '@/ui/Button';
 import { Chips } from '@/ui/Chips';
-import { FilterChips, filterChipClass } from '@/ui/FilterChips';
+import { FilterChips, filterChipClass, filterChipWideOnly } from '@/ui/FilterChips';
 import { HeartButton } from '@/ui/HeartButton';
 import { CodeInput } from '@/ui/CodeInput';
-import { ChoiceGroup, TextField } from '@/ui/Field';
+import { ChoiceGroup, SelectField, TextField } from '@/ui/Field';
 import { Menu, MenuItem } from '@/ui/Menu';
 import { OptionRow } from '@/ui/OptionRow';
 import { PhotoUploader, type UploadedPhoto } from '@/ui/PhotoUploader';
@@ -46,6 +46,61 @@ export function ThemeSwitch() {
         else document.documentElement.setAttribute('data-theme', theme);
       }}
     />
+  );
+}
+
+/** A control's own sheet (beside it above 900px), and a wide one. */
+export function AnchoredSheetDemo() {
+  const [open, setOpen] = useState<'beside' | 'wide' | null>(null);
+  const chip = useRef<HTMLButtonElement>(null);
+  const rents = ['€1,500', '€2,000', '€2,500'].map((rent) => ({ value: rent, label: rent }));
+  const fields = (
+    <div className={styles.row}>
+      <SelectField
+        name="ui-least"
+        label="At least"
+        options={[{ value: '', label: 'No min' }, ...rents]}
+      />
+      <SelectField
+        name="ui-most"
+        label="At most"
+        options={[{ value: '', label: 'No max' }, ...rents]}
+      />
+    </div>
+  );
+  return (
+    <div className={styles.row}>
+      <Button ref={chip} onClick={() => setOpen('beside')}>
+        Rent
+      </Button>
+      <Button onClick={() => setOpen('wide')}>Every filter</Button>
+      <Sheet
+        open={open === 'beside'}
+        onClose={() => setOpen(null)}
+        title="Rent a month"
+        anchor={chip}
+        footer={
+          <Button variant="primary" onClick={() => setOpen(null)}>
+            Show 12 homes
+          </Button>
+        }
+      >
+        {fields}
+      </Sheet>
+      <Sheet
+        open={open === 'wide'}
+        onClose={() => setOpen(null)}
+        title="Filters"
+        wide
+        footer={
+          <Button variant="primary" fullWidth="phone" onClick={() => setOpen(null)}>
+            Show 12 homes
+          </Button>
+        }
+      >
+        {fields}
+      </Sheet>
+    </div>
   );
 }
 
@@ -512,17 +567,18 @@ function SearchBoxParts() {
             onClick={() => toast.show({ message: 'Save search pressed' })}
           >
             <Bell size={16} strokeWidth={2} aria-hidden="true" />
-            <span>Save search</span>
+            <span>
+              Save<span className={filterChipWideOnly}> search</span>
+            </span>
           </button>
         }
         count={4}
         countSuffix="in use"
         chips={[
-          { key: 'where', label: 'Ranelagh, Dublin 6' },
           { key: 'maxRent', label: 'Up to €2,400 a month' },
           { key: 'beds', label: '2+ bedrooms' },
           { key: 'moveIn', label: 'Move in', applied: false },
-          { key: 'pets', label: 'No pets' },
+          { key: 'musts', label: '2 features' },
         ]}
         onFilters={() => toast.show({ message: 'Filters pressed' })}
         onChip={(key) => toast.show({ message: `Chip pressed: ${key}` })}
@@ -616,7 +672,7 @@ const demoPins: MapPins = {
     demoHome('c', 53.32793, -6.2629, 1750, 'Studio'),
     demoHome('9', 53.32775, -6.2637, 1800, '1-bed apartment'),
     demoHome('d', 53.32661, -6.25255, 1950, '1-bed apartment'),
-    demoHome('e', 53.32661, -6.25255, 2100, '2-bed duplex'),
+    demoHome('e', 53.32661, -6.25255, 2100, '2-bed apartment'),
     demoHome('f', 53.32392, -6.26245, 1700, '1-bed apartment'),
     demoHome('0', 53.32366, -6.26029, 1600, 'Studio'),
     demoHome('1', 53.32285, -6.25345, 1500, 'Studio'),

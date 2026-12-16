@@ -135,9 +135,10 @@ for (const [width, viewport] of widths) {
     await expect(
       page.getByText('3 homes free to rent in Tramore, Co. Waterford on Gaff.'),
     ).toBeVisible();
+    // Q75: the place is in the search box, a chip that takes it out.
     await expect(
-      page.getByRole('list', { name: 'What Gaff understood' }).getByText('Tramore, Co. Waterford'),
-    ).toBeVisible();
+      page.getByRole('search').getByRole('button', { name: 'Remove Tramore, Co. Waterford' }),
+    ).toHaveText('Tramore');
     // A place alone asks nothing a home could miss: the heading counts the homes (Q69).
     const fits = page.getByRole('list', { name: '3 homes', exact: true });
     await expect(fits.getByRole('listitem')).toHaveCount(3);

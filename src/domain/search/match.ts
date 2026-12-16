@@ -7,14 +7,15 @@ import {
   aMonthFrom,
   type BerBand,
   berBands,
+  type Furnishing,
+  type Lease,
   type MoveWhen,
   type Must,
   musts,
   type SearchFilters,
   type SearchType,
-  type Stay,
 } from './filters';
-import { type Gazetteer, type HomeAddress, placeHasHome, searchPlace } from './places';
+import { type Gazetteer, type HomeAddress, placeHasHome, searchPlaces } from './places';
 import { inShapes } from './shapes';
 
 /**
@@ -74,22 +75,25 @@ export interface SearchableHome extends HomeAddress {
   liveAt: Date;
 }
 
-/** A fact asked for that isn't the home's parking, which says more of itself. */
-export type FactPoint = Exclude<Must, 'parking'>;
+/** A fact asked for that isn't the home's parking or its pets answer, which say more of themselves. */
+export type FactPoint = Exclude<Must, 'parking' | 'pets'>;
 
 /** The one point a home misses on, with what the home offers and what was asked. */
 export type Miss =
   | { point: 'minRent'; rentCents: number; asked: number }
   | { point: 'maxRent'; rentCents: number; asked: number }
-  | { point: 'beds'; bedrooms: number; asked: number; exact?: true }
+  | { point: 'beds'; bedrooms: number; asked: number }
   | { point: 'baths'; bathrooms: number | null; asked: number }
+  /** Free later than the latest day asked for. */
   | { point: 'moveIn'; availableFrom: string; asked: string }
+  /** UX-SR-31: free earlier than the earliest day asked for. */
+  | { point: 'moveFrom'; availableFrom: string; asked: string }
   | { point: 'moveInBy'; moveInBy: string; asked: string }
   | { point: 'moveWhen'; availableFrom: string; asked: MoveWhen }
-  | { point: 'stay'; minStayMonths: number; asked: Stay }
-  | { point: 'people'; maxOccupants: number; asked: number }
+  /** `least`: what was asked is the least lease, and the home's is shorter, or isn't said. */
+  | { point: 'lease'; minStayMonths: number | null; asked: Lease; least?: true }
   | { point: 'pets' }
-  | { point: 'furnished'; furnished: string | null; asked?: 'unfurnished' }
+  | { point: 'furnishing'; furnished: string | null; asked: Furnishing[] }
   | { point: 'parking'; parking: string | null }
   | { point: 'type'; propertyType: string; asked: SearchType[] }
   /** `said`: the lister said the home doesn't have it. Otherwise the home doesn't say. */
@@ -138,11 +142,23 @@ export function berFits(berRating: string | null, asked: BerBand): boolean {
   return berBands.slice(0, berBands.indexOf(asked) + 1).some((letter) => letter === band);
 }
 
-const UNFURNISHED = ['unfurnished', 'part_furnished'];
-
-/** The longest stay each answer can promise. "Longer" is more than a year, with no end said. */
-const stayFits = (asked: Stay, minStayMonths: number): boolean =>
-  asked === 'longer' || (asked === 'year' ? minStayMonths <= 12 : minStayMonths < 12);
+/**
+ * UX-SR-31: the days a search asks a home to be free between, from what it holds and today in
+ * Ireland. An earliest day that has come is today; "now" is free today, and "within a month" by
+ * a month from today. Null: the search doesn't ask when.
+ */
+export function moveWindow(
+  filters: Pick<SearchFilters, 'moveFrom' | 'moveTo' | 'moveWhen'>,
+  today: string,
+): { from: string | null; to: string | null } | null {
+  const { moveFrom, moveTo, moveWhen } = filters;
+  if (moveFrom === undefined && moveTo === undefined && moveWhen === undefined) return null;
+  const dated = moveFrom !== undefined || moveTo !== undefined;
+  return {
+    from: moveFrom !== undefined && moveFrom > today ? moveFrom : null,
+    to: dated ? (moveTo ?? null) : moveWhen === 'now' ? today : aMonthFrom(today),
+  };
+}
 
 /**
  * Every point on which a home misses what was asked. Empty: it fits. `now` is for "Now" and
@@ -160,66 +176,67 @@ export function missesOf(
   if (filters.maxRent !== undefined && home.rentCents > filters.maxRent * 100) {
     misses.push({ point: 'maxRent', rentCents: home.rentCents, asked: filters.maxRent });
   }
-  if (filters.beds !== undefined) {
-    // "4" is four or more, exactly or not.
-    const exact = filters.exactBeds === true && filters.beds < 4;
-    if (exact ? home.bedrooms !== filters.beds : home.bedrooms < filters.beds) {
-      misses.push({
-        point: 'beds',
-        bedrooms: home.bedrooms,
-        asked: filters.beds,
-        ...(exact ? { exact: true as const } : {}),
-      });
-    }
+  if (filters.beds !== undefined && home.bedrooms < filters.beds) {
+    misses.push({ point: 'beds', bedrooms: home.bedrooms, asked: filters.beds });
   }
+  // A home that doesn't say how many bathrooms it has can't be said to fit (UX-SR-23).
   if (filters.baths !== undefined && (home.bathrooms === null || home.bathrooms < filters.baths)) {
     misses.push({ point: 'baths', bathrooms: home.bathrooms, asked: filters.baths });
   }
-  if (filters.moveIn !== undefined) {
-    // One point, the move-in date, whichever side of it the home is on.
-    if (home.availableFrom > filters.moveIn) {
-      misses.push({ point: 'moveIn', availableFrom: home.availableFrom, asked: filters.moveIn });
-    } else if (home.criteria?.moveInBy && home.criteria.moveInBy < filters.moveIn) {
-      misses.push({ point: 'moveInBy', moveInBy: home.criteria.moveInBy, asked: filters.moveIn });
+  // UX-SR-31: one point, when the home is free, whichever side of what was asked it is on.
+  const today = irishToday(now);
+  const moving = moveWindow(filters, today);
+  if (moving) {
+    const dated = filters.moveFrom !== undefined || filters.moveTo !== undefined;
+    if (moving.to !== null && home.availableFrom > moving.to) {
+      misses.push(
+        dated
+          ? { point: 'moveIn', availableFrom: home.availableFrom, asked: moving.to }
+          : { point: 'moveWhen', availableFrom: home.availableFrom, asked: filters.moveWhen! },
+      );
+    } else {
+      const by = home.criteria?.moveInBy;
+      const early = moving.from !== null && home.availableFrom < moving.from;
+      if (early && !by) {
+        // Free before the renter can come, and its lister hasn't said how long it would wait.
+        misses.push({ point: 'moveFrom', availableFrom: home.availableFrom, asked: moving.from! });
+      } else if (by && by < (moving.from ?? today)) {
+        // The lister wants someone in before the renter can come.
+        misses.push({ point: 'moveInBy', moveInBy: by, asked: moving.from ?? today });
+      }
+      // Free before the renter's earliest day, with a lister who takes someone moving in on or
+      // after it ("move in by" that day or later): it fits.
     }
-  } else if (filters.moveWhen !== undefined) {
-    // "Now": free today. "Within a month": free by a month from today. The same one point.
-    const today = irishToday(now);
-    const by = filters.moveWhen === 'now' ? today : aMonthFrom(today);
-    if (home.availableFrom > by) {
-      misses.push({
-        point: 'moveWhen',
-        availableFrom: home.availableFrom,
-        asked: filters.moveWhen,
-      });
-    } else if (home.criteria?.moveInBy && home.criteria.moveInBy < today) {
-      misses.push({ point: 'moveInBy', moveInBy: home.criteria.moveInBy, asked: today });
-    }
   }
-  const minStay = home.criteria?.minStayMonths;
-  if (filters.stay !== undefined && minStay && !stayFits(filters.stay, minStay)) {
-    misses.push({ point: 'stay', minStayMonths: minStay, asked: filters.stay });
+  // Q75: the lease, as a range over the shortest one the lister gives. One point either way.
+  const lease = home.criteria?.minStayMonths;
+  if (filters.maxLease !== undefined && lease && lease > filters.maxLease) {
+    misses.push({ point: 'lease', minStayMonths: lease, asked: filters.maxLease });
+  } else if (filters.minLease !== undefined && (!lease || lease < filters.minLease)) {
+    // A home that doesn't say its shortest lease can't be said to give this one (UX-SR-23).
+    misses.push({
+      point: 'lease',
+      minStayMonths: lease ?? null,
+      asked: filters.minLease,
+      least: true,
+    });
   }
-  const most = home.criteria?.maxOccupants;
-  if (filters.people !== undefined && most && filters.people > most) {
-    misses.push({ point: 'people', maxOccupants: most, asked: filters.people });
-  }
-  // Assistance dogs are never pets (rule 3): only "I have a pet" can miss "No pets".
+  // Assistance dogs are never pets (rule 3): "Pets considered" asks only about pets.
   if (filters.pets === true && home.criteria?.noPets) misses.push({ point: 'pets' });
   if (filters.type !== undefined && !filters.type.some((type) => type === home.propertyType)) {
     misses.push({ point: 'type', propertyType: home.propertyType, asked: filters.type });
   }
-  if (filters.furnished === true && home.furnished !== 'furnished') {
-    misses.push({ point: 'furnished', furnished: home.furnished });
-  }
-  if (filters.furnished === false && !UNFURNISHED.includes(home.furnished ?? '')) {
-    misses.push({ point: 'furnished', furnished: home.furnished, asked: 'unfurnished' });
+  if (
+    filters.furnishing !== undefined &&
+    !filters.furnishing.some((each) => each === home.furnished)
+  ) {
+    misses.push({ point: 'furnishing', furnished: home.furnished, asked: filters.furnishing });
   }
   if (filters.parking && home.parking !== 'space' && home.parking !== 'street') {
     misses.push({ point: 'parking', parking: home.parking });
   }
   for (const must of musts) {
-    if (must === 'parking' || !filters[must]) continue;
+    if (must === 'parking' || must === 'pets' || !filters[must]) continue;
     const said = saysOf(home, must);
     if (said !== 'yes') misses.push({ point: must, said: said === 'no' });
   }
@@ -260,12 +277,13 @@ export function searchHomes<H extends SearchableHome>(
   g: Gazetteer,
   now: Date = new Date(),
 ): SearchResults<H> {
-  const place = filters.where ? searchPlace(filters.where, g, filters.within) : null;
-  if (filters.where && !place) return { fits: [], close: [] };
+  // UX-SR-29: a home is where the search looks when it is in any of its places.
+  const places = filters.where ? searchPlaces(filters.where, g, filters.within) : [];
+  if (filters.where && places.length === 0) return { fits: [], close: [] };
   const fits: H[] = [];
   const close: Array<{ home: H; miss: Miss }> = [];
   for (const home of [...homes].sort(newestFirst)) {
-    if (place && !placeHasHome(place, home)) continue;
+    if (places.length > 0 && !places.some((place) => placeHasHome(place, home))) continue;
     // M57: a map area holds the homes whose pin is in it. A home without one can't be in it.
     if (filters.box && !(home.point && inBBox(home.point, filters.box))) continue;
     // UX-SR-13: drawn areas hold the homes whose pin is in any of them, by the same rule.

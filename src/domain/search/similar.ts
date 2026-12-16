@@ -25,7 +25,7 @@ export const SIMILAR_DISTANCE_METRES = 15_000;
 
 /** Kinds of home a renter would weigh against each other: a flat of any sort, or a house. */
 const kindOf = (propertyType: string): string =>
-  ['apartment', 'studio', 'duplex'].includes(propertyType)
+  ['apartment', 'studio'].includes(propertyType)
     ? 'apartment'
     : propertyType === 'house'
       ? 'house'

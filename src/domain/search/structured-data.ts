@@ -28,7 +28,6 @@ export interface StructuredHome {
 const schemaType: Record<string, string> = {
   apartment: 'Apartment',
   studio: 'Apartment',
-  duplex: 'Apartment',
   house: 'House',
 };
 

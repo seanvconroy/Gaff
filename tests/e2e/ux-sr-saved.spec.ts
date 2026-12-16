@@ -256,7 +256,8 @@ test('UX-SR-10, UX-MT-13, UX-MT-16: a search saved with just an email; a matchin
     [email],
   );
   expect(kept).toEqual({
-    filters: { where: 'westport', beds: 2, maxRent: 1800 },
+    // UX-SR-29: a search's places are a list, of one here.
+    filters: { where: ['westport'], beds: 2, maxRent: 1800 },
     user_id: null,
     confirmed: false,
   });
@@ -274,7 +275,7 @@ test('UX-SR-10, UX-MT-13, UX-MT-16: a search saved with just an email; a matchin
     page.getByRole('heading', { level: 1, name: 'You’ll hear when one comes up' }),
   ).toBeVisible();
   await expect(
-    page.getByText('Westport, Co. Mayo · 2+ bedrooms · Up to €1,800 a month'),
+    page.getByText('Westport, Co. Mayo · Up to €1,800 a month · 2+ bedrooms'),
   ).toBeVisible();
   await atBothWidths(page, 'confirmed');
 
@@ -372,7 +373,10 @@ test('UX-SR-10, UX-SR-13: a drawn area is saved with its search, named on Saved,
   const square = 'spg}Hn}u}@?ovA~p@??nvA';
   await page.goto(`/?draw=${encodeURIComponent(square)}&beds=2`);
   const chips = page.getByRole('list', { name: 'What Gaff understood' });
-  await expect(chips).toContainText('Drawn area near Dingle');
+  // Q75: where a search looks, a drawn area included, is said in the search box.
+  await expect(
+    page.getByRole('search').getByRole('button', { name: 'Remove Drawn area near Dingle' }),
+  ).toHaveText('Drawn area near Dingle');
   await chips.getByRole('button', { name: 'Save search' }).click();
   await expect(
     page.getByRole('status').filter({ hasText: 'Saved. We’ll email you when a new home fits.' }),

@@ -59,9 +59,9 @@ describe('M57, M125: the pins are the homes that fit and have a pin', () => {
     const door = { lat: 51.7059, lng: -8.5222 };
     await aHomeOnGaff(agency, '1 Pier Road', door);
     await aHomeOnGaff(agency, '2 Pier Road', null);
-    const { filters, g } = await resolveSearch({ where: 'kinsale' });
+    const { filters, g } = await resolveSearch({ where: ['kinsale'] });
     const listed = (await findHomes(filters, g)).fits;
-    const answer = await mapPins({ where: 'kinsale' }, view);
+    const answer = await mapPins({ where: ['kinsale'] }, view);
     // The home without a pin is in the list, and the map has a pin for each of the others.
     expect(listed.some((home) => !home.point)).toBe(true);
     expect(answer.points).toHaveLength(listed.filter((home) => home.point).length);
@@ -73,14 +73,14 @@ describe('M57, M125: the pins are the homes that fit and have a pin', () => {
     // nothing. Only past the most a map holds are they cut to the view.
     const elsewhere = { minLat: 53.3, minLng: -6.3, maxLat: 53.34, maxLng: -6.2 };
     expect(answer.complete).toBe(true);
-    expect((await mapPins({ where: 'kinsale' }, elsewhere)).points).toEqual(answer.points);
-    expect((await mapPins({ where: 'kinsale' }, null)).points).toEqual(answer.points);
-    const cut = await mapPins({ where: 'kinsale' }, elsewhere, 0);
+    expect((await mapPins({ where: ['kinsale'] }, elsewhere)).points).toEqual(answer.points);
+    expect((await mapPins({ where: ['kinsale'] }, null)).points).toEqual(answer.points);
+    const cut = await mapPins({ where: ['kinsale'] }, elsewhere, 0);
     expect(cut).toEqual({ complete: false, points: [] });
-    expect((await mapPins({ where: 'kinsale' }, view, 0)).points).toEqual(answer.points);
+    expect((await mapPins({ where: ['kinsale'] }, view, 0)).points).toEqual(answer.points);
     // The pins are the search's without its map area: the homes round wherever the map is.
-    expect(pinsSearch({ where: 'kinsale', beds: 2, box: elsewhere })).toEqual({
-      where: 'kinsale',
+    expect(pinsSearch({ where: ['kinsale'], beds: 2, box: elsewhere })).toEqual({
+      where: ['kinsale'],
       beds: 2,
     });
     // M117: its card is the list's card.
@@ -113,7 +113,7 @@ describe('M57, M125: the pins are the homes that fit and have a pin', () => {
     }
     await setPhotoKind(agency, lettingId, added[0]!.id, 'floor_plan');
 
-    const { filters, g } = await resolveSearch({ where: 'kinsale' });
+    const { filters, g } = await resolveSearch({ where: ['kinsale'] });
     const listed = (await findHomes(filters, g)).fits.find(
       (home) => home.addressLine1 === '3 Pier Road',
     )!;
@@ -139,7 +139,7 @@ describe('M57, M125: the pins are the homes that fit and have a pin', () => {
     const landlord = await createTestMember({ kind: 'private_landlord' });
     const door = { lat: 51.70712, lng: -8.52531 };
     await aHomeOnGaff(landlord, '9 Main Street', door);
-    const { points } = await mapPins({ where: 'kinsale' }, view);
+    const { points } = await mapPins({ where: ['kinsale'] }, view);
     expect(points.some((p) => p.lat === door.lat && p.lng === door.lng)).toBe(false);
     const nearest = Math.min(...points.map((p) => distanceMetres(p, door)));
     expect(nearest).toBeGreaterThan(0);

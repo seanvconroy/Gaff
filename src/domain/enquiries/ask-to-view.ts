@@ -1,9 +1,8 @@
 import { z } from 'zod';
 import type { RenterAnswers } from '@/domain/criteria/answers';
-import { MAX_OCCUPANTS_ANSWER, stayChoices } from '@/domain/criteria/answers';
 import type { CriterionQuestion } from '@/domain/criteria/criteria';
 import { EMAIL_NEEDED, NAME_NEEDED } from '@/domain/applications/apply';
-import type { SearchFilters, Stay } from '@/domain/search/filters';
+import type { SearchFilters } from '@/domain/search/filters';
 import { irishToday } from '@/lib/format';
 
 /**
@@ -88,37 +87,26 @@ export function askProblems(
   return problems;
 }
 
-const stayMonthsFor: Record<Stay, number> = {
-  under_year: stayChoices[0].months,
-  year: stayChoices[1].months,
-  longer: stayChoices[2].months,
-};
-
 /**
- * UX-AV-3: what the renter told search, as answers to the questions this home asks, and nothing
- * more. They're offered for the renter to confirm, never sent as they are: "You searched for 2
- * people. Is that right?" A move-in date that isn't one the questions can take (in the past, or
+ * UX-AV-3: what the renter told search, as an answer to the questions this home asks, and
+ * nothing more. It is offered for the renter to confirm, never sent as it is. Only what the
+ * renter said of their own plans is carried, which is one thing: the earliest day they can move
+ * in. What a search asks of a home ("Pets considered", the lease it gives: Q75) says nothing of
+ * who is asking, so it answers nothing here. A date the questions can't take (in the past, or
  * more than a year away) is left for them to answer.
  */
 export function answersFromSearch(
-  filters: Pick<SearchFilters, 'people' | 'pets' | 'moveIn' | 'stay'>,
+  filters: Pick<SearchFilters, 'moveFrom'>,
   asked: readonly CriterionQuestion[],
   now: Date = new Date(),
 ): RenterAnswers {
   const answers: RenterAnswers = {};
-  if (asked.includes('occupants') && filters.people !== undefined) {
-    if (filters.people >= 1 && filters.people <= MAX_OCCUPANTS_ANSWER) {
-      answers.occupants = filters.people;
-    }
-  }
-  if (asked.includes('hasPets') && filters.pets !== undefined) answers.hasPets = filters.pets;
-  if (asked.includes('stayMonths') && filters.stay !== undefined) {
-    answers.stayMonths = stayMonthsFor[filters.stay];
-  }
-  if (asked.includes('moveInDate') && filters.moveIn !== undefined) {
+  if (asked.includes('moveInDate') && filters.moveFrom !== undefined) {
     const today = irishToday(now);
     const inAYear = irishToday(new Date(now.getTime() + 366 * 24 * 60 * 60 * 1000));
-    if (filters.moveIn >= today && filters.moveIn <= inAYear) answers.moveInDate = filters.moveIn;
+    if (filters.moveFrom >= today && filters.moveFrom <= inAYear) {
+      answers.moveInDate = filters.moveFrom;
+    }
   }
   return answers;
 }
@@ -166,7 +154,7 @@ export function askPlan(input: {
 }
 
 /** The search filters that answer a home's questions, and so travel to its page (UX-AV-3). */
-export const CARRIED_FILTERS = ['moveIn', 'stay', 'people', 'pets'] as const;
+export const CARRIED_FILTERS = ['moveFrom'] as const;
 
 export function carriedFilters(filters: SearchFilters): SearchFilters {
   const carried: SearchFilters = {};

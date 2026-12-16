@@ -3,6 +3,7 @@ import { counties } from '@/domain/lettings/new-letting';
 import { fixtureGazetteer } from '@/domain/places/fixture';
 import { gazetteer, type Place } from '@/domain/places/gazetteer';
 import { slugify } from '@/domain/places/slug';
+import { MAX_PLACES } from './filters';
 import {
   canonicalPlaceSlug,
   defaultNearMetres,
@@ -11,9 +12,17 @@ import {
   placeHasHome,
   placeInSentence,
   placeLabel,
+  placePlan,
+  placesInSentence,
+  placesLabel,
+  reachOf,
+  reachOfKind,
   searchPlace,
   type SearchPlace,
+  searchPlaces,
   streetName,
+  takesDistance,
+  usesDistance,
 } from './places';
 
 const g = fixtureGazetteer();
@@ -235,5 +244,172 @@ describe('M113: near a street or landmark', () => {
     expect(streetName('Highfield Rd')).toBe('highfield road');
     expect(streetName('St Kevin’s Pk')).toBe('saint kevins park');
     expect(streetName('Main St')).toBe('main street');
+  });
+});
+
+describe('UX-SR-29: several places in one search', () => {
+  const slugs = (sentence: string) => placesInSentence(sentence, g).map((place) => place.slug);
+
+  it('UX-SR-29: the places a search names, each once, in the order it names them', () => {
+    const found = searchPlaces(['rathgar', 'donnybrook', 'rathgar'], g);
+    expect(found.map((place) => place.slug)).toEqual(['rathgar', 'donnybrook']);
+    // One the index doesn't know is left out; a routing key that is a district is the district.
+    expect(searchPlaces(['no-such-place-at-all', 'ranelagh'], g).map((p) => p.slug)).toEqual([
+      'ranelagh',
+    ]);
+    expect(searchPlaces(['d06', 'dublin-6'], g).map((p) => p.slug)).toEqual(['dublin-6']);
+    expect(searchPlaces(['no-such-place-at-all'], g)).toEqual([]);
+    expect(searchPlaces([], g)).toEqual([]);
+  });
+
+  it('UX-SR-29: said together by their names', () => {
+    expect(placesLabel([])).toBe('');
+    expect(placesLabel(['Rathgar'])).toBe('Rathgar');
+    expect(placesLabel(['Rathgar', 'Donnybrook'])).toBe('Rathgar and Donnybrook');
+    expect(placesLabel(['Rathgar', 'Donnybrook', 'Ranelagh'])).toBe(
+      'Rathgar, Donnybrook and Ranelagh',
+    );
+  });
+
+  it('UX-SR-29: a sentence that joins places names them all', () => {
+    expect(slugs('Rathgar and Donnybrook').sort()).toEqual(['donnybrook', 'rathgar']);
+    expect(slugs('2 bed in Rathgar or Donnybrook under 2000').sort()).toEqual([
+      'donnybrook',
+      'rathgar',
+    ]);
+    expect(slugs('Rathgar, Ranelagh or Milltown').sort()).toEqual([
+      'milltown',
+      'ranelagh',
+      'rathgar',
+    ]);
+    expect(slugs('Rathgar, Ranelagh, Rathmines').sort()).toEqual([
+      'ranelagh',
+      'rathgar',
+      'rathmines',
+    ]);
+    // The first is the one a single place would be, so `placeInSentence` is unchanged.
+    expect(slugs('Rathgar and Donnybrook')[0]).toBe(
+      placeInSentence('Rathgar and Donnybrook', g)?.slug,
+    );
+  });
+
+  it('UX-SR-29: a place with the place it is in is one place, the more exact one', () => {
+    expect(slugs('Ranelagh, Dublin 6')).toEqual(['ranelagh']);
+    expect(slugs('Ranelagh, Dublin')).toEqual(['ranelagh']);
+    expect(slugs('Kinsale, Co. Cork')).toEqual(['kinsale']);
+    // Wherever in the list the wider place is said.
+    expect(slugs('Rathgar, Dublin 6 and Donnybrook').sort()).toEqual(['donnybrook', 'rathgar']);
+    // Two places that aren't one inside the other both stand, a county among them.
+    expect(slugs('Ranelagh and Cork').sort()).toEqual(['cork', 'ranelagh']);
+    expect(slugs('Dublin 6 or Dublin 4').sort()).toEqual(['dublin-4', 'dublin-6']);
+  });
+
+  it('UX-SR-29: places the sentence doesn’t join are not a list: the best one stands', () => {
+    expect(slugs('Ranelagh')).toEqual(['ranelagh']);
+    expect(slugs('2 bed in Ranelagh, with parking, not far from Rathgar')).toHaveLength(1);
+    expect(slugs('a house in Kinsale for a year, I work in Cork')).toEqual(['kinsale']);
+    expect(slugs('somewhere nice')).toEqual([]);
+    expect(slugs('')).toEqual([]);
+  });
+
+  it('UX-SR-29: never more than a search may hold', () => {
+    const many = slugs('Rathgar, Ranelagh, Rathmines, Milltown, Donnybrook and Terenure');
+    expect(many).toHaveLength(MAX_PLACES);
+    expect(new Set(many).size).toBe(MAX_PLACES);
+  });
+});
+
+describe('UX-SR-29: a distance round a place', () => {
+  // Rathgar's centre is 53.3138, -6.274, and it reaches 1 km from it.
+  const terenure = { addressLine1: '4 Fergus Road', area: 'Terenure, Dublin 6W' };
+  const justPast = home({ ...terenure, point: { lat: 53.3003, lng: -6.274 } }); // 1.5 km
+  const further = home({ ...terenure, point: { lat: 53.2868, lng: -6.274 } }); // 3 km
+
+  it('UX-SR-29: what a distance means to each kind of place', () => {
+    expect(reachOf(where('rathgar'))).toBe('area');
+    expect(reachOf(where('kinsale'))).toBe('area');
+    expect(reachOf(where('dublin-6'))).toBe('area');
+    expect(reachOf(where('highfield-road-rathgar-dublin-6'))).toBe('near');
+    expect(reachOf(where('trinity-college-dublin-dublin-2'))).toBe('near');
+    expect(reachOf(where('kinsalebeg'))).toBe('near');
+    expect(reachOf(where('dublin'))).toBe('none');
+    expect(reachOf(where('p17'))).toBe('none');
+    // The same from a kind alone, as a suggestion carries it.
+    expect(reachOfKind('area')).toBe('area');
+    expect(reachOfKind('town')).toBe('area');
+    expect(reachOfKind('district')).toBe('area');
+    expect(reachOfKind('street')).toBe('near');
+    expect(reachOfKind('landmark')).toBe('near');
+    expect(reachOfKind('townland')).toBe('near');
+    expect(reachOfKind('county')).toBe('none');
+    expect(reachOfKind('routing_key')).toBe('none');
+    expect(takesDistance({ kind: 'county' })).toBe(false);
+    expect(takesDistance({ kind: 'area' })).toBe(true);
+  });
+
+  it('UX-SR-29: whether a distance means anything to a search’s places', () => {
+    expect(usesDistance([])).toBe(false);
+    expect(usesDistance([where('dublin'), where('p17')])).toBe(false);
+    expect(usesDistance([where('dublin'), where('rathgar')])).toBe(true);
+    expect(usesDistance([where('highfield-road-rathgar-dublin-6')])).toBe(true);
+  });
+
+  it('UX-SR-29: without one, a town or neighbourhood is the place alone', () => {
+    const rathgar = where('rathgar');
+    expect(rathgar).not.toHaveProperty('plusMetres');
+    expect(placeHasHome(rathgar, justPast)).toBe(false);
+    expect(placeHasHome(rathgar, home({ area: 'Rathgar, Dublin 6' }))).toBe(true);
+  });
+
+  it('UX-SR-29: with one, also the homes whose point is within it of the place’s edge', () => {
+    const plus1 = searchPlace('rathgar', g, 1)!;
+    expect(plus1).toMatchObject({ kind: 'area', slug: 'rathgar', plusMetres: 1000 });
+    expect(placeHasHome(plus1, justPast)).toBe(true);
+    expect(placeHasHome(plus1, further)).toBe(false);
+    expect(placeHasHome(searchPlace('rathgar', g, 3)!, further)).toBe(true);
+    // A home in the place by its address is still in it, with a point or without.
+    expect(placeHasHome(plus1, home({ area: 'Rathgar, Dublin 6' }))).toBe(true);
+    // A home whose pin isn't placed is read by its address alone.
+    expect(placeHasHome(searchPlace('rathgar', g, 10)!, home({ ...terenure }))).toBe(false);
+    // A distance doesn't stop at a county's edge.
+    const overTheEdge = home({ ...terenure, county: 'Wicklow', point: justPast.point });
+    expect(placeHasHome(plus1, overTheEdge)).toBe(true);
+  });
+
+  it('UX-SR-29: only the fixed distances, and a district takes one by its routing key too', () => {
+    expect(searchPlace('rathgar', g, 7)).not.toHaveProperty('plusMetres');
+    expect(searchPlace('rathgar', g, 10)).toMatchObject({ plusMetres: 10_000 });
+    expect(searchPlace('d06', g, 2)).toMatchObject({ slug: 'dublin-6', plusMetres: 2000 });
+  });
+
+  it('UX-SR-29: a county and an Eircode area take no distance', () => {
+    expect(searchPlace('dublin', g, 10)).not.toHaveProperty('plusMetres');
+    expect(searchPlace('p17', g, 10)).toEqual({
+      kind: 'routing_key',
+      slug: 'p17',
+      routingKey: 'P17',
+      town: null,
+    });
+    const bray = home({
+      addressLine1: '7 Quinsborough Road',
+      area: 'Bray',
+      county: 'Wicklow',
+      point: { lat: 53.2009, lng: -6.1111 },
+    });
+    expect(placeHasHome(searchPlace('dublin', g, 10)!, bray)).toBe(false);
+  });
+
+  it('UX-SR-29: what the database is asked says how far the place reaches', () => {
+    expect(placePlan(where('rathgar'))).toMatchObject({ kind: 'area', reach: null });
+    const rathgar = g.bySlug('rathgar')!;
+    expect(placePlan(searchPlace('rathgar', g, 2)!)).toMatchObject({
+      kind: 'area',
+      reach: { centre: rathgar.centre, metres: rathgar.radiusMetres + 2000 },
+    });
+    expect(placePlan(searchPlace('dublin', g, 2)!)).toMatchObject({
+      kind: 'area',
+      wholeCounty: true,
+      reach: null,
+    });
   });
 });

@@ -1,0 +1,61 @@
+/*
+ * A stepper: what it asks on the left, the control on the right, on one line at every width.
+ * One layout serves both widths, so there is no breakpoint here.
+ */
+.stepper {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: var(--size-control);
+}
+
+.label {
+  min-width: 0;
+}
+
+.control {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* A round 44px target with a hairline edge. */
+.button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-target);
+  height: var(--size-target);
+  padding: 0;
+  background-color: var(--color-surface-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
+  cursor: pointer;
+  transition-property: background-color, border-color;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--ease-standard);
+}
+
+/* At its end of the run: still there, so the control doesn't shift, but plainly not to press. */
+.button:disabled {
+  border-color: var(--color-border);
+  color: var(--color-ink-muted);
+  cursor: default;
+  opacity: 0.5;
+}
+
+.button:hover:not(:disabled) {
+  background-color: var(--color-surface-2);
+  border-color: var(--color-ink-muted);
+}
+
+/* Wide enough for the longest value ("6 months"), so the buttons stay put as it changes. */
+.value {
+  min-width: 9ch;
+  text-align: center;
+  font-weight: var(--type-title-weight);
+}

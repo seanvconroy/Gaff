@@ -37,6 +37,8 @@ export interface PlaceOption {
   /** Under the name, where it is: "Co. Cork". Empty when the name says it: "Dublin 6". */
   description: string;
   icon: PlaceIcon;
+  /** What kind of place it is, as whoever suggested it says: for whoever picks it to read. */
+  kind?: string;
 }
 
 export type PlaceIcon =

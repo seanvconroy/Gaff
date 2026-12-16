@@ -100,7 +100,11 @@ export function readAdvertByPattern(text: string, today: string): AdvertReading 
       const word = type[1]!.toLowerCase();
       add(
         'propertyType',
-        word === 'flat' ? 'apartment' : word === 'bungalow' || word === 'cottage' ? 'house' : word,
+        word === 'flat' || word === 'duplex'
+          ? 'apartment'
+          : word === 'bungalow' || word === 'cottage'
+            ? 'house'
+            : word,
         line,
       );
     }

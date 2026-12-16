@@ -90,7 +90,7 @@ export async function placePageFor(segments: readonly string[], query: Query): P
   if (!resolved) return { kind: 'not_found' };
   if (resolved.kind === 'redirect') return resolved;
   const { where: _where, within: _within, box: _box, ...asked } = filtersFromParams(query);
-  const filters: SearchFilters = { where: resolved.place.slug };
+  const filters: SearchFilters = { where: [resolved.place.slug] };
   if (hasFilters(asked)) return { kind: 'redirect', path: searchHref({ ...filters, ...asked }) };
   const where = searchPlace(resolved.place.slug, g)!;
   const places = await counted(g.places, g);

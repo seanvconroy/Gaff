@@ -8,6 +8,9 @@
   display: grid;
   min-width: 0;
   padding-inline: calc(var(--size-target) / 2);
+
+  /* A drag moves a handle: it never selects what is near it. */
+  user-select: none;
 }
 
 .chart {

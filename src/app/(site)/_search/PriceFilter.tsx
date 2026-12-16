@@ -84,13 +84,16 @@ export function PriceFilter({
           high={high === null || high >= chart.max ? null : onTheLine(high, chart)}
           lowLabel={searchCopy.price.lowest}
           highLabel={searchCopy.price.highest}
-          say={(value, end) =>
-            value === null
+          say={(value, end) => {
+            // At an end of the line a handle says what its box holds: a price typed past the
+            // line is still asked for, and only an empty box is no limit.
+            const asked = value ?? (end === 'low' ? low : high);
+            return asked === null
               ? end === 'low'
                 ? searchCopy.noMin
                 : searchCopy.noMax
-              : formatEuro(value * 100)
-          }
+              : formatEuro(asked * 100);
+          }}
           onChange={(nextLow, nextHigh) =>
             set(
               // A handle that hasn't moved leaves its box as it was typed.

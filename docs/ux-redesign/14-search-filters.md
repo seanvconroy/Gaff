@@ -4,7 +4,7 @@ Part of the [UX redesign PRD](README.md). Sean asked on 12 December 2026 for a r
 
 Requirement IDs: `UX-SR-16` to `UX-SR-27`, carrying on from search in [section 5](05-renter-owner-referee-flows.md#search), and `UX-SR-29` to `UX-SR-34` for the second pass.
 
-**The third pass is built, and is the newest word** (Sean, 16 December 2026; Q75 in [`docs/open-questions.md`](../open-questions.md)): Sean reviewed the second pass on the screen and changed a good deal of it. Where the two disagree, ["The third pass"](#the-third-pass-16-december-2026) stands, with requirements `UX-SR-35` to `UX-SR-40`.
+**The third pass is built, and is the newest word** (Sean, 16 December 2026; Q75 in [`docs/open-questions.md`](../open-questions.md)): Sean reviewed the second pass on the screen and changed a good deal of it. Where the two disagree, ["The third pass"](#the-third-pass-16-december-2026) stands, with requirements `UX-SR-35` to `UX-SR-40`. The same day he asked for the price on a chart, as Airbnb and Zillow have it: `UX-SR-41` (Q77).
 
 **The second pass was built** (Sean, 15 December 2026; Q74 in [`docs/open-questions.md`](../open-questions.md)). Sean set the built filters beside Daft, Airbnb, Rightmove and Zoopla again and asked for them to be made "world-class". It changes some of what is written for the first stage: where it does, the requirement says so, and ["The second pass"](#the-second-pass-15-december-2026) is the newer word.
 
@@ -291,6 +291,15 @@ Sean looked at the second pass built and said it was not what he wanted: it had 
 
 **UX-SR-40 (replaces UX-SR-33's row).** The bar by default is Filters, Price, Bedrooms and Move in: what matters most, and nothing else until it is set. The one-press chips for pets, parking and outdoor space are gone. A chip's choices still open beside it above 900px; on a phone "Filters" is still its icon and count.
 
+**UX-SR-41 (adds to UX-SR-36; Q77, 16 December 2026).** The price is chosen on a chart, as Airbnb and Zillow have it: Sean sent both and asked for the same. Over the two boxes is a chart of rents with a handle at each end of the range wanted. It is the same control in the Price chip's panel and in the Filters sheet. Bedrooms and "Rooms" are as they were. `[P4]`
+
+- **The bars** count the homes that fit everything else the search asks, whatever their rent, so they show what moving a handle would bring in. Bars inside the range are in the selected colour; the rest are quiet. Change another filter in the sheet and the chart is counted again.
+- **The handles** are dragged, or moved from the keyboard a step (€50) at a time. A press on the line brings the nearer one to it. They can't cross. A handle at its end of the line is no limit that side.
+- **The boxes** stay, under the chart: moving a handle fills its box, and a price typed moves its handle. An empty box says where the line ends ("1,200" and "2,200+").
+- **The line** runs from the cheapest home, down to the €100, to the dearest, up to the €100, and is never less than €1,000 long. Where there are twenty homes or more it stops at the rent 97 in 100 of them are at or under, so one very dear home doesn't squeeze the rest into a corner; those above are counted in the last bar, and are still found with no Max.
+- **Without a chart** (nothing fits the rest of the search, or it hasn't come) there are the two boxes alone.
+- **Nothing new is asked of anyone or kept.** The chart is a count of homes by rent for a search's address, less its price (`/api/search/prices`), the same answer for everyone. It is a drawing for the eye: the handles are read out by name and value, and the count on the button says what a range finds.
+
 ### Calls made in the build. Sean's to overrule
 
 - **The distance is asked when the box is opened**, at the head of its list, not shown all the time: always on, it would cost a phone a whole row of the header.
@@ -360,6 +369,7 @@ The first stage, on 12 December 2026, by the rules a build session follows: the 
 | UX-SR-38, types, features, lease | `searchTypes`, `minLease` and `maxLease`, the `lease` point in `match.ts` and the query; `drizzle/0054_duplex_is_an_apartment.sql` |
 | UX-SR-39, the words | `src/copy/search.ts` |
 | UX-SR-40, the bar | `SearchControls` |
+| UX-SR-41, the price on a chart | `priceChart` and `onTheLine` (`src/domain/search/prices.ts`); `rentsOnGaff` in the query; `/api/search/prices`; `src/ui/RangeSlider`; `PriceFilter` in `_search` |
 
 The third pass took these out again: the "Where" panel and its "Distance" list, the lists of rents and rooms, the most bedrooms and bathrooms, "Now" and "Within a month" as controls, the one-press chips (`FilterChips`' `toggle`), and the offer of a filter to drop (`dropOffers`, UX-SR-20). Its tests are named `Q75`.
 

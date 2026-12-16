@@ -366,7 +366,7 @@ test('UX-SR-36, Q75: a price said in a sentence is in its box, to change by typi
   const sheet = page.getByRole('dialog', { name: 'Price' });
   // Any price can be asked for: it is typed, not picked from a list.
   await expect(sheet.locator('select')).toHaveCount(0);
-  await expect(sheet.getByLabel('Max', { exact: true })).toHaveValue('1925');
+  await expect(sheet.getByLabel('Max', { exact: true })).toHaveValue('1,925');
   await expect(sheet.getByLabel('Min', { exact: true })).toHaveValue('');
   await expectAccessible(page);
   await sheet.getByLabel('Max', { exact: true }).fill('1975');

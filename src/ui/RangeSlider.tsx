@@ -191,7 +191,14 @@ export function RangeSlider({
           focusable="false"
         >
           <rect className={styles.rest} x={0} y={0} width={span} height={1} />
-          <rect className={styles.chosen} x={from - min} y={0} width={to - from} height={1} />
+          <rect
+            className={styles.chosen}
+            x={from - min}
+            y={0}
+            // Two prices typed the wrong way round have nothing between them.
+            width={Math.max(0, to - from)}
+            height={1}
+          />
         </svg>
         {handle('low')}
         {handle('high')}

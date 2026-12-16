@@ -102,6 +102,7 @@ export const searchCopy = {
     access: 'Ground floor or a lift',
     fibre: 'Fibre broadband',
     tour: 'Video tour',
+    keywords: 'Keywords',
     ber: 'Energy rating',
     listed: 'Listed',
   } satisfies Record<FilterKey, string>,
@@ -115,8 +116,8 @@ export const searchCopy = {
     move: 'Move in',
     musts: 'Features',
   },
-  /** UX-SR-17: the three chips that are always on the bar, before they are set. */
-  pinned: { rent: 'Price', beds: 'Bedrooms', moveIn: 'Move in' },
+  /** UX-SR-17, Q81: the two chips that are always on the bar, before they are set. */
+  pinned: { rent: 'Price', beds: 'Bedrooms' },
   /** Q75: what is asked from and to is "Min" and "Max", as everywhere else renters search. */
   min: 'Min',
   max: 'Max',
@@ -127,6 +128,12 @@ export const searchCopy = {
   /** A stepper's two buttons, for a screen reader: "Fewer bedrooms", "More bedrooms". */
   fewer: (what: string) => `Fewer: ${what}`,
   more: (what: string) => `More: ${what}`,
+  /** Q81: the keywords box: what it takes, said in the box, and each keyword's own button. */
+  keywords: {
+    placeholder: 'Garage, short term',
+    add: 'Add',
+    remove: (keyword: string) => `Remove ${keyword}`,
+  },
   /** Under the first few features. */
   showMore: 'Show more',
   moreFeatures: 'More features',
@@ -186,7 +193,9 @@ export const searchCopy = {
   } satisfies Record<SearchType, string>,
   /** A lease's length, as a stepper and a chip say it. */
   leases: {
+    3: '3 months',
     6: '6 months',
+    9: '9 months',
     12: '1 year',
     24: '2 years',
     36: '3 years',
@@ -327,6 +336,21 @@ export function leaseWords(filters: Pick<SearchFilters, 'minLease' | 'maxLease'>
   return `Lease up to ${said(stay ?? 12)}`;
 }
 
+/** Q81: the keywords asked for, on their one chip: the keyword itself, or how many. */
+export function keywordWords(filters: Pick<SearchFilters, 'keywords'>): string {
+  const asked = filters.keywords ?? [];
+  return asked.length === 1 ? `‘${asked[0]}’` : `${asked.length} keywords`;
+}
+
+/** "‘garage’", "‘garage’ or ‘short term’". */
+const quotedEither = (words: readonly string[]) =>
+  words.length <= 1
+    ? `‘${words[0] ?? ''}’`
+    : `${words
+        .slice(0, -1)
+        .map((word) => `‘${word}’`)
+        .join(', ')} or ‘${words[words.length - 1]}’`;
+
 /** Q75: the features asked for, on their one chip: the feature's own name, or how many. */
 export function featureWords(filters: SearchFilters): string {
   const asked = musts.filter((must) => filters[must]);
@@ -411,6 +435,8 @@ export function chipLabel(
       return `BER ${searchCopy.berOptions[filters.ber ?? 'A']}`;
     case 'listed':
       return listedWords[(filters.listed ?? 1) as ListedDays];
+    case 'keywords':
+      return keywordWords(filters);
     default:
       // What a home must have: its own name.
       return searchCopy.labels[key];
@@ -566,6 +592,8 @@ export function missWords(miss: Miss, now = new Date()): string {
       return `${miss.parking === 'none' ? 'No parking' : 'Parking not given'}. You asked for parking.`;
     case 'type':
       return `${aType[miss.propertyType] ?? 'Another kind of home'}. You asked for ${either(miss.asked.map((type) => (aType[type] ?? '').toLowerCase()))}.`;
+    case 'keywords':
+      return `Doesn’t mention ${quotedEither(miss.missing)}. You asked for ${miss.missing.length === 1 ? 'it' : 'them'}.`;
     case 'ber':
       return `${miss.berRating === 'exempt' ? 'Exempt from a BER' : miss.berRating ? `BER ${miss.berRating}` : 'BER not given'}. You asked for ${berAsked[miss.asked]}.`;
     default:

@@ -593,6 +593,7 @@ export function DetailsFields({
           <Chips
             name="minStayMonths"
             legend={copy.details.stayField}
+            wrap
             options={minimumStays.map((months) => ({
               value: String(months),
               label: describeStay(months).replace(/^a /, 'A '),

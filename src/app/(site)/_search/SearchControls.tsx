@@ -28,7 +28,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { bedWords, chipsOf, featureWords, moveWords, rentWords, searchCopy } from '@/copy/search';
+import { bedWords, chipsOf, featureWords, rentWords, searchCopy } from '@/copy/search';
 import {
   berBands,
   type FilterKey,
@@ -36,10 +36,12 @@ import {
   filtersFromParams,
   filtersToParams,
   furnishings,
+  keywordsOf,
   leases,
   LISTED_DAYS,
   MAX_BATHS,
   MAX_BEDS,
+  MAX_KEYWORDS,
   type Must,
   musts,
   paramNames,
@@ -56,6 +58,7 @@ import { Button } from '@/ui/Button';
 import { Chips } from '@/ui/Chips';
 import { FieldError } from '@/ui/Field';
 import { type FilterChip, FilterChips } from '@/ui/FilterChips';
+import { Keywords } from '@/ui/Keywords';
 import { DateField } from '@/ui/Pickers';
 import { Sheet } from '@/ui/Sheet';
 import { Stepper } from '@/ui/Stepper';
@@ -67,7 +70,7 @@ import styles from './search.module.css';
  * behind them. Where a search looks isn't here: it is in the search bar (`SearchField`).
  *
  * The bar: "Filters", which opens every filter in one sheet, in the order people decide; then
- * Rent, Bedrooms and Move in, which are always there; then a chip for whatever else is in use.
+ * Price and Bedrooms, which are always there (Q81); then a chip for whatever else is in use.
  * A chip opens its own choices, beside itself above 900px and as a sheet below it.
  *
  * Nothing here opens a list to pick from: a rent is typed, a number of rooms is stepped to, a
@@ -93,6 +96,7 @@ const panels = {
   listed: ['listed'],
   lease: ['minLease', 'maxLease'],
   musts,
+  keywords: ['keywords'],
   ber: ['ber'],
 } as const satisfies Record<string, readonly FilterKey[]>;
 type OnePanel = keyof typeof panels;
@@ -104,7 +108,7 @@ const panelOf = (key: FilterKey): OnePanel =>
   )!;
 
 /** UX-SR-17: always on the bar, set or not. */
-const pinned = ['rent', 'beds', 'moveIn'] as const satisfies readonly OnePanel[];
+const pinned = ['rent', 'beds'] as const satisfies readonly OnePanel[];
 const typeIcons: Record<SearchType, LucideIcon> = {
   apartment: Building2,
   studio: BedSingle,
@@ -176,7 +180,6 @@ export function SearchControls({
   const pinnedLabel: Record<(typeof pinned)[number], () => string> = {
     rent: () => rentWords(filters),
     beds: () => bedWords(filters),
-    moveIn: () => moveWords(filters, now),
   };
   /** What has its own place on the bar, or none: where the search looks is in the search bar. */
   const placed: readonly FilterKey[] = [
@@ -274,6 +277,7 @@ const titles: Record<Panel, string> = {
   type: searchCopy.labels.type,
   furnishing: searchCopy.labels.furnishing,
   musts: searchCopy.groups.musts,
+  keywords: searchCopy.labels.keywords,
   lease: searchCopy.labels.minLease,
   ber: searchCopy.labels.ber,
   listed: searchCopy.labels.listed,
@@ -457,6 +461,7 @@ function FilterForm({
       maxlease: text('maxlease'),
       type: data.getAll('type').join(',') || undefined,
       furnishing: data.getAll('furnishing').join(',') || undefined,
+      kw: text('kw'),
       ber: text('ber'),
       new: text('new'),
       ...Object.fromEntries(
@@ -698,6 +703,21 @@ function FilterForm({
               {allFeatures ? searchCopy.showLess : searchCopy.showMore}
             </Button>
           </div>
+        </Section>
+      ) : null}
+      {shows('keywords') ? (
+        <Section heading={all ? words.keywords : null}>
+          <Keywords
+            name="kw"
+            label={words.keywords}
+            placeholder={searchCopy.keywords.placeholder}
+            add={searchCopy.keywords.add}
+            remove={searchCopy.keywords.remove}
+            most={MAX_KEYWORDS}
+            read={keywordsOf}
+            defaultValue={base.keywords ?? []}
+            onChange={(value) => hold('kw', value)}
+          />
         </Section>
       ) : null}
       {shows('ber') ? (

@@ -1,0 +1,82 @@
+/*
+ * Keywords: a box and its button on one line, the keywords added under them. One layout serves
+ * both widths, so there is no breakpoint here.
+ */
+.keywords {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: var(--size-control);
+  padding: 0 var(--space-4);
+  background-color: var(--color-surface-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  font-family: var(--type-body-family);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  transition: border-color var(--motion-fast) var(--ease-standard);
+}
+
+.input::placeholder {
+  color: var(--color-ink-muted);
+  opacity: 1;
+}
+
+.input:hover {
+  border-color: var(--color-ink-muted);
+}
+
+.input:disabled {
+  background-color: var(--color-surface-2);
+}
+
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A keyword added: pressing it takes it out. 36px to look at, 44px to press. */
+.chip {
+  position: relative;
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-width: var(--size-target);
+  height: var(--size-chip);
+  padding: 0 var(--space-3);
+  background-color: var(--color-brand-bg);
+  border: 1px solid var(--color-brand);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
+  font-family: var(--type-body-family);
+  font-size: var(--type-body-size);
+  font-weight: var(--type-title-weight);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip::after {
+  position: absolute;
+  inset: calc((var(--size-chip) - var(--size-target)) / 2 - 1px) -1px;
+  content: '';
+}
+
+.chip:hover {
+  border-color: var(--color-ink);
+}

@@ -69,6 +69,7 @@ function homeOnGaffOf({ home, addressLine2, eircode, point }: PlacedHome): HomeO
     berRating: home.home.berRating,
     facts: searchFactsOf(home.home.more ?? {}),
     criteria: home.home.criteria,
+    description: home.home.description,
     liveAt: home.liveAt,
     // The address is beside it on the card, so the picture adds no words.
     cover: home.photos[0] ? { src: home.photos[0].small, alt: '' } : null,

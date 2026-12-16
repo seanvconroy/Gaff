@@ -148,6 +148,7 @@ function publicRows() {
       ${unitTypes.floorAreaSqm} as unit_floor_area,
       ${factColumns},
       ${lettings.criteria} as criteria,
+      ${lettings.description} as description,
       ${lettings.liveAt} as live_at,
       ${developments.publicRef} as development_ref,
       ${developments.name} as development_name,
@@ -346,6 +347,12 @@ function missesCondition(filters: SearchFilters, now: Date): SQL {
     if (must === 'parking' || must === 'pets' || !filters[must]) continue;
     points.push(sql`case when ${factMisses[must]} then ${sql.raw(`'${must}'`)} end`);
   }
+  // Q81: `keywordsMissing`: each keyword as whole words of the description or the address.
+  if (filters.keywords !== undefined) {
+    const patterns = filters.keywords.map((keyword) => `% ${keyword} %`);
+    points.push(sql`case when not ((' ' || gaff_normalise(h.description) || ' ' || h.words || ' ')
+      like all (${list(patterns)}::text[])) then 'keywords' end`);
+  }
   if (filters.ber !== undefined) {
     const bands = berBands.slice(0, berBands.indexOf(filters.ber) + 1);
     points.push(
@@ -378,6 +385,7 @@ interface Row extends Record<string, unknown> {
   unit_floor: number | null;
   unit_floor_area: number | null;
   criteria: Criteria | null;
+  description: string | null;
   live_at: Date | string | null;
   /** BA-15 (M75): the development and type it is one of; null for a home on its own. */
   development_ref: string | null;
@@ -448,6 +456,7 @@ function homeOf(row: Row, photos: HomeOnGaff['photos'] = []): HomeOnGaff {
       ),
     ),
     criteria: row.criteria,
+    description: row.description,
     liveAt: liveAtOf(row.live_at),
     // The address is beside it on the card, so the picture adds no words.
     cover: photos[0] ? { src: photos[0].src, alt: '' } : null,

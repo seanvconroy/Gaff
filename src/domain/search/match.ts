@@ -2,6 +2,7 @@ import type { Criteria } from '@/domain/criteria/criteria';
 import type { MoreFacts } from '@/domain/lettings/more-facts';
 import type { furnishing, parkingOptions, propertyTypes } from '@/domain/lettings/new-letting';
 import { inBBox } from '@/domain/places/geo';
+import { normalise } from '@/domain/places/normalise';
 import { irishToday } from '@/lib/format';
 import {
   aMonthFrom,
@@ -15,7 +16,13 @@ import {
   type SearchFilters,
   type SearchType,
 } from './filters';
-import { type Gazetteer, type HomeAddress, placeHasHome, searchPlaces } from './places';
+import {
+  addressWordsOf,
+  type Gazetteer,
+  type HomeAddress,
+  placeHasHome,
+  searchPlaces,
+} from './places';
 import { inShapes } from './shapes';
 
 /**
@@ -71,6 +78,8 @@ export interface SearchableHome extends HomeAddress {
   berRating: string | null;
   facts: SearchFacts;
   criteria: Criteria | null;
+  /** Q81: what its lister wrote of it, which keywords are looked for in. Missing: nothing. */
+  description?: string | null;
   /** When it went live: newest first. */
   liveAt: Date;
 }
@@ -98,7 +107,9 @@ export type Miss =
   | { point: 'type'; propertyType: string; asked: SearchType[] }
   /** `said`: the lister said the home doesn't have it. Otherwise the home doesn't say. */
   | { point: FactPoint; said: boolean }
-  | { point: 'ber'; berRating: string | null; asked: BerBand };
+  | { point: 'ber'; berRating: string | null; asked: BerBand }
+  /** Q81: the keywords asked for that the home's description and address don't say. */
+  | { point: 'keywords'; missing: string[] };
 
 export type MissPoint = Miss['point'];
 
@@ -133,6 +144,25 @@ export function saysOf(home: SearchableHome, fact: FactPoint): Said {
     case 'tour':
       return tour ? 'yes' : 'no';
   }
+}
+
+/**
+ * Q81: the words keywords are looked for in: the home's description and its address, as
+ * `normalise` writes them, with a space at each end so a whole word can be found.
+ */
+export function keywordTextOf(
+  home: Pick<SearchableHome, 'description' | 'addressLine1' | 'addressLine2' | 'area'>,
+): string {
+  return ` ${normalise(home.description ?? '')} ${addressWordsOf(home)} `;
+}
+
+/** Q81: the keywords a home doesn't say. A keyword is found as whole words, in its order. */
+export function keywordsMissing(
+  home: Pick<SearchableHome, 'description' | 'addressLine1' | 'addressLine2' | 'area'>,
+  keywords: readonly string[],
+): string[] {
+  const text = keywordTextOf(home);
+  return keywords.filter((keyword) => !text.includes(` ${keyword} `));
 }
 
 /** "B" is any A or B: the bands at or above the one asked. */
@@ -239,6 +269,10 @@ export function missesOf(
     if (must === 'parking' || must === 'pets' || !filters[must]) continue;
     const said = saysOf(home, must);
     if (said !== 'yes') misses.push({ point: must, said: said === 'no' });
+  }
+  if (filters.keywords !== undefined) {
+    const missing = keywordsMissing(home, filters.keywords);
+    if (missing.length > 0) misses.push({ point: 'keywords', missing });
   }
   if (filters.ber !== undefined && !berFits(home.berRating, filters.ber)) {
     misses.push({ point: 'ber', berRating: home.berRating, asked: filters.ber });

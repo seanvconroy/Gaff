@@ -2,6 +2,7 @@ name: CI
 
 # Every check, once for each commit, in ten jobs side by side: the types, lint and unit tests;
 # the integration tests; and the journeys in eight parts (ADR-0012).
+# - "all checks" is the one to require before a merge: it passes when all of them have (Q76).
 # - A pull request from a branch of this repository is already checked by that branch's push,
 #   so its own run does nothing. One from a fork has no push here, so its run does the work.
 # - A branch that differs from the default branch only in Markdown under docs/ isn't checked:
@@ -202,3 +203,30 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  # The one check to require before a merge (Q76). It passes only when every job above passed,
+  # or was rightly left out because the branch changes only documents. The jobs themselves can't
+  # be required: one that is left out reports under another name (the journeys' parts lose
+  # their numbers), so a branch of documents would wait for ever.
+  # A pull request from a branch of this repository is checked by that branch's push, so its
+  # own run gives this job another name: a check that did nothing can't stand in for this one.
+  gate:
+    name: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository) && 'all checks' || 'all checks (on the push)' }}
+    needs: [changes, static, integration, e2e]
+    if: always() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Did everything pass?
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          JOBS: ${{ needs.static.result }} ${{ needs.integration.result }} ${{ needs.e2e.result }}
+        run: |
+          echo "what changed: $CHANGES (code: $CODE); the rest: $JOBS"
+          [ "$CHANGES" = success ] || exit 1
+          # Documents only: the rest were left out, and that is a pass.
+          [ "$CODE" = true ] || exit 0
+          for result in $JOBS; do
+            [ "$result" = success ] || exit 1
+          done

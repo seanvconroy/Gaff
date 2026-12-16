@@ -106,7 +106,7 @@ describe('UX-PF-2: what is kept from an application', () => {
 
   it('a length of stay kept under older choices becomes one of today’s three', () => {
     expect(cleanAnswers({ stayMonths: 24 })).toEqual({ stayMonths: 36 });
-    // Q81: "Under a year" is kept as 9 months, the longest stay under a year a lister may ask.
+    // Q82: "Under a year" is kept as 9 months, the longest stay under a year a lister may ask.
     expect(cleanAnswers({ stayMonths: 6 })).toEqual({ stayMonths: 9 });
   });
 });

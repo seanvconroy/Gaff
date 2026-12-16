@@ -2,7 +2,7 @@ import { cookiesDocument } from './cookies';
 import { privacyDocument } from './privacy';
 import { termsDocument } from './terms';
 
-export { cookiesDocument, gaffCookies } from './cookies';
+export { browserStorage, cookiesDocument, gaffCookies } from './cookies';
 export { gaffCompany, missingCompanyDetails } from './company';
 export { dataProcessingDocument } from './data-processing';
 export { listerNoticeIntro, listerNoticeSections } from './lister-notice';

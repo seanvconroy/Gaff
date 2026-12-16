@@ -70,7 +70,7 @@ import styles from './search.module.css';
  * behind them. Where a search looks isn't here: it is in the search bar (`SearchField`).
  *
  * The bar: "Filters", which opens every filter in one sheet, in the order people decide; then
- * Price and Bedrooms, which are always there (Q81); then a chip for whatever else is in use.
+ * Price and Bedrooms, which are always there (Q82); then a chip for whatever else is in use.
  * A chip opens its own choices, beside itself above 900px and as a sheet below it.
  *
  * Nothing here opens a list to pick from: a rent is typed, a number of rooms is stepped to, a
@@ -393,10 +393,10 @@ function FilterForm({
 }: {
   id: string;
   panel: Panel;
-  /** The box the homes are shown in, where the search names no place: the chart counts there too. */
-  nearby: BBox | null;
   /** The search the controls start from. */
   base: SearchFilters;
+  /** The box the homes are shown in when the search names no place: the chart counts there too. */
+  nearby: BBox | null;
   today: string;
   priceChart: boolean;
   /** The search the controls hold now. Null: a value in them is wrong. */

@@ -218,7 +218,7 @@ Every one is still a fact about the home or a term of its let, and none is about
 
 **UX-SR-34 (its order changed by UX-SR-42).** The sheet. One part for each thing asked, a heading over each and a hairline between, in the order people decide: Where, Rent a month, Bedrooms, Bathrooms, Move in, Type of home, Furnishing, Must have, Lease length, Energy rating, Listed. Above 900px it is wider (720px), with bedrooms and bathrooms side by side. Types and must-haves are chips with an icon each, all in view at every width. The count on the button (UX-SR-19) and the offer to drop a filter (UX-SR-20) are as they were. `[P4, P12]`
 
-### Keywords: not built (then built on 16 December 2026: UX-SR-44, Q81)
+### Keywords: not built (then built on 16 December 2026: UX-SR-44, Q82)
 
 Sean: "some people have keywords for this too, which could make sense." It is still left out, for the reasons in the table below and one more. Sean's own test for a must-have is that it "should actually match the listing experience": every one of Gaff's is an answer a lister gives, so there is nothing for a keyword to find that a chip doesn't. Words typed into the search box are already read for those facts ("2 bed with a garden in Rathgar and Donnybrook"). If renters turn out to ask for something listers aren't asked, the answer is to ask listers for it.
 
@@ -319,7 +319,7 @@ Furnishing is with what a home must be: someone with their own furniture isn't l
 - **An older link or saved search that asked for a most number of rooms now asks for the least alone.**
 - **Asking to view carries only the earliest day from a search**: a lease range is asked of the home, and says nothing of how long someone plans to stay.
 
-## The fourth pass (16 December 2026, Q81)
+## The fourth pass (16 December 2026, Q82)
 
 Sean's final feedback, agreed as a plan, then as screenshots.
 
@@ -335,7 +335,7 @@ The sheet's order (UX-SR-42) is as it was, with Keywords between Features and En
 
 | What | Who has it | Why not |
 | --- | --- | --- |
-| ~~Words searched in the description~~ Built on 16 December 2026 (UX-SR-44, Q81) | Daft, Rightmove, Zoopla, Zillow | As first decided: it finds "no pets" for "pets". What a renter types could name a protected ground, and would sit in the search's address. Gaff's facts are facts; the box reads words for those and drops the rest |
+| ~~Words searched in the description~~ Built on 16 December 2026 (UX-SR-44, Q82) | Daft, Rightmove, Zoopla, Zillow | As first decided: it finds "no pets" for "pets". What a renter types could name a protected ground, and would sit in the search's address. Gaff's facts are facts; the box reads words for those and drops the rest |
 | Filters on who a home is for: students, house shares, retirement, gender, over-55s | Daft (gender, in room shares), Rightmove, Zoopla, Zillow | Rule 3. These are the words the 2019 ruling was about |
 | Rent allowance, HAP, housing voucher or "income restricted" | Zillow; Daft until it was taken down | Rule 3. HAP is accepted on every home on Gaff, so there is nothing to filter |
 | "Best match", "Recommended", or any paid or featured position | Daft, Rightmove, Zoopla, Zillow | Rule 1 and UX-SR-7. Gaff orders by what the renter asked and nothing else |

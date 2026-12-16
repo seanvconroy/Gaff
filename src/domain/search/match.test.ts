@@ -768,14 +768,14 @@ describe('UX-SR-32: lease length and pets considered', () => {
   });
 });
 
-describe('Q81: keywords', () => {
+describe('Q82: keywords', () => {
   const home = aHome({
     addressLine1: '4 Mill Lane',
     description:
       'A bright flat with a south-facing balcony. Off-street parking and a garage. Short-term lets considered; no pets.',
   });
 
-  it('Q81: a keyword is found as whole words of the description, in any case', () => {
+  it('Q82: a keyword is found as whole words of the description, in any case', () => {
     expect(keywordsMissing(home, ['balcony', 'garage'])).toEqual([]);
     expect(keywordsMissing(home, ['short term'])).toEqual([]);
     // Part of a word isn't the word: "park" isn't "parking", nor "pet" "pets".
@@ -791,7 +791,7 @@ describe('Q81: keywords', () => {
     ]);
   });
 
-  it('Q81: the address counts too, and a home with no description has only that', () => {
+  it('Q82: the address counts too, and a home with no description has only that', () => {
     expect(keywordsMissing(home, ['mill lane'])).toEqual([]);
     const bare = aHome({ addressLine1: '4 Mill Lane', description: null });
     expect(keywordsMissing(bare, ['mill lane', 'ranelagh'])).toEqual([]);
@@ -799,7 +799,7 @@ describe('Q81: keywords', () => {
     expect(keywordsMissing(aHome(), ['balcony'])).toEqual(['balcony']);
   });
 
-  it('Q81, UX-SR-23: a home that doesn’t say a keyword misses on one point, and is close', () => {
+  it('Q82, UX-SR-23: a home that doesn’t say a keyword misses on one point, and is close', () => {
     expect(missesOf(home, { keywords: ['balcony'] })).toEqual([]);
     expect(missesOf(home, { keywords: ['balcony', 'conservatory', 'sauna'] })).toEqual([
       { point: 'keywords', missing: ['conservatory', 'sauna'] },

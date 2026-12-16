@@ -104,13 +104,17 @@ export function Overlay({
       aria-label={label}
       aria-labelledby={labelledBy}
       // Escape: the browser asks to close; the owner's state decides.
+      // An overlay opened from inside this one (a date's calendar in a filter's sheet) tells
+      // React's tree of its own Escape too: that one is its own to close, and this stays open.
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         onClose();
       }}
       // Closed by the browser itself (a form inside it, say): tell the owner. This event arrives a
       // moment after a close, so one from an earlier close is ignored if it has opened again.
       onClose={(event) => {
+        if (event.target !== event.currentTarget) return;
         if (open && !event.currentTarget.open) onClose();
       }}
       // The scrim is the dialog itself; everything else is inside `inner`.

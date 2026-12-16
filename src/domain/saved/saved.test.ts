@@ -74,7 +74,7 @@ describe('UX-MT-12, UX-MT-13: a saved search keeps the chips, never the sentence
     });
     // A search that asked only for those has nothing left to keep.
     expect(worthKeeping(filtersToKeep({ access: true, listed: 1 }))).toBe(false);
-    // Q81: keywords are kept as the renter made them, but never one that touches a protected
+    // Q82: keywords are kept as the renter made them, but never one that touches a protected
     // ground, or that asks what "Ground floor or a lift" asks (rule 3).
     expect(filtersToKeep({ beds: 2, keywords: ['garage', 'short term'] })).toEqual({
       beds: 2,

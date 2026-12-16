@@ -347,7 +347,7 @@ function missesCondition(filters: SearchFilters, now: Date): SQL {
     if (must === 'parking' || must === 'pets' || !filters[must]) continue;
     points.push(sql`case when ${factMisses[must]} then ${sql.raw(`'${must}'`)} end`);
   }
-  // Q81: `keywordsMissing`: each keyword as whole words of the description or the address.
+  // Q82: `keywordsMissing`: each keyword as whole words of the description or the address.
   if (filters.keywords !== undefined) {
     const patterns = filters.keywords.map((keyword) => `% ${keyword} %`);
     points.push(sql`case when not ((' ' || gaff_normalise(h.description) || ' ' || h.words || ' ')

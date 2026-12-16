@@ -3,7 +3,8 @@
  * suggestions floats under the whole bar, over the page, so nothing below moves as it opens and
  * a place's name has the bar's full width on a phone. Inside the list there are no lines: space
  * sets one group apart from the next (Q68). One layout serves both widths, but for how many
- * chosen places the box shows: one below 900px, two above it.
+ * chosen places the box shows (one below 900px, two above it) and for the example in the empty
+ * box, which is said in fewer words below it (Q81).
  */
 .form {
   position: relative;
@@ -32,6 +33,82 @@
   width: 100%;
   padding-inline-start: var(--space-12);
   text-overflow: ellipsis;
+}
+
+/*
+ * The examples stand where the placeholder would (Q81), so the placeholder itself isn't drawn. It
+ * is still there for a screen reader, and `:placeholder-shown` still says the box is empty.
+ */
+.field .byExample::placeholder {
+  color: transparent;
+}
+
+.examples {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: calc(var(--space-12) + 1px) var(--space-4);
+  height: var(--size-control);
+  overflow: hidden;
+  color: var(--color-ink-muted);
+  font-family: var(--type-body-family);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  pointer-events: none;
+}
+
+.example {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+}
+
+.long,
+.short {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* On a phone the box is narrow: the example is said in fewer words. */
+.long {
+  display: none;
+}
+
+@media (width > 900px) {
+  .long {
+    display: block;
+  }
+
+  .short {
+    display: none;
+  }
+}
+
+/*
+ * One example leaves and the next rises into its place, once each: nothing here repeats. The
+ * next waits for the last to go, so two are never read at once.
+ */
+.arriving {
+  animation: arrive var(--motion-slow) var(--ease-enter) var(--motion-base) both;
+}
+
+.leaving {
+  animation: leave var(--motion-base) var(--ease-exit) both;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 var(--space-2);
+  }
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+    translate: 0 calc(var(--space-2) * -1);
+  }
 }
 
 /* Room for the clear button, once there is something to clear. */

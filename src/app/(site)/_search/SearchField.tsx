@@ -159,6 +159,7 @@ export function SearchField({
     <SearchBar
       labelledBy={labelledBy}
       placeholder={chosen.length > 0 ? searchCopy.places.add : searchCopy.placeholder}
+      examples={searchCopy.examples}
       submitLabel={searchCopy.search}
       action={searchWords}
       primary={primary}

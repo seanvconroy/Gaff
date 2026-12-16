@@ -35,6 +35,9 @@ import { createTestMember, deliverEmail, type Member } from './helpers';
 const advert = (availableFrom = daysFromToday(30)) =>
   RANELAGH_ADVERT.replace('Available from 1 December 2026', `Available from ${availableFrom}`);
 
+/** An ID as it is written in a row: 36 characters, made up at random. */
+const ANY_ID = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g;
+
 const eventsOf = (lettingId: string) =>
   withSystem((tx) =>
     tx.select().from(events).where(eq(events.lettingId, lettingId)).orderBy(events.id),
@@ -132,7 +135,9 @@ describe('UX-LT-2, UX-LT-3: an advert is read into a home, for the person to rev
     });
     for (const event of written) {
       expect(isSafeEventValue(event.data)).toBe(true);
-      expect(JSON.stringify(event)).not.toMatch(
+      // The row's IDs are taken out first. They are random, and one holds "1850" about once in
+      // 4,000: the rent was found in the ID of the person who pasted the advert.
+      expect(JSON.stringify(event).replace(ANY_ID, '')).not.toMatch(
         /Ranelagh|Luas|1,?850|HAP|professional|Mary|Byrne|\b087\b|\bD06\b|heating/i,
       );
     }

@@ -25,11 +25,19 @@ export const searchCopy = {
   title: 'Search',
   question: 'What are you looking for?',
   /**
-   * UX-SR-14, Q68: what the box takes, said in the box itself and nowhere else. Short enough to
-   * be read whole on a phone 360px wide, which "Area, road or describe it" wasn't. A sentence
-   * still works: what Gaff reads in it is shown as it's typed.
+   * UX-SR-14, Q81: the empty box shows what can be typed, by example. They take turns, and rest
+   * on the first. Each is a search Gaff reads in full (a test holds that), about a home and never
+   * about a person (rule 3). `short` is the same kind of search in fewer words, for the box at
+   * phone width: it must be read whole on a phone 360px wide (Q68).
    */
-  placeholder: 'Area, road or Eircode',
+  examples: [
+    { long: '2-bed in Ranelagh with a balcony under €2,000', short: '2-bed in Ranelagh' },
+    { long: '1-bed apartment in Dublin 6 under €1,500', short: '1-bed under €1,500' },
+    { long: 'Studio in Galway city, pets allowed', short: 'Galway, pets allowed' },
+    { long: 'House in Cork with a garden and parking', short: 'Cork with a garden' },
+  ],
+  /** What a screen reader hears for the empty box, where the examples are drawn for everyone else. */
+  placeholder: 'Area, road or what you’re looking for',
   search: 'Search',
   bar: {
     searchFor: 'Search for',
@@ -116,7 +124,7 @@ export const searchCopy = {
     move: 'Move in',
     musts: 'Features',
   },
-  /** UX-SR-17, Q81: the two chips that are always on the bar, before they are set. */
+  /** UX-SR-17, Q82: the two chips that are always on the bar, before they are set. */
   pinned: { rent: 'Price', beds: 'Bedrooms' },
   /** Q75: what is asked from and to is "Min" and "Max", as everywhere else renters search. */
   min: 'Min',
@@ -128,7 +136,7 @@ export const searchCopy = {
   /** A stepper's two buttons, for a screen reader: "Fewer bedrooms", "More bedrooms". */
   fewer: (what: string) => `Fewer: ${what}`,
   more: (what: string) => `More: ${what}`,
-  /** Q81: the keywords box: what it takes, said in the box, and each keyword's own button. */
+  /** Q82: the keywords box: what it takes, said in the box, and each keyword's own button. */
   keywords: {
     placeholder: 'Garage, short term',
     add: 'Add',
@@ -336,7 +344,7 @@ export function leaseWords(filters: Pick<SearchFilters, 'minLease' | 'maxLease'>
   return `Lease up to ${said(stay ?? 12)}`;
 }
 
-/** Q81: the keywords asked for, on their one chip: the keyword itself, or how many. */
+/** Q82: the keywords asked for, on their one chip: the keyword itself, or how many. */
 export function keywordWords(filters: Pick<SearchFilters, 'keywords'>): string {
   const asked = filters.keywords ?? [];
   return asked.length === 1 ? `‘${asked[0]}’` : `${asked.length} keywords`;

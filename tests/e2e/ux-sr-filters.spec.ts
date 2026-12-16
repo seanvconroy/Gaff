@@ -408,10 +408,14 @@ for (const [width, viewport] of widths) {
   });
 }
 
-test('UX-SR-36, Q75: the price is typed, Min and Max, and what is wrong is said at the field', async ({
+test('UX-SR-36, UX-SR-41, Q75, Q79: the price is typed, Min and Max, with no chart over it, and what is wrong is said at the field', async ({
   page,
 }) => {
   await page.setViewportSize(phone);
+  const charts: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/api/search/prices')) charts.push(request.url());
+  });
   await page.goto(HERE);
   await bar(page).getByRole('button', { name: 'Price' }).click();
   const sheet = page.getByRole('dialog', { name: 'Price' });
@@ -422,9 +426,12 @@ test('UX-SR-36, Q75: the price is typed, Min and Max, and what is wrong is said 
     sheet.getByLabel('Min', { exact: true }),
     sheet.getByLabel('Max', { exact: true }),
   ];
-  // UX-SR-41: an empty box says where the line over it ends, once the chart has come.
-  await expect(min).toHaveAttribute('placeholder', '1,200');
-  await expect(max).toHaveAttribute('placeholder', '2,200+');
+  await expect(min).toHaveAttribute('placeholder', 'No min');
+  await expect(max).toHaveAttribute('placeholder', 'No max');
+  // UX-SR-41, Q79: the chart of rents is off, so there are the two boxes and nothing over them,
+  // and nothing is asked of Gaff for one.
+  await expect(sheet.getByRole('slider')).toHaveCount(0);
+  await expect(sheet.locator('svg rect')).toHaveCount(0);
   await expect(sheet.getByText(/At least|At most/)).toHaveCount(0);
   await min.fill('2000');
   await max.fill('1500');
@@ -440,118 +447,24 @@ test('UX-SR-36, Q75: the price is typed, Min and Max, and what is wrong is said 
   await expect(page).toHaveURL(`${HERE}&min=1400&max=1900`);
   await expect(bar(page).getByRole('button', { name: '€1,400 to €1,900 a month' })).toBeVisible();
   await expect(rents(page)).toHaveText(['€1,500 a month', '€1,800 a month']);
+  // A price from the search's address is shown with its comma.
+  await bar(page).getByRole('button', { name: '€1,400 to €1,900 a month' }).click();
+  await expect(min).toHaveValue('1,400');
+  await expect(max).toHaveValue('1,900');
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  // The Filters sheet asks the price the same way.
+  await bar(page).getByRole('button', { name: 'Filters' }).click();
+  const filters = page.getByRole('dialog', { name: 'Filters' });
+  await expect(filters.getByRole('textbox', { name: 'Min', exact: true })).toHaveValue('1,400');
+  await expect(filters.getByRole('slider')).toHaveCount(0);
+  await filters.getByRole('button', { name: 'Close' }).click();
+  expect(charts).toEqual([]);
   // "Clear" takes the price off, and the chip says what it asks again.
   await bar(page).getByRole('button', { name: '€1,400 to €1,900 a month' }).click();
   await sheet.getByRole('button', { name: 'Clear' }).click();
   await expect(page).toHaveURL(HERE);
   await expect(bar(page).getByRole('button', { name: 'Price' })).toBeVisible();
 });
-
-for (const [width, viewport] of widths) {
-  test(`UX-SR-41, Q77: the price on a chart, a handle at each end of it, and the two boxes under it (${width})`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    await page.goto(HERE);
-    await bar(page).getByRole('button', { name: 'Price' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Price' });
-    const low = sheet.getByRole('slider', { name: 'Minimum price' });
-    const high = sheet.getByRole('slider', { name: 'Maximum price' });
-    const [min, max] = [
-      sheet.getByLabel('Min', { exact: true }),
-      sheet.getByLabel('Max', { exact: true }),
-    ];
-    // Dungarvan's four homes are €1,300 to €2,200: a line of €1,000, from €1,200.
-    await expect(low).toHaveAttribute('aria-valuemin', '1200');
-    await expect(high).toHaveAttribute('aria-valuemax', '2200');
-    // A handle at its end is no limit, and its box is empty, saying where the line ends.
-    await expect(low).toHaveAttribute('aria-valuetext', 'No min');
-    await expect(high).toHaveAttribute('aria-valuetext', 'No max');
-    await expect(min).toHaveValue('');
-    await expect(min).toHaveAttribute('placeholder', '1,200');
-    await expect(max).toHaveAttribute('placeholder', '2,200+');
-    // The chart is a drawing: nothing in it is read out or stopped at.
-    await expect(sheet.locator('svg[aria-hidden="true"] rect').first()).toBeAttached();
-    await expect(sheet.getByRole('img')).toHaveCount(0);
-
-    // From the keyboard: a step is €50, and the box and the count follow the handle.
-    await low.focus();
-    for (let step = 0; step < 5; step++) await page.keyboard.press('ArrowRight');
-    await expect(low).toHaveAttribute('aria-valuetext', '€1,450');
-    await expect(low).toHaveCSS('outline-style', 'solid');
-    await expect(min).toHaveValue('1,450');
-    await expect(sheet.getByRole('button', { name: 'Show 3 homes' })).toBeVisible();
-    await high.focus();
-    await page.keyboard.press('ArrowLeft');
-    await page.keyboard.press('ArrowLeft');
-    await expect(max).toHaveValue('2,100');
-    await expect(sheet.getByRole('button', { name: 'Show 2 homes' })).toBeVisible();
-    // The two can't cross: the low one stops a step short of the high one.
-    await low.press('End');
-    await expect(min).toHaveValue('2,050');
-    await low.press('Home');
-    await expect(min).toHaveValue('');
-    await expect(low).toHaveAttribute('aria-valuetext', 'No min');
-    await expect(sheet.getByRole('button', { name: 'Show 3 homes' })).toBeVisible();
-
-    // A price typed moves its handle.
-    await max.fill('1600');
-    await expect(high).toHaveAttribute('aria-valuenow', '1600');
-    await expect(sheet.getByRole('button', { name: 'Show 2 homes' })).toBeVisible();
-
-    // Dragged: the low handle, at €1,200, to half way to the high one, at €1,600.
-    const [from, to] = [await low.boundingBox(), await high.boundingBox()];
-    const y = from!.y + from!.height / 2;
-    const start = from!.x + from!.width / 2;
-    const end = to!.x + to!.width / 2;
-    await page.mouse.move(start, y);
-    await page.mouse.down();
-    await page.mouse.move((start + end) / 2, y, { steps: 6 });
-    await page.mouse.up();
-    await expect(min).toHaveValue('1,400');
-    await expect(sheet.getByRole('button', { name: 'Show 1 home' })).toBeVisible();
-    // A handle is a target of 44px, inside the sheet at both ends.
-    expect(from!.width).toBeGreaterThanOrEqual(44);
-    expect(from!.height).toBeGreaterThanOrEqual(44);
-    const panel = await sheet.boundingBox();
-    expect(from!.x).toBeGreaterThanOrEqual(panel!.x);
-    await settled(page);
-    await screenshot(page, `ux-sr-filters-price-${width}`);
-    await expectAccessible(page);
-    await expectNoSidewaysScroll(page);
-
-    await sheet.getByRole('button', { name: 'Show 1 home' }).click();
-    await expect(page).toHaveURL(`${HERE}&min=1400&max=1600`);
-    await expect(bar(page).getByRole('button', { name: '€1,400 to €1,600 a month' })).toBeVisible();
-    await expect(rents(page)).toHaveText(['€1,500 a month']);
-
-    // The Filters sheet asks the price the same way, from the search's address.
-    await bar(page).getByRole('button', { name: 'Filters' }).click();
-    const filters = page.getByRole('dialog', { name: 'Filters' });
-    const [lowest, highest] = [
-      filters.getByRole('slider', { name: 'Minimum price' }),
-      filters.getByRole('slider', { name: 'Maximum price' }),
-    ];
-    await expect(lowest).toHaveAttribute('aria-valuenow', '1400');
-    await expect(highest).toHaveAttribute('aria-valuenow', '1600');
-    await expect(filters.getByRole('textbox', { name: 'Min', exact: true })).toHaveValue('1,400');
-    await expect(filters.getByRole('textbox', { name: 'Max', exact: true })).toHaveValue('1,600');
-    // The chart counts the homes that fit the rest of what is asked: with three bedrooms there
-    // is one, at €1,800, and the line is drawn round it. The price asked for stays as it was.
-    const bedrooms = stepper(filters, 'Bedrooms');
-    await bedrooms.more.click();
-    await bedrooms.more.click();
-    await bedrooms.more.click();
-    await expect(lowest).toHaveAttribute('aria-valuemin', '1300');
-    await expect(highest).toHaveAttribute('aria-valuemax', '2300');
-    await expect(lowest).toHaveAttribute('aria-valuenow', '1400');
-    await expect(filters.getByRole('textbox', { name: 'Max', exact: true })).toHaveValue('1,600');
-    await expect(filters.getByRole('button', { name: 'Show closest homes' })).toBeVisible();
-    // "Clear" puts both handles back at their ends.
-    await filters.getByRole('button', { name: 'Clear' }).click();
-    await expect(page).toHaveURL(HERE);
-  });
-}
 
 for (const [width, viewport] of widths) {
   test(`UX-SR-36, UX-SR-40, Q75: rooms are stepped to, as a least, and a chip’s choices open beside it (${width})`, async ({

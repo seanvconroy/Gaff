@@ -143,7 +143,11 @@ A TypeScript modular monolith: one Next.js app on Vercel (Dublin) and one Postgr
   - Times stored in UTC and shown in Europe/Dublin.
   - Validate every input with Zod.
   - Personal data never goes into events, logs or URLs (except private-link tokens, which are hashed in the database).
-- **Commits:** small, one requirement at a time. Put the requirement ID in the message (`feat(R2): …`). Run `pnpm check` and `pnpm test:e2e` before saying something is done. Update `docs/status.md`.
+- **Commits:** small, one requirement at a time. Put the requirement ID in the message (`feat(R2): …`). Update `docs/status.md`.
+- **Before saying something is done,** run what the change could break, and say what was run. CI runs everything on every pull request (types, lint, unit, integration, and the journeys in eight shards), so don't repeat all of it by hand for a small change:
+  - **One screen, one component, or words:** `pnpm typecheck`, `pnpm lint`, the unit tests beside the change, then `pnpm build` and that screen's own journeys (`pnpm test:e2e tests/e2e/<file>.spec.ts`). About five minutes.
+  - **A domain rule, a use case, the schema, the shell, the navigation, a token, or anything many screens share:** `pnpm check` and every journey (`pnpm test:e2e`). About twenty minutes.
+  - Don't start a dev server to look at something a journey can measure or screenshot.
 - **New dependencies:** prefer none. Any service that touches personal data needs approval (rule 10).
 
 ## Commands

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { findProtectedGrounds } from '@/domain/compliance/protected-grounds';
 import { isPublicRef } from '@/domain/homes/home-page';
 import {
   type filterKeys,
@@ -33,6 +34,9 @@ export const savedHomeRefSchema = z.string().refine(isPublicRef);
  * UX-SR-26: three things a search can hold are never kept with it. "Ground floor or a lift"
  * is used for that search alone, because asking for it may reveal a disability (rule 3). And
  * "Listed" means nothing to an alert, which only ever tells of homes listed since it was saved.
+ * Keywords are kept (Q84): a renter's search is theirs to keep as they made it. But a keyword
+ * that touches a protected ground ("hap", "wheelchair") is used for that search alone, like
+ * "Ground floor or a lift", so Gaff never holds such a word against a person's name.
  * (The order of the results isn't a filter at all.) The test beside this file holds that the
  * two lists together are every filter search has.
  */
@@ -62,6 +66,7 @@ export const KEPT_FILTER_KEYS = [
   'ensuite',
   'fibre',
   'tour',
+  'keywords',
   'ber',
 ] as const satisfies ReadonlyArray<(typeof filterKeys)[number]>;
 
@@ -69,6 +74,9 @@ export const KEPT_FILTER_KEYS = [
 export const NEVER_KEPT = ['access', 'listed'] as const satisfies ReadonlyArray<
   (typeof filterKeys)[number]
 >;
+
+/** Q84: keywords that ask what "Ground floor or a lift" asks: never kept, as it isn't. */
+const ACCESS_WORDS = /\b(wheelchairs?|accessib\w*|step ?free|mobility|lifts?|ground floor)\b/;
 
 /**
  * The filters as a saved search keeps them: only the allowed fields, each checked. Anything else
@@ -85,6 +93,11 @@ export function filtersToKeep(input: unknown): SearchFilters {
     const checked = searchFiltersSchema.shape[key].safeParse(raw[key]);
     if (checked.success && checked.data !== undefined) kept[key] = checked.data;
   }
+  const keywords = (kept.keywords as string[] | undefined)?.filter(
+    (keyword) => findProtectedGrounds(keyword).length === 0 && !ACCESS_WORDS.test(keyword),
+  );
+  if (keywords?.length) kept.keywords = keywords;
+  else delete kept.keywords;
   return wholeSearch(kept as SearchFilters);
 }
 

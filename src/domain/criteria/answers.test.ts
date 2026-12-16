@@ -119,14 +119,14 @@ describe('UX-RN-2: each question is answered with taps', () => {
       renterAnswersSchema(all, now).safeParse({
         canMoveIn: 'later',
         moveInDate: '2027-03-01',
-        stayMonths: '6',
+        stayMonths: '9',
         occupants: 'more',
         occupantsMore: '9',
         hasPets: 'yes',
       }),
     ).toMatchObject({
       success: true,
-      data: { moveInDate: '2027-03-01', stayMonths: 6, occupants: 9, hasPets: true },
+      data: { moveInDate: '2027-03-01', stayMonths: 9, occupants: 9, hasPets: true },
     });
   });
 

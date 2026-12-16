@@ -41,6 +41,12 @@ describe('UX-SR-3, UX-MT-12: a sentence becomes filters', () => {
     expect(parse('I have a dog')).toEqual({ pets: true });
     expect(parse('pet friendly')).toEqual({ pets: true });
     expect(parse('6 months')).toEqual({ maxLease: 6 });
+    // Q84: a stay is met by a home whose shortest lease is no longer than it.
+    expect(parse('3 months')).toEqual({ maxLease: 3 });
+    expect(parse('5 months')).toEqual({ maxLease: 3 });
+    expect(parse('8 months')).toEqual({ maxLease: 6 });
+    expect(parse('9 months')).toEqual({ maxLease: 9 });
+    expect(parse('11 months')).toEqual({ maxLease: 9 });
     expect(parse('short term')).toEqual({ maxLease: 6 });
     expect(parse('2 years')).toEqual({ maxLease: 24 });
   });

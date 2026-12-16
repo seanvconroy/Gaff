@@ -46,7 +46,7 @@ describe('UX-LT-11: letting details offer only the four fixed criteria', () => {
       'The move-in date can’t be in the past',
     ],
     [{ stayOn: 'on' }, 'minStayMonths', 'Choose a length of stay, or switch this off'],
-    [{ stayOn: 'on', minStayMonths: '9' }, 'minStayMonths', 'Choose a length of stay'],
+    [{ stayOn: 'on', minStayMonths: '7' }, 'minStayMonths', 'Choose a length of stay'],
     [{ peopleOn: 'on' }, 'maxOccupants', 'Choose a number from 1 to 10, or switch this off'],
     [{ peopleOn: 'on', maxOccupants: '11' }, 'maxOccupants', 'from 1 to 10'],
   ])('UX-FL-3: a row that is on with no value says so at that row: %o', (input, field, message) => {

@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureGazetteer } from '@/domain/places/fixture';
 import { countOf } from './count';
-import { berFits, missesOf, moveWindow, saysOf, type SearchableHome, searchHomes } from './match';
+import {
+  berFits,
+  keywordsMissing,
+  missesOf,
+  moveWindow,
+  saysOf,
+  type SearchableHome,
+  searchHomes,
+} from './match';
 import { orderHomes, ordersFor } from './order';
 
 let n = 0;
@@ -755,6 +763,56 @@ describe('UX-SR-32: lease length and pets considered', () => {
     expect(searchHomes(all, { listed: 14 }, g, NOW).fits).toEqual([tenDays]);
     expect(searchHomes(all, { listed: 30 }, g, NOW)).toEqual({
       fits: [tenDays, twentyDays],
+      close: [],
+    });
+  });
+});
+
+describe('Q84: keywords', () => {
+  const home = aHome({
+    addressLine1: '4 Mill Lane',
+    description:
+      'A bright flat with a south-facing balcony. Off-street parking and a garage. Short-term lets considered; no pets.',
+  });
+
+  it('Q84: a keyword is found as whole words of the description, in any case', () => {
+    expect(keywordsMissing(home, ['balcony', 'garage'])).toEqual([]);
+    expect(keywordsMissing(home, ['short term'])).toEqual([]);
+    // Part of a word isn't the word: "park" isn't "parking", nor "pet" "pets".
+    expect(keywordsMissing(home, ['park', 'pet', 'conservatory'])).toEqual([
+      'park',
+      'pet',
+      'conservatory',
+    ]);
+    // A phrase is its words in their order, side by side.
+    expect(keywordsMissing(home, ['term short', 'bright balcony'])).toEqual([
+      'term short',
+      'bright balcony',
+    ]);
+  });
+
+  it('Q84: the address counts too, and a home with no description has only that', () => {
+    expect(keywordsMissing(home, ['mill lane'])).toEqual([]);
+    const bare = aHome({ addressLine1: '4 Mill Lane', description: null });
+    expect(keywordsMissing(bare, ['mill lane', 'ranelagh'])).toEqual([]);
+    expect(keywordsMissing(bare, ['balcony'])).toEqual(['balcony']);
+    expect(keywordsMissing(aHome(), ['balcony'])).toEqual(['balcony']);
+  });
+
+  it('Q84, UX-SR-23: a home that doesn’t say a keyword misses on one point, and is close', () => {
+    expect(missesOf(home, { keywords: ['balcony'] })).toEqual([]);
+    expect(missesOf(home, { keywords: ['balcony', 'conservatory', 'sauna'] })).toEqual([
+      { point: 'keywords', missing: ['conservatory', 'sauna'] },
+    ]);
+    const other = aHome({ description: 'A quiet house with a conservatory.' });
+    const found = searchHomes([home, other], { keywords: ['garage'] }, g);
+    expect(found.fits).toEqual([home]);
+    expect(found.close).toEqual([
+      { home: other, miss: { point: 'keywords', missing: ['garage'] } },
+    ]);
+    // With another point missed as well, it is no longer close.
+    expect(searchHomes([other], { keywords: ['garage'], beds: 4 }, g)).toEqual({
+      fits: [],
       close: [],
     });
   });

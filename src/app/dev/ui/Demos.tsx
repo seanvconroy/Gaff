@@ -4,6 +4,7 @@ import { Bell, ChevronDown, Copy, Pencil, Share2, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { listedRent } from '@/copy/map';
 import { formatEuro } from '@/lib/format';
+import { keywordsOf, MAX_KEYWORDS } from '@/domain/search/filters';
 import type { AccountMenu as AccountMenuRows } from '@/domain/navigation/account-menu';
 import { AccountMenu } from '@/ui/AccountMenu';
 import { type AddressOption, AddressSearch } from '@/ui/AddressSearch';
@@ -11,6 +12,7 @@ import { Button } from '@/ui/Button';
 import { Chips } from '@/ui/Chips';
 import { FilterChips, filterChipClass, filterChipWideOnly } from '@/ui/FilterChips';
 import { HeartButton } from '@/ui/HeartButton';
+import { Keywords } from '@/ui/Keywords';
 import { CodeInput } from '@/ui/CodeInput';
 import { ChoiceGroup, SelectField, TextField } from '@/ui/Field';
 import { Menu, MenuItem } from '@/ui/Menu';
@@ -389,6 +391,22 @@ export function PlaceSearchDemo() {
 }
 
 /** Option rows: off, on with its one value, and a plain yes or no. */
+/** Section 8, "Keywords" (UX-SR-53): the box, with two keywords already added. */
+export function KeywordsDemo() {
+  return (
+    <Keywords
+      name="ui-keywords"
+      label="Keywords"
+      placeholder="Garage, short term"
+      add="Add"
+      remove={(keyword) => `Remove ${keyword}`}
+      most={MAX_KEYWORDS}
+      read={keywordsOf}
+      defaultValue={['balcony', 'short term']}
+    />
+  );
+}
+
 export function OptionRowDemo() {
   return (
     <div className={styles.fields}>

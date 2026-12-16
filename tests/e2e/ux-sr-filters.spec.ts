@@ -55,6 +55,8 @@ interface Home {
   /** The shortest lease its lister gives, in months; none said without it. */
   minStay?: number;
   more: Record<string, unknown> | null;
+  /** Q84: what its lister wrote of it, which keywords are looked for in. */
+  description?: string;
   availableInDays: number;
   minutesAgo: number;
 }
@@ -78,6 +80,7 @@ const homes: Home[] = [
     parking: 'space',
     ber: 'B2',
     minStay: 6,
+    description: 'A bright flat with a south-facing balcony, and a Garage at the back.',
     more: {
       outdoorSpace: 'balcony',
       appliances: ['washing_machine', 'dishwasher'],
@@ -98,6 +101,7 @@ const homes: Home[] = [
     parking: 'none',
     ber: 'D1',
     minStay: 12,
+    description: 'A house with a conservatory. Short-term lets considered.',
     more: { outdoorSpace: 'garden', appliances: ['washing_machine', 'dryer'] },
     availableInDays: 0,
     minutesAgo: 30 * 60,
@@ -151,10 +155,10 @@ test.beforeAll(async () => {
     const [letting] = await asSystem<{ id: string }>(
       `insert into lettings (organisation_id, address_line1, area, county, monthly_rent_cents,
          available_from, property_type, bedrooms, bathrooms, furnished, parking, more_facts,
-         criteria, stage, status, created_by, lead_user_id, live_at, ber_rating)
+         criteria, stage, status, created_by, lead_user_id, live_at, ber_rating, description)
        values ($1, $2, 'Dungarvan', 'Waterford', $3, $4, $5, $6, $7, $8, $9, $10,
          $14, 'enquiries', 'live', $11, $11,
-         now() - make_interval(mins => $12), $13) returning id`,
+         now() - make_interval(mins => $12), $13, $15) returning id`,
       [
         org!.id,
         home.address,
@@ -173,6 +177,7 @@ test.beforeAll(async () => {
           noPets: false,
           ...(home.minStay ? { minStayMonths: home.minStay } : {}),
         }),
+        home.description ?? null,
       ],
     );
     const key = `homes/${org!.id}/${randomUUID()}.png`;
@@ -217,14 +222,13 @@ for (const [width, viewport] of widths) {
   }) => {
     await page.setViewportSize(viewport);
     await page.goto(HERE);
-    // Q75: Price, Bedrooms and Move in are on the row before they are set, and nothing else is.
+    // Q75, Q84: Price and Bedrooms are on the row before they are set, and nothing else is.
     // Where the search looks isn't a filter: it is in the search box, and isn't counted.
     await expect(bar(page).getByRole('button')).toHaveText([
       'Filters',
       'Save search',
       'Price',
       'Bedrooms',
-      'Move in',
     ]);
     await expect(bar(page).getByText('Dungarvan')).toHaveCount(0);
     await expect(inBox(page).getByRole('button', { name: `Remove ${DUNGARVAN}` })).toBeVisible();
@@ -244,6 +248,7 @@ for (const [width, viewport] of widths) {
       'Listed',
       'Lease length',
       'Features',
+      'Keywords',
       'Energy rating',
     ]);
     await expect(sheet.getByText('The BER. A is the cheapest to heat.')).toHaveCount(0);
@@ -285,7 +290,6 @@ for (const [width, viewport] of widths) {
       'Save search',
       'Price',
       'Bedrooms',
-      'Move in',
       'Dishwasher',
     ]);
     // UX-SR-23: one home says it has none; one doesn't say, and says so. Neither is hidden.
@@ -527,8 +531,14 @@ test('UX-SR-37, Q75: moving in is two optional dates, the earliest and the lates
   page,
 }) => {
   await page.setViewportSize(phone);
+  const [from, to] = [isoDateInDays(30), isoDateInDays(60)];
+  // Q84: moving in has no chip on the row until it is asked; then its chip opens the two dates.
   await page.goto(HERE);
-  await bar(page).getByRole('button', { name: 'Move in' }).click();
+  await expect(bar(page).getByRole('button', { name: /^Move in/ })).toHaveCount(0);
+  await page.goto(`${HERE}&latest=${to}`);
+  await bar(page)
+    .getByRole('button', { name: /^Move in by / })
+    .click();
   const sheet = page.getByRole('dialog', { name: 'Move in' });
   // Q75: no "Now", "Within a month" or "Choose dates": the two dates are there to begin with.
   await expect(sheet.getByRole('radio')).toHaveCount(0);
@@ -539,10 +549,7 @@ test('UX-SR-37, Q75: moving in is two optional dates, the earliest and the lates
   await screenshot(page, 'ux-sr-filters-dates-390');
   await expectAccessible(page);
   // Chosen from the calendar, the count follows: one home comes free between the two days.
-  const [from, to] = [isoDateInDays(30), isoDateInDays(60)];
   await pickDate(page, 'Earliest', from, sheet);
-  await expect(sheet.getByRole('button', { name: 'Show 1 home' })).toBeVisible();
-  await pickDate(page, 'Latest', to, sheet);
   await sheet.getByRole('button', { name: 'Show 1 home' }).click();
   await expect(page).toHaveURL(`${HERE}&earliest=${from}&latest=${to}`);
   await expect(rents(page)).toHaveText(['€2,200 a month']);
@@ -569,8 +576,11 @@ test('UX-SR-37: beside its chip, a date’s calendar opens inside the sheet, and
   page,
 }) => {
   await page.setViewportSize(desktop);
-  await page.goto(HERE);
-  await bar(page).getByRole('button', { name: 'Move in' }).click();
+  // Q84: moving in is a chip once it is asked.
+  await page.goto(`${HERE}&earliest=${isoDateInDays(10)}`);
+  await bar(page)
+    .getByRole('button', { name: /^Move in from / })
+    .click();
   const sheet = page.getByRole('dialog', { name: 'Move in' });
   await sheet.getByRole('button', { name: /^Latest/ }).click();
   const calendar = page.getByRole('dialog', { name: 'Choose a date' });
@@ -659,14 +669,14 @@ test('UX-SR-38, Q75: the lease is a range, Min and Max, over the shortest lease 
   const least = stepper(sheet, 'Min', 'Lease length, Min');
   const most = stepper(sheet, 'Max', 'Lease length, Max');
   await expect(least.value).toHaveText('Any');
-  await least.more.click();
-  await expect(least.value).toHaveText('6 months');
-  await least.more.click();
-  await expect(least.value).toHaveText('1 year');
+  // Q84: the lengths Daft asks in: 3, 6 and 9 months, then 1, 2 and 3 years.
+  for (const length of ['3 months', '6 months', '9 months', '1 year']) {
+    await least.more.click();
+    await expect(least.value).toHaveText(length);
+  }
   // Two homes ask for a year or more.
   await expect(sheet.getByRole('button', { name: 'Show 2 homes' })).toBeVisible();
-  await most.more.click();
-  await most.more.click();
+  for (let step = 0; step < 4; step++) await most.more.click();
   await expect(most.value).toHaveText('1 year');
   await expectAccessible(page);
   await sheet.getByRole('button', { name: 'Show 1 home' }).click();
@@ -696,6 +706,53 @@ test('UX-SR-38, Q75: the lease is a range, Min and Max, over the shortest lease 
   ).toBeVisible();
   await expect(
     closeList(page).getByText('Doesn’t say its shortest lease. You asked for at least 1 year.'),
+  ).toBeVisible();
+});
+
+test('Q84: keywords are typed under Features, looked for in what a lister wrote, and a home that doesn’t say one is close', async ({
+  page,
+}) => {
+  await page.setViewportSize(phone);
+  await page.goto(HERE);
+  await bar(page).getByRole('button', { name: 'Filters' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Filters' });
+  const typed = sheet.getByRole('textbox', { name: 'Keywords' });
+  // Enter adds what is typed, as a chip that pressing takes out. Any case finds any case.
+  await typed.fill('GARAGE');
+  await typed.press('Enter');
+  await expect(sheet.getByRole('button', { name: 'Remove garage' })).toBeVisible();
+  await expect(typed).toHaveValue('');
+  await expect(sheet.getByRole('button', { name: 'Show 1 home' })).toBeVisible();
+  // What is typed counts before it is added: no home says both.
+  await typed.fill('Short-term');
+  await expect(sheet.getByRole('button', { name: 'Show closest homes' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(sheet.getByRole('button', { name: 'Remove short term' })).toBeVisible();
+  await settled(page);
+  await screenshot(page, 'ux-sr-filters-keywords-390');
+  await expectAccessible(page);
+  await sheet.getByRole('button', { name: 'Remove garage' }).click();
+  await sheet.getByRole('button', { name: 'Show 1 home' }).click();
+  await expect(page).toHaveURL(`${HERE}&kw=short+term`);
+  await expect(rents(page)).toHaveText(['€1,800 a month']);
+  // The others are close, each saying what it doesn't mention.
+  await expect(
+    closeList(page).getByText('Doesn’t mention ‘short term’. You asked for it.'),
+  ).toHaveCount(3);
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
+  // Its own chip opens the box and its keywords, and "Clear" takes them off.
+  await bar(page).getByRole('button', { name: '‘short term’' }).click();
+  const own = page.getByRole('dialog', { name: 'Keywords' });
+  await expect(own.getByRole('button', { name: 'Remove short term' })).toBeVisible();
+  await own.getByRole('button', { name: 'Clear' }).click();
+  await expect(page).toHaveURL(HERE);
+  // Part of a word isn't the word, and several keywords are one chip.
+  await page.goto(`${HERE}&kw=garage,balcon`);
+  await expect(bar(page).getByRole('button', { name: '2 keywords' })).toBeVisible();
+  await expect(fits(page)).toHaveCount(0);
+  await expect(
+    closeList(page).getByText('Doesn’t mention ‘balcon’. You asked for it.'),
   ).toBeVisible();
 });
 
@@ -738,7 +795,6 @@ test('UX-SR-38, UX-SR-32, Q75: the kinds of home and of furnishing, "Listed", an
     'Save search',
     'Price',
     '2+ bedrooms',
-    'Move in',
     'Apartment',
     'Furnished',
     'Lease up to 1 year',

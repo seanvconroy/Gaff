@@ -9,7 +9,7 @@ import { formatDate, irishToday } from '@/lib/format';
  */
 
 /** "Plans to stay at least…" choices, in months. */
-export const minimumStays = [6, 12, 24, 36] as const;
+export const minimumStays = [3, 6, 9, 12, 24, 36] as const;
 export const MAX_OCCUPANTS_LIMIT = 10;
 
 export const criteriaSchema = z

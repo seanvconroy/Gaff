@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { findProtectedGrounds } from '@/domain/compliance/protected-grounds';
 import { whoShouldApplyPhrase } from '@/domain/compliance/who-should-apply';
-import { MAX_OCCUPANTS_ANSWER, type RenterAnswers } from '@/domain/criteria/answers';
+import { MAX_OCCUPANTS_ANSWER, type RenterAnswers, stayMeant } from '@/domain/criteria/answers';
 import { irishToday } from '@/lib/format';
 
 /**
@@ -64,7 +64,10 @@ export function inFilter(person: Filterable, filter: PeopleFilter): boolean {
   if (filter.moveInBy && !(a.moveInDate !== undefined && a.moveInDate <= filter.moveInBy)) {
     return false;
   }
-  if (filter.stayAtLeast && !(a.stayMonths !== undefined && a.stayMonths >= filter.stayAtLeast)) {
+  if (
+    filter.stayAtLeast &&
+    !(a.stayMonths !== undefined && stayMeant(a.stayMonths) >= filter.stayAtLeast)
+  ) {
     return false;
   }
   if (filter.peopleAtMost && !(a.occupants !== undefined && a.occupants <= filter.peopleAtMost)) {

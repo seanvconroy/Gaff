@@ -1,4 +1,4 @@
-import type { RenterAnswers } from '@/domain/criteria/answers';
+import { type RenterAnswers, stayMeant } from '@/domain/criteria/answers';
 import type { Criteria } from '@/domain/criteria/criteria';
 import { formatDate, formatDateTime } from '@/lib/format';
 
@@ -52,7 +52,7 @@ export function evaluate(
       result:
         a.stayMonths === undefined
           ? 'unknown'
-          : a.stayMonths >= criteria.minStayMonths
+          : stayMeant(a.stayMonths) >= criteria.minStayMonths
             ? 'met'
             : 'not_met',
     });

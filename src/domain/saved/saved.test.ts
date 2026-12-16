@@ -76,6 +76,16 @@ describe('UX-MT-12, UX-MT-13: a saved search keeps the chips, never the sentence
     });
     // A search that asked only for those has nothing left to keep.
     expect(worthKeeping(filtersToKeep({ access: true, listed: 1 }))).toBe(false);
+    // Q84: keywords are kept as the renter made them, but never one that touches a protected
+    // ground, or that asks what "Ground floor or a lift" asks (rule 3).
+    expect(filtersToKeep({ beds: 2, keywords: ['garage', 'short term'] })).toEqual({
+      beds: 2,
+      keywords: ['garage', 'short term'],
+    });
+    expect(
+      filtersToKeep({ keywords: ['garage', 'hap', 'students', 'wheelchair', 'ground floor'] }),
+    ).toEqual({ keywords: ['garage'] });
+    expect(worthKeeping(filtersToKeep({ keywords: ['hap', 'family'] }))).toBe(false);
     // One kind of home, as an older saved search holds it, is still kept.
     expect(filtersToKeep({ type: 'house' })).toEqual({ type: ['house'] });
   });

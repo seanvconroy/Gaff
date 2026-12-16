@@ -883,3 +883,28 @@ Sean, on 16 December 2026: "We need best-in-class save search and search alerts 
 - **Emails about saved homes.** Zillow emails when a saved home's price drops or it goes. M85 decided Saved shows this and nothing is emailed. Recommended: email a rent drop on a saved home. Not built.
 - **Push and text alerts** need an app, or sign-in by text back (Q61). Not built.
 
+### Q75. Saved searches after Sean's review: a sign-in to save, no confirming, and no email about a rent that came down (**Decided**)
+
+Sean, on 16 December 2026, on what Q74 built: "Too wordy [...] the options should just be instantly, daily, weekly, never." "I see no need for [...] confirm [...] That's just added friction." "Zoopla requires you to log in to save a search alert, and I'm wondering if we should just do the same. Probably protects us against bots signing up random emails." "I don't want a rent drop to trigger an email [...] it should, in the first case, if a home comes within the search alert filters." And the email should let a renter manage their alerts, in the signed-in experience.
+
+**Decided, and built. It changes Q74:**
+
+- **Saving a search takes a sign-in.** Signed out, "Save search" goes to sign-in and comes back to the search with the sheet open. Searches held by an email address alone are gone, with the confirming email, its page and the joining of an address's searches to its account (UX-SR-31 is rewritten).
+- **No confirming step.** Signing in is what shows the address is theirs. Sending alerts to an address nobody has shown to be theirs was the alternative, and is what the bots would use.
+- **The choices are Instantly, Daily, Weekly, Never.**
+- **A rent that comes down to within a search is a new match**, sent as any new home is. A home that already fitted sends nothing when its rent comes down, and no email says what a rent used to be.
+- **The email's foot is "Manage alerts" and "Unsubscribe".** Manage alerts opens Saved, signed in. Unsubscribe still needs no sign-in: the mail providers' rules for senders, and the ePrivacy Regulations, ask that stopping doesn't take one.
+- **Unsubscribe sets every search of theirs to Never.** The switch on Profile that turned every search's emails off is gone: how often is each search's own, on Saved.
+- **Changing how often from an email is gone**: it is done on Saved.
+
+**Calls made while building. Sean's to overrule:**
+
+- **The sheet opens after sign-in; nothing is saved without a press.** The renter still chooses how often.
+- **Daily and Weekly don't say "8am" or "Mondays" on the sheet.** One word each, as asked.
+- **Migration 0055 deletes searches held by an email alone**, and carries a profile's "all off" across as Never on each search. The test copy has no real renters.
+
+**Open:**
+
+- **Saved, as a screen**, is trimmed, not redesigned: Sean is on the signed-out experience first.
+- **Real delivery** through Resend, and the unsubscribe button as Gmail and Outlook show it, still haven't been seen (launch checklist).
+

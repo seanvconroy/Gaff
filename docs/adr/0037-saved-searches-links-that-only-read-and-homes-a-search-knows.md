@@ -56,3 +56,14 @@ Sean asked for saved searches and alerts at least as good as Zillow's (Q74). A r
 - **A signed, short-lived token for the one-click address.** The token in the path is already the search's own secret, and the address does only what the page's button does.
 - **Asking a renter to sign in to save a search**, as Rightmove, Zoopla and Zillow do. An email address and one confirmation is less to ask, and joining the account later costs nothing.
 - **A name for each search.** See Q74: free text on a renter's own data.
+
+## Changed the same day (Q75)
+
+Sean reviewed the above on 16 December 2026 and decided three things that change it.
+
+- **A saved search is on a profile, always.** `saved_searches.user_id` is not null and `email` is dropped (migration 0055). `saveSearchByEmail`, `confirmSearch`, `joinEmailSearches`, the confirm page and the nightly sweep of unconfirmed searches are removed. Signed out, "Save search" goes to `/sign-in` with `/saved/search?back=<the search>` as where to return; that route only redirects, and the sheet opens on arrival from a flag in the tab's session storage (`gaff-save-after-sign-in`).
+- **A rent that came down is not news of its own.** `newHomesFor` is now: fits, not told, not known. `newsAt`, `rentWasCents` and the "Rent down" label are gone. A lower rent still queues the instant run (`rentChanged`), because it may make a home fit a search for the first time.
+- **One way to stop, one place to manage.** `stopAlerts` sets every search of the token's person to `off`. `renter_profiles.search_alerts` is dropped. The how-often page and its token route are removed: the email links to `/saved`.
+
+What stands: a link only reads and its page's button acts; the one-click header; `known_home_refs`; the calls to `queueInstantAlerts`; one email for a long list; `last_seen_at`; `changeSavedSearch`.
+

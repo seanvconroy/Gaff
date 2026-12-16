@@ -354,7 +354,6 @@ function FilterSheet({
         base={filters}
         nearby={nearby}
         today={today}
-        nearby={nearby}
         onChange={(next) => setDraft(next ? queryOf(next, nearby) : null)}
         onShow={onShow}
       />
@@ -377,14 +376,11 @@ function FilterForm({
   base,
   nearby,
   today,
-  nearby,
   onChange,
   onShow,
 }: {
   id: string;
   panel: Panel;
-  /** The box the homes are shown in, where the search names no place: the chart counts there too. */
-  nearby: BBox | null;
   /** The search the controls start from. */
   base: SearchFilters;
   /** The box the homes are shown in when the search names no place: the chart counts there too. */

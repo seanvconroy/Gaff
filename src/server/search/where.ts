@@ -14,6 +14,7 @@ import {
   usesDistance,
 } from '@/domain/search/places';
 import { nearestTo, type Shape, writeShapes } from '@/domain/search/shapes';
+import { env } from '@/lib/env';
 import { candidatePlaces, loadGazetteer, recordMiss } from '@/server/places/places';
 import { countHomesIn } from './query';
 
@@ -135,7 +136,12 @@ export interface WhereSuggestions {
   didYouMean: boolean;
 }
 
-const COUNTS_FOR_MS = 60_000;
+/**
+ * How long the counts are kept: a minute. Not at all in the journeys (GAFF_ENV=test), which put
+ * homes straight into the database of a server every file in their lane shares: a count from
+ * before a file made its homes would hide them from "Near you" and "Popular" for that minute.
+ */
+const countsFor = () => (env().GAFF_ENV === 'test' ? 0 : 60_000);
 const countsCache = globalThis as unknown as {
   gaffPopularCounts?: { at: number; counts: Map<string, number> };
 };
@@ -153,7 +159,7 @@ export function forgetHomeAddresses(): void {
 async function withHomes(found: readonly Place[], g: Gazetteer, cached = false): Promise<Place[]> {
   let counts: Map<string, number>;
   const kept = countsCache.gaffPopularCounts;
-  if (cached && kept && Date.now() - kept.at < COUNTS_FOR_MS) counts = kept.counts;
+  if (cached && kept && Date.now() - kept.at < countsFor()) counts = kept.counts;
   else {
     counts = await countHomesIn(found, g);
     if (cached) countsCache.gaffPopularCounts = { at: Date.now(), counts };

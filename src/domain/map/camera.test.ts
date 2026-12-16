@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureGazetteer } from '@/domain/places/fixture';
-import { bboxAreaKm2, bboxAround, IRELAND, inBBox, type BBox } from '@/domain/places/geo';
+import {
+  bboxAreaKm2,
+  bboxAround,
+  expandBBox,
+  IRELAND,
+  inBBox,
+  type BBox,
+} from '@/domain/places/geo';
 import { MAX_BBOX_KM2, readBBox, writeBBox } from '@/domain/search/filters';
-import { searchPlace } from '@/domain/search/places';
+import { searchPlace, searchPlaces } from '@/domain/search/places';
 import {
   cameraKey,
   clampToIreland,
@@ -248,5 +255,83 @@ describe('Q72: the clear space round what a map is fitted to', () => {
   it('is more where the map has the screen, with controls over its corners and its foot', () => {
     expect(fitPadding(true)).toBe(24);
     expect(fitPadding(false)).toBeGreaterThanOrEqual(72);
+  });
+});
+
+describe('UX-SR-29: the map takes in several places, and the distance round them', () => {
+  const several = (slugs: string[], within?: number) =>
+    mapAreaOf(searchPlaces(slugs, g, within), null);
+  const boxOf = (found: MapArea): BBox => {
+    if (!('box' in found)) throw new Error('No box');
+    return found.box;
+  };
+  const holds = (outer: BBox, inner: BBox) =>
+    outer.minLat <= inner.minLat &&
+    outer.minLng <= inner.minLng &&
+    outer.maxLat >= inner.maxLat &&
+    outer.maxLng >= inner.maxLng;
+
+  it('UX-SR-29: one place in a list is the same area as that place alone', () => {
+    expect(several(['rathmines'])).toEqual(rathmines);
+    expect(mapAreaOf([], null)).toEqual({ kind: 'everywhere' });
+    expect(mapAreaOf([], view)).toEqual({ kind: 'box', box: view });
+  });
+
+  it('UX-SR-29: several places: the one box that holds each of theirs', () => {
+    const both = several(['rathgar', 'donnybrook']);
+    expect(both.kind).toBe('place');
+    const [rathgar, donnybrook] = [boxOf(area('rathgar')), boxOf(area('donnybrook'))];
+    expect(holds(boxOf(both), rathgar)).toBe(true);
+    expect(holds(boxOf(both), donnybrook)).toBe(true);
+    // And no bigger than it needs to be.
+    expect(boxOf(both)).toEqual({
+      minLat: Math.min(rathgar.minLat, donnybrook.minLat),
+      minLng: Math.min(rathgar.minLng, donnybrook.minLng),
+      maxLat: Math.max(rathgar.maxLat, donnybrook.maxLat),
+      maxLng: Math.max(rathgar.maxLng, donnybrook.maxLng),
+    });
+  });
+
+  it('UX-SR-29: a road among them is taken in with how far "near" reaches', () => {
+    const street = 'highfield-road-rathgar-dublin-6';
+    const mixed = several([street, 'kinsale']);
+    expect(mixed.kind).toBe('place');
+    expect(holds(boxOf(mixed), boxOf(area(street)))).toBe(true);
+    expect(holds(boxOf(mixed), boxOf(kinsale))).toBe(true);
+  });
+
+  it('UX-SR-29: an Eircode area has no box; places with none between them are everywhere', () => {
+    expect(several(['p17'])).toEqual({ kind: 'everywhere' });
+    expect(boxOf(several(['p17', 'kinsale']))).toEqual(boxOf(kinsale));
+  });
+
+  it('UX-SR-29: a distance round a neighbourhood widens its box by that much', () => {
+    const plain = boxOf(area('rathgar'));
+    const plus2 = boxOf(area('rathgar', 2));
+    expect(plus2).toEqual(expandBBox(plain, 2000));
+    expect(holds(plus2, plain)).toBe(true);
+    // A county takes no distance.
+    expect(area('dublin', 5)).toEqual(area('dublin'));
+  });
+
+  it('UX-SR-29: the map fits again when a place is added, taken off or given a distance', () => {
+    const keys = [
+      cameraKey(several(['rathgar'])),
+      cameraKey(several(['rathgar'], 1)),
+      cameraKey(several(['rathgar'], 2)),
+      cameraKey(several(['rathgar', 'donnybrook'])),
+      cameraKey(several(['rathgar', 'donnybrook'], 2)),
+      cameraKey(several(['rathgar', 'donnybrook', 'ranelagh'])),
+      cameraKey(several(['highfield-road-rathgar-dublin-6', 'donnybrook'])),
+      cameraKey(several(['highfield-road-rathgar-dublin-6', 'donnybrook'], 2)),
+    ];
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(
+      shouldFit(cameraKey(several(['rathgar'])), several(['rathgar', 'donnybrook']), null),
+    ).toBe(true);
+    expect(shouldFit(cameraKey(several(['rathgar'])), several(['rathgar'], 2), null)).toBe(true);
+    // The same places and distance, whatever else changed: the map stays.
+    const same = several(['rathgar', 'donnybrook'], 2);
+    expect(shouldFit(cameraKey(same), several(['rathgar', 'donnybrook'], 2), null)).toBe(false);
   });
 });

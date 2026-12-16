@@ -2,7 +2,11 @@
 
 Part of the [UX redesign PRD](README.md). Sean asked on 12 December 2026 for a review of the search filters on Airbnb, Daft, Zillow, Rightmove and Zoopla, the filters and features Gaff needs, and a search designed around them.
 
-Requirement IDs: `UX-SR-16` to `UX-SR-27`, carrying on from search in [section 5](05-renter-owner-referee-flows.md#search).
+Requirement IDs: `UX-SR-16` to `UX-SR-27`, carrying on from search in [section 5](05-renter-owner-referee-flows.md#search), and `UX-SR-29` to `UX-SR-34` for the second pass.
+
+**The third pass is built, and is the newest word** (Sean, 16 December 2026; Q75 in [`docs/open-questions.md`](../open-questions.md)): Sean reviewed the second pass on the screen and changed a good deal of it. Where the two disagree, ["The third pass"](#the-third-pass-16-december-2026) stands, with requirements `UX-SR-35` to `UX-SR-40`.
+
+**The second pass was built** (Sean, 15 December 2026; Q74 in [`docs/open-questions.md`](../open-questions.md)). Sean set the built filters beside Daft, Airbnb, Rightmove and Zoopla again and asked for them to be made "world-class". It changes some of what is written for the first stage: where it does, the requirement says so, and ["The second pass"](#the-second-pass-15-december-2026) is the newer word.
 
 **Status: the first stage is built** (Sean, 12 December 2026: "Yes, build the first stage"; Q65 in [`docs/open-questions.md`](../open-questions.md)). It reverses one earlier call, "the short list of filters stays" (Q51). The second stage is not built. What was built, and where it differs from what is written below, is under ["What was built"](#what-was-built). The screens were drawn first on the design canvas "Gaff search filters".
 
@@ -111,6 +115,8 @@ Every one is a fact about the home or a term of the let. None is about the rente
 | Energy rating | Any · A · B or better · C or better | One of them | The BER. A home that is exempt has none, and is shown as close | First |
 | Listed | Any time · Today · Last 3 days · Last 7 days | One of them | When the home went live | First |
 
+The table above is the first stage's. The second pass changed these rows: several places with a distance (UX-SR-29); the rent, bedrooms and bathrooms from and to, without "Exactly this many" (UX-SR-30); moving in between two dates (UX-SR-31); and "Lease length", three kinds of furnishing, "Pets considered" as a must-have, "Listed" up to 30 days, with "People" and "I have a pet" gone (UX-SR-32). The table as it stands is under ["The second pass"](#the-second-pass-15-december-2026).
+
 **UX-SR-16.** A search can use the filters in this table and nothing else. Each is matched against a fact the home's lister gave or a term of its let. The table replaces the one in UX-SR-4. `[rule 3]`
 
 That is 25 filters against today's 11. Daft has about the same number and Zillow more than 30; most of theirs that are missing here are either for selling a house (the size of the site, the year it was built) or are ones Gaff won't have.
@@ -119,11 +125,11 @@ That is 25 filters against today's 11. Daft has about the same number and Zillow
 
 ### The bar
 
-**UX-SR-17.** Under the search box, one row: "Filters", "Save search", where the search looks, then Rent, Bedrooms and Move in, which are always there, then a chip for each other filter in use. A chip that is set carries its value ("Up to €2,400") in the selected tint; one that isn't is plain ("Move in"). Each opens its own control, as today. "Filters" carries the number in use. On a phone the row scrolls sideways; on a desktop it wraps. `[P6, P10]`
+**UX-SR-17 (changed by UX-SR-33).** Under the search box, one row: "Filters", "Save search", where the search looks, then Rent, Bedrooms and Move in, which are always there, then a chip for each other filter in use. A chip that is set carries its value ("Up to €2,400") in the selected tint; one that isn't is plain ("Move in"). Each opens its own control, as today. "Filters" carries the number in use. On a phone the row scrolls sideways; on a desktop it wraps. `[P6, P10]`
 
 ### The Filters sheet
 
-**UX-SR-18.** "Filters" opens every filter in one sheet, in the order of the table: Where, Rent a month, Rooms, Your move, Type of home, Furnishing, Must have, Energy rating, Near a station, Listed. Choices are chips, not dropdowns. "Must have" is ten tick boxes, two across, all in view: a row of ten chips would hide half of them off the side of a phone. It is the same sheet at both widths. `[P4, P12]`
+**UX-SR-18 (changed by UX-SR-34).** "Filters" opens every filter in one sheet, in the order of the table: Where, Rent a month, Rooms, Your move, Type of home, Furnishing, Must have, Energy rating, Near a station, Listed. Choices are chips, not dropdowns. "Must have" is ten tick boxes, two across, all in view: a row of ten chips would hide half of them off the side of a phone. It is the same sheet at both widths. `[P4, P12]`
 
 **UX-SR-19.** The sheet's button says how many homes fit as each choice is made: "Show 10 homes". The count is one read of the search and is not recorded (UX-SR-11). `[P9]`
 
@@ -152,6 +158,145 @@ That is 25 filters against today's 11. Daft has about the same number and Zillow
 ### The card
 
 **UX-SR-27.** A home listed today says "New today" on its photo. Nothing else is added to the card (UX-SR-6). `[P4]`
+
+## The second pass (15 December 2026)
+
+Sean's points, each with what was built. The four sites were looked at again: Rightmove and Airbnb live from the build session, Zoopla and Daft from Sean's own screenshots (both turn away a browser that isn't a person's).
+
+| Sean's point | What was built |
+| --- | --- |
+| One or several places, "Rathgar and Donnybrook", and a radius in kilometres | UX-SR-29 |
+| Rent from and to, easily | UX-SR-30 |
+| Bedrooms and bathrooms from and to; no "exactly" | UX-SR-30 |
+| Move in between two dates, from now up to a day, or from one day to another | UX-SR-31 |
+| The common types of home | Stays as it was: Apartment, House, Duplex, Studio, any number of them. These are a lister's own answers |
+| Furnished, part furnished, unfurnished | UX-SR-32 |
+| When it was added, up to the last 30 days | UX-SR-32 |
+| "How long" isn't clear | UX-SR-32, "Lease length" |
+| The energy rating | Stays as it was |
+| "Do you have a pet?" isn't logical | UX-SR-32, "Pets considered" |
+| Is "People" needed? | Taken out (UX-SR-32) |
+| "Must have" should match what listers are asked | UX-SR-32, UX-SR-34 |
+| Keywords "could make sense" | Not built. See below |
+| Airbnb for how it works; Daft, Zoopla and Rightmove for what a letting search asks | UX-SR-33, UX-SR-34 |
+
+### What a search can ask now
+
+| Part of the sheet | Filter | Control | Matched against |
+| --- | --- | --- | --- |
+| Where | Up to five places; a map area; drawn areas | The places as a list, each with its own Remove; a place search to add one | The home's address, or its pin |
+| | Distance | "This area only", + 500 m to + 10 km. Round a road or landmark: "Within 500 m" to "Within 10 km" | The home's pin, measured from the place |
+| Rent a month | At least, at most | Two lists of rents | The rent |
+| Bedrooms | At least, at most | Two lists, 1 to 5 | Bedrooms |
+| Bathrooms | At least, at most | Two lists, 1 to 3 | Bathrooms. A home that doesn't say is shown as close |
+| Move in | Any · Now · Within a month · Choose dates | Chips; then Earliest and Latest | The day the home is free from |
+| Type of home | Apartment · House · Duplex · Studio | Chips with icons, any number | The type |
+| Furnishing | Furnished · Part furnished · Unfurnished | Chips, any number | Furnishing, as the lister answered |
+| Must have | Pets considered; Parking; Outdoor space; Private garden; Washing machine; Dryer; Dishwasher; En-suite; Ground floor or a lift; Fibre broadband; Video tour | Chips with icons, all in view | The letting's pets answer, parking, and the facts in `more-facts.ts`. "Ground floor or a lift" is never saved (UX-MT-12) |
+| Lease length | Any · 6 months · A year · 2 years | Chips, under "How long you plan to stay" | The shortest stay the lister asks for |
+| Energy rating | Any · A · B or better · C or better | Chips | The BER |
+| Listed | Any time · Last 24 hours · 3, 7, 14, 30 days | Chips | When the home went live |
+
+Every one is still a fact about the home or a term of its let, and none is about the renter (UX-SR-16, rule 3).
+
+**UX-SR-29.** A search can name up to five places, and one distance round them. A home is where the search looks when it is in any of them. The distance is "This area only" unless the renter adds one: + 500 m, 1, 2, 3, 5 or 10 km past a town, village, district or neighbourhood, measured from the place to the home's pin; round a road or landmark it is how far "near" reaches, as before (M113). A county and an Eircode area take no distance. The search box reads several places in a sentence when the sentence joins them itself ("Rathgar and Donnybrook", "Rathgar, Ranelagh or Milltown"), and never a place together with the place it is in ("Ranelagh, Dublin 6" is Ranelagh). The map takes in all the places. A search still has places, a map area or drawn areas, and only one of the three. `[P4, P13]`
+
+**UX-SR-30.** The rent, the bedrooms and the bathrooms are each asked from and to: two lists side by side, "At least" and "At most", opening on "No min" and "No max". Choosing a least above the most moves the other to it, so the two can't cross and nothing has to be said about it. The rents offered are every €100 to €3,000, every €250 to €5,000, then a few above; a search may still hold any rent (a sentence can say "under €2,350"). "Exactly this many" is gone: two bedrooms and no more is from 2 to 2, and its chip says "2 bedrooms". A home is close on bedrooms whichever side it is past: "3 bedrooms. You asked for 2 at most." `[P4]`
+
+**UX-SR-31.** Moving in is asked as "Now", "Within a month", or two dates: the earliest and the latest day the renter can move. A home fits when the day it is free from is between them. Without an earliest day, from today, so homes free now fit; with one, a home free before it is shown as close, saying so: "Free now. You asked to move in from Friday 15 January." This is the pain Sean described: someone who can't move until the 15th sees the homes that come free from the 15th. The lister's own "move in by" still counts as the same one point, and it works for the renter too: a home free now whose lister would take someone moving in up to the 31st fits a renter who can come from the 15th. `[P10]`
+
+**UX-SR-32.** Four filters say what they mean, and two are gone.
+
+- **"Lease length"** replaces "How long". It asks how long the renter plans to stay: 6 months, a year or 2 years. A home fits when the shortest stay its lister asks for is no longer than that. Three years or more fits every home, so it is "Any".
+- **Furnishing** is the lister's own three answers, any number of them. Before, "Unfurnished" quietly took part furnished too.
+- **"Pets considered"** is a must-have, matched against the letting's own pets answer. Search no longer asks "Do you have a pet?": a filter asks things of homes, and "No" asked nothing of any. Assistance dogs are never pets (rule 3).
+- **"Listed"** goes up to the last 14 and 30 days, as the others do.
+- **"People" is gone.** None of the four sites asks it of a letting, and bedrooms does the job. The most people a home takes is still on its page and still asked before a viewing.
+- An address or a saved search from before still opens the search it was: "exactly 2" is 2 to 2, the one move-in date is the latest day, "under a year" is 6 months, "furnished: no" is part furnished or unfurnished (`olderParams`, `fromOlderSearch`). `[rule 3]`
+
+**UX-SR-33.** The bar. Under the search box: "Filters" with the number in use; "Save search"; one chip for where the search looks, its places and distance together ("Rathgar and Donnybrook + 2 km"); Rent, Bedrooms and Move in, always there; then Pets considered, Parking and Outdoor space, each turned on and off with one press, as Airbnb's row does; then a chip for whatever else is in use. A chip with choices opens them beside itself above 900px, with the page still in view, and as a sheet below it: changing the rent no longer covers the screen. Every must-have in use is a pressed chip, taken off with one press. Below 900px "Filters" is its icon and count and "Save search" says "Save", so Rent and Bedrooms are on the screen without scrolling; both keep their whole names for a screen reader. `[P4, P6]`
+
+**UX-SR-34.** The sheet. One part for each thing asked, a heading over each and a hairline between, in the order people decide: Where, Rent a month, Bedrooms, Bathrooms, Move in, Type of home, Furnishing, Must have, Lease length, Energy rating, Listed. Above 900px it is wider (720px), with bedrooms and bathrooms side by side. Types and must-haves are chips with an icon each, all in view at every width. The count on the button (UX-SR-19) and the offer to drop a filter (UX-SR-20) are as they were. `[P4, P12]`
+
+### Keywords: not built
+
+Sean: "some people have keywords for this too, which could make sense." It is still left out, for the reasons in the table below and one more. Sean's own test for a must-have is that it "should actually match the listing experience": every one of Gaff's is an answer a lister gives, so there is nothing for a keyword to find that a chip doesn't. Words typed into the search box are already read for those facts ("2 bed with a garden in Rathgar and Donnybrook"). If renters turn out to ask for something listers aren't asked, the answer is to ask listers for it.
+
+### Calls made in the build. Sean's to overrule
+
+- **A distance round an area is measured from the place's middle**, out to its own edge plus the distance. Gaff's place index has no boundary lines, so "Rathgar + 2 km" is a circle, not Rathgar's outline grown by 2 km.
+- **The rent is two lists, not Airbnb's chart and slider.** Daft, Rightmove and Zoopla all use lists, and a chart has little to show while Gaff has few homes (choice 2 below, as before).
+- **A home free before the earliest day is close, not hidden**, like every other near miss.
+- **A bare date in a sentence is still the day to be in by.** "From 15 January" is the earliest day; "by 30 January" the latest.
+- **"Pets considered", not "Pets allowed"**: it is the lister's own word, and a lister considers a pet, they don't promise.
+- **Asking to view carries less from a search**: how long the renter would stay and their earliest day. "Pets considered" says nothing of who is asking, so it no longer answers "Do you have a pet?".
+- **The three one-press chips** are Pets considered, Parking and Outdoor space.
+- **Bedrooms go to 5**, where they stopped at 4.
+
+## The third pass (16 December 2026)
+
+Sean looked at the second pass built and said it was not what he wanted: it had been built without the plan being put to him first. His ten points and five answers, then the plan he approved, then the screens he approved from screenshots before anything else was finished. That order is the lesson: **a change to a screen is agreed as a plan, then as screenshots, before tests and docs.**
+
+| Sean's point | What was built |
+| --- | --- |
+| Places aren't filters: they belong in the search, several at a time as on Daft, with no radius once there is more than one | UX-SR-35 |
+| "At least" and "At most": use Min and Max, as everyone does | UX-SR-36 |
+| No dropdowns. Type a min and a max price; for rooms, do what Airbnb does | UX-SR-36 |
+| Why is Duplex a type of home? Apartment, Studio, House | UX-SR-38 |
+| "Lease length" with "How long you plan to stay" under it looks terrible: a Min and a Max, like the rest | UX-SR-38 |
+| Move in: just an earliest and a latest date, both optional | UX-SR-37 |
+| No supporting copy under the energy rating, or anywhere | UX-SR-39 |
+| "No home has all of this yet … Without 'Pets considered': 1 home" is wordy: just "Show closest homes" | UX-SR-39 |
+| "Clear all" in one place and "Remove" in another: "Clear" | UX-SR-39 |
+| Must-haves: careful, calculated, like Airbnb | UX-SR-38 |
+| Bedrooms and bathrooms: a minimum only | UX-SR-36 |
+| "Rent" should say "Price"; "Bedrooms and bathrooms" should say "Rooms" | UX-SR-39 |
+| Pets, parking and outdoor space don't belong on the bar beside the price | UX-SR-40 |
+
+### What a search can ask now
+
+| Where | Filter | Control | Matched against |
+| --- | --- | --- | --- |
+| The search bar | Up to five places; or a map area; or drawn areas | Chips in the box, each pressed to take it out; a pick from the list adds one | The home's address, or its pin |
+| | Distance, with one place only | One-tap choices at the head of the open list: This area only, + 1, 2, 5, 10 km (round a road or landmark, Within 500 m to 10 km) | The home's pin, measured from the place |
+| The sheet: Price | Min, Max | Two boxes to type in | The rent a month |
+| Rooms | Bedrooms, Bathrooms | A stepper each: Any, 1+, 2+ … | Bedrooms; bathrooms. A least only |
+| Move in | Earliest, Latest | Two calendars, both optional | The day the home is free from |
+| Type of home | Apartment · Studio · House | Chips with icons, any number | The type |
+| Furnishing | Furnished · Part furnished · Unfurnished | Chips, any number | Furnishing |
+| Features | Pets considered; Parking; Outdoor space; Private garden; Washing machine; Dryer; then, under "Show more": Dishwasher; En-suite; Ground floor or a lift; Fibre broadband; Video tour | Chips with icons | The lister's own answers. "Ground floor or a lift" is never saved (UX-MT-12) |
+| Lease length | Min, Max | A stepper each: Any, 6 months, 1 year, 2 years, 3 years | The shortest lease the lister gives |
+| Energy rating | Any · A · B or better · C or better | Chips | The BER |
+| Listed | Any time · Last 24 hours · 3, 7, 14, 30 days | Chips | When the home went live |
+
+**UX-SR-35 (replaces UX-SR-29's screen).** Where a search looks is in the search bar and nowhere else. Each place is a chip in the box, pressed to take it out; picking a place from the list adds it, up to five, and leaves the rest of the search as it was. The box shows one place below 900px and two above it, then "+2", which opens the list; open, the list starts with every place in full. With one place the open list starts with the distance round it, as one-tap choices, and choosing one searches at once. With two or more there is no distance: each is searched as it is. "Where" is gone from the Filters sheet and the filter row. Words typed and searched keep the places in the box. `[P4]`
+
+**UX-SR-36 (replaces UX-SR-30).** Nothing opens a list to pick from. What is asked from and to says "Min" and "Max". The price is two boxes to type in. Bedrooms and bathrooms are each a stepper, as Airbnb's: Any, 1+, 2+, a step a press, and a least only (the most, and "exactly", are gone; "2 to 3 bed" in a sentence is two or more). `[P4]`
+
+**UX-SR-37 (replaces UX-SR-31's control).** Move in is two calendars, Earliest and Latest, both optional. "Now", "Within a month" and "Choose dates" are gone from the screen. The rule under them is unchanged: a home fits when the day it is free from is between the two, and a lister's own "move in by" counts for the renter. ("asap" in a sentence, and an older address, are still read.) `[P4]`
+
+**UX-SR-38.** What a home is, and what it gives.
+
+- **Type of home is Apartment, Studio, House.** Duplex is gone from search and from adding a letting: a duplex is an apartment, existing ones became apartments (`0054_duplex_is_an_apartment`), and an advert that says "duplex" is read as one.
+- **"Features"** replaces "Must have". Every one is still an answer a lister gives, so the list can only grow when listers are asked something new. Six are shown, the ones renters ask for most, then "Show more", as Airbnb has it. On the bar they are one chip: the feature's name, or "3 features". There is still no keyword search; Airbnb's filters have none either.
+- **"Lease length" is a Min and a Max**, with no question under it, over the one thing a lister says: the shortest lease they'll give, as Daft asks it. Max: the home's shortest lease is no longer than this, so a home that asks for none fits. Min: it is at least this long, and a home that doesn't say is shown as close. `[rule 3]`
+
+**UX-SR-39.** The words.
+
+- **"Price"**, not "Rent", on the filter, its sheet and the order menu ("Lowest price first"). A home's card still says "€1,850 a month".
+- **"Rooms"** over bedrooms and bathrooms.
+- **One heading for each part, the control straight under it, and no line of help**: not under the energy rating, not under the lease, nowhere in the sheet (Q71).
+- **"Clear"**, on the whole sheet and on a chip's own. On the whole sheet it clears what is asked of a home and leaves where the search looks.
+- **When nothing fits, the button says "Show closest homes" and nothing else is said.** The offer of a filter to drop (UX-SR-20) is taken out, with its count.
+
+**UX-SR-40 (replaces UX-SR-33's row).** The bar by default is Filters, Price, Bedrooms and Move in: what matters most, and nothing else until it is set. The one-press chips for pets, parking and outdoor space are gone. A chip's choices still open beside it above 900px; on a phone "Filters" is still its icon and count.
+
+### Calls made in the build. Sean's to overrule
+
+- **The distance is asked when the box is opened**, at the head of its list, not shown all the time: always on, it would cost a phone a whole row of the header.
+- **A phone's box shows one place and "+N".** Sean left it to best practice; it is what Daft does on a phone.
+- **An older link or saved search that asked for a most number of rooms now asks for the least alone.**
+- **Asking to view carries only the earliest day from a search**: a lease range is asked of the home, and says nothing of how long someone plans to stay.
 
 ## What Gaff won't have, and why
 
@@ -203,6 +348,20 @@ The first stage, on 12 December 2026, by the rules a build session follows: the 
 | UX-SR-25, the search box | `src/domain/search/parse.ts` |
 | UX-SR-26, saving | `KEPT_FILTER_KEYS` and `NEVER_KEPT` (`src/domain/saved/saved.ts`) |
 | UX-SR-27, "New today" | `src/ui/HomeCard`'s `tag` |
+| UX-SR-29, several places and a distance | `where` as a list and `within` in `searchFiltersSchema`; `searchPlaces`, `placeHasHome` and `placesInSentence` (`src/domain/search/places.ts`); its twin in the query; `mapAreaOf` |
+| UX-SR-30, from and to | `beds`/`maxBeds`, `baths`/`maxBaths`, `RENT_STEPS`; `FromTo` in `SearchControls` |
+| UX-SR-31, move-in dates | `moveFrom`, `moveTo`, `moveWindow` (`match.ts`) and its twin in the query |
+| UX-SR-32, the terms and facts | `stays`, `furnishings`, `pets` among `musts`, `LISTED_DAYS`; `olderParams` and `fromOlderSearch` |
+| UX-SR-33, the bar | `src/ui/FilterChips` (a `toggle` chip); `Sheet` with `anchor` |
+| UX-SR-34, the sheet | `SearchControls`; `Sheet` with `wide`; `Chips` with `icon` and `wrap` |
+| UX-SR-35, places in the search bar | `src/ui/SearchBar` (`chosen`, `onPlace`, `aside`); `SearchField`; `searchFromWords` keeps the box's places |
+| UX-SR-36, Min and Max, typed and stepped | `src/ui/Stepper`; `SearchControls` |
+| UX-SR-37, two dates | `SearchControls`; `moveWindow` as before |
+| UX-SR-38, types, features, lease | `searchTypes`, `minLease` and `maxLease`, the `lease` point in `match.ts` and the query; `drizzle/0054_duplex_is_an_apartment.sql` |
+| UX-SR-39, the words | `src/copy/search.ts` |
+| UX-SR-40, the bar | `SearchControls` |
+
+The third pass took these out again: the "Where" panel and its "Distance" list, the lists of rents and rooms, the most bedrooms and bathrooms, "Now" and "Within a month" as controls, the one-press chips (`FilterChips`' `toggle`), and the offer of a filter to drop (`dropOffers`, UX-SR-20). Its tests are named `Q75`.
 
 **Calls made in the build. Sean's to overrule:**
 
@@ -219,7 +378,7 @@ The first stage, on 12 December 2026, by the rules a build session follows: the 
 
 ## For Sean to decide
 
-Choices 2, 3, 4, 7 and 8 were built as recommended, with the go-ahead for the first stage. They are still Sean's to overrule. Choices 5, 6 and 9 are open.
+Choices 2, 3, 4, 7 and 8 were built as recommended, with the go-ahead for the first stage. They are still Sean's to overrule. Choice 6 is open. On 15 December 2026 Sean overruled choice 3 (bedrooms are now from and to, UX-SR-30), answered choice 5 (pets is a must-have, UX-SR-32) and choice 9 (several places came first, UX-SR-29).
 
 1. **Go ahead with the first stage as listed?** It replaces "the short list of filters stays" (Q51).
 2. **Rent: a line of words, or Airbnb's chart and slider?** Recommended: the line (UX-SR-21). The chart needs a new control and has little to show while Gaff has few homes.

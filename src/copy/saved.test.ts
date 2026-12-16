@@ -40,11 +40,45 @@ describe('UX-SR-10, M86: the saved-search emails say exactly this', () => {
     // The place's name comes from Gaff's place index, looked up on the server.
     expect(
       searchWords(
-        { where: 'greystones', beds: 2, maxRent: 2000, pets: false },
+        { where: ['greystones'], beds: 2, maxRent: 2000, pets: true },
         NOW,
         'Greystones, Co. Wicklow',
       ),
-    ).toBe('Greystones, Co. Wicklow · 2+ bedrooms · Up to €2,000 a month · No pets');
+    ).toBe('Greystones, Co. Wicklow · Up to €2,000 a month · 2+ bedrooms · Pets considered');
+  });
+
+  it('UX-SR-29 to UX-SR-32, Q75: several places, and what is asked from and to', () => {
+    expect(
+      searchWords(
+        {
+          where: ['rathgar', 'donnybrook'],
+          minRent: 1800,
+          maxRent: 2400,
+          beds: 2,
+          baths: 1,
+          moveFrom: '2027-01-15',
+          moveTo: '2027-01-30',
+          minLease: 6,
+          maxLease: 12,
+          furnishing: ['furnished', 'part_furnished'],
+          type: ['apartment', 'studio'],
+        },
+        NOW,
+        'Rathgar and Donnybrook',
+      ),
+    ).toBe(
+      'Rathgar and Donnybrook · €1,800 to €2,400 a month · 2+ bedrooms · 1+ bathrooms · Move in 15 to 30 January 2027 · Apartment or studio · Furnished or part furnished · Lease 6 months to 1 year',
+    );
+  });
+
+  it('Q75: one place with its distance, and the features each by name', () => {
+    expect(
+      searchWords(
+        { where: ['rathgar'], within: 2, pets: true, parking: true, maxLease: 24 },
+        NOW,
+        'Rathgar, Dublin 6',
+      ),
+    ).toBe('Rathgar, Dublin 6 · Within 2 km · Pets considered · Parking · Lease up to 2 years');
   });
 
   it('UX-SR-10: the one email that confirms the address', () => {

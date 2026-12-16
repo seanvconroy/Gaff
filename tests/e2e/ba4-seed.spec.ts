@@ -96,18 +96,14 @@ for (const journey of journeys) {
   }) => {
     await page.setViewportSize(journey.viewport);
     await page.goto('/');
-    await page
-      .getByRole('list', { name: 'What Gaff understood' })
-      .getByRole('button', { name: 'Filters' })
-      .click();
-    const sheet = page.getByRole('dialog', { name: 'Filters' });
-    const where = sheet.getByRole('combobox', { name: 'Where' });
+    // Q75: where a search looks is asked in the search box: a pick is the search.
+    const where = page.getByRole('combobox', { name: 'What are you looking for?' });
     await where.fill(journey.typed);
-    await sheet
+    await page
+      .getByRole('search')
       .getByRole('option', { name: new RegExp(`^${journey.typed}\\b`) })
       .first()
       .click();
-    await sheet.getByRole('button', { name: /^Show / }).click();
     await expect(page).toHaveURL(new RegExp(`[?&]where=${journey.slug}(&|$)`));
 
     const results = page.getByRole('list', {

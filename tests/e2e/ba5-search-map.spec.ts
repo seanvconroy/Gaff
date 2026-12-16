@@ -247,7 +247,10 @@ test('M57, M117, M125, M127, Q60: beside the list at 1280px, a pin and its card 
   await zoomInTo(page, /^2 homes here, from €1,650 a month/);
   await zoomInTo(page, /^€1,400 a month/);
   await page.waitForURL(/[?&]area=/);
-  await expect(page.getByRole('list', { name: 'What Gaff understood' })).toContainText('Map area');
+  // Q75: where a search looks is in the search box, a map area included.
+  await expect(
+    page.getByRole('search').getByRole('button', { name: 'Remove Map area' }),
+  ).toHaveText('Map area');
   await expect(fits(page).getByRole('link', { name: '€1,550 a month' })).toHaveCount(0);
   await expect(fits(page).getByRole('link', { name: '€1,400 a month' })).toBeVisible();
   // Q72: the two homes at one point are one pin: the lower of their rents, and a plus.
@@ -603,7 +606,8 @@ test('UX-SR-6: on a phone a card’s photos are swiped, with buttons that do the
   await context.close();
 });
 
-const chips = (page: Page) => page.getByRole('list', { name: 'What Gaff understood' });
+/** Q75: where a search looks, a map area and drawn areas included, is said in the search box. */
+const chips = (page: Page) => page.getByRole('search');
 const drawn = (page: Page) => new URL(page.url()).searchParams.get('draw');
 const corners = (page: Page) => page.getByRole('button', { name: /^Corner \d+ of \d+/ });
 
@@ -908,7 +912,7 @@ test('M57, M119: below 900px the list comes first, complete, and "Map" swaps it 
   await context.close();
 });
 
-test('M113, M137: near a street, the homes whose pin is within the distance, which the renter changes with "Within"', async ({
+test('M113, M137, Q75: near a street, the homes whose pin is within the distance, which the renter changes in the search box', async ({
   browser,
 }) => {
   for (const viewport of [phone, desktop]) {
@@ -922,19 +926,24 @@ test('M113, M137: near a street, the homes whose pin is within the distance, whi
     await expect(found.getByRole('link', { name: '€1,500 a month' })).toHaveCount(0);
     await expect(found.getByRole('link', { name: '€1,550 a month' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Filters' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Filters' });
-    const within = sheet.getByRole('group', { name: 'Within' });
-    await expect(within.getByRole('radio', { name: 'Within 3 km' })).toBeChecked();
+    // Q75: the street is a chip in the search box, and with one place the open list starts
+    // with the distance: how far "near" reaches, starting at what "near" is there.
+    const street = page
+      .getByRole('search')
+      .getByRole('button', { name: /^Remove Near Main Street/ });
+    await expect(street).toHaveText('Near Main Street');
+    await page.getByRole('combobox', { name: 'What are you looking for?' }).click();
+    const distance = page.getByRole('search').getByRole('group', { name: 'Distance' });
+    await expect(distance.getByRole('radio')).toHaveCount(6);
+    await expect(distance.getByRole('radio', { name: 'Within 3 km' })).toBeChecked();
     await expectAccessible(page);
     await screenshot(page, `ba5-within-${viewport.width}`);
-    await within.getByRole('radio', { name: 'Within 5 km' }).check();
-    await sheet.getByRole('button', { name: /^Show / }).click();
+    // One press, and the search is made again.
+    await distance.getByRole('radio', { name: 'Within 5 km' }).check();
     await page.waitForURL(/km=5/);
     await expect(fits(page).getByRole('listitem')).toHaveCount(4);
-    await expect(page.getByRole('list', { name: 'What Gaff understood' })).toContainText(
-      'Within 5 km',
-    );
+    // The distance is said with the place, on its one chip.
+    await expect(street).toHaveText('Near Main Street, within 5 km');
     if (viewport === desktop) {
       // The street is drawn on the map, with its credit (M137).
       await expect(map(page)).toBeVisible();

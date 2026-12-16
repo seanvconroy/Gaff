@@ -379,6 +379,13 @@
       "when": 1797278899058,
       "tag": "0053_places_areas_together",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797378582247,
+      "tag": "0054_duplex_is_an_apartment",
+      "breakpoints": true
     }
   ]
 }

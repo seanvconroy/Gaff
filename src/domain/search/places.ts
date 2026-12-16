@@ -6,7 +6,7 @@ import { isArea, type Gazetteer, type Place, type PlaceKind } from '@/domain/pla
 import { distanceMetres, distanceToLineMetres, type Point } from '@/domain/places/geo';
 import { joinSurnames, normalise, queryWords } from '@/domain/places/normalise';
 import { rankSuggestions } from '@/domain/places/suggest';
-import { WITHIN_KM } from './filters';
+import { MAX_PLACES, WITHIN_KM } from './filters';
 import { canonicalPlaceSlug, PLACE_SLUG } from './place-slug';
 
 /**
@@ -29,7 +29,8 @@ export type { Gazetteer, Place };
  * - a routing key: the home's Eircode starts with it.
  */
 export type SearchPlace =
-  | { kind: 'area'; slug: string; place: Place }
+  /** `plusMetres` (UX-SR-29): also the homes whose point is within this of the place's edge. */
+  | { kind: 'area'; slug: string; place: Place; plusMetres?: number }
   | { kind: 'near'; slug: string; place: Place; withinMetres: number }
   | { kind: 'routing_key'; slug: string; routingKey: string; town: string | null };
 
@@ -49,17 +50,23 @@ export function defaultNearMetres(place: Place, g: Gazetteer): number {
 
 /**
  * The place a slug names, or null if the index doesn't know it. `withinKm` is the renter's own
- * "Within" (M113), for a place to search near; without it, the default for where the place is.
+ * distance (M113, UX-SR-29). For a place to search near it is how far "near" reaches; without
+ * it, the default for where the place is. For a town, village, district or neighbourhood it is
+ * how far past the place the search also looks; without it, the place alone. A county, and an
+ * Eircode area, take no distance.
  */
 export function searchPlace(slug: string, g: Gazetteer, withinKm?: number): SearchPlace | null {
   const canonical = canonicalPlaceSlug(slug);
   const place = g.bySlug(canonical);
-  if (place && isArea(place)) return { kind: 'area', slug: canonical, place };
+  const chosen =
+    withinKm !== undefined && (WITHIN_KM as readonly number[]).includes(withinKm)
+      ? withinKm * 1000
+      : null;
+  if (place && isArea(place)) {
+    const plus = chosen !== null && takesDistance(place) ? { plusMetres: chosen } : {};
+    return { kind: 'area', slug: canonical, place, ...plus };
+  }
   if (place) {
-    const chosen =
-      withinKm !== undefined && (WITHIN_KM as readonly number[]).includes(withinKm)
-        ? withinKm * 1000
-        : null;
     return {
       kind: 'near',
       slug: canonical,
@@ -71,10 +78,64 @@ export function searchPlace(slug: string, g: Gazetteer, withinKm?: number): Sear
   if (key) {
     // A Dublin district is its own place: "d06" is Dublin 6.
     const district = g.byRoutingKey(key);
-    if (district) return { kind: 'area', slug: district.slug, place: district };
+    if (district) {
+      const plus = chosen !== null ? { plusMetres: chosen } : {};
+      return { kind: 'area', slug: district.slug, place: district, ...plus };
+    }
     return { kind: 'routing_key', slug: key.toLowerCase(), routingKey: key, town: null };
   }
   return null;
+}
+
+/** UX-SR-29: a distance can be added round every place but a county, which is its own edge. */
+export function takesDistance(place: Pick<Place, 'kind'>): boolean {
+  return place.kind !== 'county';
+}
+
+/**
+ * UX-SR-29: the places a search names, in the order it names them, each once. One the index
+ * doesn't know is left out; a search whose places are all unknown looks nowhere.
+ */
+export function searchPlaces(
+  slugs: readonly string[],
+  g: Gazetteer,
+  withinKm?: number,
+): SearchPlace[] {
+  const found = new Map<string, SearchPlace>();
+  for (const slug of slugs) {
+    const place = searchPlace(slug, g, withinKm);
+    if (place && !found.has(place.slug)) found.set(place.slug, place);
+  }
+  return [...found.values()];
+}
+
+/**
+ * UX-SR-29: what a distance means to a place. `near`: how far "near" reaches (a road, a
+ * landmark, a townland). `area`: how far past the place the search also looks. `none`: nothing
+ * (a county, an Eircode area).
+ */
+export type PlaceReach = 'near' | 'area' | 'none';
+
+/** The same, from a place's kind alone, as a suggestion carries it. */
+export function reachOfKind(kind: string): PlaceReach {
+  if (kind === 'street' || kind === 'landmark' || kind === 'townland') return 'near';
+  return kind === 'county' || kind === 'routing_key' ? 'none' : 'area';
+}
+
+export function reachOf(where: SearchPlace): PlaceReach {
+  if (where.kind === 'near') return 'near';
+  return where.kind === 'area' && takesDistance(where.place) ? 'area' : 'none';
+}
+
+/** Whether the renter's distance means anything to any of a search's places. */
+export function usesDistance(places: readonly SearchPlace[]): boolean {
+  return places.some((where) => reachOf(where) !== 'none');
+}
+
+/** "Rathgar", "Rathgar and Donnybrook", "Rathgar, Donnybrook and Ranelagh". */
+export function placesLabel(labels: readonly string[]): string {
+  if (labels.length <= 1) return labels[0] ?? '';
+  return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
 }
 
 const countyWords = (county: string) => (county === 'Dublin' ? 'Co. Dublin' : `Co. ${county}`);
@@ -245,6 +306,15 @@ export function placeHasHome(where: SearchPlace, home: HomeAddress): boolean {
   if (where.kind === 'near' && home.point) {
     return metresFrom(place, home.point) <= where.withinMetres;
   }
+  // UX-SR-29: past the place's own edge, as far as was asked, for a home with a point.
+  if (
+    where.kind === 'area' &&
+    where.plusMetres !== undefined &&
+    home.point &&
+    distanceMetres(place.centre, home.point) <= place.radiusMetres + where.plusMetres
+  ) {
+    return true;
+  }
   if (home.county !== place.county) return false;
   if (where.kind === 'near') {
     if (place.routingKey && homeKey && homeKey !== place.routingKey) return false;
@@ -323,9 +393,41 @@ function needsCue(place: Place, name: string): boolean {
  * inside a longer one ("Dublin" in "Dublin 6W") is the longer one.
  */
 export function placeInSentence(sentence: string, g: Gazetteer): Place | null {
+  return placesSaid(sentence, g).best;
+}
+
+/** Words that join one place to the next: "Rathgar and Donnybrook", "Rathgar, Ranelagh or Milltown". */
+const JOINS = new Set(['and', 'or', 'in', 'near', 'around']);
+
+/** Whether `inner` is a place inside `outer`: Ranelagh is in Dublin 6, and both are in Dublin. */
+function isWithin(inner: Place, outer: Place): boolean {
+  if (inner.slug === outer.slug || inner.county !== outer.county) return false;
+  if (outer.kind === 'county') return true;
+  if (outer.kind === 'district') {
+    return Boolean(outer.routingKey && inner.routingKey === outer.routingKey) || saysSo();
+  }
+  return (outer.kind === 'city' || outer.kind === 'town') && saysSo();
+  function saysSo(): boolean {
+    const context = inner.context ? ` ${normalise(inner.context)} ` : '';
+    return namesOf(outer).some((name) => context.includes(` ${name} `));
+  }
+}
+
+/**
+ * UX-SR-29: the places a sentence names, in the order it says them (the one that says best what was meant is
+ * `placeInSentence`). More than one counts only when the sentence joins them itself, "Rathgar
+ * and Donnybrook" or "Rathgar, Ranelagh or Milltown", and never a place together with the place
+ * it is in: "Ranelagh, Dublin 6" is Ranelagh. At most `MAX_PLACES`.
+ */
+export function placesInSentence(sentence: string, g: Gazetteer): Place[] {
+  return placesSaid(sentence, g).places;
+}
+
+/** The places a sentence names, in the order it says them, and the one that says most. */
+function placesSaid(sentence: string, g: Gazetteer): { best: Place | null; places: Place[] } {
   // Q60: surnames joined in the sentence and in each name, so "O Briensbridge" is the village.
   const words = joinSurnames(normalise(sentence)).split(' ').filter(Boolean);
-  if (words.length === 0) return null;
+  if (words.length === 0) return { best: null, places: [] };
   const found: Array<{ place: Place; at: number; end: number }> = [];
   for (const place of g.places) {
     for (const said of namesOf(place)) {
@@ -354,7 +456,38 @@ export function placeInSentence(sentence: string, g: Gazetteer): Place | null {
       (COUNTY_POPULATION[b.place.county] ?? 0) - (COUNTY_POPULATION[a.place.county] ?? 0) ||
       a.at - b.at,
   );
-  return whole[0]?.place ?? null;
+  const best = whole[0];
+  if (!best) return { best: null, places: [] };
+  // The others the sentence joins to it: each said once, where it is said, in the same county
+  // as the best one when two places share a name.
+  const said = new Map<number, { place: Place; at: number; end: number }>();
+  for (const one of whole) {
+    if (!said.has(one.at) || one === best) said.set(one.at, one);
+  }
+  const inOrder = [...said.values()].sort((a, b) => a.at - b.at);
+  // Side by side counts as joined: a comma is gone by now, so "Rathgar, Ranelagh" is two words.
+  const joined = (a: { end: number }, b: { at: number }) =>
+    b.at >= a.end && words.slice(a.end, b.at).every((word) => JOINS.has(word));
+  const run = [best];
+  const start = inOrder.indexOf(best);
+  for (let i = start + 1; i < inOrder.length && joined(inOrder[i - 1]!, inOrder[i]!); i++) {
+    run.push(inOrder[i]!);
+  }
+  for (let i = start - 1; i >= 0 && joined(inOrder[i]!, inOrder[i + 1]!); i--) {
+    run.unshift(inOrder[i]!);
+  }
+  const named = run.map((one) => one.place);
+  // Never a place with the place it is in ("Rathgar, Dublin 6 and Donnybrook" is Rathgar and
+  // Donnybrook), or the best one with a place inside it.
+  const places = named.filter(
+    (place) =>
+      place === best.place ||
+      !(isWithin(place, best.place) || named.some((other) => isWithin(other, place))),
+  );
+  // In the order they were said. Past the most a search may name, the best one is still kept.
+  const kept = places.slice(0, MAX_PLACES);
+  if (!kept.includes(best.place)) kept[kept.length - 1] = best.place;
+  return { best: best.place, places: kept };
 }
 
 /**
@@ -388,6 +521,8 @@ export type PlacePlan =
       districtKey: string | null;
       /** The names an address would write it by, each as `addressWordsOf` writes words. */
       names: string[];
+      /** UX-SR-29: or a home with a point within this of the centre. Null: the place alone. */
+      reach: { centre: Point; metres: number } | null;
     }
   | {
       kind: 'near';
@@ -427,5 +562,9 @@ export function placePlan(where: SearchPlace): PlacePlan {
     wholeCounty: place.kind === 'county',
     districtKey: place.kind === 'district' ? (place.routingKey ?? null) : null,
     names: addressNamesOf(place).filter(Boolean),
+    reach:
+      where.plusMetres !== undefined
+        ? { centre: place.centre, metres: place.radiusMetres + where.plusMetres }
+        : null,
   };
 }

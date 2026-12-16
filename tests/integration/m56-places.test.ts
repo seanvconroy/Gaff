@@ -325,25 +325,25 @@ describe('Q69: a deploy with nothing new leaves the index where it lies', () => 
 
 describe('UX-SR-12, M56: a search’s place, looked up', () => {
   it('UX-SR-12: a place the index doesn’t know is left out, and the rest still works', async () => {
-    const { filters, where, placeName } = await resolveSearch({ where: 'narnia', beds: 2 });
+    const { filters, where, placeName } = await resolveSearch({ where: ['narnia'], beds: 2 });
     expect(filters).toEqual({ beds: 2 });
     expect(where).toBeNull();
     expect(placeName).toBe('');
   });
 
   it('M56: an old ID from the first list opens its place, named as the index names it', async () => {
-    const found = await resolveSearch({ where: 'dingle' });
-    expect(found.filters).toEqual({ where: 'dingle-daingean-ui-chuis' });
+    const found = await resolveSearch({ where: ['dingle'] });
+    expect(found.filters).toEqual({ where: ['dingle-daingean-ui-chuis'] });
     expect(found.placeName).toBe('Dingle, Co. Kerry');
-    expect((await resolveSearch({ where: 'ranelagh' })).placeName).toBe('Ranelagh, Dublin 6');
-    expect((await resolveSearch({ where: 'highfield-road-rathgar-dublin-6' })).where?.kind).toBe(
+    expect((await resolveSearch({ where: ['ranelagh'] })).placeName).toBe('Ranelagh, Dublin 6');
+    expect((await resolveSearch({ where: ['highfield-road-rathgar-dublin-6'] })).where?.kind).toBe(
       'near',
     );
   });
 
   it('UX-MT-13: a saved search keeps only a place the index knows', async () => {
     const person = await createTestPerson();
-    const saved = await saveSearchFor(person.id, { where: 'nowhere-at-all', beds: 2 });
+    const saved = await saveSearchFor(person.id, { where: ['nowhere-at-all'], beds: 2 });
     expect(saved).toEqual({ ok: true, kind: 'saved' });
     const { searches } = await savedSearchesOf(person.id);
     expect(searches.map((s) => s.filters)).toEqual([{ beds: 2 }]);
@@ -369,7 +369,7 @@ describe('M121: homes counted beside places', () => {
     expect(popular.groups[0]?.kind).toBe('popular');
     expect(popular.groups[0]!.items.map((i) => i.slug)).toContain('clifden');
     // Search finds it by the same place.
-    const { filters, g } = await resolveSearch({ where: 'clifden' });
+    const { filters, g } = await resolveSearch({ where: ['clifden'] });
     const { fits } = await findHomes(filters, g);
     expect(fits.length).toBeGreaterThanOrEqual(1);
   });

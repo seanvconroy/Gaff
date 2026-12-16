@@ -1,7 +1,7 @@
 'use client';
 
 import { X } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { useId, type ReactNode, type RefObject } from 'react';
 import { Overlay } from './Overlay';
 import styles from './Sheet.module.css';
 
@@ -12,6 +12,10 @@ import styles from './Sheet.module.css';
  * what opened it (UX-DS-21).
  *
  * It is never an "Are you sure?": where an action can be undone, do it and offer Undo in a toast.
+ *
+ * `anchor` makes it one control's own sheet (a filter's choices): above 900px it opens beside
+ * that control, with no scrim and no title of its own, since the control says what it is; below
+ * 900px it is the same sheet as any other. `wide` is for a sheet with a lot in it.
  */
 export function Sheet({
   open,
@@ -19,11 +23,17 @@ export function Sheet({
   title,
   description,
   footer,
+  anchor,
+  wide,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
+  /** The control this sheet belongs to: above 900px it opens beside it. */
+  anchor?: RefObject<HTMLElement | null>;
+  /** Wider above 900px: for a sheet with a lot in it. */
+  wide?: boolean;
   /** One line under the title. */
   description?: ReactNode;
   /** The sheet's buttons: one primary, and anything quieter. They stay in view while it scrolls. */
@@ -32,9 +42,23 @@ export function Sheet({
 }) {
   const titleId = useId();
   return (
-    <Overlay open={open} onClose={onClose} kind="sheet" labelledBy={titleId}>
-      <SheetHeader id={titleId} title={title} description={description} onClose={onClose} />
-      <div className={styles.body}>{children}</div>
+    <Overlay
+      open={open}
+      onClose={onClose}
+      kind={anchor ? 'popover' : 'sheet'}
+      anchor={anchor}
+      wide={wide}
+      tall={Boolean(anchor)}
+      labelledBy={titleId}
+    >
+      <SheetHeader
+        id={titleId}
+        title={title}
+        description={description}
+        onClose={onClose}
+        phoneOnly={Boolean(anchor)}
+      />
+      <div className={`${styles.body} ${anchor ? styles.beside : ''}`}>{children}</div>
       {footer ? <div className={styles.footer}>{footer}</div> : null}
     </Overlay>
   );

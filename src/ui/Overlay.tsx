@@ -42,6 +42,8 @@ export function Overlay({
   open,
   onClose,
   kind,
+  wide,
+  tall,
   anchor,
   align = 'start',
   label,
@@ -51,6 +53,10 @@ export function Overlay({
   open: boolean;
   onClose: () => void;
   kind: 'sheet' | 'popover' | 'full';
+  /** A sheet with a lot in it (every search filter): wider above 900px, the same below. */
+  wide?: boolean;
+  /** A popover that holds a short form with its button (a filter's choices): room for it. */
+  tall?: boolean;
   /** A popover's control: above 900px it opens beside it. */
   anchor?: RefObject<HTMLElement | null>;
   /** Which edge of its control a popover lines up with. */
@@ -94,7 +100,7 @@ export function Overlay({
   return (
     <dialog
       ref={dialog}
-      className={`${styles.overlay} ${styles[kind]}`}
+      className={`${styles.overlay} ${styles[kind]} ${wide ? styles.wide : ''} ${tall ? styles.tall : ''}`}
       aria-label={label}
       aria-labelledby={labelledBy}
       // Escape: the browser asks to close; the owner's state decides.

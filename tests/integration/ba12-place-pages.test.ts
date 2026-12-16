@@ -54,7 +54,7 @@ describe('M62: a place’s page, from its address', () => {
     expect(page.kind).toBe('page');
     if (page.kind !== 'page') return;
     expect(page.path).toBe('/to-rent/galway/clifden');
-    expect(page.filters).toEqual({ where: 'clifden' });
+    expect(page.filters).toEqual({ where: ['clifden'] });
     expect(page.placeName).toBe('Clifden, Co. Galway');
     expect(page.place.liveHomes).toBeGreaterThanOrEqual(1);
     expect(page.county).toMatchObject({ slug: 'galway', kind: 'county' });

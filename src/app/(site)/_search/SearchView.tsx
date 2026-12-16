@@ -18,6 +18,7 @@ import {
   reachOf,
   type SearchPlace,
 } from '@/domain/search/places';
+import { env } from '@/lib/env';
 import { irishToday } from '@/lib/format';
 import type { MapSettings } from '@/lib/map';
 import { mapPins, pinsSearch } from '@/server/search/map';
@@ -155,6 +156,7 @@ export function SearchView({
       filters={filters}
       keep={keep}
       today={irishToday()}
+      priceChart={env().SEARCH_PRICE_CHART === 'on'}
       nearby={nearby}
       save={
         searching ? (

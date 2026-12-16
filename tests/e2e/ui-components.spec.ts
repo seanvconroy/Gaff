@@ -651,6 +651,72 @@ test('UX-SR-36, Q75: a stepper moves one value a step at a time, says it, and go
   }
 });
 
+test('UX-SR-41: a range slider moves each handle by keyboard and by drag, says its value, and never lets the two cross', async ({
+  page,
+}) => {
+  for (const [, viewport] of widths) {
+    await open(page, '/dev/ui', viewport);
+    const region = page.getByRole('region', { name: 'Range slider', exact: true });
+    const low = region.getByRole('slider', { name: 'Minimum price' });
+    const high = region.getByRole('slider', { name: 'Maximum price' });
+    // The line is €1,000 to €5,000 in steps of €100, and starts at €1,500 to €2,600.
+    await expect(low).toHaveAttribute('aria-valuemin', '1000');
+    await expect(high).toHaveAttribute('aria-valuemax', '5000');
+    await expect(low).toHaveAttribute('aria-valuetext', '€1,500');
+    await expect(high).toHaveAttribute('aria-valuetext', '€2,600');
+    // The chart is a drawing: nothing in it is read out or stopped at.
+    await expect(region.locator('svg[aria-hidden="true"] rect').first()).toBeAttached();
+    await expect(region.getByRole('img')).toHaveCount(0);
+
+    // From the keyboard: an arrow is a step, Page Up and Down five, and the ring is on the handle.
+    await low.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(low).toHaveAttribute('aria-valuenow', '1600');
+    await expect(low).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('PageUp');
+    await expect(low).toHaveAttribute('aria-valuenow', '2100');
+    await page.keyboard.press('ArrowLeft');
+    await expect(region.getByText('€2,000 to €2,600')).toBeVisible();
+    // The two can't cross: the low one stops a step short of the high one.
+    await page.keyboard.press('End');
+    await expect(low).toHaveAttribute('aria-valuenow', '2500');
+    // A handle at its end of the line is no limit that side.
+    await page.keyboard.press('Home');
+    await expect(low).toHaveAttribute('aria-valuetext', 'No min');
+    await high.focus();
+    await page.keyboard.press('End');
+    await expect(high).toHaveAttribute('aria-valuetext', 'No max');
+    await expect(region.getByText('No min to No max')).toBeVisible();
+    await page.keyboard.press('Home');
+    await expect(high).toHaveAttribute('aria-valuenow', '1100');
+
+    // Dragged: the high handle, from €1,100 to the middle of the line, €3,000.
+    await settled(page);
+    await high.scrollIntoViewIfNeeded();
+    const [from, start] = [(await high.boundingBox())!, (await low.boundingBox())!];
+    const y = from.y + from.height / 2;
+    // The low handle is at the line's start; a step is €100 of the line's €4,000.
+    const perEuro = (from.x - start.x) / 100;
+    await page.mouse.move(from.x + from.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(start.x + start.width / 2 + perEuro * 2000, y, { steps: 8 });
+    await page.mouse.up();
+    await expect(high).toHaveAttribute('aria-valuenow', '3000');
+    // A press on the line brings the nearer handle to it: here the low one, to €1,500.
+    await page.mouse.click(start.x + start.width / 2 + perEuro * 500, y);
+    await expect(low).toHaveAttribute('aria-valuenow', '1500');
+
+    // Each handle is a 44px target, and both stay inside the component at the line's ends.
+    for (const handle of [from, start]) {
+      expect(handle.width).toBeGreaterThanOrEqual(44);
+      expect(handle.height).toBeGreaterThanOrEqual(44);
+    }
+    const whole = (await region.boundingBox())!;
+    expect(start.x).toBeGreaterThanOrEqual(whole.x);
+    await expectAccessible(page);
+  }
+});
+
 test('UX-DS-27: chips scroll sideways on a phone and wrap on a desktop; segmented progress names the current part on a phone and every part on a desktop', async ({
   page,
 }) => {

@@ -179,10 +179,27 @@
   font-weight: var(--type-heading-weight);
 }
 
+/* The price: its chart and handles, then the two boxes. */
+.price {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
 /* What is asked from and to, side by side at every width, each taking half. */
 .pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+/*
+ * Two dates, each said in full ("Friday 25 December"): one under the other, and side by side
+ * only where the whole Filters sheet gives each the room, above 900px.
+ */
+.dates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 
@@ -223,6 +240,10 @@
   .columns > .part {
     padding-top: 0;
     border-top: 0;
+  }
+
+  .sheetForm .dates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .skeletons {

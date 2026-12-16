@@ -3,6 +3,7 @@
 import { Bell, ChevronDown, Copy, Pencil, Share2, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { listedRent } from '@/copy/map';
+import { formatEuro } from '@/lib/format';
 import type { AccountMenu as AccountMenuRows } from '@/domain/navigation/account-menu';
 import { AccountMenu } from '@/ui/AccountMenu';
 import { type AddressOption, AddressSearch } from '@/ui/AddressSearch';
@@ -18,6 +19,7 @@ import { PhotoUploader, type UploadedPhoto } from '@/ui/PhotoUploader';
 import { type PlaceOption, PlaceSearch, type PlaceSuggestions } from '@/ui/PlaceSearch';
 import { DateField, TimeField } from '@/ui/Pickers';
 import { QuestionSteps } from '@/ui/QuestionSteps';
+import { RangeSlider } from '@/ui/RangeSlider';
 import { SearchBar } from '@/ui/SearchBar';
 import { ListAndMap, useListAndMap } from '@/ui/ListAndMap';
 import { PinPicker } from '@/ui/PinPicker';
@@ -742,5 +744,43 @@ export function SearchMapDemo() {
         </div>
       }
     />
+  );
+}
+
+/**
+ * The range slider with its chart, over made-up rents: a few hundred homes, most of them
+ * between €1,500 and €2,400. What is chosen is said under it, as the price boxes do in Search.
+ */
+export function RangeSliderDemo() {
+  const [low, setLow] = useState<number | null>(1500);
+  const [high, setHigh] = useState<number | null>(2600);
+  const bars = [
+    1, 2, 2, 4, 6, 9, 13, 18, 22, 27, 31, 34, 30, 33, 28, 24, 26, 19, 17, 13, 14, 10, 8, 9, 6, 5, 5,
+    3, 4, 2, 2, 3, 1, 1, 2, 1, 0, 1, 0, 1,
+  ];
+  return (
+    <div className={styles.fields}>
+      <RangeSlider
+        min={1000}
+        max={5000}
+        step={100}
+        bars={bars}
+        low={low}
+        high={high}
+        onChange={(nextLow, nextHigh) => {
+          setLow(nextLow);
+          setHigh(nextHigh);
+        }}
+        lowLabel="Minimum price"
+        highLabel="Maximum price"
+        say={(value, end) =>
+          value === null ? (end === 'low' ? 'No min' : 'No max') : formatEuro(value * 100)
+        }
+      />
+      <p className={styles.muted} aria-live="polite">
+        {low === null ? 'No min' : formatEuro(low * 100)} to{' '}
+        {high === null ? 'No max' : formatEuro(high * 100)}
+      </p>
+    </div>
   );
 }

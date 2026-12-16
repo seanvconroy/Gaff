@@ -83,7 +83,7 @@ describe('UX-SR-12: a search’s address can be shared and reopened', () => {
     ]);
   });
 
-  it('UX-SR-41, Q77: the filters are in the order a renter decides', () => {
+  it('UX-SR-42, Q78: the filters are in the order a renter decides', () => {
     const asked = filterKeys.filter((key) => !(whereKeys as readonly string[]).includes(key));
     expect(asked).toEqual([
       // Does it fit me?

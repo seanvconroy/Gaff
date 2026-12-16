@@ -47,6 +47,8 @@ interface PickerBase extends FieldBase {
   onChange?: (value: string) => void;
   /** What the control says before anything is chosen. */
   placeholder?: string;
+  /** The control takes the full width of its column, where the column is the field's own. */
+  fill?: boolean;
 }
 
 function usePickerValue({ value, defaultValue = '', onChange }: PickerBase) {
@@ -87,7 +89,7 @@ function PickerControl({
   const ids = fieldIds(field.name, field.idScope);
   const valueId = `${ids.input}-value`;
   return (
-    <FieldFrame {...field} width={field.width ?? 'medium'}>
+    <FieldFrame {...field} width={field.fill ? undefined : (field.width ?? 'medium')}>
       <button
         ref={buttonRef}
         type="button"

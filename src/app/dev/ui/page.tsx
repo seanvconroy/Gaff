@@ -85,6 +85,7 @@ import {
   PhotoUploaderDemo,
   PickerDemos,
   QuestionStepsDemo,
+  RangeSliderDemo,
   AnchoredSheetDemo,
   SheetDemo,
   ThemeSwitch,
@@ -457,6 +458,14 @@ export default function ComponentsPage() {
               options={[{ value: 'yes', label: 'I agree to sign this agreement electronically' }]}
             />
           </div>
+        </Section>
+
+        <Section
+          id="range-slider"
+          title="Range slider"
+          lead="A low and a high value on one line, under bars that show how many there are at each value. A handle at its end means no limit that side."
+        >
+          <RangeSliderDemo />
         </Section>
 
         <Section

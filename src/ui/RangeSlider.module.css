@@ -1,0 +1,95 @@
+/*
+ * A range slider with its chart: bars, the line they stand on, and a handle at each end of what
+ * is chosen. The bars and the line are inset by half a handle, so a handle's middle sits exactly
+ * on the value it stands for and a handle at an end stays inside the box. One layout serves both
+ * widths, so there is no breakpoint here.
+ */
+.range {
+  display: grid;
+  min-width: 0;
+  padding-inline: calc(var(--size-target) / 2);
+
+  /* A drag moves a handle: it never selects what is near it. */
+  user-select: none;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: var(--space-16);
+}
+
+/* Inside what is chosen: the selected colour. Outside it: quiet. */
+.inside {
+  fill: var(--color-brand);
+}
+
+.outside {
+  fill: var(--color-border);
+}
+
+/*
+ * The line, with a handle's height of room round it to press: its top half lies over the foot
+ * of the bars, as the handles do.
+ */
+.track {
+  position: relative;
+  height: var(--size-target);
+  margin-top: calc(var(--size-target) / -2);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.line {
+  position: absolute;
+  top: calc(50% - var(--space-1) / 4);
+  left: 0;
+  display: block;
+  width: 100%;
+  height: calc(var(--space-1) / 2);
+}
+
+.rest {
+  fill: var(--color-border);
+}
+
+.chosen {
+  fill: var(--color-brand);
+}
+
+/* A 44px target, its middle on the line at its value. The disc is drawn inside it. */
+.handle {
+  position: absolute;
+  top: 0;
+  display: grid;
+  width: var(--size-target);
+  height: var(--size-target);
+  margin-left: calc(var(--size-target) / -2);
+  place-items: center;
+  border-radius: var(--radius-pill);
+  cursor: grab;
+  touch-action: none;
+}
+
+.handle[data-front] {
+  z-index: 1;
+}
+
+.handle:active {
+  cursor: grabbing;
+}
+
+.handle::before {
+  width: var(--space-8);
+  height: var(--space-8);
+  content: '';
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-raised);
+}
+
+/* The ring sits just outside the disc, not out at the edge of the target. */
+.handle:focus-visible {
+  outline-offset: calc((var(--size-target) - var(--space-8)) / -2 + 2px);
+}

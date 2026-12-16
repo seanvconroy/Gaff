@@ -978,6 +978,12 @@ test('UX-SR-28 (Q69): with no place asked for, Search opens on the homes near th
   await expect(page).toHaveURL('/');
   await expect(chips(page)).not.toContainText('Map area');
   await expect(page.getByRole('button', { name: 'Save search' })).toHaveCount(0);
+  // UX-SR-19: a filter's button counts the homes its press shows, those near the renter, and
+  // not every home in Ireland.
+  await page.getByRole('button', { name: 'Price', exact: true }).click();
+  const price = page.getByRole('dialog', { name: 'Price' });
+  await expect(price.getByRole('button', { name: 'Show 4 homes' })).toBeVisible();
+  await page.keyboard.press('Escape');
   // The map is on the town, not the island: the home out the Sneem road stands on its own.
   await expect(map(page)).toBeVisible();
   await expect(pin(page, /^€1,500 a month/)).toBeVisible();

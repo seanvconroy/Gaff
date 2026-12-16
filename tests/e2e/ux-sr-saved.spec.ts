@@ -461,6 +461,10 @@ test('UX-SR-35, UX-SR-36: Saved says what is new in a search; opened and changed
   await page.getByRole('button', { name: 'Tell me when one comes up' }).click();
   await saveFromSheet(page);
   await expect(page.getByText('You’ll hear when one comes up')).toBeVisible();
+  // Saved has it, with nothing new: the search has finished being saved before a home is listed.
+  await page.goto('/saved');
+  await expect(page.getByLabel('Emails')).toHaveValue('instant');
+  await expect(page.getByText(/^\d+ new$/)).toHaveCount(0);
 
   // A home that fits is listed. Saved says so.
   await aHomeGoesLive({

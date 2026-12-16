@@ -438,59 +438,65 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
     expect(await mailTo(renter.email)).toHaveLength(1);
   });
 
-  it('Q73: a search kept before 15 December 2026 still reads, and still alerts, as the search it was', async () => {
+  it('Q74, Q75: a search kept before 16 December 2026 still reads, and still alerts, as the nearest search there is now', async () => {
     const renter = await createTestPerson();
     await saveSearchFor(renter.id, WESTPORT);
     // Its values as a search saved before the filters changed held them: one place as a word,
-    // "exactly 2 bedrooms", one move-in date, a stay of "a year", furnished as yes or no, and
-    // two answers about who is moving in.
+    // "exactly 2 bedrooms" and a most, one move-in date, a stay of "a year", furnished as yes
+    // or no, a duplex, and two answers about who is moving in.
     const by = daysFromToday(45);
     const older = {
       where: 'westport',
       maxRent: 2000,
       beds: 2,
       exactBeds: true,
+      maxBeds: 2,
+      maxBaths: 2,
       moveIn: by,
       stay: 'year',
       furnished: true,
+      type: ['duplex'],
       people: 2,
       pets: false,
     };
-    await withSystem((tx) =>
-      tx
-        .update(savedSearches)
-        .set({ filters: older as never })
-        .where(eq(savedSearches.userId, renter.id)),
-    );
-    // Saved shows it in today's values: from 2 to 2 bedrooms, in by the date, twelve months,
-    // furnished. How many people and "no pets" ask nothing of a home now, and are gone.
+    const keep = (filters: object) =>
+      withSystem((tx) =>
+        tx
+          .update(savedSearches)
+          .set({ filters: filters as never })
+          .where(eq(savedSearches.userId, renter.id)),
+      );
+    await keep(older);
+    // Saved shows it in today's values: two bedrooms or more, in by the date, a lease of a
+    // year at most, furnished, an apartment. "Exactly" and the most rooms are gone; how many
+    // people and "no pets" ask nothing of a home, and are gone too.
+    const today = {
+      where: ['westport'],
+      maxRent: 2000,
+      beds: 2,
+      moveTo: by,
+      type: ['apartment'],
+      furnishing: ['furnished'],
+      maxLease: 12,
+    };
     const { searches } = await savedSearchesOf(renter.id);
-    expect(searches.map((search) => search.filters)).toEqual([
-      {
-        where: ['westport'],
-        maxRent: 2000,
-        beds: 2,
-        maxBeds: 2,
-        moveTo: by,
-        stay: 12,
-        furnishing: ['furnished'],
-      },
-    ]);
+    expect(searches.map((search) => search.filters)).toEqual([today]);
 
-    // The alert matches by the same reading. The fixture's home has two bedrooms, is furnished
-    // and is free in thirty days: it fits. Each of the others misses on one point of the older
-    // search, so none of them is told.
+    // The alert matches by the same reading. The fixture's home is an apartment with two
+    // bedrooms, furnished and free in thirty days: it fits. Each of the others misses on one
+    // point of the search as it reads now, so none of them is told.
     const lister = await createTestMember();
     const { ref } = await aHomeOnGaff(lister, { addressLine1: '31 Mill Street' });
-    await aHomeOnGaff(lister, { addressLine1: '33 Mill Street', bedrooms: '3' });
+    await aHomeOnGaff(lister, { addressLine1: '33 Mill Street', bedrooms: '1' });
     await aHomeOnGaff(lister, { addressLine1: '35 Mill Street', availableFrom: daysFromToday(60) });
     await aHomeOnGaff(lister, { addressLine1: '37 Mill Street', furnished: 'unfurnished' });
-    const longStay = await aHomeOnGaff(lister, { addressLine1: '39 Mill Street' });
+    await aHomeOnGaff(lister, { addressLine1: '38 Mill Street', propertyType: 'house' });
+    const longLease = await aHomeOnGaff(lister, { addressLine1: '39 Mill Street' });
     await withSystem((tx) =>
       tx
         .update(lettings)
         .set({ criteria: { noPets: true, maxOccupants: 3, minStayMonths: 24 } })
-        .where(eq(lettings.id, longStay.lettingId)),
+        .where(eq(lettings.id, longLease.lettingId)),
     );
 
     await sendSearchAlerts('instant');
@@ -501,12 +507,23 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
       'A new home fits your search: 31 Mill Street, Westport, Co. Mayo',
     );
     expect(mail[0]!.text).toContain(`/homes/${ref}`);
-    expect(mail[0]!.text).not.toMatch(/3[3579] Mill Street/);
+    expect(mail[0]!.text).not.toMatch(/3[35789] Mill Street/);
     // The email's link back is the search in today's address, and it is said in today's words.
     expect(mail[0]!.text).toContain(
-      `/?where=westport&max=2000&beds=2&maxbeds=2&latest=${by}&furnishing=furnished&stay=12`,
+      `/?where=westport&max=2000&beds=2&latest=${by}&type=apartment&furnishing=furnished&maxlease=12`,
     );
-    expect(mail[0]!.text).toContain('Westport, Co. Mayo · Up to €2,000 a month · 2 bedrooms · ');
+    expect(mail[0]!.text).toContain('Westport, Co. Mayo · Up to €2,000 a month · 2+ bedrooms · ');
+
+    // A stay kept as months (as searches saved on 15 December held it) reads the same way;
+    // one of "longer" asked nothing of a home, and is gone.
+    await keep({ where: ['westport'], stay: 12, maxBeds: 3 });
+    expect((await savedSearchesOf(renter.id)).searches.map((search) => search.filters)).toEqual([
+      { where: ['westport'], maxLease: 12 },
+    ]);
+    await keep({ where: ['westport'], stay: 'longer', type: ['duplex', 'house'] });
+    expect((await savedSearchesOf(renter.id)).searches.map((search) => search.filters)).toEqual([
+      { where: ['westport'], type: ['apartment', 'house'] },
+    ]);
   });
 
   it('UX-SR-29: a saved search of two places tells of a new home in either, and is named by both', async () => {

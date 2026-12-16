@@ -67,6 +67,7 @@ import { Wordmark, WordmarkImage } from '@/ui/Wordmark';
 import { DirectionsLink } from '@/ui/DirectionsLink';
 import { DocumentView } from '@/ui/Document';
 import { NumberedSteps } from '@/ui/NumberedSteps';
+import { Stepper } from '@/ui/Stepper';
 import { StepList } from '@/ui/StepList';
 import { SetupChecklist } from '@/ui/SetupChecklist';
 import { Prompt } from '@/ui/Prompt';
@@ -463,6 +464,37 @@ export default function ComponentsPage() {
           lead="Something that is off until tapped, and then asks for one value. The whole row is the target."
         >
           <OptionRowDemo />
+        </Section>
+
+        <Section
+          id="stepper"
+          title="Stepper"
+          lead="One value moved a step at a time, for a short run of values in order. What it asks on the left, the control on the right, at every width."
+        >
+          <Stepper
+            name="ui-step-beds"
+            label="Bedrooms"
+            steps={[
+              { value: '', label: 'Any' },
+              { value: '1', label: '1+' },
+              { value: '2', label: '2+' },
+              { value: '3', label: '3+' },
+            ]}
+            defaultValue="2"
+            fewer="Fewer: Bedrooms"
+            more="More: Bedrooms"
+          />
+          <Stepper
+            name="ui-step-lease"
+            label="Min"
+            steps={[
+              { value: '', label: 'Any' },
+              { value: '6', label: '6 months' },
+              { value: '12', label: '1 year' },
+            ]}
+            fewer="Fewer: Lease length, Min"
+            more="More: Lease length, Min"
+          />
         </Section>
 
         <Section

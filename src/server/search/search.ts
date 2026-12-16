@@ -32,7 +32,7 @@ const wordsSchema = z.object({
   rent: z.literal('1').optional().catch(undefined),
   /** UX-SR-14: the place picked from the suggestions, as its slug. It is the search's place. */
   place: z.string().max(MAX_PLACE_SLUG).optional().catch(undefined),
-  /** Q74: the places already in the box, as slugs. They stand unless the words name others. */
+  /** Q75: the places already in the box, as slugs. They stand unless the words name others. */
   places: z
     .string()
     .max(6 * MAX_PLACE_SLUG)
@@ -92,7 +92,7 @@ export async function searchFromWords(
   const g: Gazetteer = await loadGazetteer(place ? [place] : []);
   const read = parseSearch(words, irishToday(now), g);
   const { order, didYouMean } = read;
-  // Q74: the places already in the box stand, and a place the words name joins them.
+  // Q75: the places already in the box stand, and a place the words name joins them.
   const boxed = (inBox ?? '').split(',').filter(Boolean);
   const joined = (named: readonly string[]): string[] =>
     [...new Set([...boxed, ...named])].slice(0, MAX_PLACES);

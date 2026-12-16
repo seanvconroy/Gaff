@@ -72,7 +72,7 @@ export interface ChosenInBar {
  * knows nothing about who finds places or how a sentence is read. What is typed goes only to
  * `action`, never into the page's address.
  *
- * Q74: the places a search looks in are in the box itself (`chosen`), as Daft has them: each is
+ * Q75: the places a search looks in are in the box itself (`chosen`), as Daft has them: each is
  * a chip, pressed to take it out, and the box after them takes the next one. The box shows as
  * many as it has room for by rule, never by measuring: one below 900px and two above it,
  * then "+2" for the rest, which opens the list. Open, the list starts with every place in
@@ -223,8 +223,10 @@ export function SearchBar({
   }
 
   function send(option?: PlaceOption) {
-    if (option && onPlace) {
-      // Added to the search as it stands: the box is emptied for the next place.
+    // A place picked on its own is added to the search as it stands. Picked with more words
+    // typed ("2 bed near …"), it is sent with them, so nothing typed is lost.
+    if (option && onPlace && understood.length === 0) {
+      // The box is emptied for the next place.
       onPick?.(option);
       write('');
       setOpen(false);

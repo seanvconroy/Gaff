@@ -30,7 +30,7 @@ import { rememberPlace } from './recent';
  * Only the part that could be a place is ever sent for suggestions; the sentence itself goes
  * once, to `searchWords`, when the renter searches (UX-SR-11).
  *
- * Q74: where a search looks is here and nowhere else. Its places are chips in the box; picking
+ * Q75: where a search looks is here and nowhere else. Its places are chips in the box; picking
  * another from the list adds it, and pressing a chip takes it out, each leaving the rest of the
  * search as it was. With one place, the distance round it is offered at the head of the list;
  * with several there is none.

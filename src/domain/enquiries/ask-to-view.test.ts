@@ -3,6 +3,7 @@ import {
   ASK_WAIT_HOURS,
   QUESTION_MAX,
   answersFromSearch,
+  CARRIED_FILTERS,
   askContactSchema,
   askPlan,
   askProblems,
@@ -77,21 +78,18 @@ describe('UX-AV-6: an enquiry from a typed email waits for its link', () => {
 describe('UX-AV-3: what the renter told search is carried in', () => {
   const now = at('2026-11-17T12:00:00Z');
 
-  it('UX-AV-3: becomes answers to the questions the home asks, and only those', () => {
-    const filters = { moveFrom: '2027-01-01', stay: 12 as const };
-    expect(answersFromSearch(filters, all, now)).toEqual({
-      moveInDate: '2027-01-01',
-      stayMonths: 12,
-    });
-    expect(answersFromSearch(filters, ['stayMonths'], now)).toEqual({ stayMonths: 12 });
-    expect(answersFromSearch(filters, ['occupants', 'hasPets'], now)).toEqual({});
+  it('UX-AV-3: becomes an answer to the question the home asks, and only that', () => {
+    const filters = { moveFrom: '2027-01-01' };
+    expect(answersFromSearch(filters, all, now)).toEqual({ moveInDate: '2027-01-01' });
+    expect(answersFromSearch(filters, ['moveInDate'], now)).toEqual({ moveInDate: '2027-01-01' });
+    expect(answersFromSearch(filters, ['occupants', 'hasPets', 'stayMonths'], now)).toEqual({});
     expect(answersFromSearch(filters, [], now)).toEqual({});
   });
 
-  it('UX-SR-32: a stay searched for is the answer the questions take: two years is "Longer"', () => {
-    expect(answersFromSearch({ stay: 6 }, all, now)).toEqual({ stayMonths: 6 });
-    expect(answersFromSearch({ stay: 12 }, all, now)).toEqual({ stayMonths: 12 });
-    expect(answersFromSearch({ stay: 24 }, all, now)).toEqual({ stayMonths: 36 });
+  it('Q75: the lease a search asks for is asked of a home, so it answers nothing about the renter', () => {
+    const filters: SearchFilters = { minLease: 12, maxLease: 24, moveFrom: '2027-01-01' };
+    expect(answersFromSearch(filters, ['stayMonths'], now)).toEqual({});
+    expect(answersFromSearch(filters, all, now)).toEqual({ moveInDate: '2027-01-01' });
   });
 
   it('UX-AV-3: a date the questions can’t take is left to be answered', () => {
@@ -103,7 +101,7 @@ describe('UX-AV-3: what the renter told search is carried in', () => {
   });
 
   it('UX-SR-32: "pets considered" is asked of a home, so it answers nothing about the renter', () => {
-    const filters: SearchFilters = { pets: true, moveTo: '2027-01-30', maxBeds: 2 };
+    const filters: SearchFilters = { pets: true, moveTo: '2027-01-30', beds: 2 };
     expect(answersFromSearch(filters, all, now)).toEqual({});
   });
 
@@ -116,12 +114,14 @@ describe('UX-AV-3: what the renter told search is carried in', () => {
         pets: true,
         moveFrom: '2027-01-01',
         moveTo: '2027-01-31',
-        stay: 24,
+        minLease: 12,
+        maxLease: 24,
         furnishing: ['furnished'],
         type: ['apartment'],
       }),
-    ).toEqual({ moveFrom: '2027-01-01', stay: 24 });
-    expect(carriedFilters({ pets: true, moveTo: '2027-01-31' })).toEqual({});
+    ).toEqual({ moveFrom: '2027-01-01' });
+    expect(carriedFilters({ pets: true, moveTo: '2027-01-31', maxLease: 12 })).toEqual({});
+    expect([...CARRIED_FILTERS]).toEqual(['moveFrom']);
   });
 });
 

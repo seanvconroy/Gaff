@@ -47,27 +47,38 @@ describe('UX-SR-10, M86: the saved-search emails say exactly this', () => {
     ).toBe('Greystones, Co. Wicklow · Up to €2,000 a month · 2+ bedrooms · Pets considered');
   });
 
-  it('UX-SR-29 to UX-SR-32: several places, a distance, and what is asked from and to', () => {
+  it('UX-SR-29 to UX-SR-32, Q75: several places, and what is asked from and to', () => {
     expect(
       searchWords(
         {
           where: ['rathgar', 'donnybrook'],
-          within: 2,
           minRent: 1800,
           maxRent: 2400,
           beds: 2,
-          maxBeds: 3,
+          baths: 1,
           moveFrom: '2027-01-15',
           moveTo: '2027-01-30',
-          stay: 12,
+          minLease: 6,
+          maxLease: 12,
           furnishing: ['furnished', 'part_furnished'],
+          type: ['apartment', 'studio'],
         },
         NOW,
         'Rathgar and Donnybrook',
       ),
     ).toBe(
-      'Rathgar and Donnybrook · Within 2 km · €1,800 to €2,400 a month · 2 to 3 bedrooms · Move in 15 to 30 January 2027 · Furnished or part furnished · Staying a year',
+      'Rathgar and Donnybrook · €1,800 to €2,400 a month · 2+ bedrooms · 1+ bathrooms · Move in 15 to 30 January 2027 · Apartment or studio · Furnished or part furnished · Lease 6 months to 1 year',
     );
+  });
+
+  it('Q75: one place with its distance, and the features each by name', () => {
+    expect(
+      searchWords(
+        { where: ['rathgar'], within: 2, pets: true, parking: true, maxLease: 24 },
+        NOW,
+        'Rathgar, Dublin 6',
+      ),
+    ).toBe('Rathgar, Dublin 6 · Within 2 km · Pets considered · Parking · Lease up to 2 years');
   });
 
   it('UX-SR-10: the one email that confirms the address', () => {

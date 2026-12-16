@@ -40,7 +40,7 @@
 }
 
 /*
- * Q74: with places chosen, the box holds them as chips before the words. The box is drawn by
+ * Q75: with places chosen, the box holds them as chips before the words. The box is drawn by
  * its holder, so the chips sit inside it; the input inside is as high as any control and takes
  * what room is left. Where the chips need more than their share they scroll sideways.
  */

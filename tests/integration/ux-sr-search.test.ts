@@ -1,5 +1,7 @@
 import { eq, like, sql } from 'drizzle-orm';
+import { NextRequest } from 'next/server';
 import { describe, expect, it, vi } from 'vitest';
+import { GET as searchCount } from '@/app/api/search/count/route';
 import { withOrg, withSystem } from '@/db/client';
 import { funnelEvents, lettings, places } from '@/db/schema';
 import type { Place } from '@/domain/places/gazetteer';
@@ -8,7 +10,7 @@ import { filtersFromParams } from '@/domain/search/filters';
 import { setHomePoint } from '@/server/lettings/location';
 import { addPhoto } from '@/server/lettings/photos';
 import { rowFromPlace } from '@/server/places/places';
-import { liveHomesOnGaff, findHomes } from '@/server/search/homes';
+import { countHomes, findHomes, liveHomesOnGaff } from '@/server/search/homes';
 import { countSearch, searchFromWords } from '@/server/search/search';
 import { resolveSearch, suggestWhere } from '@/server/search/where';
 import { daysFromToday } from '../fixtures/lettings';
@@ -192,15 +194,67 @@ describe('UX-SR-29: several places, and a distance round them', () => {
     expect(km.ids).not.toContain(unpinned.ref);
     expect(km.resolved.filters).toEqual({ where: ['rush'], within: 1 });
     expect((await found(5)).ids).toContain(outside.ref);
-    // With another place beside it, the one distance is round both.
-    const two = await resolveSearch({ where: ['dalkey', 'rush'], within: 1 });
-    expect((await findHomes(two.filters, two.g)).fits.map((home) => home.id)).toContain(
+    // Q75: a distance goes with one place. With another place beside it the search has none,
+    // so the home past Rush's edge is no longer in it; with Rush alone it is again.
+    const asked = filtersFromParams({ where: 'dalkey,rush', km: '1' });
+    expect(asked).toEqual({ where: ['dalkey', 'rush'] });
+    const two = await resolveSearch(asked);
+    expect(two.filters).toEqual({ where: ['dalkey', 'rush'] });
+    expect((await findHomes(two.filters, two.g)).fits.map((home) => home.id)).not.toContain(
       outside.ref,
     );
+    expect(filtersFromParams({ where: 'rush', km: '1' })).toEqual({ where: ['rush'], within: 1 });
     // A county is its own edge: a distance means nothing to it, and is left out.
     expect((await resolveSearch({ where: ['mayo'], within: 2 })).filters).toEqual({
       where: ['mayo'],
     });
+  });
+
+  it('Q75: the places already in the search box stand, and a place the words name joins them', async () => {
+    // Words that name no place: the box's places stand, with what the words ask.
+    expect(await searchFromWords({ words: '2 bed under €2,000', places: 'dalkey,rush' })).toEqual({
+      href: '/?where=dalkey%2Crush&max=2000&beds=2',
+      understood: true,
+    });
+    // A place's name alone joins them, and so does one picked from the suggestions.
+    expect((await searchFromWords({ words: 'Kinsale', places: 'dalkey' })).href).toBe(
+      '/?where=dalkey%2Ckinsale',
+    );
+    expect(
+      (await searchFromWords({ words: 'kins', place: 'kinsale', places: 'dalkey,rush' })).href,
+    ).toBe('/?where=dalkey%2Crush%2Ckinsale');
+    // In a sentence too, and a place already there is there once.
+    expect(
+      (await searchFromWords({ words: 'house in Kinsale or Dalkey', places: 'dalkey' })).href,
+    ).toBe('/?where=dalkey%2Ckinsale&type=house');
+    // Nothing typed: the box's places are still the search.
+    expect(await searchFromWords({ words: '', places: 'dalkey,rush' })).toEqual({
+      href: '/?where=dalkey%2Crush',
+      understood: true,
+    });
+    // Five is the most a search names: a sixth isn't added, and the five stand.
+    const five = 'dalkey,rush,kinsale,ranelagh,westport';
+    expect((await searchFromWords({ words: 'Clifden', places: five })).href).toBe(
+      '/?where=dalkey%2Crush%2Ckinsale%2Cranelagh%2Cwestport',
+    );
+    // The homes of every place in the box are found, as any search of several places finds them.
+    const member = await createTestMember();
+    const dalkey = await aHomeOnGaff(member, {
+      addressLine1: '21 Castle Street',
+      area: `${PLACE}, Co. Dublin`,
+      eircode: '',
+    });
+    const rush = await aHomeOnGaff(member, {
+      addressLine1: '6 Harbour Road',
+      area: 'Rush, Co. Dublin',
+      eircode: '',
+    });
+    const { href } = await searchFromWords({ words: '2 bed', places: 'dalkey,rush' });
+    const query = Object.fromEntries(new URLSearchParams(href.slice(2)));
+    const { filters, g } = await resolveSearch(filtersFromParams(query));
+    expect((await findHomes(filters, g)).fits.map((home) => home.id)).toEqual(
+      expect.arrayContaining([dalkey.ref, rush.ref]),
+    );
   });
 
   it('UX-SR-29: a sentence that joins two places is a search of both', async () => {
@@ -213,7 +267,7 @@ describe('UX-SR-29: several places, and a distance round them', () => {
   });
 });
 
-describe('UX-SR-30 to UX-SR-32: from and to, move-in dates, and the terms of the let', () => {
+describe('UX-SR-30 to UX-SR-32, Q75: the rooms, move-in dates, and the terms of the let', () => {
   it('UX-SR-31: a home fits when the day it’s free from is between the days asked, and is close on either side', async () => {
     const member = await createTestMember();
     // Free from thirty days from today.
@@ -253,9 +307,9 @@ describe('UX-SR-30 to UX-SR-32: from and to, move-in dates, and the terms of the
     });
   });
 
-  it('UX-SR-30, UX-SR-32: bedrooms and bathrooms from and to, the furnishing as the lister gave it, and the lease length', async () => {
+  it('Q75, UX-SR-32: bedrooms and bathrooms as a least, the furnishing as the lister gave it, and the lease as a range', async () => {
     const member = await createTestMember();
-    // Two bedrooms, one bathroom, furnished; its terms ask nothing about the stay.
+    // Two bedrooms, one bathroom, furnished; its terms say nothing of the shortest lease.
     const { ref, lettingId } = await aHomeOnGaff(member, {
       addressLine1: '17 Castle Street',
       area: `${PLACE}, Co. Dublin`,
@@ -268,14 +322,9 @@ describe('UX-SR-30 to UX-SR-32: from and to, move-in dates, and the terms of the
         ? 'fits'
         : (close.find((each) => each.home.id === ref)?.miss ?? 'left out');
     };
-    expect(await search({ beds: 2, maxBeds: 2, baths: 1, maxBaths: 1 })).toBe('fits');
-    expect(await search({ beds: 1, maxBeds: 3 })).toBe('fits');
-    expect(await search({ maxBeds: 1 })).toEqual({
-      point: 'beds',
-      bedrooms: 2,
-      asked: 1,
-      most: true,
-    });
+    // The number asked for is the least: one or two bedrooms is this home, three isn't.
+    expect(await search({ beds: 2, baths: 1 })).toBe('fits');
+    expect(await search({ beds: 1 })).toBe('fits');
     expect(await search({ beds: 3 })).toEqual({ point: 'beds', bedrooms: 2, asked: 3 });
     expect(await search({ baths: 2 })).toEqual({ point: 'baths', bathrooms: 1, asked: 2 });
     expect(await search({ furnishing: ['furnished', 'part_furnished'] })).toBe('fits');
@@ -284,20 +333,89 @@ describe('UX-SR-30 to UX-SR-32: from and to, move-in dates, and the terms of the
       furnished: 'furnished',
       asked: ['part_furnished', 'unfurnished'],
     });
-    expect(await search({ stay: 6 })).toBe('fits');
-    // The lister now asks for two years at least: six months and a year are too short.
+    // A home that doesn't say its shortest lease asks for none, so it fits any "Max"; it can't
+    // be said to give a least, so it is close on any "Min", saying that it doesn't say.
+    expect(await search({ maxLease: 6 })).toBe('fits');
+    expect(await search({ minLease: 6 })).toEqual({
+      point: 'lease',
+      minStayMonths: null,
+      asked: 6,
+      least: true,
+    });
+    // The lister now gives two years as the shortest lease.
     await withSystem((tx) =>
       tx
         .update(lettings)
         .set({ criteria: { noPets: true, maxOccupants: 3, minStayMonths: 24 } })
         .where(eq(lettings.id, lettingId)),
     );
-    expect(await search({ stay: 24 })).toBe('fits');
-    expect(await search({ stay: 12 })).toEqual({ point: 'stay', minStayMonths: 24, asked: 12 });
-    expect(await search({ stay: 6 })).toEqual({ point: 'stay', minStayMonths: 24, asked: 6 });
+    // "Max": no longer than this. Two and three years take it; six months and a year don't.
+    expect(await search({ maxLease: 24 })).toBe('fits');
+    expect(await search({ maxLease: 36 })).toBe('fits');
+    expect(await search({ maxLease: 12 })).toEqual({
+      point: 'lease',
+      minStayMonths: 24,
+      asked: 12,
+    });
+    expect(await search({ maxLease: 6 })).toEqual({ point: 'lease', minStayMonths: 24, asked: 6 });
+    // "Min": at least this long. A year and two years take it; three years doesn't.
+    expect(await search({ minLease: 12 })).toBe('fits');
+    expect(await search({ minLease: 24 })).toBe('fits');
+    expect(await search({ minLease: 36 })).toEqual({
+      point: 'lease',
+      minStayMonths: 24,
+      asked: 36,
+      least: true,
+    });
+    // Both ends: inside the range it fits; past either end it is close, on the one point.
+    expect(await search({ minLease: 12, maxLease: 24 })).toBe('fits');
+    expect(await search({ minLease: 24, maxLease: 24 })).toBe('fits');
+    expect(await search({ minLease: 6, maxLease: 12 })).toEqual({
+      point: 'lease',
+      minStayMonths: 24,
+      asked: 12,
+    });
+    // The count the Filters button shows is the same answer, counted.
+    const counted = async (asked: Parameters<typeof resolveSearch>[0]) => {
+      const { filters, g } = await resolveSearch({ where: ['dalkey'], ...asked });
+      const [count, found] = [await countHomes(filters, g), await findHomes(filters, g)];
+      expect(count.fits).toBe(found.fits.length);
+      expect(count.close.lease ?? 0).toBe(
+        found.close.filter((each) => each.miss.point === 'lease').length,
+      );
+      return count;
+    };
+    expect((await counted({ minLease: 36 })).close.lease).toBeGreaterThan(0);
+    expect((await counted({ maxLease: 12 })).close.lease).toBeGreaterThan(0);
   });
 
-  it('Q73: an address written before 15 December 2026 opens as the search it was', async () => {
+  it('Q75, UX-SR-19: the count the Filters button asks for is one number, and nothing more when no home fits', async () => {
+    const member = await createTestMember();
+    await aHomeOnGaff(member, {
+      addressLine1: '23 Castle Street',
+      area: `${PLACE}, Co. Dublin`,
+      eircode: '',
+    });
+    const count = async (query: string) => {
+      const response = await searchCount(
+        new NextRequest(`http://localhost:3000/api/search/count?${query}`),
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()) as Record<string, unknown>;
+    };
+    const some = await count('where=dalkey&beds=2');
+    expect(Object.keys(some)).toEqual(['fits']);
+    expect(some.fits).toBeGreaterThan(0);
+    // No home in Dalkey gives a three-year lease at least: the answer is nought, with no
+    // filter offered to drop (that offer was taken out).
+    expect(await count('where=dalkey&beds=2&minlease=36&maxlease=36')).toEqual({ fits: 0 });
+    // The count reads an older address as a search does.
+    expect(await count('where=dalkey&beds=2&exact=yes&maxbeds=2&stay=year')).toEqual(
+      await count('where=dalkey&beds=2&maxlease=12'),
+    );
+  });
+
+  it('Q74, Q75: an address written before 16 December 2026 opens as the search it was, or the nearest there is now', async () => {
     const member = await createTestMember();
     const { ref } = await aHomeOnGaff(member, {
       addressLine1: '19 Castle Street',
@@ -309,24 +427,35 @@ describe('UX-SR-30 to UX-SR-32: from and to, move-in dates, and the terms of the
       where: 'dalkey',
       beds: '2',
       exact: 'yes',
+      maxbeds: '2',
+      maxbaths: '1',
       from: by,
       stay: 'year',
       furnished: 'yes',
+      type: 'duplex',
       people: '2',
       pets: 'no',
     });
-    // "Exactly 2" is from 2 to 2; the one date was the day to be in by; a year is twelve
-    // months. "2 people" and "no pets" ask nothing of a home now, and are gone.
+    // The one date was the day to be in by; a stay of a year is a lease of a year at most; a
+    // duplex is an apartment. "Exactly" and the most bedrooms or bathrooms are gone, so two
+    // bedrooms is two or more. "2 people" and "no pets" ask nothing of a home, and are gone.
     expect(older).toEqual({
       where: ['dalkey'],
       beds: 2,
-      maxBeds: 2,
       moveTo: by,
-      stay: 12,
+      type: ['apartment'],
       furnishing: ['furnished'],
+      maxLease: 12,
     });
     const { filters, g } = await resolveSearch(older);
     expect((await findHomes(filters, g)).fits.map((home) => home.id)).toContain(ref);
+    // A stay in months, and "under a year", read the same way; "longer" asked nothing; and
+    // today's name wins where an address holds both.
+    expect(filtersFromParams({ stay: '24' })).toEqual({ maxLease: 24 });
+    expect(filtersFromParams({ stay: 'under_year' })).toEqual({ maxLease: 6 });
+    expect(filtersFromParams({ stay: 'longer' })).toEqual({});
+    expect(filtersFromParams({ stay: 'year', maxlease: '36' })).toEqual({ maxLease: 36 });
+    expect(filtersFromParams({ type: 'house,duplex' })).toEqual({ type: ['apartment', 'house'] });
     // "Furnished: no" was part furnished or unfurnished: this furnished home is close to it.
     const unfurnished = await resolveSearch(
       filtersFromParams({ where: 'dalkey', furnished: 'no' }),

@@ -13,7 +13,7 @@ import { descriptionFacts, descriptionProblem } from '@/domain/lettings/drafted-
 /** A fixed day, so "Available from" reads the same on every run. */
 export const NOW = new Date('2026-11-20T12:00:00Z');
 
-const types = ['apartment', 'house', 'duplex', 'studio', 'house', 'apartment'] as const;
+const types = ['apartment', 'house', 'apartment', 'studio', 'house', 'apartment'] as const;
 const areas: Array<[string, DraftAnswers['county']]> = [
   ['Rathmines', 'Dublin'],
   ['Salthill', 'Galway'],

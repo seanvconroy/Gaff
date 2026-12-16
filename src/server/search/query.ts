@@ -312,7 +312,7 @@ function missesCondition(filters: SearchFilters, now: Date): SQL {
       when ${early} and ${by} is null then 'moveFrom'
       when ${by} collate "C" < ${moving.from ?? today} collate "C" then 'moveInBy' end`);
   }
-  // Q74: the lease, as a range over the shortest one the lister gives.
+  // Q75: the lease, as a range over the shortest one the lister gives.
   if (filters.maxLease !== undefined || filters.minLease !== undefined) {
     const lease = sql`(${crit('minStayMonths')})::numeric`;
     const long = filters.maxLease !== undefined ? sql`${lease} > ${filters.maxLease}` : sql`false`;

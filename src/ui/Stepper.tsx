@@ -5,7 +5,7 @@ import { useId, useState } from 'react';
 import styles from './Stepper.module.css';
 
 /**
- * A stepper (section 8, "Stepper"; Q74): one value moved a step at a time with two buttons,
+ * A stepper (section 8, "Stepper"; Q75): one value moved a step at a time with two buttons,
  * for a short run of values in order (bedrooms: Any, 1+, 2+ …). What it asks is on the left and
  * the control on the right, on one line at every width. Nothing opens and nothing is typed: one
  * press is one step. Each button is a 44px target, and goes quiet at its end of the run.

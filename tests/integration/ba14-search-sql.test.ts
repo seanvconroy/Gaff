@@ -11,6 +11,7 @@ import type { Point } from '@/domain/places/geo';
 import {
   berBands,
   furnishings,
+  leases,
   LISTED_DAYS,
   moveWhens,
   musts,
@@ -18,7 +19,6 @@ import {
   type SearchFilters,
   searchFiltersSchema,
   searchTypes,
-  stays,
   wholeSearch,
   WITHIN_KM,
 } from '@/domain/search/filters';
@@ -42,11 +42,13 @@ import { createTestMember, type Member } from './helpers';
  * group, place and "near" matched in SQL against the place index and the pins. The in-memory
  * rule stays as the spec.
  *
- * UX-SR-29 to UX-SR-32: the searches name up to three places of every kind, with a distance
- * round them; ask bedrooms and bathrooms from and to; ask to move in from a day, by a day, or
- * between two; ask a lease length, any of the three furnishings and "Pets considered"; and
- * "Listed" up to thirty days back. Some homes sit just inside and just outside a place's edge
- * with each distance added, so the edge itself is held too.
+ * UX-SR-29 to UX-SR-32, Q75: the searches name up to three places of every kind, with a
+ * distance round a single one (with several, a search made whole has none: the two answers are
+ * still held together where one is given all the same); ask bedrooms and bathrooms as a least;
+ * ask to move in from a day, by a day, or between two; ask a lease as a range over the shortest
+ * one a lister gives, any of the three furnishings and "Pets considered"; and "Listed" up to
+ * thirty days back. Some homes sit just inside and just outside a place's edge with each
+ * distance added, so the edge itself is held too.
  *
  * Every home here is made inside one transaction that is rolled back, so no other test sees
  * them; both answers are read inside it.
@@ -218,7 +220,8 @@ function aHome(r: Random, place: Place, members: { agency: Member; private: Memb
     monthlyRentCents: r.int(8, 35) * 10_000 + r.pick([0, 5_000]),
     // Some free already: "Free now", which a search for a later day must miss (UX-SR-31).
     availableFrom: day(r.int(-15, 120)),
-    propertyType: r.pick(['apartment', 'house', 'duplex', 'studio', 'other']),
+    // "Other" is a lister's answer that no search asks for.
+    propertyType: r.pick(['apartment', 'house', 'studio', 'other']),
     bedrooms: r.int(0, 6),
     bathrooms: r.pick([null, 1, 1, 2, 3]),
     furnished: r.pick([null, 'furnished', 'part_furnished', 'unfurnished']),
@@ -299,6 +302,8 @@ function aSearch(r: Random): SearchFilters {
           r.pick(r.chance(0.5) ? anywhere.filter((place) => !g.places.includes(place)) : g.places)
             .slug;
     raw.where = [...new Set(Array.from({ length: r.pick([1, 1, 1, 2, 2, 3]) }, aPlace))];
+    // Q75: a distance goes with one place. It is asked for with several too, and a search made
+    // whole lets it go.
     if (r.chance(0.4)) raw.within = r.pick(WITHIN_KM);
   } else if (r.chance(0.3)) {
     const centre = r.pick(g.places).centre;
@@ -328,16 +333,16 @@ function aSearch(r: Random): SearchFilters {
   }
   if (r.chance(0.35)) raw.maxRent = r.int(10, 30) * 100;
   if (r.chance(0.15)) raw.minRent = r.int(8, 25) * 100;
-  // UX-SR-30: from and to, either or both; where they cross, the search is made whole.
+  // Q75: bedrooms and bathrooms are a least.
   if (r.chance(0.3)) raw.beds = r.int(1, 5);
-  if (r.chance(0.2)) raw.maxBeds = r.int(1, 5);
   if (r.chance(0.15)) raw.baths = r.int(1, 3);
-  if (r.chance(0.1)) raw.maxBaths = r.int(1, 3);
   // UX-SR-31: an earliest day (some already past), a latest day, both, or "now" and "a month".
   if (r.chance(0.2)) raw.moveFrom = day(r.int(-5, 100));
   if (r.chance(0.2)) raw.moveTo = day(r.int(0, 110));
   if (r.chance(0.15)) raw.moveWhen = r.pick(moveWhens);
-  if (r.chance(0.25)) raw.stay = r.pick(stays);
+  // Q75: the lease as a range, either end or both; where they cross, the search is made whole.
+  if (r.chance(0.2)) raw.minLease = r.pick(leases);
+  if (r.chance(0.2)) raw.maxLease = r.pick(leases);
   if (r.chance(0.2)) raw.furnishing = furnishings.filter(() => r.chance(0.45));
   if (Array.isArray(raw.furnishing) && raw.furnishing.length === 0) delete raw.furnishing;
   if (r.chance(0.2)) raw.type = searchTypes.filter(() => r.chance(0.4));
@@ -432,13 +437,12 @@ describe('M58, M59, M61: search answered by the database', () => {
     for (const ber of berBands) searches.push({ ber });
     for (const listed of LISTED_DAYS) searches.push({ listed });
     for (const moveWhen of moveWhens) searches.push({ moveWhen });
-    searches.push({ type: ['house', 'duplex'] }, { minRent: 1500, maxRent: 2500 });
-    // UX-SR-30: bedrooms and bathrooms, from, to, both, and the same number for both.
-    for (let n = 1; n <= 5; n++)
-      searches.push({ beds: n }, { maxBeds: n }, { beds: n, maxBeds: n });
-    searches.push({ beds: 2, maxBeds: 3 }, { beds: 1, maxBeds: 5 });
-    for (let n = 1; n <= 3; n++) searches.push({ baths: n }, { maxBaths: n });
-    searches.push({ baths: 1, maxBaths: 2 }, { baths: 2, maxBaths: 2 });
+    for (const type of searchTypes) searches.push({ type: [type] });
+    searches.push({ type: ['studio', 'house'] }, { minRent: 1500, maxRent: 2500 });
+    // Q75: bedrooms and bathrooms, each number as the least.
+    for (let n = 1; n <= 5; n++) searches.push({ beds: n });
+    for (let n = 1; n <= 3; n++) searches.push({ baths: n });
+    searches.push({ beds: 2, baths: 2 });
     // UX-SR-31: from a day, by a day, between two, and an earliest day that has already come.
     for (const from of [-3, 0, 1, 20, 60]) {
       searches.push({ moveFrom: day(from) });
@@ -446,14 +450,19 @@ describe('M58, M59, M61: search answered by the database', () => {
     }
     for (const to of [0, 1, 20, 60, 110]) searches.push({ moveTo: day(to) });
     searches.push({ moveFrom: day(20), moveTo: day(20) });
-    // UX-SR-32: each lease length, and every choice of furnishing but all three (which asks
-    // nothing, and is taken out as a search is made whole).
-    for (const stay of stays) searches.push({ stay });
+    // Q75: each lease as the least, as the most, and as both ends of a range (a home that
+    // doesn't say its shortest lease misses a least and fits a most). UX-SR-32: every choice of
+    // furnishing but all three (which asks nothing, and is taken out as a search is made whole).
+    for (const months of leases) {
+      searches.push({ minLease: months }, { maxLease: months });
+      searches.push({ minLease: months, maxLease: months });
+    }
+    searches.push({ minLease: 6, maxLease: 12 }, { minLease: 12, maxLease: 36 });
     for (const one of furnishings) {
       searches.push({ furnishing: [one] });
       searches.push({ furnishing: furnishings.filter((each) => each !== one) });
     }
-    searches.push({ pets: true, furnishing: ['furnished'], stay: 12 });
+    searches.push({ pets: true, furnishing: ['furnished'], maxLease: 12 });
     // The searches that ask nothing, a place alone, and "near" with each "Within", always.
     for (const place of g.places) searches.push({ where: [place.slug] });
     for (const within of WITHIN_KM) {
@@ -463,7 +472,9 @@ describe('M58, M59, M61: search answered by the database', () => {
     // UX-SR-29: every place that takes a distance, with one distance or another, and one place
     // of each kind with every distance, so each edge is held; and places together: two areas,
     // a town with a road and a district, a county with a landmark, a place with one the index
-    // doesn't know, and an Eircode area with districts.
+    // doesn't know, and an Eircode area with districts. Q75: together they have no distance
+    // once the search is made whole; the same places with one are held apart (`unwhole`), so
+    // the two answers are known to agree on whatever they are handed.
     const distanced = g.places.filter((each) => takesDistance(each));
     for (const [i, place] of distanced.entries()) {
       searches.push({ where: [place.slug], within: WITHIN_KM[i % WITHIN_KM.length]! });
@@ -482,15 +493,15 @@ describe('M58, M59, M61: search answered by the database', () => {
       slugs('landmark'),
       slugs('county'),
     ];
-    for (const within of [undefined, ...WITHIN_KM]) {
-      const distance = within === undefined ? {} : { within };
-      searches.push({ where: [areas[0]!, areas[1]!], ...distance });
-      searches.push({ where: [towns[0]!, roads[0]!, districts[0]!], ...distance });
-      searches.push({ where: [countySlugs[0]!, landmarks[0]!], ...distance });
-      searches.push({ where: [areas[2]!, 'nowhere-at-all'], ...distance });
-      searches.push({ where: ['p17', districts[1]!, 'd06'], ...distance });
-      searches.push({ where: [roads[1]!, landmarks[1]!], ...distance, beds: 2 });
-    }
+    const together: SearchFilters[] = [
+      { where: [areas[0]!, areas[1]!] },
+      { where: [towns[0]!, roads[0]!, districts[0]!] },
+      { where: [countySlugs[0]!, landmarks[0]!] },
+      { where: [areas[2]!, 'nowhere-at-all'] },
+      { where: ['p17', districts[1]!, 'd06'] },
+      { where: [roads[1]!, landmarks[1]!], beds: 2 },
+    ];
+    searches.push(...together);
     searches.push({ where: ['nowhere-at-all', 'nor-here'] });
     searches.push({});
     for (const filters of searches) {
@@ -499,6 +510,16 @@ describe('M58, M59, M61: search answered by the database', () => {
         filters,
       );
     }
+    // Q75: several places with a distance: made whole, the distance is gone and the rest is
+    // as it was. Unmade, both answers still apply it to each place alike.
+    const unwhole = WITHIN_KM.flatMap((within) => together.map((each) => ({ ...each, within })));
+    for (const filters of unwhole) {
+      const { within: _within, ...rest } = filters;
+      expect(wholeSearch(searchFiltersSchema.parse(filters)), JSON.stringify(filters)).toEqual(
+        rest,
+      );
+    }
+    searches.push(...unwhole);
 
     const outcome = await inRolledBack(async (tx) => {
       const refs = await makeHomes(tx, made);
@@ -518,6 +539,7 @@ describe('M58, M59, M61: search answered by the database', () => {
       // Every point a close home missed on, and how many places the searches that found homes
       // named: so the comparison is known to have reached each new rule.
       const missed = new Set<string>();
+      const leaseMissed = new Set<string>();
       const placesNamed = new Set<number>();
       const atAnEdge = new Set(
         all.filter((h) => refs.has(h.id) && /Edge Lane$/.test(h.addressLine1)).map((h) => h.id),
@@ -535,7 +557,15 @@ describe('M58, M59, M61: search answered by the database', () => {
         const memory = ours(orderHomes(inMemory, order, centre, NOW), refs);
         found += sql.fits.length;
         close += sql.close.length;
-        for (const each of sql.close) missed.add(each.miss.point);
+        for (const each of sql.close) {
+          missed.add(each.miss.point);
+          // Q75: which way a lease was missed: too long, too short, or not said at all.
+          if (each.miss.point === 'lease') {
+            leaseMissed.add(
+              !each.miss.least ? 'long' : each.miss.minStayMonths === null ? 'unsaid' : 'short',
+            );
+          }
+        }
         if (sql.fits.length > 0) placesNamed.add(filters.where?.length ?? 0);
         if (filters.within !== undefined && Object.keys(filters).length === 2) {
           const here = sql.fits.filter((id) => atAnEdge.has(id)).length;
@@ -590,6 +620,7 @@ describe('M58, M59, M61: search answered by the database', () => {
         close,
         edge,
         points: [...missed],
+        leaseMissed: [...leaseMissed].sort(),
         placesNamed: [...placesNamed],
         closed: closed!,
         all,
@@ -619,7 +650,7 @@ describe('M58, M59, M61: search answered by the database', () => {
         'moveFrom',
         'moveInBy',
         'moveWhen',
-        'stay',
+        'lease',
         'pets',
         'type',
         'furnishing',
@@ -627,6 +658,9 @@ describe('M58, M59, M61: search answered by the database', () => {
         'ber',
       ]),
     );
+    // Q75: a lease was missed every way it can be: longer than the most asked for, shorter than
+    // the least, and not said by a home asked for a least.
+    expect(outcome.leaseMissed).toEqual(['long', 'short', 'unsaid']);
     expect(outcome.placesNamed).toEqual(expect.arrayContaining([0, 1, 2, 3]));
     // A distance found homes past a place's edge, and left others just beyond it.
     expect(outcome.edge.found).toBeGreaterThan(50);

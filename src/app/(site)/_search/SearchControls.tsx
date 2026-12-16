@@ -60,7 +60,7 @@ import { Stepper } from '@/ui/Stepper';
 import styles from './search.module.css';
 
 /**
- * UX-SR-3, UX-SR-17 to UX-SR-19, Q74: the chips that say what a search asks, and the controls
+ * UX-SR-3, UX-SR-17 to UX-SR-19, Q75: the chips that say what a search asks, and the controls
  * behind them. Where a search looks isn't here: it is in the search bar (`SearchField`).
  *
  * The bar: "Filters", which opens every filter in one sheet, in the order people decide; then
@@ -104,7 +104,7 @@ const typeIcons: Record<SearchType, LucideIcon> = {
   studio: BedSingle,
   house: House,
 };
-/** Q74: the features shown before "Show more", the ones renters ask for most. */
+/** Q75: the features shown before "Show more", the ones renters ask for most. */
 const FIRST_FEATURES = 6;
 
 const mustIcons: Record<Must, LucideIcon> = {
@@ -183,7 +183,7 @@ export function SearchControls({
         applied,
       };
     }),
-    // Q74: the features asked for are one chip, in the order of the sheet.
+    // Q75: the features asked for are one chip, in the order of the sheet.
     ...others.filter((chip) => orderOf(chip.key) < orderOf('musts')),
     ...(inUse(musts) ? [{ key: 'musts', label: featureWords(filters), applied: true }] : []),
     ...others.filter((chip) => orderOf(chip.key) > orderOf('musts')),
@@ -265,7 +265,7 @@ const titles: Record<Panel, string> = {
 /**
  * The sheet. It holds the search as it would be if its button were pressed now (`draft`), asks
  * how many homes that is, and says so on the button (UX-SR-19). When none fits the button says
- * "Show closest homes", and nothing more (Q74).
+ * "Show closest homes", and nothing more (Q75).
  */
 function FilterSheet({
   panel,
@@ -695,7 +695,7 @@ function FilterForm({
 
 /**
  * UX-SR-34: one part of the sheet, under its heading, with the control straight under it and no
- * line of help between (Q74). In the whole sheet a hairline parts it from the one before; in a
+ * line of help between (Q75). In the whole sheet a hairline parts it from the one before; in a
  * chip's own sheet there is no heading, since the chip said it.
  */
 function Section({ heading, children }: { heading: string | null; children: ReactNode }) {

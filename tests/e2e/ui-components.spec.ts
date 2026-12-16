@@ -59,6 +59,7 @@ test('UX-DS-16: the component page shows every component and its states at 390px
         'Field',
         'Choice card and choice row',
         'Option row',
+        'Stepper',
         'Chips',
         'Segmented progress',
         'Sheet and dialog, menu, toast',
@@ -598,6 +599,55 @@ test('UX-DS-21, UX-SR-33, UX-SR-34: a control’s own sheet opens beside it on a
     await expectAccessible(page);
     await page.keyboard.press('Escape');
     await expect(wide).toBeHidden();
+  }
+});
+
+test('UX-SR-36, Q75: a stepper moves one value a step at a time, says it, and goes quiet at each end of its run', async ({
+  page,
+}) => {
+  for (const [, viewport] of widths) {
+    await open(page, '/dev/ui', viewport);
+    // What it asks names the group; the value is read out as it changes.
+    const group = page
+      .getByRole('region', { name: 'Stepper', exact: true })
+      .getByRole('group', { name: 'Bedrooms', exact: true });
+    const value = group.getByRole('status');
+    const fewer = group.getByRole('button', { name: 'Fewer: Bedrooms' });
+    const more = group.getByRole('button', { name: 'More: Bedrooms' });
+    const sent = page.locator('input[name="ui-step-beds"]');
+    await expect(value).toHaveText('2+');
+    await expect(sent).toHaveValue('2');
+
+    // One press is one step, by the keyboard too, and each button stops at its end.
+    await more.focus();
+    await page.keyboard.press('Enter');
+    await expect(value).toHaveText('3+');
+    await expect(sent).toHaveValue('3');
+    await expect(more).toBeDisabled();
+    for (const label of ['2+', '1+', 'Any']) {
+      await fewer.click();
+      await expect(value).toHaveText(label);
+    }
+    await expect(sent).toHaveValue('');
+    await expect(fewer).toBeDisabled();
+    await expect(more).toBeEnabled();
+
+    // What it asks on the left and the control on the right, on one line, at every width;
+    // each button a 44px target.
+    await settled(page);
+    const row = (await group.boundingBox())!;
+    const asks = (await group.getByText('Bedrooms', { exact: true }).boundingBox())!;
+    const minus = (await fewer.boundingBox())!;
+    const plus = (await more.boundingBox())!;
+    expect(row.height).toBeCloseTo(48, 0);
+    expect(asks.x).toBeCloseTo(row.x, 0);
+    expect(plus.x + plus.width).toBeCloseTo(row.x + row.width, 0);
+    expect(minus.x).toBeGreaterThan(asks.x + asks.width);
+    for (const button of [minus, plus]) {
+      expect(button.width).toBeGreaterThanOrEqual(44);
+      expect(button.height).toBeGreaterThanOrEqual(44);
+    }
+    await expectAccessible(page);
   }
 });
 

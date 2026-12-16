@@ -91,7 +91,7 @@ export function askProblems(
  * UX-AV-3: what the renter told search, as an answer to the questions this home asks, and
  * nothing more. It is offered for the renter to confirm, never sent as it is. Only what the
  * renter said of their own plans is carried, which is one thing: the earliest day they can move
- * in. What a search asks of a home ("Pets considered", the lease it gives: Q74) says nothing of
+ * in. What a search asks of a home ("Pets considered", the lease it gives: Q75) says nothing of
  * who is asking, so it answers nothing here. A date the questions can't take (in the past, or
  * more than a year away) is left for them to answer.
  */

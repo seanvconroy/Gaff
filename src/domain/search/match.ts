@@ -208,7 +208,7 @@ export function missesOf(
       // after it ("move in by" that day or later): it fits.
     }
   }
-  // Q74: the lease, as a range over the shortest one the lister gives. One point either way.
+  // Q75: the lease, as a range over the shortest one the lister gives. One point either way.
   const lease = home.criteria?.minStayMonths;
   if (filters.maxLease !== undefined && lease && lease > filters.maxLease) {
     misses.push({ point: 'lease', minStayMonths: lease, asked: filters.maxLease });

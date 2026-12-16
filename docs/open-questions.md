@@ -805,7 +805,7 @@ This overrules Q69's "no counts" (that complaint was a bare "3" in another shape
 - **Not seen on Google's map**, as Q70 and Q71. The real-map run has a journey for it that has never run.
 - **Q71's shortlist of commentary** is still Sean's to go through.
 
-### Q73. The search filters, made world-class (**Decided**, with calls to confirm)
+### Q74. The search filters, made world-class (**Decided**, with calls to confirm)
 
 Sean, on 15 December 2026, after looking again at the search and filters on Daft, Airbnb, Rightmove and Zoopla: "let's be very tactical and deliberate with regard to our search and filter UX. We need to make it world-class. I think if in doubt, in terms of UI/UX, Airbnb is the gold standard, and then Daft, Zoopla, and Rightmove are the specifics for the leasing filters that we should strive to replicate, if stuck." His points, one by one, are in [section 14](ux-redesign/14-search-filters.md#the-second-pass-15-december-2026).
 
@@ -833,3 +833,29 @@ This overrules three earlier calls: "Bedrooms: at least, with Exactly this many"
 - **Older links and saved searches are read into the new values**, not migrated in the database.
 
 **Not seen from the build session:** Daft and Zoopla, which turn away a browser that isn't a person's. Sean sent screenshots of both.
+
+### Q75. The search filters, as Sean wants them (**Decided**, with calls to confirm)
+
+Sean, on 16 December 2026, on seeing Q74 built: "This was a terrible waste of time. Instead of aligning with me on the proposed solution, you took my feedback, worked for close to an hour." He gave ten points, asked for "a clear, succinct, crisp plan for my review and approval" before anything was built, answered the plan's five questions, and approved the screens from screenshots. Each point and what was built for it is in [section 14](ux-redesign/14-search-filters.md#the-third-pass-16-december-2026).
+
+**Decision (Sean, 16 December 2026), built the same day (UX-SR-35 to UX-SR-40):**
+
+- **Places are in the search bar, not the filters.** Several at once, as on Daft; with more than one there is no radius.
+- **"Min" and "Max"**, not "At least" and "At most". **No dropdowns**: a price is typed, rooms are stepped to, as Airbnb does.
+- **Bedrooms and bathrooms are a minimum only.**
+- **Move in is two optional dates**, Earliest and Latest, and nothing else.
+- **Apartment, Studio, House.** Duplex is removed from the listing form too.
+- **"Lease length" is a Min and a Max** over the minimum lease a lister gives, as Daft has it.
+- **"Features"**, not "Must have".
+- **"Price"**, not "Rent"; **"Rooms"**, not "Bedrooms and bathrooms".
+- **No supporting copy** under a heading. **"Clear"** everywhere. **"Show closest homes"** and nothing more when nothing fits.
+- **Pets, parking and outdoor space come off the bar.** The bar is Filters, Price, Bedrooms, Move in.
+
+This overrules, from Q74: places and distance in the Filters sheet, the lists for rent and rooms, bedrooms and bathrooms from and to, "Now" and "Within a month", the one-press chips, and "How long you plan to stay". From Q65: the offer of a filter to drop when nothing fits (UX-SR-20).
+
+**How the work is done from here (Sean's instruction):** a change to a screen is put to him as a short plan first, then as screenshots of the screens, and only then finished with its tests and docs.
+
+**Chosen in the build. Sean's to overrule** (he left both to best practice):
+
+- **A phone's search box shows one place and "+N"**; the open list shows them all.
+- **The distance round a single place is asked when the box is opened**, not shown all the time.

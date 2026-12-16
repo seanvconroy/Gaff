@@ -153,7 +153,7 @@ const BED = '(?:bed|beds|bedroom|bedrooms|bedroomed|br|bdr|bdrm)';
 const BATH = '(?:bath|baths|bathroom|bathrooms)';
 
 /**
- * Q74: a number of rooms is the least asked for: "2 bed" is two or more. Where the words give
+ * Q75: a number of rooms is the least asked for: "2 bed" is two or more. Where the words give
  * two numbers ("2 to 3 bed", "2 or 3 bed") the smaller is the least.
  */
 function rooms(text: string, room: string, most: number): number | undefined {
@@ -197,7 +197,7 @@ function pets(text: string): true | undefined {
   return undefined;
 }
 
-/** Q74: how long a stay the words speak of: the longest shortest-lease a home may ask for. */
+/** Q75: how long a stay the words speak of: the longest shortest-lease a home may ask for. */
 function lease(text: string): Lease | undefined {
   // "My 2 year old" is somebody's age, never a length of stay (rule 3).
   const plain = text.replace(new RegExp(`\\b${NUMBER}[- ](?:year|month)s?[- ]old\\b`, 'g'), ' ');

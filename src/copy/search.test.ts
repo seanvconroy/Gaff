@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   filterKeys,
   furnishings,
+  leases,
   LISTED_DAYS,
+  musts,
+  orders,
   type SearchFilters,
-  stays,
+  searchTypes,
 } from '@/domain/search/filters';
 import { searchWords } from './saved';
 import {
@@ -14,16 +17,16 @@ import {
   cardLine,
   chipLabel,
   chipsOf,
-  dropWords,
+  featureWords,
   fitHeading,
   freeFrom,
   homesHeading,
+  leaseWords,
   missWords,
   moveWords,
   placeDescription,
   plusWords,
   rentWords,
-  roomWords,
   searchCopy,
   searchedWhere,
   withinWords,
@@ -38,7 +41,7 @@ describe('UX-SR-3: the chips say what Gaff understood', () => {
       beds: 2,
       maxRent: 2400,
       moveTo: '2027-01-01',
-      stay: 12,
+      maxLease: 12,
       pets: true,
       type: ['apartment'],
       furnishing: ['furnished'],
@@ -55,7 +58,7 @@ describe('UX-SR-3: the chips say what Gaff understood', () => {
       'Furnished',
       'Pets considered',
       'Parking',
-      'Staying a year',
+      'Lease up to 1 year',
     ]);
     expect(chipLabel('beds', { beds: 5 })).toBe('5+ bedrooms');
     expect(chipLabel('pets', { pets: true })).toBe('Pets considered');
@@ -114,8 +117,8 @@ describe('UX-SR-7: a close home says what differs, in words', () => {
     expect(
       missWords({ point: 'moveIn', availableFrom: '2027-02-01', asked: '2027-01-15' }, NOW),
     ).toBe('Free from Monday 1 February 2027. You asked for Friday 15 January 2027 at the latest.');
-    expect(missWords({ point: 'stay', minStayMonths: 24, asked: 12 })).toBe(
-      '2 years or longer. You asked for a year.',
+    expect(missWords({ point: 'lease', minStayMonths: 24, asked: 12 })).toBe(
+      '2 years or longer. You asked for up to 1 year.',
     );
     // Assistance dogs are never pets, and the line says so wherever pets do (rule 3).
     expect(missWords({ point: 'pets' })).toBe(
@@ -154,15 +157,14 @@ describe('UX-SR-15: how far a nearest home is, in words', () => {
 });
 
 describe('UX-SR-16, UX-SR-17: the new filters as chips', () => {
-  it('UX-SR-17: what is asked from and to is one chip: the rent, the bedrooms', () => {
+  it('UX-SR-17: what is asked from and to is one chip: the rent', () => {
     const filters: SearchFilters = {
       beds: 2,
-      maxBeds: 2,
       baths: 2,
       minRent: 1800,
       maxRent: 2400,
       moveWhen: 'month',
-      type: ['apartment', 'house', 'duplex'],
+      type: ['apartment', 'studio', 'house'],
       furnishing: ['part_furnished', 'unfurnished'],
       garden: true,
       dishwasher: true,
@@ -172,10 +174,10 @@ describe('UX-SR-16, UX-SR-17: the new filters as chips', () => {
     };
     expect(chipsOf(filters, filterKeys, NOW).map((chip) => chip.label)).toEqual([
       '€1,800 to €2,400 a month',
-      '2 bedrooms',
+      '2+ bedrooms',
       '2+ bathrooms',
       'Move in within a month',
-      'Apartment, house or duplex',
+      'Apartment, studio or house',
       'Part furnished or unfurnished',
       'Private garden',
       'Dishwasher',
@@ -225,9 +227,6 @@ describe('UX-SR-23: a home that doesn’t say, in words', () => {
     expect(missWords({ point: 'minRent', rentCents: 900_00, asked: 1200 })).toBe(
       '€900 a month. You asked for at least €1,200.',
     );
-    expect(missWords({ point: 'beds', bedrooms: 3, asked: 2, most: true })).toBe(
-      '3 bedrooms. You asked for 2 at most.',
-    );
     expect(missWords({ point: 'baths', bathrooms: 1, asked: 2 })).toBe(
       '1 bathroom. You asked for 2 or more.',
     );
@@ -242,8 +241,12 @@ describe('UX-SR-23: a home that doesn’t say, in words', () => {
       }),
     ).toBe('Furnished. You asked for part furnished or unfurnished.');
     expect(
-      missWords({ point: 'type', propertyType: 'house', asked: ['apartment', 'duplex'] }),
-    ).toBe('A house. You asked for an apartment or a duplex.');
+      missWords({ point: 'type', propertyType: 'house', asked: ['apartment', 'studio'] }),
+    ).toBe('A house. You asked for an apartment or a studio.');
+    // A lister's "Other" is said plainly: it is no kind a search asks for.
+    expect(missWords({ point: 'type', propertyType: 'other', asked: ['house'] })).toBe(
+      'Another kind of home. You asked for a house.',
+    );
     expect(missWords({ point: 'ber', berRating: 'D2', asked: 'B' })).toBe(
       'BER D2. You asked for B or better.',
     );
@@ -253,17 +256,29 @@ describe('UX-SR-23: a home that doesn’t say, in words', () => {
   });
 });
 
-describe('UX-SR-19, UX-SR-20: the count on the button, and what to drop', () => {
+describe('UX-SR-19, Q75: the count on the button, and nothing more when none fits', () => {
   it('UX-SR-19: "Show 10 homes"', () => {
+    expect(searchCopy.sheet.show).toBe('Show homes');
     expect(searchCopy.sheet.showCount(1)).toBe('Show 1 home');
     expect(searchCopy.sheet.showCount(10)).toBe('Show 10 homes');
     expect(searchCopy.sheet.showCount(1459)).toBe('Show 1,459 homes');
   });
 
-  it('UX-SR-20: "Without ‘Dryer’: 3 homes"', () => {
-    expect(dropWords({ key: 'dryer', homes: 3 })).toBe('Without ‘Dryer’: 3 homes');
-    expect(dropWords({ key: 'maxRent', homes: 1 })).toBe('Without the most rent: 1 home');
-    expect(dropWords({ key: 'beds', homes: 12 })).toBe('Without bedrooms: 12 homes');
+  it('Q75: when no home fits the button says "Show closest homes", with no line above it', () => {
+    expect(searchCopy.sheet.showClosest).toBe('Show closest homes');
+    // The offer of a filter to drop is gone, and its words with it (UX-SR-20).
+    expect(Object.keys(searchCopy.sheet).sort()).toEqual([
+      'clear',
+      'show',
+      'showClosest',
+      'showCount',
+    ]);
+    expect(JSON.stringify(searchCopy)).not.toMatch(/No home has all of this|Without /);
+  });
+
+  it('Q75: one word to take filters off, on the whole sheet and on a chip’s own', () => {
+    expect(searchCopy.sheet.clear).toBe('Clear');
+    expect(JSON.stringify(searchCopy.sheet)).not.toMatch(/Clear all|Remove/);
   });
 });
 
@@ -351,74 +366,87 @@ describe('UX-SR-29: where a search looks, and how far round it', () => {
     );
   });
 
-  it('UX-SR-29: the sheet’s words for places', () => {
+  it('Q75: the search box’s words for the places in it', () => {
     expect(searchCopy.places.remove('Ranelagh, Dublin 6')).toBe('Remove Ranelagh, Dublin 6');
+    expect(searchCopy.bar.remove('Ranelagh, Dublin 6')).toBe('Remove Ranelagh, Dublin 6');
+    expect(searchCopy.bar.chosen).toBe('Where');
+    // The chip that stands for the places the box has no room for.
+    expect(searchCopy.bar.morePlaces(1)).toBe('1 more place');
+    expect(searchCopy.bar.morePlaces(3)).toBe('3 more places');
+    // What the box says once a place is in it: short, to fit beside the chips on a phone.
+    expect(searchCopy.places.add).toBe('Add');
+    expect(searchCopy.places.distance).toBe('Distance');
     expect(searchCopy.places.only).toBe('This area only');
     expect(searchCopy.labels.within).toBe('Distance');
   });
 });
 
-describe('UX-SR-30: a number of rooms asked from and to, in words', () => {
-  it('UX-SR-30: or more, at most, a range, and exactly', () => {
+describe('Q75: the price from and to, and a number of rooms as a least, in words', () => {
+  it('Q75: a number of rooms is "or more"', () => {
+    expect(bedWords({ beds: 1 })).toBe('1+ bedrooms');
     expect(bedWords({ beds: 2 })).toBe('2+ bedrooms');
-    expect(bedWords({ maxBeds: 3 })).toBe('Up to 3 bedrooms');
-    expect(bedWords({ maxBeds: 1 })).toBe('Up to 1 bedroom');
-    expect(bedWords({ beds: 2, maxBeds: 3 })).toBe('2 to 3 bedrooms');
-    expect(bedWords({ beds: 2, maxBeds: 2 })).toBe('2 bedrooms');
-    expect(bedWords({ beds: 1, maxBeds: 1 })).toBe('1 bedroom');
+    expect(bedWords({ beds: 5 })).toBe('5+ bedrooms');
     expect(bathWords({ baths: 2 })).toBe('2+ bathrooms');
-    expect(bathWords({ maxBaths: 2 })).toBe('Up to 2 bathrooms');
-    expect(bathWords({ baths: 1, maxBaths: 2 })).toBe('1 to 2 bathrooms');
-    expect(bathWords({ baths: 1, maxBaths: 1 })).toBe('1 bathroom');
-    expect(roomWords(1, undefined, 'room', 'rooms')).toBe('1+ rooms');
+    expect(chipLabel('beds', { beds: 3 })).toBe('3+ bedrooms');
+    expect(chipLabel('baths', { baths: 1 })).toBe('1+ bathrooms');
   });
 
-  it('UX-SR-30: a chip says it whichever of the two was asked', () => {
-    expect(chipLabel('maxBeds', { maxBeds: 3 })).toBe('Up to 3 bedrooms');
-    expect(chipLabel('beds', { beds: 2, maxBeds: 3 })).toBe('2 to 3 bedrooms');
-    expect(chipLabel('maxBaths', { baths: 1, maxBaths: 2 })).toBe('1 to 2 bathrooms');
+  it('UX-SR-30: one chip for the rent, where its first value in use stands; one each for rooms', () => {
     expect(chipLabel('maxRent', { minRent: 1800, maxRent: 2400 })).toBe('€1,800 to €2,400 a month');
-  });
-
-  it('UX-SR-30: one chip for each pair, where its first value in use stands', () => {
-    const most = chipsOf({ maxRent: 2400, maxBeds: 3, maxBaths: 2 }, filterKeys, NOW);
-    expect(most).toEqual([
+    expect(chipsOf({ maxRent: 2400, beds: 3, baths: 2 }, filterKeys, NOW)).toEqual([
       { key: 'maxRent', label: 'Up to €2,400 a month' },
-      { key: 'maxBeds', label: 'Up to 3 bedrooms' },
-      { key: 'maxBaths', label: 'Up to 2 bathrooms' },
+      { key: 'beds', label: '3+ bedrooms' },
+      { key: 'baths', label: '2+ bathrooms' },
     ]);
-    const both = chipsOf(
-      { minRent: 1800, maxRent: 2400, beds: 2, maxBeds: 3, baths: 1, maxBaths: 2 },
-      filterKeys,
-      NOW,
-    );
-    expect(both).toEqual([
+    expect(chipsOf({ minRent: 1800, maxRent: 2400, beds: 2 }, filterKeys, NOW)).toEqual([
       { key: 'minRent', label: '€1,800 to €2,400 a month' },
-      { key: 'beds', label: '2 to 3 bedrooms' },
-      { key: 'baths', label: '1 to 2 bathrooms' },
+      { key: 'beds', label: '2+ bedrooms' },
     ]);
   });
 
-  it('UX-SR-30: a close home says which side of the number it is on', () => {
+  it('Q75: a close home says how many it has, then the least that was asked', () => {
     expect(missWords({ point: 'beds', bedrooms: 0, asked: 1 })).toBe(
       'A studio. You asked for 1 or more.',
     );
-    expect(missWords({ point: 'beds', bedrooms: 6, asked: 5, most: true })).toBe(
-      '6 bedrooms. You asked for 5 at most.',
+    expect(missWords({ point: 'beds', bedrooms: 4, asked: 5 })).toBe(
+      '4 bedrooms. You asked for 5 or more.',
     );
-    expect(missWords({ point: 'baths', bathrooms: 3, asked: 2, most: true })).toBe(
-      '3 bathrooms. You asked for 2 at most.',
+    expect(missWords({ point: 'baths', bathrooms: 1, asked: 3 })).toBe(
+      '1 bathroom. You asked for 3 or more.',
     );
-    expect(missWords({ point: 'baths', bathrooms: null, asked: 2, most: true })).toBe(
-      'Doesn’t say how many bathrooms. You asked for 2 at most.',
+    expect(missWords({ point: 'baths', bathrooms: null, asked: 2 })).toBe(
+      'Doesn’t say how many bathrooms. You asked for 2 or more.',
     );
   });
 
-  it('UX-SR-30: the two lists’ own words', () => {
-    expect(searchCopy.least).toBe('At least');
-    expect(searchCopy.most).toBe('At most');
-    expect(searchCopy.noLeast).toBe('No min');
-    expect(searchCopy.noMost).toBe('No max');
+  it('Q75: "Min" and "Max", "Price" and "Rooms": the words every other search uses', () => {
+    expect(searchCopy.min).toBe('Min');
+    expect(searchCopy.max).toBe('Max');
+    expect(searchCopy.labels.minRent).toBe('Min');
+    expect(searchCopy.labels.maxRent).toBe('Max');
+    expect(searchCopy.noMin).toBe('No min');
+    expect(searchCopy.noMax).toBe('No max');
+    expect(searchCopy.groups.rent).toBe('Price');
+    expect(searchCopy.pinned.rent).toBe('Price');
+    expect(searchCopy.groups.rooms).toBe('Rooms');
+    expect(searchCopy.any).toBe('Any');
+    expect(JSON.stringify(searchCopy)).not.toMatch(/At least|At most|Bedrooms and bathrooms/);
+  });
+
+  it('Q75: a price that can’t be read, or the wrong way round, is said at its box', () => {
+    expect(searchCopy.rentProblem).toBe('Enter a price in euro, like 2,400.');
+    expect(searchCopy.rentOrder).toBe('Min can’t be more than Max.');
+  });
+
+  it('Q75: the order of the results says "price"', () => {
+    for (const order of orders) expect(searchCopy.orders[order]).toBeTruthy();
+    expect(searchCopy.orders.rent).toBe('Lowest price first');
+    expect(searchCopy.orders.rent_desc).toBe('Highest price first');
+  });
+
+  it('Q75: a stepper’s two buttons say what they change', () => {
+    expect(searchCopy.fewer('Bedrooms')).toBe('Fewer: Bedrooms');
+    expect(searchCopy.more('Bedrooms')).toBe('More: Bedrooms');
   });
 });
 
@@ -471,36 +499,88 @@ describe('UX-SR-31: when a search asks to move in, in words', () => {
     );
   });
 
-  it('UX-SR-31: the two dates’ own words', () => {
+  it('UX-SR-31, Q75: the two dates’ own words, and nothing to choose before them', () => {
     expect(searchCopy.labels.moveFrom).toBe('Earliest');
     expect(searchCopy.labels.moveTo).toBe('Latest');
-    expect(searchCopy.moveOptions.map((option) => option.label)).toEqual([
-      'Now',
-      'Within a month',
-      'Choose dates',
-    ]);
+    expect(searchCopy.groups.move).toBe('Move in');
+    expect(searchCopy.dateOrder).toBe('The earliest day can’t be after the latest.');
+    expect(JSON.stringify(searchCopy)).not.toMatch(/Choose dates|Choose a date/);
   });
 });
 
-describe('UX-SR-32: lease length, furnishing, pets considered and "Listed", in words', () => {
+describe('UX-SR-32, Q75: lease length, furnishing, features and "Listed", in words', () => {
   it('UX-SR-32: every filter has a name, and every choice has its words', () => {
     for (const key of filterKeys) expect(searchCopy.labels[key]).toBeTruthy();
-    for (const months of stays) expect(searchCopy.stays[months]).toBeTruthy();
+    for (const months of leases) expect(searchCopy.leases[months]).toBeTruthy();
     for (const each of furnishings) expect(searchCopy.furnishings[each]).toBeTruthy();
     for (const days of LISTED_DAYS) expect(searchCopy.listedOptions[days]).toBeTruthy();
-    expect(searchCopy.labels.stay).toBe('Lease length');
-    expect(searchCopy.stayQuestion).toBe('How long you plan to stay');
+    for (const type of searchTypes) expect(searchCopy.types[type]).toBeTruthy();
+    expect(searchCopy.labels.minLease).toBe('Lease length');
+    expect(searchCopy.labels.maxLease).toBe('Lease length');
     expect(searchCopy.labels.pets).toBe('Pets considered');
     // Nothing asks who the renter is: no "people", and no "Do you have a pet?".
     expect(JSON.stringify(searchCopy)).not.toMatch(
-      /Do you have a pet|"People"|"How long"|Exactly this many/,
+      /Do you have a pet|"People"|"How long"|Exactly this many|How long you plan to stay/,
     );
   });
 
+  it('Q75: Apartment, Studio, House: a duplex is no longer a kind to choose', () => {
+    expect(Object.values(searchCopy.types)).toEqual(['Apartment', 'Studio', 'House']);
+    expect(chipLabel('type', { type: ['apartment', 'studio', 'house'] })).toBe(
+      'Apartment, studio or house',
+    );
+    expect(chipLabel('type', { type: ['studio'] })).toBe('Studio');
+  });
+
+  it('Q75: a lease’s length, as a stepper and a chip say it', () => {
+    expect(searchCopy.leases).toEqual({
+      6: '6 months',
+      12: '1 year',
+      24: '2 years',
+      36: '3 years',
+    });
+    expect(leaseWords({ maxLease: 6 })).toBe('Lease up to 6 months');
+    expect(leaseWords({ maxLease: 12 })).toBe('Lease up to 1 year');
+    expect(leaseWords({ minLease: 12 })).toBe('Lease from 1 year');
+    expect(leaseWords({ minLease: 36 })).toBe('Lease from 3 years');
+    expect(leaseWords({ minLease: 6, maxLease: 24 })).toBe('Lease 6 months to 2 years');
+    // The same from and to: that length.
+    expect(leaseWords({ minLease: 12, maxLease: 12 })).toBe('Lease 1 year');
+    expect(chipLabel('minLease', { minLease: 12 })).toBe('Lease from 1 year');
+    expect(chipLabel('maxLease', { minLease: 6, maxLease: 12 })).toBe('Lease 6 months to 1 year');
+  });
+
+  it('Q75: one chip for the lease, where its first value in use stands', () => {
+    expect(chipsOf({ minLease: 6, maxLease: 24 }, filterKeys, NOW)).toEqual([
+      { key: 'minLease', label: 'Lease 6 months to 2 years' },
+    ]);
+    expect(chipsOf({ maxLease: 12 }, filterKeys, NOW)).toEqual([
+      { key: 'maxLease', label: 'Lease up to 1 year' },
+    ]);
+    expect(chipsOf({ minLease: 24, ber: 'A' }, filterKeys, NOW)).toEqual([
+      { key: 'minLease', label: 'Lease from 2 years' },
+      { key: 'ber', label: 'BER A' },
+    ]);
+  });
+
+  it('Q75: the features asked for, on their one chip: its own name, or how many', () => {
+    expect(searchCopy.groups.musts).toBe('Features');
+    expect(featureWords({ parking: true })).toBe('Parking');
+    expect(featureWords({ pets: true })).toBe('Pets considered');
+    expect(featureWords({ parking: true, pets: true })).toBe('2 features');
+    expect(featureWords({ washer: true, dryer: true, dishwasher: true, beds: 2 })).toBe(
+      '3 features',
+    );
+    const every = Object.fromEntries(musts.map((must) => [must, true])) as SearchFilters;
+    expect(featureWords(every)).toBe(`${musts.length} features`);
+    // Six are shown before the rest.
+    expect(searchCopy.showMore).toBe('Show more');
+    expect(searchCopy.showLess).toBe('Show less');
+    expect(searchCopy.moreFeatures).toBe('More features');
+    expect(JSON.stringify(searchCopy)).not.toMatch(/Must have/);
+  });
+
   it('UX-SR-32: the chips', () => {
-    expect(chipLabel('stay', { stay: 6 })).toBe('Staying 6 months');
-    expect(chipLabel('stay', { stay: 12 })).toBe('Staying a year');
-    expect(chipLabel('stay', { stay: 24 })).toBe('Staying 2 years');
     expect(chipLabel('furnishing', { furnishing: ['furnished'] })).toBe('Furnished');
     expect(chipLabel('furnishing', { furnishing: ['part_furnished'] })).toBe('Part furnished');
     expect(chipLabel('furnishing', { furnishing: ['furnished', 'part_furnished'] })).toBe(
@@ -510,29 +590,34 @@ describe('UX-SR-32: lease length, furnishing, pets considered and "Listed", in w
     expect(chipLabel('listed', { listed: 30 })).toBe('Listed in the last 30 days');
   });
 
-  it('UX-SR-32: a close home says what it offers, then what was asked', () => {
-    expect(missWords({ point: 'stay', minStayMonths: 12, asked: 6 })).toBe(
-      'A year or longer. You asked for 6 months.',
+  it('Q75: the energy rating has its name and its choices, and no line of help', () => {
+    expect(searchCopy.labels.ber).toBe('Energy rating');
+    expect(Object.keys(searchCopy)).not.toContain('berHint');
+    expect(JSON.stringify(searchCopy)).not.toMatch(/cheapest to heat/);
+  });
+
+  it('Q75: a close home says the lease it gives, then what was asked, either way', () => {
+    expect(missWords({ point: 'lease', minStayMonths: 12, asked: 6 })).toBe(
+      'A year or longer. You asked for up to 6 months.',
     );
-    expect(missWords({ point: 'stay', minStayMonths: 36, asked: 24 })).toBe(
-      '3 years or longer. You asked for 2 years.',
+    expect(missWords({ point: 'lease', minStayMonths: 36, asked: 24 })).toBe(
+      '3 years or longer. You asked for up to 2 years.',
     );
+    expect(missWords({ point: 'lease', minStayMonths: 6, asked: 12, least: true })).toBe(
+      '6 months or longer. You asked for at least 1 year.',
+    );
+    // UX-SR-23: a home that doesn't say is close, and says so.
+    expect(missWords({ point: 'lease', minStayMonths: null, asked: 24, least: true })).toBe(
+      'Doesn’t say its shortest lease. You asked for at least 2 years.',
+    );
+  });
+
+  it('UX-SR-32: a close home says its furnishing, then what was asked', () => {
     expect(
       missWords({ point: 'furnishing', furnished: 'part_furnished', asked: ['unfurnished'] }),
     ).toBe('Part furnished. You asked for unfurnished.');
     expect(missWords({ point: 'furnishing', furnished: null, asked: ['furnished'] })).toBe(
       'Furnishing not given. You asked for furnished.',
     );
-  });
-
-  it('UX-SR-20: what dropping each would give', () => {
-    expect(dropWords({ key: 'moveFrom', homes: 2 })).toBe('Without the move-in dates: 2 homes');
-    expect(dropWords({ key: 'moveTo', homes: 1 })).toBe('Without the move-in dates: 1 home');
-    expect(dropWords({ key: 'moveWhen', homes: 1 })).toBe('Without the move-in date: 1 home');
-    expect(dropWords({ key: 'stay', homes: 4 })).toBe('Without the lease length: 4 homes');
-    expect(dropWords({ key: 'furnishing', homes: 4 })).toBe('Without furnishing: 4 homes');
-    expect(dropWords({ key: 'maxBeds', homes: 4 })).toBe('Without bedrooms: 4 homes');
-    expect(dropWords({ key: 'baths', homes: 4 })).toBe('Without bathrooms: 4 homes');
-    expect(dropWords({ key: 'pets', homes: 3 })).toBe('Without ‘Pets considered’: 3 homes');
   });
 });

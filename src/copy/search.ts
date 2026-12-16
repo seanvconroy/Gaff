@@ -70,9 +70,9 @@ export const searchCopy = {
     /** UX-SR-19: the count on the button, as each choice is made. */
     showCount: (homes: number) =>
       homes === 1 ? 'Show 1 home' : `Show ${homes.toLocaleString('en-IE')} homes`,
-    /** No home fits: the button shows what is close instead, and says nothing more (Q74). */
+    /** No home fits: the button shows what is close instead, and says nothing more (Q75). */
     showClosest: 'Show closest homes',
-    /** Q74: one word, on the whole sheet and on a chip's own. */
+    /** Q75: one word, on the whole sheet and on a chip's own. */
     clear: 'Clear',
   },
   labels: {
@@ -107,7 +107,7 @@ export const searchCopy = {
   } satisfies Record<FilterKey, string>,
   /** UX-SR-34: the sheet's sections, in order. */
   groups: {
-    /** Q74: "Price", as everywhere else renters search. It is always the rent a month. */
+    /** Q75: "Price", as everywhere else renters search. It is always the rent a month. */
     rent: 'Price',
     rooms: 'Rooms',
     beds: 'Bedrooms',
@@ -117,7 +117,7 @@ export const searchCopy = {
   },
   /** UX-SR-17: the three chips that are always on the bar, before they are set. */
   pinned: { rent: 'Price', beds: 'Bedrooms', moveIn: 'Move in' },
-  /** Q74: what is asked from and to is "Min" and "Max", as everywhere else renters search. */
+  /** Q75: what is asked from and to is "Min" and "Max", as everywhere else renters search. */
   min: 'Min',
   max: 'Max',
   /** What an empty rent box says. */
@@ -131,7 +131,7 @@ export const searchCopy = {
   showMore: 'Show more',
   moreFeatures: 'More features',
   showLess: 'Show less',
-  /** Q74: the places a search names, in the search bar itself. */
+  /** Q75: the places a search names, in the search bar itself. */
   places: {
     /** What the box says once a place is in it: short, to fit beside the chips on a phone. */
     add: 'Add',
@@ -288,7 +288,7 @@ export function homesHeading(count: number): string {
   return count > 1000 ? 'Over 1,000 homes' : homesCount(count);
 }
 
-/** Q74: a number of rooms is the least asked for: "2+ bedrooms". */
+/** Q75: a number of rooms is the least asked for: "2+ bedrooms". */
 export const bedWords = (filters: Pick<SearchFilters, 'beds'>) => `${filters.beds ?? 1}+ bedrooms`;
 export const bathWords = (filters: Pick<SearchFilters, 'baths'>) =>
   `${filters.baths ?? 1}+ bathrooms`;
@@ -314,7 +314,7 @@ const listedWords: Record<ListedDays, string> = {
   30: 'Listed in the last 30 days',
 };
 
-/** Q74: the lease asked for, on its chip: "Lease 6 months to 1 year", "Lease up to 1 year". */
+/** Q75: the lease asked for, on its chip: "Lease 6 months to 1 year", "Lease up to 1 year". */
 export function leaseWords(filters: Pick<SearchFilters, 'minLease' | 'maxLease'>): string {
   const { minLease, maxLease: stay } = filters;
   const said = (months: Lease) => searchCopy.leases[months];
@@ -325,7 +325,7 @@ export function leaseWords(filters: Pick<SearchFilters, 'minLease' | 'maxLease'>
   return `Lease up to ${said(stay ?? 12)}`;
 }
 
-/** Q74: the features asked for, on their one chip: the feature's own name, or how many. */
+/** Q75: the features asked for, on their one chip: the feature's own name, or how many. */
 export function featureWords(filters: SearchFilters): string {
   const asked = musts.filter((must) => filters[must]);
   return asked.length === 1 ? searchCopy.labels[asked[0]!] : `${asked.length} features`;
@@ -457,7 +457,6 @@ export const mustOptions = musts.map((must) => ({ value: must, label: searchCopy
 const typeWords: Record<string, string> = {
   apartment: 'apartment',
   house: 'house',
-  duplex: 'duplex',
   studio: 'studio',
 };
 
@@ -494,7 +493,6 @@ function stayOffered(months: number): string {
 const aType: Record<string, string> = {
   apartment: 'An apartment',
   house: 'A house',
-  duplex: 'A duplex',
   studio: 'A studio',
 };
 

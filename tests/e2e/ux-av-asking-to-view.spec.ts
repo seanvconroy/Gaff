@@ -9,6 +9,7 @@ import {
   gaffAddress,
   goLiveThroughUi,
   homeIdIn,
+  isoDateInDays,
   linkInEmail,
   screenshot,
   sendTestEmail,
@@ -296,22 +297,25 @@ test('UX-AV-3: what the renter told search is carried in, and nothing is sent un
   const home = await aLiveHomeOnGaff(page, address);
   const renter = uniqueEmail('niamh');
 
-  // This home's lister also asks for a stay of a year or longer: a term set on the letting.
-  await asSystem(
-    `update lettings set criteria = criteria || '{"minStayMonths": 12}'::jsonb where id = $1`,
-    [home.lettingPath.split('/').at(-1)],
-  );
+  // This home's lister also asks that whoever takes it can move in by a day, two months out: a
+  // term set on the letting.
+  await asSystem(`update lettings set criteria = criteria || $2::jsonb where id = $1`, [
+    home.lettingPath.split('/').at(-1),
+    JSON.stringify({ moveInBy: isoDateInDays(60) }),
+  ]);
+  const earliest = isoDateInDays(40);
 
   const { context, page: phone } = await visitor(browser, widths[0][1]);
   // The card links to the home with what the renter said of their own plans, and nothing else
   // of the search: not where, and not the rent.
   const card = phone.locator(`a[href^="${home.homePath}"]`).first();
-  await phone.goto('/?where=ranelagh&max=5000&stay=12');
-  await expect(card).toHaveAttribute('href', `${home.homePath}?stay=12`);
-  // UX-SR-32: nor "Pets considered", which is asked of a home and says nothing of who asks.
-  // (This home's lister said no pets, so it is close to that search, and says so.)
-  await phone.goto('/?where=ranelagh&pets=yes&stay=12');
-  await expect(card).toHaveAttribute('href', `${home.homePath}?stay=12`);
+  await phone.goto(`/?where=ranelagh&max=5000&earliest=${earliest}`);
+  await expect(card).toHaveAttribute('href', `${home.homePath}?earliest=${earliest}`);
+  // Q75: nor what a search asks of a home, which says nothing of who asks: "Pets considered",
+  // and the lease it gives. (This home's lister said no pets, so it is close to that search,
+  // and says so.) Only the earliest day the renter can move in is their own to carry.
+  await phone.goto(`/?where=ranelagh&earliest=${earliest}&pets=yes&maxlease=12`);
+  await expect(card).toHaveAttribute('href', `${home.homePath}?earliest=${earliest}`);
   await card.click();
   await phone
     .getByRole('complementary', { name: 'Ask to view' })
@@ -335,24 +339,19 @@ test('UX-AV-3: what the renter told search is carried in, and nothing is sent un
 
   // "Is this right?" with what they searched for, with "Change". Not asked again.
   await expect(phone.getByRole('heading', { level: 1, name: 'Is this right?' })).toBeVisible();
-  await expect(phone.getByText('You searched for a stay of a year.')).toBeVisible();
+  await expect(phone.getByText(/^You searched for moving in from .+\.$/)).toBeVisible();
   await expectAccessible(phone);
   await screenshot(phone, 'wp22-08-is-this-right-390');
   await phone.setViewportSize(widths[1][1]);
   await expectAccessible(phone);
   await screenshot(phone, 'wp22-08-is-this-right-1280');
   await phone.setViewportSize(widths[0][1]);
-
-  // Change it: it opens that question, and Done comes back.
-  await phone.getByRole('button', { name: 'Change stay' }).click();
-  await expect(
-    phone.getByRole('heading', { name: 'How long would you like to stay?' }),
-  ).toBeVisible();
-  await expect(phone.getByRole('radio', { name: 'A year', exact: true })).toBeChecked();
-  await phone.getByRole('radio', { name: 'Longer', exact: true }).check();
+  // Change it: it opens that question, already answered from the search, and Done comes back.
+  await phone.getByRole('button', { name: 'Change move in' }).click();
+  await expect(phone.getByRole('heading', { name: /^Could you move in by / })).toBeVisible();
+  await expect(phone.getByRole('radio', { name: 'Yes', exact: true })).toBeChecked();
   await phone.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(phone.getByRole('heading', { level: 1, name: 'Is this right?' })).toBeVisible();
-  await expect(phone.getByText('Longer than a year')).toBeVisible();
 
   // Nothing has reached the letting, or even waits, until they press Send.
   expect(await stored(home.lettingPath, renter)).toEqual([]);
@@ -365,7 +364,14 @@ test('UX-AV-3: what the renter told search is carried in, and nothing is sent un
   await expect(phone.getByRole('heading', { name: /^Thanks/ })).toBeVisible();
   await context.close();
   expect(await stored(home.lettingPath, renter)).toMatchObject([
-    { answers: { occupants: 2, hasPets: false, stayMonths: 36 }, sources: ['gaff'] },
+    {
+      answers: {
+        occupants: 2,
+        hasPets: false,
+        moveInDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      },
+      sources: ['gaff'],
+    },
   ]);
 });
 

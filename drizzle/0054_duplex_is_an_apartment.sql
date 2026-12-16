@@ -1,4 +1,4 @@
--- Q74 (16 December 2026): "Duplex" is no longer a type of home. A duplex is an apartment on two
+-- Q75 (16 December 2026): "Duplex" is no longer a type of home. A duplex is an apartment on two
 -- floors, so every home, type of home in a development, comparable rent and unfinished draft
 -- that says "duplex" becomes an apartment. Row-level security is forced on these tables, so the
 -- change is made as the system, for this transaction alone.

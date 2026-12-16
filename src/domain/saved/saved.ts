@@ -74,7 +74,7 @@ export const NEVER_KEPT = ['access', 'listed'] as const satisfies ReadonlyArray<
 /**
  * The filters as a saved search keeps them: only the allowed fields, each checked. Anything else
  * (a field a later search adds, a sentence, a value that doesn't parse) is dropped. A search
- * kept before 15 December 2026 is read into today's values first (`fromOlderSearch`, Q73).
+ * kept before 15 December 2026 is read into today's values first (`fromOlderSearch`, Q74).
  */
 export function filtersToKeep(input: unknown): SearchFilters {
   const raw = fromOlderSearch(

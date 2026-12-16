@@ -59,6 +59,12 @@ describe('UX-MT-12, UX-MT-13: a saved search keeps the chips, never the sentence
 
   it('UX-MT-12, UX-SR-26: "Ground floor or a lift" and "Listed" are never kept with a search', () => {
     expect(NEVER_KEPT).toEqual(['access', 'listed']);
+    // Q75: the lease is kept, both ends of it; what a search no longer holds is not.
+    expect(KEPT_FILTER_KEYS).toContain('minLease');
+    expect(KEPT_FILTER_KEYS).toContain('maxLease');
+    for (const gone of ['stay', 'maxBeds', 'maxBaths', 'exactBeds', 'people']) {
+      expect(KEPT_FILTER_KEYS as readonly string[]).not.toContain(gone);
+    }
     for (const fact of NEVER_KEPT) {
       expect(KEPT_FILTER_KEYS as readonly string[]).not.toContain(fact);
     }
@@ -104,31 +110,36 @@ describe('UX-MT-12, UX-MT-13: a saved search keeps the chips, never the sentence
     );
   });
 
-  it('UX-SR-29 to UX-SR-32: each new value is kept as search holds it', () => {
+  it('UX-SR-29 to UX-SR-32, Q75: each value is kept as search holds it', () => {
     const search = {
       where: ['rathgar', 'donnybrook'],
-      within: 2,
       minRent: 1800,
       maxRent: 2400,
       beds: 2,
-      maxBeds: 3,
       baths: 1,
-      maxBaths: 2,
       moveFrom: '2027-01-15',
       moveTo: '2027-01-30',
-      stay: 12,
+      minLease: 6,
+      maxLease: 12,
       pets: true,
       furnishing: ['furnished', 'part_furnished'],
       type: ['apartment'],
     };
     expect(filtersToKeep(search)).toEqual(search);
     expect(searchKey(filtersToKeep(search))).toBe(
-      'where=rathgar%2Cdonnybrook&km=2&min=1800&max=2400&beds=2&maxbeds=3&baths=1&maxbaths=2&earliest=2027-01-15&latest=2027-01-30&type=apartment&furnishing=furnished%2Cpart_furnished&pets=yes&stay=12',
+      'where=rathgar%2Cdonnybrook&min=1800&max=2400&beds=2&baths=1&earliest=2027-01-15&latest=2027-01-30&type=apartment&furnishing=furnished%2Cpart_furnished&pets=yes&minlease=6&maxlease=12',
     );
     // What is kept is made whole, as any search is.
-    expect(filtersToKeep({ beds: 4, maxBeds: 2, moveWhen: 'now', moveTo: '2027-01-30' })).toEqual({
-      maxBeds: 2,
-      moveTo: '2027-01-30',
+    expect(
+      filtersToKeep({ minLease: 24, maxLease: 12, moveWhen: 'now', moveTo: '2027-01-30' }),
+    ).toEqual({ maxLease: 12, moveTo: '2027-01-30' });
+    // Q75: a distance goes with one place, and is let go with several.
+    expect(filtersToKeep({ where: ['rathgar'], within: 2 })).toEqual({
+      where: ['rathgar'],
+      within: 2,
+    });
+    expect(filtersToKeep({ where: ['rathgar', 'donnybrook'], within: 2 })).toEqual({
+      where: ['rathgar', 'donnybrook'],
     });
     // The order places were named in is part of the search; the same places, the same search.
     expect(searchKey({ where: ['rathgar', 'donnybrook'] })).toBe(
@@ -136,7 +147,7 @@ describe('UX-MT-12, UX-MT-13: a saved search keeps the chips, never the sentence
     );
   });
 
-  it('UX-SR-32 (Q73): a search kept before 15 December 2026 is read into today’s values', () => {
+  it('UX-SR-32 (Q74, Q75): a search kept before 16 December 2026 is read into today’s values', () => {
     expect(
       filtersToKeep({
         where: 'greystones',
@@ -152,17 +163,37 @@ describe('UX-MT-12, UX-MT-13: a saved search keeps the chips, never the sentence
     ).toEqual({
       where: ['greystones'],
       beds: 2,
-      maxBeds: 2,
       moveTo: '2027-01-01',
-      stay: 12,
+      maxLease: 12,
       furnishing: ['furnished'],
       parking: true,
     });
     expect(filtersToKeep({ furnished: false, stay: 'under_year', pets: true })).toEqual({
       furnishing: ['part_furnished', 'unfurnished'],
-      stay: 6,
+      maxLease: 6,
       pets: true,
     });
+    // As a search was kept between 15 and 16 December 2026: the most rooms goes, a stay in
+    // months is the most lease, and a duplex is an apartment.
+    expect(
+      filtersToKeep({
+        where: ['rathgar', 'donnybrook'],
+        within: 2,
+        beds: 2,
+        maxBeds: 3,
+        baths: 1,
+        maxBaths: 2,
+        stay: 24,
+        type: ['duplex', 'house'],
+      }),
+    ).toEqual({
+      where: ['rathgar', 'donnybrook'],
+      beds: 2,
+      baths: 1,
+      maxLease: 24,
+      type: ['apartment', 'house'],
+    });
+    expect(filtersToKeep({ type: 'duplex' })).toEqual({ type: ['apartment'] });
     // "Longer" fits every home, and "3 people" means nothing now: nothing is left to keep.
     expect(worthKeeping(filtersToKeep({ stay: 'longer', people: 3, pets: false }))).toBe(false);
     // And it still finds homes: the old search reads as a search.

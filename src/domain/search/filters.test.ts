@@ -7,6 +7,7 @@ import {
   filtersToParams,
   fromOlderSearch,
   hasFilters,
+  leases,
   LISTED_DAYS,
   MAX_PLACES,
   olderParams,
@@ -17,6 +18,7 @@ import {
   type SearchFilters,
   searchFiltersSchema,
   searchHref,
+  searchTypes,
   wholeSearch,
   WITHIN_KM,
   without,
@@ -29,7 +31,7 @@ describe('UX-SR-12: a search’s address can be shared and reopened', () => {
     beds: 2,
     maxRent: 2400,
     moveTo: '2027-01-01',
-    stay: 12 as const,
+    maxLease: 12 as const,
     pets: true as const,
     furnishing: ['furnished' as const],
     parking: true as const,
@@ -39,7 +41,7 @@ describe('UX-SR-12: a search’s address can be shared and reopened', () => {
   it('UX-SR-12: holds the filters’ values and reopens as the same search', () => {
     const href = searchHref(filters);
     expect(href).toBe(
-      '/?where=ranelagh&max=2400&beds=2&latest=2027-01-01&type=apartment&furnishing=furnished&pets=yes&parking=yes&stay=12',
+      '/?where=ranelagh&max=2400&beds=2&latest=2027-01-01&type=apartment&furnishing=furnished&pets=yes&parking=yes&maxlease=12',
     );
     const params = Object.fromEntries(new URL(href, 'https://gaff.ie').searchParams);
     expect(filtersFromParams(params)).toEqual(filters);
@@ -51,11 +53,12 @@ describe('UX-SR-12: a search’s address can be shared and reopened', () => {
         // Not a place's slug. One the index doesn't know is dropped on the server (m56-places).
         where: '../narnia',
         beds: '9',
-        maxbeds: '0',
+        baths: '0',
         max: '2400',
         earliest: 'soon',
         latest: '2027-02-30',
-        stay: '18',
+        minlease: '9',
+        maxlease: '18',
         pets: 'maybe',
         q: 'I am a nurse',
         name: 'Aoife',
@@ -74,7 +77,7 @@ describe('UX-SR-12: a search’s address can be shared and reopened', () => {
       'furnishing',
       'pets',
       'parking',
-      'stay',
+      'maxlease',
     ]);
   });
 
@@ -139,7 +142,7 @@ describe('UX-SR-16: the new filters in a search’s address', () => {
     minRent: 1800,
     maxRent: 2400,
     moveWhen: 'month' as const,
-    type: ['apartment' as const, 'duplex' as const],
+    type: ['apartment' as const, 'studio' as const],
     furnishing: ['part_furnished' as const, 'unfurnished' as const],
     parking: true as const,
     garden: true as const,
@@ -157,7 +160,7 @@ describe('UX-SR-16: the new filters in a search’s address', () => {
   it('UX-SR-12: each has its own short name, and the address reopens as the same search', () => {
     const href = searchHref(filters);
     expect(href).toBe(
-      '/?where=ranelagh&min=1800&max=2400&beds=2&baths=2&when=month&type=apartment%2Cduplex&furnishing=part_furnished%2Cunfurnished&parking=yes&garden=yes&washer=yes&dryer=yes&dishwasher=yes&ensuite=yes&access=yes&fibre=yes&tour=yes&ber=B&new=3',
+      '/?where=ranelagh&min=1800&max=2400&beds=2&baths=2&when=month&type=apartment%2Cstudio&furnishing=part_furnished%2Cunfurnished&parking=yes&garden=yes&washer=yes&dryer=yes&dishwasher=yes&ensuite=yes&access=yes&fibre=yes&tour=yes&ber=B&new=3',
     );
     const params = Object.fromEntries(new URL(href, 'https://gaff.ie').searchParams);
     expect(filtersFromParams(params)).toEqual(filters);
@@ -191,14 +194,20 @@ describe('UX-SR-16: the new filters in a search’s address', () => {
         furnished: 'maybe',
       }),
     ).toEqual({ type: ['apartment', 'house'], furnishing: ['unfurnished'] });
+    // Q75: a duplex is no longer a kind of home to ask for.
+    expect([...searchTypes]).toEqual(['apartment', 'studio', 'house']);
+    expect(searchFiltersSchema.safeParse({ type: ['duplex'] }).success).toBe(false);
   });
 
   it('UX-SR-16: one kind of home, as an older search or address holds it, is a list of one', () => {
     expect(filtersFromParams({ type: 'house' })).toEqual({ type: ['house'] });
     expect(searchFiltersSchema.parse({ type: 'house' })).toEqual({ type: ['house'] });
     // In the order search shows them, each once.
-    expect(searchFiltersSchema.parse({ type: ['studio', 'apartment', 'studio'] })).toEqual({
-      type: ['apartment', 'studio'],
+    expect(searchFiltersSchema.parse({ type: ['house', 'apartment', 'house'] })).toEqual({
+      type: ['apartment', 'house'],
+    });
+    expect(searchFiltersSchema.parse({ type: ['house', 'studio'] })).toEqual({
+      type: ['studio', 'house'],
     });
   });
 
@@ -252,9 +261,9 @@ const reopened = (filters: SearchFilters): SearchFilters =>
 
 describe('UX-SR-29: several places, and a distance round them', () => {
   it('UX-SR-29: up to five places in one address, each once, in the order named', () => {
-    const filters = filtersFromParams({ where: 'rathgar,donnybrook,rathgar', km: '2' });
-    expect(filters).toEqual({ where: ['rathgar', 'donnybrook'], within: 2 });
-    expect(searchHref(filters)).toBe('/?where=rathgar%2Cdonnybrook&km=2');
+    const filters = filtersFromParams({ where: 'rathgar,donnybrook,rathgar' });
+    expect(filters).toEqual({ where: ['rathgar', 'donnybrook'] });
+    expect(searchHref(filters)).toBe('/?where=rathgar%2Cdonnybrook');
     expect(reopened(filters)).toEqual(filters);
     const many = filtersFromParams({ where: 'a,b,c,d,e,f,g' });
     expect(many.where).toHaveLength(MAX_PLACES);
@@ -286,45 +295,64 @@ describe('UX-SR-29: several places, and a distance round them', () => {
       within: 10,
     });
     expect(filtersFromParams({ km: '10' })).toEqual({});
-    // A map area takes the places' role, and their distance goes with them.
-    expect(wholeSearch({ where: ['rathgar', 'donnybrook'], within: 2, listed: 7 })).toEqual({
-      where: ['rathgar', 'donnybrook'],
+  });
+
+  it('Q75: a distance goes with one place; with several, each is searched as it is', () => {
+    expect(wholeSearch({ where: ['rathgar'], within: 2, listed: 7 })).toEqual({
+      where: ['rathgar'],
       within: 2,
       listed: 7,
+    });
+    expect(wholeSearch({ where: ['rathgar', 'donnybrook'], within: 2, listed: 7 })).toEqual({
+      where: ['rathgar', 'donnybrook'],
+      listed: 7,
+    });
+    // From an address, and when it is written to one.
+    expect(filtersFromParams({ where: 'rathgar,donnybrook', km: '2' })).toEqual({
+      where: ['rathgar', 'donnybrook'],
+    });
+    expect(searchHref({ where: ['rathgar', 'donnybrook'], within: 2 })).toBe(
+      '/?where=rathgar%2Cdonnybrook',
+    );
+    // A second place said twice is still one place, so its distance stands.
+    expect(filtersFromParams({ where: 'rathgar,rathgar', km: '2' })).toEqual({
+      where: ['rathgar'],
+      within: 2,
     });
   });
 });
 
-describe('UX-SR-30: rent, bedrooms and bathrooms, each from and to', () => {
-  it('UX-SR-30: each pair is in the address under its own names and reopens the same', () => {
-    const filters: SearchFilters = {
-      minRent: 1800,
-      maxRent: 2400,
-      beds: 2,
-      maxBeds: 3,
-      baths: 1,
-      maxBaths: 2,
-    };
-    expect(searchHref(filters)).toBe('/?min=1800&max=2400&beds=2&maxbeds=3&baths=1&maxbaths=2');
+describe('UX-SR-30, Q75: the rent from and to; bedrooms and bathrooms as a least', () => {
+  it('UX-SR-30: each is in the address under its own name and reopens the same', () => {
+    const filters: SearchFilters = { minRent: 1800, maxRent: 2400, beds: 2, baths: 1 };
+    expect(searchHref(filters)).toBe('/?min=1800&max=2400&beds=2&baths=1');
     expect(reopened(filters)).toEqual(filters);
-    // The same number from and to: exactly that many.
-    expect(reopened({ beds: 2, maxBeds: 2 })).toEqual({ beds: 2, maxBeds: 2 });
   });
 
-  it('UX-SR-30: bedrooms run from 1 to 5 and bathrooms from 1 to 3', () => {
-    expect(filtersFromParams({ beds: '5', maxbeds: '5' })).toEqual({ beds: 5, maxBeds: 5 });
-    expect(filtersFromParams({ beds: '6', maxbeds: '6' })).toEqual({});
-    expect(filtersFromParams({ baths: '3', maxbaths: '3' })).toEqual({ baths: 3, maxBaths: 3 });
-    expect(filtersFromParams({ baths: '4', maxbaths: '0' })).toEqual({});
+  it('Q75: bedrooms run from 1 to 5 and bathrooms from 1 to 3, each a least', () => {
+    expect(filtersFromParams({ beds: '5', baths: '3' })).toEqual({ beds: 5, baths: 3 });
+    expect(filtersFromParams({ beds: '6', baths: '4' })).toEqual({});
+    expect(filtersFromParams({ beds: '0', baths: '0' })).toEqual({});
   });
 
-  it('UX-SR-30: of each pair, a least above the most is left out', () => {
+  it('Q75: there is no most number of rooms: not in a search, and not in its address', () => {
+    expect(filterKeys).not.toContain('maxBeds');
+    expect(filterKeys).not.toContain('maxBaths');
+    expect(searchFiltersSchema.safeParse({ maxBeds: 3 }).success).toBe(false);
+    expect(searchFiltersSchema.safeParse({ maxBaths: 2 }).success).toBe(false);
+    // An address that still names one reads as the least alone.
+    expect(filtersFromParams({ beds: '2', maxbeds: '3', baths: '1', maxbaths: '2' })).toEqual({
+      beds: 2,
+      baths: 1,
+    });
+    expect(filtersFromParams({ maxbeds: '3', maxbaths: '2' })).toEqual({});
+  });
+
+  it('UX-SR-30: a least rent above the most is left out', () => {
     expect(wholeSearch({ minRent: 2500, maxRent: 2000 })).toEqual({ maxRent: 2000 });
-    expect(wholeSearch({ beds: 4, maxBeds: 2 })).toEqual({ maxBeds: 2 });
-    expect(wholeSearch({ baths: 3, maxBaths: 1 })).toEqual({ maxBaths: 1 });
-    expect(filtersFromParams({ beds: '4', maxbeds: '2', baths: '3', maxbaths: '1' })).toEqual({
-      maxBeds: 2,
-      maxBaths: 1,
+    expect(wholeSearch({ minRent: 2000, maxRent: 2000 })).toEqual({
+      minRent: 2000,
+      maxRent: 2000,
     });
   });
 
@@ -373,20 +401,42 @@ describe('UX-SR-32: lease length, furnishing, pets considered and "Listed"', () 
     const filters: SearchFilters = {
       furnishing: ['furnished', 'part_furnished'],
       pets: true,
-      stay: 6,
+      minLease: 6,
+      maxLease: 12,
       listed: 14,
     };
     expect(searchHref(filters)).toBe(
-      '/?furnishing=furnished%2Cpart_furnished&pets=yes&stay=6&new=14',
+      '/?furnishing=furnished%2Cpart_furnished&pets=yes&minlease=6&maxlease=12&new=14',
     );
     expect(reopened(filters)).toEqual(filters);
   });
 
-  it('UX-SR-32: a stay is 6, 12 or 24 months; "Listed" is 1, 3, 7, 14 or 30 days', () => {
-    for (const months of [6, 12, 24]) {
-      expect(filtersFromParams({ stay: String(months) })).toEqual({ stay: months });
+  it('Q75: the lease is asked as a least and a most, each 6, 12, 24 or 36 months', () => {
+    expect([...leases]).toEqual([6, 12, 24, 36]);
+    for (const months of leases) {
+      expect(filtersFromParams({ minlease: String(months) })).toEqual({ minLease: months });
+      expect(filtersFromParams({ maxlease: String(months) })).toEqual({ maxLease: months });
+      expect(reopened({ minLease: months, maxLease: months })).toEqual({
+        minLease: months,
+        maxLease: months,
+      });
     }
-    expect(filtersFromParams({ stay: '36' })).toEqual({});
+    expect(filtersFromParams({ minlease: '9', maxlease: '18' })).toEqual({});
+    expect(filtersFromParams({ minlease: 'long', maxlease: '' })).toEqual({});
+    expect(searchHref({ minLease: 12 })).toBe('/?minlease=12');
+    expect(searchHref({ maxLease: 24 })).toBe('/?maxlease=24');
+    // "How long you plan to stay" is gone as a filter of its own.
+    expect(filterKeys).not.toContain('stay');
+    expect(searchFiltersSchema.safeParse({ stay: 12 }).success).toBe(false);
+  });
+
+  it('Q75: a least lease above the most is left out', () => {
+    expect(wholeSearch({ minLease: 24, maxLease: 12 })).toEqual({ maxLease: 12 });
+    expect(wholeSearch({ minLease: 12, maxLease: 24 })).toEqual({ minLease: 12, maxLease: 24 });
+    expect(filtersFromParams({ minlease: '36', maxlease: '6' })).toEqual({ maxLease: 6 });
+  });
+
+  it('UX-SR-32: "Listed" is 1, 3, 7, 14 or 30 days', () => {
     expect([...LISTED_DAYS]).toEqual([1, 3, 7, 14, 30]);
     for (const days of LISTED_DAYS) {
       expect(filtersFromParams({ new: String(days) })).toEqual({ listed: days });
@@ -425,16 +475,13 @@ describe('UX-SR-32: lease length, furnishing, pets considered and "Listed"', () 
   });
 });
 
-describe('UX-SR-32 (Q73): an address or a saved search from before still reads', () => {
-  it('UX-SR-32: "exactly 2 bedrooms" is from 2 to 2; "4" was always four or more', () => {
-    expect(filtersFromParams({ beds: '2', exact: 'yes' })).toEqual({ beds: 2, maxBeds: 2 });
+describe('UX-SR-32 (Q74, Q75): an address or a saved search from before still reads', () => {
+  it('Q75: "exactly" and the most bedrooms are gone: the number asked for is the least', () => {
+    expect(filtersFromParams({ beds: '2', exact: 'yes' })).toEqual({ beds: 2 });
     expect(filtersFromParams({ beds: '4', exact: 'yes' })).toEqual({ beds: 4 });
     expect(filtersFromParams({ exact: 'yes' })).toEqual({});
-    // Today's name wins where an address holds both.
-    expect(filtersFromParams({ beds: '2', exact: 'yes', maxbeds: '3' })).toEqual({
-      beds: 2,
-      maxBeds: 3,
-    });
+    expect(filtersFromParams({ beds: '2', exact: 'yes', maxbeds: '3' })).toEqual({ beds: 2 });
+    expect(filtersFromParams({ baths: '1', maxbaths: '2' })).toEqual({ baths: 1 });
   });
 
   it('UX-SR-32: the one move-in date was the day to be in by', () => {
@@ -445,11 +492,19 @@ describe('UX-SR-32 (Q73): an address or a saved search from before still reads',
     expect(filtersFromParams({ from: 'soon' })).toEqual({});
   });
 
-  it('UX-SR-32: "under a year" is six months, "a year" twelve, and "longer" asks nothing', () => {
-    expect(filtersFromParams({ stay: 'under_year' })).toEqual({ stay: 6 });
-    expect(filtersFromParams({ stay: 'year' })).toEqual({ stay: 12 });
+  it('Q75: a stay asked for before is the longest shortest-lease a home may ask for', () => {
+    expect(filtersFromParams({ stay: 'under_year' })).toEqual({ maxLease: 6 });
+    expect(filtersFromParams({ stay: 'year' })).toEqual({ maxLease: 12 });
     expect(filtersFromParams({ stay: 'longer' })).toEqual({});
     expect(filtersFromParams({ stay: 'forever' })).toEqual({});
+    // As it was written between 15 and 16 December 2026: so many months.
+    expect(filtersFromParams({ stay: '6' })).toEqual({ maxLease: 6 });
+    expect(filtersFromParams({ stay: '24' })).toEqual({ maxLease: 24 });
+    expect(filtersFromParams({ stay: '18' })).toEqual({});
+    // Today's name wins where an address holds both.
+    expect(filtersFromParams({ stay: 'year', maxlease: '24' })).toEqual({ maxLease: 24 });
+    expect(olderParams({ stay: 'year' }).maxlease).toBe('12');
+    expect(olderParams({ stay: 'longer' }).maxlease).toBeUndefined();
   });
 
   it('UX-SR-32: "furnished: no" was part furnished or unfurnished', () => {
@@ -462,12 +517,19 @@ describe('UX-SR-32 (Q73): an address or a saved search from before still reads',
     });
   });
 
+  it('Q75: a duplex is an apartment', () => {
+    expect(filtersFromParams({ type: 'duplex' })).toEqual({ type: ['apartment'] });
+    expect(filtersFromParams({ type: 'apartment,duplex' })).toEqual({ type: ['apartment'] });
+    expect(filtersFromParams({ type: 'duplex,house' })).toEqual({ type: ['apartment', 'house'] });
+    expect(olderParams({ type: 'house' }).type).toBe('house');
+  });
+
   it('UX-SR-32: "3 people" and "no pets" mean nothing now, and are left out', () => {
     expect(filtersFromParams({ people: '3', pets: 'no', beds: '2' })).toEqual({ beds: 2 });
     expect(olderParams({ people: '3', beds: '2' }).beds).toBe('2');
   });
 
-  it('UX-SR-32: a saved search kept before is read the same way', () => {
+  it('Q75: a saved search kept before is read the same way', () => {
     expect(
       fromOlderSearch({
         where: 'greystones',
@@ -478,23 +540,62 @@ describe('UX-SR-32 (Q73): an address or a saved search from before still reads',
         furnished: false,
         people: 3,
         pets: false,
+        type: 'duplex',
       }),
     ).toEqual({
       where: 'greystones',
       beds: 2,
-      maxBeds: 2,
       moveTo: '2027-01-01',
-      stay: 6,
+      maxLease: 6,
       furnishing: ['part_furnished', 'unfurnished'],
+      type: ['apartment'],
     });
     expect(fromOlderSearch({ stay: 'year', furnished: true, pets: true })).toEqual({
-      stay: 12,
+      maxLease: 12,
       furnishing: ['furnished'],
       pets: true,
     });
     expect(fromOlderSearch({ stay: 'longer', beds: 4, exactBeds: true })).toEqual({ beds: 4 });
-    // Today's values pass through untouched.
-    const today = { where: ['rathgar'], beds: 2, maxBeds: 3, stay: 24, furnishing: ['furnished'] };
+    // As a search was kept between 15 and 16 December 2026.
+    expect(
+      fromOlderSearch({
+        beds: 2,
+        maxBeds: 3,
+        baths: 1,
+        maxBaths: 2,
+        stay: 24,
+        type: ['apartment', 'duplex', 'house'],
+        pets: true,
+      }),
+    ).toEqual({ beds: 2, baths: 1, maxLease: 24, type: ['apartment', 'house'], pets: true });
+    // Today's values pass through untouched, and win over an older one beside them.
+    const today = {
+      where: ['rathgar'],
+      beds: 2,
+      minLease: 6,
+      maxLease: 24,
+      furnishing: ['furnished'],
+      type: ['studio'],
+    };
     expect(fromOlderSearch(today)).toEqual(today);
+    expect(fromOlderSearch({ stay: 'year', maxLease: 24 })).toEqual({ maxLease: 24 });
+  });
+
+  it('Q75: read whole, a search kept before is today’s search', () => {
+    const kept = fromOlderSearch({
+      where: 'greystones',
+      beds: 2,
+      maxBeds: 2,
+      stay: 12,
+      type: ['duplex'],
+      furnished: true,
+    });
+    expect(wholeSearch(searchFiltersSchema.parse(kept))).toEqual({
+      where: ['greystones'],
+      beds: 2,
+      maxLease: 12,
+      type: ['apartment'],
+      furnishing: ['furnished'],
+    });
   });
 });

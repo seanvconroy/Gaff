@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureGazetteer } from '@/domain/places/fixture';
-import { countOf, dropOffers, dropped } from './count';
+import { countOf } from './count';
 import { berFits, missesOf, moveWindow, saysOf, type SearchableHome, searchHomes } from './match';
 import { orderHomes, ordersFor } from './order';
 
@@ -77,8 +77,10 @@ describe('UX-MT-14, UX-MT-15: matching reads only the home’s facts and fixed t
       { point: 'moveIn', availableFrom: '2026-12-01', asked: '2026-11-20' },
     ]);
     expect(missesOf(home, { moveTo: '2026-12-01' }, then)).toEqual([]);
-    expect(missesOf(home, { stay: 6 })).toEqual([{ point: 'stay', minStayMonths: 12, asked: 6 }]);
-    expect(missesOf(home, { stay: 12 })).toEqual([]);
+    expect(missesOf(home, { maxLease: 6 })).toEqual([
+      { point: 'lease', minStayMonths: 12, asked: 6 },
+    ]);
+    expect(missesOf(home, { maxLease: 12 })).toEqual([]);
     expect(missesOf(home, { pets: true })).toEqual([{ point: 'pets' }]);
     expect(missesOf(home, { type: ['house'] })).toEqual([
       { point: 'type', propertyType: 'apartment', asked: ['house'] },
@@ -104,7 +106,7 @@ describe('UX-MT-14, UX-MT-15: matching reads only the home’s facts and fixed t
 
   it('UX-SR-4: a home whose lister asked nothing about a point fits on it', () => {
     const open = aHome({ criteria: null });
-    expect(missesOf(open, { pets: true, stay: 6 })).toEqual([]);
+    expect(missesOf(open, { pets: true, maxLease: 6 })).toEqual([]);
   });
 });
 
@@ -146,10 +148,14 @@ describe('UX-SR-16: the filters added beside Daft, Rightmove, Zoopla, Zillow and
   });
 
   it('UX-SR-16: any of several kinds of home', () => {
-    const home = aHome({ propertyType: 'duplex' });
-    expect(missesOf(home, { type: ['apartment', 'duplex'] })).toEqual([]);
+    const home = aHome({ propertyType: 'studio' });
+    expect(missesOf(home, { type: ['apartment', 'studio'] })).toEqual([]);
     expect(missesOf(home, { type: ['apartment', 'house'] })).toEqual([
-      { point: 'type', propertyType: 'duplex', asked: ['apartment', 'house'] },
+      { point: 'type', propertyType: 'studio', asked: ['apartment', 'house'] },
+    ]);
+    // A lister's "Other" is a kind no search asks for: it misses any kind that is asked.
+    expect(missesOf(aHome({ propertyType: 'other' }), { type: ['house'] })).toEqual([
+      { point: 'type', propertyType: 'other', asked: ['house'] },
     ]);
   });
 
@@ -351,60 +357,34 @@ describe('UX-SR-22: the order of the results', () => {
   });
 });
 
-describe('UX-SR-19, UX-SR-20: how many homes, and which filter to drop', () => {
+describe('UX-SR-19: how many homes a search would show', () => {
   const silent = aHome({ facts: { tour: false } });
   const dryer = aHome({ facts: { tour: false, appliances: ['dryer'] } });
   const both = aHome({ facts: { tour: false, appliances: ['dryer', 'dishwasher'] } });
 
-  it('UX-SR-19: the homes that fit are counted', () => {
+  it('UX-SR-19: the homes that fit are counted, and the close ones by their point', () => {
     const count = countOf(searchHomes([silent, dryer, both], { dryer: true }, g));
     expect(count).toEqual({ fits: 2, close: { dryer: 1 } });
-    expect(dropOffers(count, { dryer: true })).toEqual([]);
   });
 
-  it('UX-SR-20: when none fits, the filter that brings back the most homes is offered first', () => {
+  it('UX-SR-19: when none fits, the count is none, with what is close beside it', () => {
     const filters = { dryer: true as const, dishwasher: true as const, maxRent: 1800 };
     const count = countOf(searchHomes([silent, dryer, both], filters, g));
     // `both` misses only the rent; the others miss two or three points.
     expect(count).toEqual({ fits: 0, close: { maxRent: 1 } });
-    const [offer] = dropOffers(count, filters);
-    expect(offer).toEqual({ key: 'maxRent', keys: ['maxRent'], homes: 1 });
-    expect(dropped(filters, offer!)).toEqual({ dryer: true, dishwasher: true });
   });
 
-  it('UX-SR-20: at most two offers, and what is asked from and to is dropped together', () => {
-    const count = { fits: 0, close: { beds: 3, moveIn: 1, moveInBy: 2, pets: 1, ber: 5 } };
-    const filters = {
-      beds: 2,
-      maxBeds: 2,
-      moveFrom: '2027-01-01',
-      moveTo: '2027-01-31',
-      pets: true as const,
-      ber: 'A' as const,
-    };
-    expect(dropOffers(count, filters)).toEqual([
-      { key: 'ber', keys: ['ber'], homes: 5 },
-      { key: 'beds', keys: ['beds', 'maxBeds'], homes: 3 },
-    ]);
-    // Every side of the move-in dates is one filter to drop.
-    const moving = { fits: 0, close: { moveIn: 1, moveFrom: 4, moveInBy: 2 } };
-    const [offer] = dropOffers(moving, filters);
-    expect(offer).toEqual({ key: 'moveFrom', keys: ['moveFrom', 'moveTo'], homes: 7 });
-    expect(dropped(filters, offer!)).toEqual({ beds: 2, maxBeds: 2, pets: true, ber: 'A' });
-    // "Now" or "within a month" is the same filter.
-    expect(dropOffers({ fits: 0, close: { moveWhen: 2 } }, { moveWhen: 'now' })).toEqual([
-      { key: 'moveWhen', keys: ['moveWhen'], homes: 2 },
-    ]);
-    // Bathrooms from and to go together; furnishing and pets each on their own.
-    expect(
-      dropOffers(
-        { fits: 0, close: { baths: 2, furnishing: 1 } },
-        { baths: 1, maxBaths: 2, furnishing: ['furnished'] },
-      ),
-    ).toEqual([
-      { key: 'baths', keys: ['baths', 'maxBaths'], homes: 2 },
-      { key: 'furnishing', keys: ['furnishing'], homes: 1 },
-    ]);
+  it('Q75: the lease, either way, is counted under one point', () => {
+    const year = aHome({ criteria: { minStayMonths: 12, noPets: false } });
+    const none = aHome({ criteria: { noPets: false } });
+    expect(countOf(searchHomes([year, none], { maxLease: 6 }, g))).toEqual({
+      fits: 1,
+      close: { lease: 1 },
+    });
+    expect(countOf(searchHomes([year, none], { minLease: 24 }, g))).toEqual({
+      fits: 0,
+      close: { lease: 2 },
+    });
   });
 });
 
@@ -517,58 +497,38 @@ describe('UX-SR-29: several places, and a distance round them', () => {
   });
 });
 
-describe('UX-SR-30: bedrooms and bathrooms, from and to', () => {
-  it('UX-SR-30: the most bedrooms, the least, both, and exactly so many', () => {
+describe('Q75: bedrooms and bathrooms, each as a least', () => {
+  it('Q75: a home fits with as many bedrooms as were asked for, or more', () => {
     const two = aHome({ bedrooms: 2 });
-    expect(missesOf(two, { maxBeds: 2 })).toEqual([]);
-    expect(missesOf(two, { maxBeds: 1 })).toEqual([
-      { point: 'beds', bedrooms: 2, asked: 1, most: true },
-    ]);
-    expect(missesOf(two, { beds: 1, maxBeds: 3 })).toEqual([]);
-    expect(missesOf(two, { beds: 3, maxBeds: 4 })).toEqual([
-      { point: 'beds', bedrooms: 2, asked: 3 },
-    ]);
-    // The same number from and to: exactly that many.
-    expect(missesOf(two, { beds: 2, maxBeds: 2 })).toEqual([]);
-    expect(missesOf(aHome({ bedrooms: 3 }), { beds: 2, maxBeds: 2 })).toEqual([
-      { point: 'beds', bedrooms: 3, asked: 2, most: true },
-    ]);
-    expect(missesOf(aHome({ bedrooms: 1 }), { beds: 2, maxBeds: 2 })).toEqual([
-      { point: 'beds', bedrooms: 1, asked: 2 },
-    ]);
+    expect(missesOf(two, { beds: 1 })).toEqual([]);
+    expect(missesOf(two, { beds: 2 })).toEqual([]);
+    expect(missesOf(two, { beds: 3 })).toEqual([{ point: 'beds', bedrooms: 2, asked: 3 }]);
+    // There is no most: a bigger home never misses on its bedrooms.
+    expect(missesOf(aHome({ bedrooms: 6 }), { beds: 1 })).toEqual([]);
   });
 
-  it('UX-SR-30: as the least, "5" is five or more; a studio has no bedroom', () => {
+  it('Q75: "5" is five or more; a studio has no bedroom', () => {
     expect(missesOf(aHome({ bedrooms: 7 }), { beds: 5 })).toEqual([]);
-    expect(missesOf(aHome({ bedrooms: 7 }), { maxBeds: 5 })).toEqual([
-      { point: 'beds', bedrooms: 7, asked: 5, most: true },
+    expect(missesOf(aHome({ bedrooms: 4 }), { beds: 5 })).toEqual([
+      { point: 'beds', bedrooms: 4, asked: 5 },
     ]);
     const studio = aHome({ bedrooms: 0, propertyType: 'studio' });
-    expect(missesOf(studio, { maxBeds: 1 })).toEqual([]);
+    expect(missesOf(studio, {})).toEqual([]);
     expect(missesOf(studio, { beds: 1 })).toEqual([{ point: 'beds', bedrooms: 0, asked: 1 }]);
   });
 
-  it('UX-SR-30: bathrooms the same way, and one point whichever side is missed', () => {
+  it('Q75: bathrooms the same way', () => {
     const one = aHome({ bathrooms: 1 });
-    expect(missesOf(one, { maxBaths: 1 })).toEqual([]);
-    expect(missesOf(aHome({ bathrooms: 3 }), { maxBaths: 2 })).toEqual([
-      { point: 'baths', bathrooms: 3, asked: 2, most: true },
-    ]);
-    expect(missesOf(one, { baths: 2, maxBaths: 3 })).toEqual([
-      { point: 'baths', bathrooms: 1, asked: 2 },
-    ]);
-    expect(missesOf(aHome({ bathrooms: 2 }), { baths: 2, maxBaths: 2 })).toEqual([]);
+    expect(missesOf(one, { baths: 1 })).toEqual([]);
+    expect(missesOf(one, { baths: 2 })).toEqual([{ point: 'baths', bathrooms: 1, asked: 2 }]);
+    expect(missesOf(aHome({ bathrooms: 3 }), { baths: 2 })).toEqual([]);
   });
 
-  it('UX-SR-30, UX-SR-23: a home that doesn’t say how many bathrooms misses either way', () => {
+  it('Q75, UX-SR-23: a home that doesn’t say how many bathrooms is close, never hidden', () => {
     const silent = aHome({ bathrooms: null });
     expect(missesOf(silent, { baths: 1 })).toEqual([{ point: 'baths', bathrooms: null, asked: 1 }]);
-    expect(missesOf(silent, { maxBaths: 2 })).toEqual([
-      { point: 'baths', bathrooms: null, asked: 2, most: true },
-    ]);
-    expect(missesOf(silent, { baths: 1, maxBaths: 2 })).toHaveLength(1);
-    // It is close, never hidden.
-    expect(searchHomes([silent], { maxBaths: 2 }, g).close).toHaveLength(1);
+    expect(missesOf(silent, {})).toEqual([]);
+    expect(searchHomes([silent], { baths: 1 }, g).close).toHaveLength(1);
   });
 });
 
@@ -704,24 +664,70 @@ describe('UX-SR-31: moving in between two dates', () => {
 });
 
 describe('UX-SR-32: lease length and pets considered', () => {
-  const stayOf = (minStayMonths: 6 | 12 | 24 | 36) =>
+  const leaseOf = (minStayMonths: 6 | 12 | 24 | 36) =>
     aHome({ criteria: { minStayMonths, noPets: false } });
+  const unsaid = aHome({ criteria: { noPets: false } });
 
-  it('UX-SR-32: a home fits when the shortest stay it asks for is no longer than planned', () => {
-    expect(missesOf(stayOf(6), { stay: 6 })).toEqual([]);
-    expect(missesOf(stayOf(12), { stay: 6 })).toEqual([
-      { point: 'stay', minStayMonths: 12, asked: 6 },
+  it('Q75: the most lease: the shortest lease a home asks for is no longer than it', () => {
+    expect(missesOf(leaseOf(6), { maxLease: 6 })).toEqual([]);
+    expect(missesOf(leaseOf(12), { maxLease: 6 })).toEqual([
+      { point: 'lease', minStayMonths: 12, asked: 6 },
     ]);
-    expect(missesOf(stayOf(12), { stay: 12 })).toEqual([]);
-    expect(missesOf(stayOf(24), { stay: 12 })).toEqual([
-      { point: 'stay', minStayMonths: 24, asked: 12 },
+    expect(missesOf(leaseOf(12), { maxLease: 12 })).toEqual([]);
+    expect(missesOf(leaseOf(24), { maxLease: 12 })).toEqual([
+      { point: 'lease', minStayMonths: 24, asked: 12 },
     ]);
-    expect(missesOf(stayOf(24), { stay: 24 })).toEqual([]);
-    expect(missesOf(stayOf(36), { stay: 24 })).toEqual([
-      { point: 'stay', minStayMonths: 36, asked: 24 },
+    expect(missesOf(leaseOf(36), { maxLease: 24 })).toEqual([
+      { point: 'lease', minStayMonths: 36, asked: 24 },
     ]);
-    // A home that asks for no stay fits any.
-    expect(missesOf(aHome({ criteria: { noPets: false } }), { stay: 6 })).toEqual([]);
+    expect(missesOf(leaseOf(36), { maxLease: 36 })).toEqual([]);
+    // A home that asks for no shortest lease fits any most.
+    expect(missesOf(unsaid, { maxLease: 6 })).toEqual([]);
+    expect(missesOf(aHome({ criteria: null }), { maxLease: 6 })).toEqual([]);
+  });
+
+  it('Q75: the least lease: the shortest lease a home gives is at least that long', () => {
+    expect(missesOf(leaseOf(12), { minLease: 12 })).toEqual([]);
+    expect(missesOf(leaseOf(24), { minLease: 12 })).toEqual([]);
+    expect(missesOf(leaseOf(6), { minLease: 12 })).toEqual([
+      { point: 'lease', minStayMonths: 6, asked: 12, least: true },
+    ]);
+    expect(missesOf(leaseOf(24), { minLease: 36 })).toEqual([
+      { point: 'lease', minStayMonths: 24, asked: 36, least: true },
+    ]);
+  });
+
+  it('Q75, UX-SR-23: a home that doesn’t say its shortest lease misses a least, and says so', () => {
+    expect(missesOf(unsaid, { minLease: 6 })).toEqual([
+      { point: 'lease', minStayMonths: null, asked: 6, least: true },
+    ]);
+    expect(missesOf(aHome({ criteria: null }), { minLease: 12 })).toEqual([
+      { point: 'lease', minStayMonths: null, asked: 12, least: true },
+    ]);
+    // It is close, never hidden.
+    const found = searchHomes([unsaid], { minLease: 6 }, g);
+    expect(found.fits).toEqual([]);
+    expect(found.close).toHaveLength(1);
+  });
+
+  it('Q75: a least and a most together are one point, whichever side the home is on', () => {
+    const range = { minLease: 12 as const, maxLease: 24 as const };
+    expect(missesOf(leaseOf(12), range)).toEqual([]);
+    expect(missesOf(leaseOf(24), range)).toEqual([]);
+    expect(missesOf(leaseOf(6), range)).toEqual([
+      { point: 'lease', minStayMonths: 6, asked: 12, least: true },
+    ]);
+    expect(missesOf(leaseOf(36), range)).toEqual([
+      { point: 'lease', minStayMonths: 36, asked: 24 },
+    ]);
+    expect(missesOf(unsaid, range)).toHaveLength(1);
+    const { fits, close } = searchHomes(
+      [leaseOf(6), leaseOf(12), leaseOf(24), leaseOf(36)],
+      range,
+      g,
+    );
+    expect(fits).toHaveLength(2);
+    expect(close.map((c) => c.miss.point)).toEqual(['lease', 'lease']);
   });
 
   it('UX-SR-32: "pets considered" is the letting’s own answer, and nothing about the renter', () => {

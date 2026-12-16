@@ -12,7 +12,7 @@ import { readShapes, shapesSchema, writeShapes } from './shapes';
  * anything about who the renter is, and no free text: whatever else a sentence says has nowhere
  * to go (rule 3).
  *
- * UX-SR-29 to UX-SR-32 (Q73, Q74, December 2026): a search may name up to five places, with a
+ * UX-SR-29 to UX-SR-32 (Q74, Q75, December 2026): a search may name up to five places, with a
  * distance round a single one; the rent is asked from and to, the bedrooms and bathrooms as a
  * least; moving in is asked between two dates; the lease as a range; furnishing is the
  * lister's own three answers. "How many people" and "Exactly this many" are gone, and an
@@ -24,7 +24,7 @@ import { readShapes, shapesSchema, writeShapes } from './shapes';
  */
 
 /**
- * Q74: "Lease length" is asked as a range, Min and Max, over the one thing a lister says: the
+ * Q75: "Lease length" is asked as a range, Min and Max, over the one thing a lister says: the
  * shortest lease they'll give, in months (`minimumStays` in the criteria), as Daft asks it.
  * `minLease`: the home's shortest lease is at least this long. `maxLease`: it is no longer than
  * this, so a home that asks for no shortest lease fits.
@@ -41,7 +41,7 @@ export const searchTypes = ['apartment', 'studio', 'house'] as const satisfies R
 >;
 export type SearchType = (typeof searchTypes)[number];
 
-/** Q74: bedrooms are asked as a least, from 1 to 5: "5" is five or more. */
+/** Q75: bedrooms are asked as a least, from 1 to 5: "5" is five or more. */
 export const MAX_BEDS = 5;
 /** Bathrooms as a least, from 1 to 3: "3" is three or more. */
 export const MAX_BATHS = 3;
@@ -349,7 +349,7 @@ export function wholeSearch(filters: SearchFilters): SearchFilters {
   if (whole.shapes) delete whole.box;
   if (whole.box || whole.shapes) delete whole.where;
   if (!whole.where) delete whole.within;
-  // Q74: a distance goes with one place. With several, each is searched as it is.
+  // Q75: a distance goes with one place. With several, each is searched as it is.
   if ((whole.where?.length ?? 0) > 1) delete whole.within;
   if (whole.moveFrom !== undefined || whole.moveTo !== undefined) delete whole.moveWhen;
   if (whole.garden) delete whole.outdoor;
@@ -376,7 +376,7 @@ const listOf = (value: string | undefined, allowed: readonly string[]): string[]
     .filter((each) => allowed.includes(each));
 
 /**
- * An address written before 16 December 2026 (Q73, Q74), read into today's names, so a link
+ * An address written before 16 December 2026 (Q74, Q75), read into today's names, so a link
  * someone kept still opens the search it was, or the nearest search there is now. The one
  * move-in date was the day to be in by; a stay of "under a year", "a year" or so many months is
  * the longest shortest-lease a home may ask for; "furnished: no" was part furnished or

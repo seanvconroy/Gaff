@@ -24,7 +24,7 @@ describe('UX-SR-3, UX-MT-12: a sentence becomes filters', () => {
       where: ['ranelagh'],
       beds: 2,
       type: ['apartment'],
-      stay: 12,
+      maxLease: 12,
     });
   });
 
@@ -40,9 +40,9 @@ describe('UX-SR-3, UX-MT-12: a sentence becomes filters', () => {
     expect(parse('unfurnished')).toEqual({ furnishing: ['unfurnished'] });
     expect(parse('I have a dog')).toEqual({ pets: true });
     expect(parse('pet friendly')).toEqual({ pets: true });
-    expect(parse('6 months')).toEqual({ stay: 6 });
-    expect(parse('short term')).toEqual({ stay: 6 });
-    expect(parse('2 years')).toEqual({ stay: 24 });
+    expect(parse('6 months')).toEqual({ maxLease: 6 });
+    expect(parse('short term')).toEqual({ maxLease: 6 });
+    expect(parse('2 years')).toEqual({ maxLease: 24 });
   });
 
   it('UX-SR-4: a move-in date is the next time that day comes round', () => {
@@ -151,9 +151,9 @@ describe('UX-SR-25: the box reads the new filters in a sentence', () => {
     // "Over a year" and "at least 2 people" aren't rents.
     expect(parse('over a year')).toEqual({});
     expect(parse('at least 2 people')).toEqual({});
-    // Nor is a number of rooms, or a number of days or weeks.
-    expect(parse('up to 3 bed')).toEqual({ maxBeds: 3 });
-    expect(parse('max 2 bathrooms')).toEqual({ maxBaths: 2 });
+    // Nor is the most rooms, which asks nothing now (Q75): it is neither a rent nor a least.
+    expect(parse('up to 3 bed')).toEqual({});
+    expect(parse('max 2 bathrooms')).toEqual({});
   });
 
   it('UX-SR-25: bathrooms', () => {
@@ -162,28 +162,33 @@ describe('UX-SR-25: the box reads the new filters in a sentence', () => {
     expect(parse('5 bathrooms')).toEqual({ baths: 3 });
   });
 
-  it('UX-SR-30: a number of rooms from and to, at most, and exactly', () => {
-    expect(parse('2 to 3 bed')).toEqual({ beds: 2, maxBeds: 3 });
-    expect(parse('2-3 bed apartment')).toEqual({ beds: 2, maxBeds: 3, type: ['apartment'] });
-    expect(parse('one or two bedrooms')).toEqual({ beds: 1, maxBeds: 2 });
-    expect(parse('3 to 2 bed')).toEqual({ beds: 2, maxBeds: 3 });
-    expect(parse('up to 3 bed')).toEqual({ maxBeds: 3 });
-    expect(parse('no more than 2 bedrooms')).toEqual({ maxBeds: 2 });
-    // "Exactly 2" and "2-bed only" are from 2 to 2.
-    expect(parse('exactly 2 bedrooms')).toEqual({ beds: 2, maxBeds: 2 });
-    expect(parse('exactly 2 bed')).toEqual({ beds: 2, maxBeds: 2 });
-    expect(parse('2-bed only')).toEqual({ beds: 2, maxBeds: 2 });
-    // The most that can be asked for is "or more": exactly that many can't be said.
+  it('Q75: a number of rooms is the least asked for, however it is said', () => {
+    expect(parse('2 bed')).toEqual({ beds: 2 });
+    // Two numbers: the smaller is the least.
+    expect(parse('2 to 3 bed')).toEqual({ beds: 2 });
+    expect(parse('2-3 bed apartment')).toEqual({ beds: 2, type: ['apartment'] });
+    expect(parse('one or two bedrooms')).toEqual({ beds: 1 });
+    expect(parse('3 to 2 bed')).toEqual({ beds: 2 });
+    // The most rooms asks for no least.
+    expect(parse('up to 3 bed')).toEqual({});
+    expect(parse('no more than 2 bedrooms')).toEqual({});
+    // "Exactly 2" and "2-bed only" are two or more: there is no "exactly" to ask for.
+    expect(parse('exactly 2 bedrooms')).toEqual({ beds: 2 });
+    expect(parse('2-bed only')).toEqual({ beds: 2 });
     expect(parse('exactly 5 bedrooms')).toEqual({ beds: 5 });
-    expect(parse('1 to 2 bathrooms')).toEqual({ baths: 1, maxBaths: 2 });
-    expect(parse('2 bed, 1 to 2 bath')).toEqual({ beds: 2, baths: 1, maxBaths: 2 });
+    expect(parse('1 to 2 bathrooms')).toEqual({ baths: 1 });
+    expect(parse('2 bed, 1 to 2 bath')).toEqual({ beds: 2, baths: 1 });
     // A range of rooms is never a rent, and a rent is never a range of rooms.
     expect(parse('2 to 3 bed, €1,800 to €2,400')).toEqual({
       beds: 2,
-      maxBeds: 3,
       minRent: 1800,
       maxRent: 2400,
     });
+    // Nothing a sentence says can ask for a most number of rooms.
+    for (const words of ['2 to 3 bed', 'up to 3 bed', 'exactly 2 bed', 'max 2 bathrooms']) {
+      expect(Object.keys(parse(words))).not.toContain('maxBeds');
+      expect(Object.keys(parse(words))).not.toContain('maxBaths');
+    }
   });
 
   it('UX-SR-31: the earliest day, the latest day, or both', () => {
@@ -224,9 +229,11 @@ describe('UX-SR-25: the box reads the new filters in a sentence', () => {
     expect(parse('pets allowed')).toEqual({ pets: true });
     expect(parse('with my cat')).toEqual({ pets: true });
     expect(parse('no pets')).toEqual({});
-    expect(parse('12 months')).toEqual({ stay: 12 });
-    expect(parse('18 months')).toEqual({ stay: 24 });
-    expect(parse('under a year')).toEqual({ stay: 6 });
+    // Q75: how long the words speak of is the longest shortest-lease a home may ask for.
+    expect(parse('12 months')).toEqual({ maxLease: 12 });
+    expect(parse('18 months')).toEqual({ maxLease: 24 });
+    expect(parse('under a year')).toEqual({ maxLease: 6 });
+    expect(parse('a year')).toEqual({ maxLease: 12 });
     // Three years, "long term" and "a year or longer" fit every home: they ask nothing.
     expect(parse('3 years')).toEqual({});
     expect(parse('long term')).toEqual({});
@@ -235,7 +242,18 @@ describe('UX-SR-25: the box reads the new filters in a sentence', () => {
 
   it('UX-SR-25: more than one kind of home', () => {
     expect(parse('a house or an apartment')).toEqual({ type: ['apartment', 'house'] });
-    expect(parse('duplex or studio')).toEqual({ type: ['duplex', 'studio'] });
+    expect(parse('a studio or a house')).toEqual({ type: ['studio', 'house'] });
+  });
+
+  it('Q75: a duplex is an apartment', () => {
+    expect(parse('duplex')).toEqual({ type: ['apartment'] });
+    expect(parse('2 bed duplex in Ranelagh')).toEqual({
+      where: ['ranelagh'],
+      beds: 2,
+      type: ['apartment'],
+    });
+    expect(parse('duplex or studio')).toEqual({ type: ['apartment', 'studio'] });
+    expect(parse('duplexes or apartments')).toEqual({ type: ['apartment'] });
   });
 
   it('UX-SR-25: what the home must have', () => {

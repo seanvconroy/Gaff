@@ -4,7 +4,7 @@ import type { MissPoint, SearchableHome, SearchResults } from './match';
  * UX-SR-19: how many homes a search would show, said on the Filters sheet's button as each
  * choice is made. It comes from the search's own answer: the homes that fit, and the homes that
  * miss on one point, counted by that point. Nothing is counted about anyone. (The offer of a
- * filter to drop when none fits, UX-SR-20, was taken out on 16 December 2026: Q74.)
+ * filter to drop when none fits, UX-SR-20, was taken out on 16 December 2026: Q75.)
  */
 
 export interface SearchCount {

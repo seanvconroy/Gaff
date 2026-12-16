@@ -27,7 +27,7 @@ Anyone can open gaff.ie and search. Nothing needs a sign-in until the renter wan
 | Part | Content |
 | --- | --- |
 | Header | The wordmark. "List a home". "Sign in", or the person's avatar |
-| Search | One box, which shows what it takes by example: "2-bed in Ranelagh with a balcony under €2,000", then others in turn (Q74). What a sentence says is shown as it is understood |
+| Search | One box, which shows what it takes by example: "2-bed in Ranelagh with a balcony under €2,000", then others in turn (Q79). What a sentence says is shown as it is understood |
 | Below it | Homes on Gaff now, newest first, as photo cards, beside the map at 900px and up |
 
 **UX-SR-1.** The site opens on the search and the homes. The search is the header (Q69, 14 December 2026): the search bar in the top bar and the filters in a row under it, with the homes and the map starting together beneath; on a phone the same rows in the same order. There is no hero image, no feature tour and no marketing sections. Every line on the screen is the search or its results: no promise line, no line for people letting (the header has "List a home"), and no links under the results (Q60, 20 November 2026). The place data's credit is at the foot of the suggestions, and its page is linked from Help. There is no "How results are ordered" page or icon (Q67, 14 December 2026): the menu beside the results' heading names the order, and the headings say which homes fit and which are close. `[P1, P4]`

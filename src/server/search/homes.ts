@@ -3,7 +3,7 @@ import { CARD_PHOTOS } from '@/domain/lettings/photo-files';
 import type { SearchFilters, SearchOrder } from '@/domain/search/filters';
 import type { SearchCount } from '@/domain/search/count';
 import { nearestHomes, searchCentre } from '@/domain/search/nearest';
-import { type Gazetteer, searchPlace } from '@/domain/search/places';
+import { type Gazetteer, searchPlaces } from '@/domain/search/places';
 import { type SearchableHome, type SearchResults, searchFactsOf } from '@/domain/search/match';
 import {
   type PlacedHome,
@@ -114,8 +114,9 @@ export async function nearestHomesTo(
   filters: SearchFilters,
   g: Gazetteer,
 ): Promise<Array<{ home: HomeOnGaff; metres: number }>> {
-  const where = filters.where ? searchPlace(filters.where, g, filters.within) : null;
-  const centre = searchCentre(filters, where);
+  // UX-SR-29: with several places, the nearest homes are measured from the first one named.
+  const [where] = filters.where ? searchPlaces(filters.where, g, filters.within) : [];
+  const centre = searchCentre(filters, where ?? null);
   if (!centre) return [];
   const { where: _where, within: _within, box: _box, shapes: _shapes, ...rest } = filters;
   const { fits } = await searchOnGaff(rest, g, { fitsOnly: true });

@@ -99,7 +99,9 @@ export async function expectFocusRings(page: Page): Promise<string[]> {
   const seen = new Set<string>();
   const names: string[] = [];
   const problems: string[] = [];
-  for (let i = 0; i < 60; i++) {
+  // As many stops as the longest page has before the ones a journey holds it to (the component
+  // page's maps come after every control on it).
+  for (let i = 0; i < 80; i++) {
     await page.keyboard.press('Tab');
     const stop = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null;

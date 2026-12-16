@@ -59,6 +59,7 @@ test('UX-DS-16: the component page shows every component and its states at 390px
         'Field',
         'Choice card and choice row',
         'Option row',
+        'Stepper',
         'Chips',
         'Segmented progress',
         'Sheet and dialog, menu, toast',
@@ -546,6 +547,110 @@ test('a toast says what happened and offers Undo, bottom left on a desktop and a
   }
 });
 
+test('UX-DS-21, UX-SR-33, UX-SR-34: a control’s own sheet opens beside it on a desktop and is a sheet on a phone; a wide sheet is wider on a desktop only', async ({
+  page,
+}) => {
+  for (const [name, viewport] of widths) {
+    await open(page, '/dev/ui', viewport);
+    const opener = page.getByRole('button', { name: 'Rent', exact: true });
+    await opener.focus();
+    await page.keyboard.press('Enter');
+    // Named for what it holds at both widths, though only a phone shows the name.
+    const beside = page.getByRole('dialog', { name: 'Rent a month' });
+    await expect(beside).toBeVisible();
+    await settled(page);
+    const box = (await beside.boundingBox())!;
+    const anchor = (await opener.boundingBox())!;
+    if (name === '390') {
+      expect(box.width).toBe(390);
+      expect(box.y + box.height).toBeCloseTo(844, 0);
+      await expect(beside.getByRole('heading', { name: 'Rent a month' })).toBeVisible();
+    } else {
+      // Under its control, lined up with it, and no wider than it needs.
+      expect(box.x).toBeCloseTo(anchor.x, 0);
+      expect(box.y).toBeGreaterThan(anchor.y + anchor.height);
+      expect(box.width).toBeLessThan(480);
+      await expect(beside.getByRole('heading', { name: 'Rent a month' })).toBeHidden();
+    }
+    await expect(beside.getByLabel('At least')).toBeVisible();
+    await expect(beside.getByRole('button', { name: 'Show 12 homes' })).toBeVisible();
+    await expectAccessible(page);
+    await screenshot(page, `ui-sheet-beside-${name}`);
+    // Focus stays inside, Escape closes it, and focus goes back to the control.
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press('Tab');
+      expect(await focusEscaped(beside), 'focus left the sheet').toBe(false);
+    }
+    await page.keyboard.press('Escape');
+    await expect(beside).toBeHidden();
+    await expect(opener).toBeFocused();
+
+    await page.getByRole('button', { name: 'Every filter' }).click();
+    const wide = page.getByRole('dialog', { name: 'Filters' });
+    await expect(wide).toBeVisible();
+    await settled(page);
+    const wideBox = (await wide.boundingBox())!;
+    if (name === '390') {
+      expect(wideBox.width).toBe(390);
+    } else {
+      expect(wideBox.width).toBe(720);
+      expect(wideBox.x + wideBox.width / 2).toBeCloseTo(640, 0);
+    }
+    await expectAccessible(page);
+    await page.keyboard.press('Escape');
+    await expect(wide).toBeHidden();
+  }
+});
+
+test('UX-SR-36, Q75: a stepper moves one value a step at a time, says it, and goes quiet at each end of its run', async ({
+  page,
+}) => {
+  for (const [, viewport] of widths) {
+    await open(page, '/dev/ui', viewport);
+    // What it asks names the group; the value is read out as it changes.
+    const group = page
+      .getByRole('region', { name: 'Stepper', exact: true })
+      .getByRole('group', { name: 'Bedrooms', exact: true });
+    const value = group.getByRole('status');
+    const fewer = group.getByRole('button', { name: 'Fewer: Bedrooms' });
+    const more = group.getByRole('button', { name: 'More: Bedrooms' });
+    const sent = page.locator('input[name="ui-step-beds"]');
+    await expect(value).toHaveText('2+');
+    await expect(sent).toHaveValue('2');
+
+    // One press is one step, by the keyboard too, and each button stops at its end.
+    await more.focus();
+    await page.keyboard.press('Enter');
+    await expect(value).toHaveText('3+');
+    await expect(sent).toHaveValue('3');
+    await expect(more).toBeDisabled();
+    for (const label of ['2+', '1+', 'Any']) {
+      await fewer.click();
+      await expect(value).toHaveText(label);
+    }
+    await expect(sent).toHaveValue('');
+    await expect(fewer).toBeDisabled();
+    await expect(more).toBeEnabled();
+
+    // What it asks on the left and the control on the right, on one line, at every width;
+    // each button a 44px target.
+    await settled(page);
+    const row = (await group.boundingBox())!;
+    const asks = (await group.getByText('Bedrooms', { exact: true }).boundingBox())!;
+    const minus = (await fewer.boundingBox())!;
+    const plus = (await more.boundingBox())!;
+    expect(row.height).toBeCloseTo(48, 0);
+    expect(asks.x).toBeCloseTo(row.x, 0);
+    expect(plus.x + plus.width).toBeCloseTo(row.x + row.width, 0);
+    expect(minus.x).toBeGreaterThan(asks.x + asks.width);
+    for (const button of [minus, plus]) {
+      expect(button.width).toBeGreaterThanOrEqual(44);
+      expect(button.height).toBeGreaterThanOrEqual(44);
+    }
+    await expectAccessible(page);
+  }
+});
+
 test('UX-DS-27: chips scroll sideways on a phone and wrap on a desktop; segmented progress names the current part on a phone and every part on a desktop', async ({
   page,
 }) => {
@@ -558,6 +663,16 @@ test('UX-DS-27: chips scroll sideways on a phone and wrap on a desktop; segmente
       .evaluate((el) => el.scrollWidth > el.clientWidth);
   expect(await scrolls(chips)).toBe(true);
   await expectNoSidewaysScroll(page);
+  // UX-SR-34: chips with icons, for things to recognise at a glance, are all in view at every
+  // width: the row wraps on a phone too, and never scrolls sideways.
+  const has = page.getByRole('group', {
+    name: 'Must have (with icons, all in view at every width)',
+  });
+  await expect(has.getByRole('checkbox')).toHaveCount(6);
+  expect(await scrolls(has)).toBe(false);
+  await has.getByRole('checkbox', { name: 'Apartment' }).check();
+  await expect(has.getByRole('checkbox', { name: 'Apartment' })).toBeChecked();
+  await expect(has.getByRole('checkbox', { name: 'Parking' })).toBeChecked();
   // The last chip can be reached: it scrolls into view and takes the choice.
   await chips.getByRole('radio', { name: 'I’m not sure yet' }).check();
   await expect(chips.getByRole('radio', { name: 'I’m not sure yet' })).toBeChecked();

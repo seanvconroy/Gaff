@@ -453,9 +453,9 @@ function saysDate(words: string, date: string, today: string): boolean {
 }
 
 const TYPE_WORDS: Record<keyof typeof propertyTypes, RegExp> = {
-  apartment: /\b(apartment|flat|apt)\b/,
+  // A duplex is an apartment on two floors: there is no type of its own for it (Q75).
+  apartment: /\b(apartment|flat|apt|duplex)\b/,
   house: /\b(house|bungalow|cottage|terrace|terraced|detached|semi-detached|townhouse)\b/,
-  duplex: /\bduplex\b/,
   studio: /\bstudio\b/,
   other: /./,
 };

@@ -64,9 +64,9 @@ describe('drawn areas (UX-SR-13)', () => {
 
   it('UX-SR-13: a search has a place, a map area or drawn areas, and only one', () => {
     const box = { minLat: 53.3, minLng: -6.3, maxLat: 53.35, maxLng: -6.2 };
-    const whole = wholeSearch({ where: 'ranelagh', within: 1, box, shapes: [rathgar] });
+    const whole = wholeSearch({ where: ['ranelagh'], within: 1, box, shapes: [rathgar] });
     expect(whole).toEqual({ shapes: [rathgar] });
-    expect(wholeSearch({ where: 'ranelagh', box })).toEqual({ box });
+    expect(wholeSearch({ where: ['ranelagh', 'rathgar'], box })).toEqual({ box });
   });
 
   it('UX-SR-13: what isn’t a drawn area is left out, and the rest of the search works', () => {

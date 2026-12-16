@@ -39,6 +39,7 @@ export async function findPlaces(query: string, from?: 'bar'): Promise<PlaceSugg
       label: item.label,
       description: item.description,
       icon: iconOf(item),
+      kind: item.kind,
     })),
   }));
   if (query) return { groups, didYouMean: found.didYouMean };

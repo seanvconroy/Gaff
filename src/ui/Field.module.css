@@ -5,6 +5,9 @@
  */
 .field {
   display: grid;
+
+  /* Never wider than the room it is given, however long what's in it. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--space-2);
   min-width: 0;

@@ -14,19 +14,14 @@ import {
 } from '@/domain/lettings/more-facts';
 import type { BBox, Point } from '@/domain/places/geo';
 import type { SearchCount } from '@/domain/search/count';
+import { berBands, musts, type SearchFilters, type SearchOrder } from '@/domain/search/filters';
 import {
-  aMonthFrom,
-  berBands,
-  type Must,
-  musts,
-  type SearchFilters,
-  type SearchOrder,
-} from '@/domain/search/filters';
-import {
+  type FactPoint,
   listedSince,
   type Miss,
   type MissPoint,
   missesOf,
+  moveWindow,
   type SearchResults,
   searchFactsOf,
 } from '@/domain/search/match';
@@ -39,6 +34,7 @@ import {
   type PlacePlan,
   placePlan,
   searchPlace,
+  searchPlaces,
 } from '@/domain/search/places';
 import { onGaff, openToEnquiries, publicPhotoOf } from '@/server/homes/public-homes';
 import type { HomeOnGaff } from './homes';
@@ -221,7 +217,11 @@ export function placeCondition(plan: PlacePlan): SQL {
     case 'area': {
       if (plan.wholeCounty) return sql`(h.county = ${plan.county})`;
       const district = plan.districtKey ? sql`h.routing_key = ${plan.districtKey}` : sql`false`;
-      return sql`(h.county = ${plan.county} and (${district} or ${saysAny(plan.names)}))`;
+      const named = sql`(h.county = ${plan.county} and (${district} or ${saysAny(plan.names)}))`;
+      if (!plan.reach) return named;
+      // UX-SR-29: or, for a home with a point, within the distance asked past the place's edge.
+      const centre = { lat: f(plan.reach.centre.lat), lng: f(plan.reach.centre.lng) };
+      return sql`((h.lat is not null and ${distance(centre, home)} <= ${f(plan.reach.metres)}) or ${named})`;
     }
     case 'near': {
       const centre = { lat: f(plan.centre.lat), lng: f(plan.centre.lng) };
@@ -259,7 +259,7 @@ function shapesCondition(shapes: readonly (readonly Point[])[]): SQL {
 }
 
 /** UX-SR-23: a home misses a fact asked for unless its lister said it has it (`saysOf`). */
-const factMisses: Record<Exclude<Must, 'parking'>, SQL> = {
+const factMisses: Record<FactPoint, SQL> = {
   outdoor: sql`h.outdoor is null or h.outdoor = 'none'`,
   garden: sql`h.outdoor is distinct from 'garden'`,
   washer: sql`h.appliances is null or not (h.appliances @> '["washing_machine"]'::jsonb)`,
@@ -285,41 +285,45 @@ function missesCondition(filters: SearchFilters, now: Date): SQL {
     points.push(sql`case when h.rent_cents > ${filters.maxRent * 100} then 'maxRent' end`);
   }
   if (filters.beds !== undefined) {
-    // "4" is four or more, exactly or not.
-    const exact = filters.exactBeds === true && filters.beds < 4;
-    points.push(
-      exact
-        ? sql`case when h.bedrooms <> ${filters.beds} then 'beds' end`
-        : sql`case when h.bedrooms < ${filters.beds} then 'beds' end`,
-    );
+    points.push(sql`case when h.bedrooms < ${filters.beds} then 'beds' end`);
   }
   if (filters.baths !== undefined) {
     points.push(
       sql`case when h.bathrooms is null or h.bathrooms < ${filters.baths} then 'baths' end`,
     );
   }
-  if (filters.moveIn !== undefined) {
-    points.push(sql`case when h.available_from collate "C" > ${filters.moveIn} collate "C" then 'moveIn'
-      when nullif(${crit('moveInBy')}, '') collate "C" < ${filters.moveIn} collate "C" then 'moveInBy' end`);
-  } else if (filters.moveWhen !== undefined) {
-    const today = irishToday(now);
-    const by = filters.moveWhen === 'now' ? today : aMonthFrom(today);
-    points.push(sql`case when h.available_from collate "C" > ${by} collate "C" then 'moveWhen'
-      when nullif(${crit('moveInBy')}, '') collate "C" < ${today} collate "C" then 'moveInBy' end`);
+  // UX-SR-31: one point for when the home is free, in the domain's order (`moveWindow`).
+  const today = irishToday(now);
+  const moving = moveWindow(filters, today);
+  if (moving) {
+    const dated = filters.moveFrom !== undefined || filters.moveTo !== undefined;
+    const late =
+      moving.to !== null
+        ? sql`h.available_from collate "C" > ${moving.to} collate "C"`
+        : sql`false`;
+    const early =
+      moving.from !== null
+        ? sql`h.available_from collate "C" < ${moving.from} collate "C"`
+        : sql`false`;
+    // Free before the renter's earliest day misses only where the lister hasn't said how long
+    // it would wait; where they have, it misses when that day comes before the renter can.
+    const by = sql`nullif(${crit('moveInBy')}, '')`;
+    points.push(sql`case when ${late} then ${sql.raw(dated ? `'moveIn'` : `'moveWhen'`)}
+      when ${early} and ${by} is null then 'moveFrom'
+      when ${by} collate "C" < ${moving.from ?? today} collate "C" then 'moveInBy' end`);
   }
-  if (filters.stay !== undefined && filters.stay !== 'longer') {
-    const tooLong =
-      filters.stay === 'year'
-        ? sql`(${crit('minStayMonths')})::numeric > 12`
-        : sql`(${crit('minStayMonths')})::numeric >= 12`;
-    points.push(sql`case when ${tooLong} then 'stay' end`);
+  // Q75: the lease, as a range over the shortest one the lister gives.
+  if (filters.maxLease !== undefined || filters.minLease !== undefined) {
+    const lease = sql`(${crit('minStayMonths')})::numeric`;
+    const long = filters.maxLease !== undefined ? sql`${lease} > ${filters.maxLease}` : sql`false`;
+    // A home that doesn't say its shortest lease (null, or 0) misses a least asked for.
+    const short =
+      filters.minLease !== undefined
+        ? sql`coalesce(${lease}, 0) < ${filters.minLease}`
+        : sql`false`;
+    points.push(sql`case when coalesce(${long}, false) or ${short} then 'lease' end`);
   }
-  if (filters.people !== undefined) {
-    points.push(
-      sql`case when (${crit('maxOccupants')})::numeric <> 0 and ${filters.people} > (${crit('maxOccupants')})::numeric then 'people' end`,
-    );
-  }
-  // Assistance dogs are never pets (rule 3): only "I have a pet" can miss "No pets".
+  // Assistance dogs are never pets (rule 3): "Pets considered" asks only about pets.
   if (filters.pets === true) {
     points.push(sql`case when (h.criteria -> 'noPets') = 'true'::jsonb then 'pets' end`);
   }
@@ -328,12 +332,9 @@ function missesCondition(filters: SearchFilters, now: Date): SQL {
       sql`case when h.property_type <> all (${list(filters.type)}::text[]) then 'type' end`,
     );
   }
-  if (filters.furnished === true) {
-    points.push(sql`case when h.furnished is distinct from 'furnished' then 'furnished' end`);
-  }
-  if (filters.furnished === false) {
+  if (filters.furnishing !== undefined) {
     points.push(
-      sql`case when h.furnished is null or h.furnished not in ('unfurnished', 'part_furnished') then 'furnished' end`,
+      sql`case when h.furnished is null or h.furnished <> all (${list(filters.furnishing)}::text[]) then 'furnishing' end`,
     );
   }
   if (filters.parking) {
@@ -342,7 +343,7 @@ function missesCondition(filters: SearchFilters, now: Date): SQL {
     );
   }
   for (const must of musts) {
-    if (must === 'parking' || !filters[must]) continue;
+    if (must === 'parking' || must === 'pets' || !filters[must]) continue;
     points.push(sql`case when ${factMisses[must]} then ${sql.raw(`'${must}'`)} end`);
   }
   if (filters.ber !== undefined) {
@@ -499,10 +500,14 @@ export async function searchOnGaff(
  * search names a place the index doesn't know, which finds no homes.
  */
 function matched(filters: SearchFilters, g: Gazetteer, now: Date): SQL | null {
-  const place = filters.where ? searchPlace(filters.where, g, filters.within) : null;
-  if (filters.where && !place) return null;
+  // UX-SR-29: a home is where the search looks when it is in any of its places.
+  const places = filters.where ? searchPlaces(filters.where, g, filters.within) : [];
+  if (filters.where && places.length === 0) return null;
   const conditions: SQL[] = [];
-  if (place) conditions.push(placeCondition(placePlan(place)));
+  if (places.length > 0) {
+    const any = places.map((place) => placeCondition(placePlan(place)));
+    conditions.push(sql`(${sql.join(any, sql` or `)})`);
+  }
   // M57: a map area holds the homes whose pin is in it. A home without one can't be in it.
   if (filters.box) conditions.push(boxCondition(filters.box));
   // UX-SR-13: drawn areas hold the homes whose pin is in any of them.
@@ -548,8 +553,9 @@ export async function searchIn(
     if (row.misses.length === 0) fits.push(home);
     else close.push({ home, miss: missOf(row.misses[0]!, home, filters, now) });
   }
-  // UX-SR-22: "Nearest first" measures from the road or landmark a search is near.
-  const place = filters.where ? searchPlace(filters.where, g, filters.within) : null;
+  // UX-SR-22: "Nearest first" measures from the one road or landmark a search is near.
+  const places = filters.where ? searchPlaces(filters.where, g, filters.within) : [];
+  const [place] = places.length === 1 ? places : [];
   const centre = place?.kind === 'near' ? place.place.centre : null;
   return orderHomes({ fits, close }, options.order ?? 'newest', centre, now);
 }
@@ -565,6 +571,25 @@ export async function countOnGaff(
   now: Date = new Date(),
 ): Promise<SearchCount> {
   return withSystem((tx) => countIn(tx, filters, g, now));
+}
+
+/**
+ * UX-SR-41: the rents, in cents, of the homes that fit everything a search asks but its price:
+ * what the price chart is drawn from. One query that reads one number a home, and nothing else.
+ */
+export async function rentsOnGaff(
+  filters: SearchFilters,
+  g: Gazetteer,
+  now: Date = new Date(),
+): Promise<number[]> {
+  const { minRent: _least, maxRent: _most, ...asked } = filters;
+  const found = matched(asked, g, now);
+  if (!found) return [];
+  return withSystem(async (tx) => {
+    const result = await tx.execute<{ rent_cents: number }>(sql`
+      select m.rent_cents from (${found}) m where cardinality(m.misses) = 0`);
+    return result.rows.map((row) => Number(row.rent_cents));
+  });
 }
 
 export async function countIn(
@@ -689,12 +714,12 @@ export async function similarCandidates(target: {
   bedrooms: number;
   rentCents: number;
 }): Promise<HomeOnGaff[]> {
-  const flats = ['apartment', 'studio', 'duplex'];
+  const flats = ['apartment', 'studio'];
   const kinds = flats.includes(target.propertyType)
-    ? sql`h.property_type in ('apartment', 'studio', 'duplex')`
+    ? sql`h.property_type in ('apartment', 'studio')`
     : target.propertyType === 'house'
       ? sql`h.property_type = 'house'`
-      : sql`h.property_type not in ('apartment', 'studio', 'duplex', 'house')`;
+      : sql`h.property_type not in ('apartment', 'studio', 'house')`;
   return withSystem(async (tx) => {
     const result = await tx.execute<Row>(sql`
       select h.*, array[]::text[] as misses from (${publicRows()}) h

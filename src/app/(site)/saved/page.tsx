@@ -1,9 +1,9 @@
 import { Heart } from 'lucide-react';
 import type { Metadata } from 'next';
 import { savedCopy } from '@/copy/saved';
-import { cardLine, freeFrom, saveLabel } from '@/copy/search';
-import { homeHref } from '@/domain/homes/home-page';
-import { formatRent, irishToday } from '@/lib/format';
+import { cardWords, saveLabel } from '@/copy/search';
+import { cardListerName, homeHref } from '@/domain/homes/home-page';
+import { formatRent } from '@/lib/format';
 import { requirePerson } from '@/server/context/current-person';
 import { type SavedHome, savedHomesOf } from '@/server/saved/homes';
 import { savedSearchesOf } from '@/server/saved/searches';
@@ -33,7 +33,6 @@ export default async function SavedPage() {
     savedHomesOf(person.userId),
     savedSearchesOf(person.userId),
   ]);
-  const today = irishToday();
   const rows = await searchRows(searches);
 
   if (homes.length === 0 && rows.length === 0) {
@@ -65,7 +64,7 @@ export default async function SavedPage() {
         {homes.length > 0 ? (
           <HomeGrid labelledBy="saved-homes">
             {homes.map((home) => (
-              <SavedCard key={home.ref} home={home} today={today} />
+              <SavedCard key={home.ref} home={home} />
             ))}
           </HomeGrid>
         ) : (
@@ -101,16 +100,26 @@ function changeWords(home: SavedHome): string[] {
 }
 
 /** One saved home: as search shows it while it's live; marked once it's let or gone. */
-function SavedCard({ home, today }: { home: SavedHome; today: string }) {
+function SavedCard({ home }: { home: SavedHome }) {
   if (home.state === 'live') {
     const facts = home.home.home;
-    const line = cardLine(facts);
+    const words = cardWords({
+      ...facts,
+      rentCents: facts.monthlyRentCents,
+      liveAt: home.home.liveAt,
+      listerName: cardListerName(home.home.lister),
+    });
+    const line = words.line;
     return (
       <HomeCard
         href={home.home.href}
-        title={formatRent(facts.monthlyRentCents)}
-        line={line}
-        details={[freeFrom(facts.availableFrom, today), ...changeWords(home)]}
+        title={words.rent.figure}
+        titleNote={words.rent.per}
+        facts={words.facts}
+        line={words.where}
+        when={words.available}
+        details={changeWords(home)}
+        lister={{ name: words.lister, listed: words.listed }}
         photo={home.home.photos[0] ? { src: home.home.photos[0].small, alt: '' } : null}
         action={
           <SaveHome homeRef={home.ref} label={saveLabel(line)} saved signedIn back="/saved" />

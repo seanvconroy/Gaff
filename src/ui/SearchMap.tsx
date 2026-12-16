@@ -78,6 +78,11 @@ export interface MapCardData {
   id: string;
   href: string;
   title: string;
+  /** Q85: the end of the title that reads at an ordinary weight, as on a card: "a month". */
+  per?: string;
+  /** Q85: what the home is: "2 bed · 1 bath · Apartment". */
+  facts?: string;
+  /** Where it is: "Ranelagh, Dublin 6". */
   line: string;
   free: string;
   /** The home's first photos, the cover first, to look through on the card (UX-SR-6). */
@@ -848,11 +853,19 @@ export function SearchMap({
           <div className={styles.miniBody}>
             <h2 className={styles.miniTitle}>
               <Link href={card.href} className={styles.miniLink} prefetch={false}>
-                {card.title}
+                {card.per && card.title.endsWith(card.per) ? (
+                  <>
+                    {card.title.slice(0, -card.per.length)}
+                    <span className={styles.miniPer}>{card.per}</span>
+                  </>
+                ) : (
+                  card.title
+                )}
               </Link>
             </h2>
+            {card.facts ? <p>{card.facts}</p> : null}
             <p className={styles.miniLine}>{card.line}</p>
-            <p>{card.free}</p>
+            <p className={styles.miniLine}>{card.free}</p>
           </div>
           <button
             type="button"

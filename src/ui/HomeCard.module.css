@@ -57,6 +57,12 @@
   text-decoration: none;
 }
 
+/* "a month": the figure carries the weight, and its period reads at the body's. */
+.titleNote {
+  font-size: var(--type-body-size);
+  font-weight: var(--type-body-weight);
+}
+
 .reach {
   position: absolute;
   inset: 0;
@@ -85,6 +91,41 @@
   color: var(--color-ink);
 }
 
+/*
+ * Q85: the last line, about the listing: the lister's logo and name, then when it was listed. A
+ * long name is cut short with an ellipsis; the date keeps its place. A logo is a little
+ * taller than the line and as wide as it is drawn, within a limit: a square and a wordmark
+ * both read.
+ */
+.lister {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  color: var(--color-ink-muted);
+}
+
+.logo {
+  flex: none;
+  width: auto;
+  max-width: var(--size-footer);
+  height: var(--space-8);
+  margin-right: var(--space-2);
+  object-fit: contain;
+}
+
+.listerName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The space before its dot is kept, so the dot sits evenly between the name and the date. */
+.listed {
+  flex: none;
+  white-space: pre;
+}
+
 /* The heart: over the photo's top corner, above the link that covers the card and the photos. */
 .action {
   position: absolute;
@@ -93,10 +134,13 @@
   right: var(--space-2);
 }
 
-/* "New today": two words on the page's own surface, over the photo's top left corner. */
+/*
+ * "New today": two words on the page's own surface, over the photo's top left corner. Above the
+ * photos, which lie over the card's link (`CardPhotos`); a press goes through it to them.
+ */
 .tag {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   top: var(--space-3);
   left: var(--space-3);
   margin: 0;

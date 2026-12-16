@@ -3,14 +3,15 @@ import { z } from 'zod';
 import { emailSender, gaffSender } from '@/adapters/email';
 import { layOutAlertEmail } from '@/copy/email-layout';
 import { searchAlertEmail, searchWords } from '@/copy/saved';
-import { cardLine, freeFrom } from '@/copy/search';
+import { cardWords } from '@/copy/search';
 import { withSystem } from '@/db/client';
 import { savedSearches, users } from '@/db/schema';
+import { cardListerName } from '@/domain/homes/home-page';
 import { filtersToKeep } from '@/domain/saved/saved';
 import { searchHref } from '@/domain/search/filters';
 import { openJson } from '@/lib/crypto';
 import { env } from '@/lib/env';
-import { formatRent, irishToday } from '@/lib/format';
+import { formatRent } from '@/lib/format';
 import { publicHomePages } from '@/server/homes/public-homes';
 import { nameKey, placeNames } from '@/server/search/where';
 
@@ -90,19 +91,25 @@ export async function sendSavedSearchEmail(payload: unknown): Promise<void> {
 
   // A home let or taken off Gaff since the alert was queued is left out.
   const pages = await publicHomePages(job.homeRefs);
-  const today = irishToday();
   const homes = job.homeRefs.flatMap((ref) => {
     const page = pages.get(ref);
     if (page?.state !== 'live') return [];
     const { home, photos } = page.home;
-    const [kind, where] = cardLine(home).split(' · ');
+    const words = cardWords({
+      ...home,
+      rentCents: home.monthlyRentCents,
+      liveAt: page.home.liveAt,
+      listerName: cardListerName(page.home.lister),
+    });
     return [
       {
-        address: `${home.addressLine1}, ${where ?? home.area}`,
-        kind: kind ?? '',
+        kind: words.line.split(' · ')[0] ?? '',
         area: home.area,
         rent: formatRent(home.monthlyRentCents),
-        free: freeFrom(home.availableFrom, today),
+        facts: words.facts,
+        where: words.where,
+        free: words.available,
+        lister: words.lister,
         url: `${app}${page.home.href}`,
         photo: photos[0] ? `${app}${photos[0].preview}` : null,
       },

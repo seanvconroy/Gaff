@@ -1,6 +1,5 @@
-import { cardLine, freeFrom, saveLabel } from '@/copy/search';
+import { cardWords, saveLabel } from '@/copy/search';
 import { homePageHref } from '@/domain/search/links';
-import { formatRent, irishToday } from '@/lib/format';
 import type { HomeOnGaff } from '@/server/search/homes';
 import { HomeCard, HomeGrid } from '@/ui/HomeCard';
 import { SaveHome } from './Saving';
@@ -8,8 +7,8 @@ import styles from './search.module.css';
 
 /**
  * M73, M74 (BA-12): similar homes, on a home's page and on its page once it's let. The same
- * cards search shows (UX-SR-6): the cover photo, the rent, one line, the date it's free and the
- * heart. Nothing about anyone, and no count of interest (UX-LS-9).
+ * cards search shows (UX-SR-6, Q85): the photos, the heart, and the rent, what the home is,
+ * where, when it's available and who lists it. Nothing about anyone, and no count of interest (UX-LS-9).
  */
 export function SimilarHomes({
   id,
@@ -31,7 +30,6 @@ export function SimilarHomes({
   className?: string;
 }) {
   if (homes.length === 0) return null;
-  const today = irishToday();
   return (
     <section className={`${styles.section} ${className ?? ''}`} aria-labelledby={id}>
       <h2 id={id} className="type-heading">
@@ -39,14 +37,18 @@ export function SimilarHomes({
       </h2>
       <HomeGrid labelledBy={id} beside>
         {homes.map((home) => {
-          const line = cardLine(home);
+          const words = cardWords(home);
+          const line = words.line;
           return (
             <HomeCard
               key={home.id}
               href={homePageHref(home.id)}
-              title={formatRent(home.rentCents)}
-              line={line}
-              details={[freeFrom(home.availableFrom, today)]}
+              title={words.rent.figure}
+              titleNote={words.rent.per}
+              facts={words.facts}
+              line={words.where}
+              when={words.available}
+              lister={{ name: words.lister, listed: words.listed }}
               photo={home.cover}
               photos={home.photos}
               photosOf={line}

@@ -291,8 +291,8 @@ export function layOutGaffEmail(input: {
 
 /**
  * UX-SR-47: a saved search's alert, in the same frame as every other email from Gaff: the
- * wordmark, what it's about, then each home as a card (its photo, its rent, what and where it
- * is, when it's free), one button to the search, what happens next, and two quiet links under a
+ * wordmark, what it's about, then each home as its card in search (Q85: its photo, its rent, what
+ * it is, where, when it's available, who lists it), one button to the search, what happens next, and two quiet links under a
  * hairline: manage, and unsubscribe. It says nothing the plain text doesn't. A photo is a link to
  * the home and is named by the home, so it is never a picture alone.
  */
@@ -306,11 +306,13 @@ export function layOutAlertEmail(input: {
     photo: string | null;
     /** "€1,900 a month" */
     rent: string;
-    /** "2-bed apartment" */
-    kind: string;
-    /** "4 Harbour Road, Greystones, Co. Wicklow" */
-    address: string;
+    /** "2 bed · 1 bath · Apartment" */
+    facts: string;
+    /** "Greystones, Co. Wicklow" */
+    where: string;
     free: string;
+    /** "Halcyon Lettings", or "Private landlord". */
+    lister: string;
   }>;
   button: string;
   buttonUrl: string;
@@ -319,16 +321,23 @@ export function layOutAlertEmail(input: {
   appUrl: string;
 }): { html: string; text: string } {
   const muted = `margin:0 0 4px;font-family:${s.font};font-size:${s.size};line-height:${s.line};color:${s.inkMuted};`;
+  // The figure carries the weight and "a month" reads at the body's, as on a card.
+  const rent = (words: string) => {
+    const [figure, ...per] = words.split(' ');
+    return `${escape(figure ?? '')}<span style="font-size:${s.size};font-weight:400;"> ${escape(per.join(' '))}</span>`;
+  };
   const card = (home: (typeof input.homes)[number]) =>
     [
       `<table role="presentation" data-email="home" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 24px;">`,
       home.photo
-        ? `<tr><td style="padding:0 0 12px;"><a href="${escape(home.url)}"><img src="${escape(home.photo)}" width="${s.width}" alt="${escape(`${home.kind}, ${home.address}`)}" style="display:block;width:100%;max-width:${s.width}px;height:auto;border:0;border-radius:${s.radius};"></a></td></tr>`
+        ? `<tr><td style="padding:0 0 12px;"><a href="${escape(home.url)}"><img src="${escape(home.photo)}" width="${s.width}" alt="${escape(`${home.facts}, ${home.where}`)}" style="display:block;width:100%;max-width:${s.width}px;height:auto;border:0;border-radius:${s.radius};"></a></td></tr>`
         : '',
       '<tr><td>',
-      `<p style="margin:0 0 4px;font-family:${s.font};font-size:18px;line-height:24px;font-weight:600;color:${s.ink};"><a href="${escape(home.url)}" style="color:${s.ink};text-decoration:none;">${escape(home.rent)}</a></p>`,
-      `<p style="margin:0 0 4px;${text}">${escape(home.kind)} · ${escape(home.address)}</p>`,
+      `<p style="margin:0 0 4px;font-family:${s.font};font-size:18px;line-height:24px;font-weight:600;color:${s.ink};"><a href="${escape(home.url)}" style="color:${s.ink};text-decoration:none;">${rent(home.rent)}</a></p>`,
+      `<p style="margin:0 0 4px;${text}">${escape(home.facts)}</p>`,
+      `<p style="${muted}">${escape(home.where)}</p>`,
       `<p style="${muted}">${escape(home.free)}</p>`,
+      `<p style="${muted}">${escape(home.lister)}</p>`,
       '</td></tr>',
       '</table>',
     ]

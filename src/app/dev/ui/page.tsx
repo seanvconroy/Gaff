@@ -92,6 +92,8 @@ import {
   ThemeSwitch,
   ToastDemo,
 } from './Demos';
+import testLogoSquare from './logos/test-logo-square.png';
+import testLogoWide from './logos/test-logo-wide.png';
 import styles from './ui.module.css';
 
 export const metadata: Metadata = { title: 'Components' };
@@ -115,6 +117,9 @@ const colours = [
   ['info', 'info', 'Information'],
   ['infoBg', 'info-bg', 'Its tint'],
 ] as const;
+
+// Q85: two agencies' logos to try the card's last line with, a square and a wordmark, until an
+// agency can add its own. They are on this page alone.
 
 /** A made-up cover photo for the examples: a drawing, so the page needs no picture of a real home. */
 const samplePhoto = `data:image/svg+xml,${encodeURIComponent(
@@ -1019,26 +1024,60 @@ export default function ComponentsPage() {
         <Section
           id="search-box"
           title="Search bar with chips"
-          lead="One box for a place, a road or a sentence, with suggestions under it as it’s typed; its button; and what Gaff understood as chips: Filters first, then Save search, then one chip per filter, each opening its control. The heart saves a home. With more than one photo, a card’s photos can be looked through in place: swipe, or Previous and Next, with dots for where it has come to."
+          lead="One box for a place, a road or a sentence, with suggestions under it as it’s typed; its button; and what Gaff understood as chips: Filters first, then Save search, then one chip per filter, each opening its control. The heart saves a home. A card says a line a question: the rent, what the home is, where, when it’s available, and who lists it and when. With more than one photo, a card’s photos can be looked through in place: swipe, or Previous and Next, with dots for where it has come to."
         >
           <SearchBoxDemo />
           <HomeGrid label="Search results">
             <HomeCard
               href="#homes"
-              title="€1,850 a month"
-              line="2-bed apartment · Ranelagh, Dublin 6"
-              details={['Free from Tuesday 1 December', 'Up to 2 people. You asked for 3.']}
+              title="€1,850"
+              titleNote="a month"
+              facts="2 bed · 1 bath · Apartment"
+              line="Ranelagh, Dublin 6"
+              when="Available from 1 December"
+              details={['Up to 2 people. You asked for 3.']}
+              lister={{
+                name: 'Sherry FitzGerald',
+                logo: testLogoSquare.src,
+                listed: 'Listed 3 days ago',
+              }}
               photo={{ src: samplePhoto, alt: '' }}
             />
             <HomeCard
               href="#homes"
-              title="€2,250 a month"
-              line="2-bed apartment · Ranelagh, Dublin 6"
-              details={['Free from Friday 11 December']}
+              title="€2,250"
+              titleNote="a month"
+              facts="2 bed · 2 bath · Apartment"
+              line="Ranelagh, Dublin 6"
+              when="Available now"
+              lister={{ name: 'DNG', logo: testLogoWide.src }}
               tag="New today"
               photo={{ src: samplePhoto, alt: '' }}
               photos={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ src: `${samplePhoto}#${n}` }))}
               photosOf="2-bed apartment · Ranelagh, Dublin 6"
+            />
+            <HomeCard
+              href="#homes"
+              title="€1,600"
+              titleNote="a month"
+              facts="Studio · 1 bath"
+              line="Bray, Co. Wicklow"
+              when="Available from 12 January 2027"
+              lister={{ name: 'Private landlord', listed: 'Listed yesterday' }}
+              photo={{ src: samplePhoto, alt: '' }}
+            />
+            <HomeCard
+              href="#homes"
+              title="€3,100"
+              titleNote="a month"
+              facts="3 bed · 2 bath · House"
+              line="Greystones, Co. Wicklow"
+              when="Available now"
+              lister={{
+                name: 'Halcyon Lettings and Property Management',
+                listed: 'Listed 2 December',
+              }}
+              photo={{ src: samplePhoto, alt: '' }}
             />
           </HomeGrid>
         </Section>

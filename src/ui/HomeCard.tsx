@@ -41,16 +41,23 @@ export function HomeGrid({
  * described by the lines under it. `needsYou` adds a small dot with its words, so it isn't told
  * by colour alone.
  *
- * In search (UX-SR-6) the title is the rent, the line says the home ("2-bed apartment ·
- * Ranelagh, Dublin 6"), `details` say when it's free and, for a close home, what differs, and
- * `action` is the heart, over the photo's corner. With `photos`, the cover is the first of the
- * home's photos, which can be looked through in place (`CardPhotos`).
+ * In search (UX-SR-6, Q85) each line answers one question, in the order a renter decides: the
+ * title is the rent, its figure weighed over "a month" (`titleNote`); `facts` say what the home
+ * is ("2 bed · 1 bath · Apartment"); the line says where ("Ranelagh, Dublin 6"); `when` says
+ * when it can be moved into; `details` say, for a close home, what differs; and `lister` is the
+ * quiet last line about the listing, who lists it and when it was listed. `action` is the
+ * heart, over the photo's corner. With `photos`, the cover is the first of the home's photos,
+ * which can be looked through in place (`CardPhotos`).
  */
 export function HomeCard({
   href,
   title,
+  titleNote,
+  facts,
   line,
+  when,
   details,
+  lister,
   photo,
   photos,
   photosOf,
@@ -62,12 +69,23 @@ export function HomeCard({
   first = false,
 }: {
   href: string;
-  /** The home's address, or in search its rent. */
+  /** The home's address, or in search its rent's figure: "€1,850". */
   title: string;
-  /** One status line in words: "Viewings · 8 of 14 booked". */
+  /** What follows the title in the same line, at an ordinary weight: "a month". */
+  titleNote?: string;
+  /** What the home is, in ink under the title: "2 bed · 1 bath · Apartment". */
+  facts?: string;
+  /** One quiet line in words: "Viewings · 8 of 14 booked", or in search where the home is. */
   line?: ReactNode;
-  /** Further short lines, each a sentence or a phrase: "Free from Tuesday 1 December". */
+  /** A second quiet line: "Available from 1 December". */
+  when?: string;
+  /** Further short lines in ink, each a sentence or a phrase: what differs, what has changed. */
   details?: readonly ReactNode[];
+  /**
+   * Q85: the last line, about the listing: who lists the home, with their logo where they have
+   * one, and when it was listed. A long name is cut short; the date never is.
+   */
+  lister?: { name: string; logo?: string | null; listed?: string };
   /** The cover photo. `alt` is empty when the photo only repeats the address beside it. */
   photo?: { src: string; alt: string } | null;
   /**
@@ -99,8 +117,11 @@ export function HomeCard({
   const id = useId();
   const described = [
     tag ? `${id}-tag` : '',
+    facts ? `${id}-facts` : '',
     line ? `${id}-line` : '',
+    when ? `${id}-when` : '',
     ...(details ?? []).map((_, i) => `${id}-${i}`),
+    lister ? `${id}-lister` : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -139,6 +160,7 @@ export function HomeCard({
             prefetch={false}
           >
             {title}
+            {titleNote ? <span className={styles.titleNote}> {titleNote}</span> : null}
             {/*
               The link's reach over the whole card. It is an element, not `::after`, so that
               whatever measures the link can see it reaches past its words: axe took the line of
@@ -147,9 +169,19 @@ export function HomeCard({
             <span className={styles.reach} aria-hidden="true" />
           </Link>
         </Heading>
+        {facts ? (
+          <p id={`${id}-facts`} className={styles.detail}>
+            {facts}
+          </p>
+        ) : null}
         {line ? (
           <p id={`${id}-line`} className={styles.line}>
             {line}
+          </p>
+        ) : null}
+        {when ? (
+          <p id={`${id}-when`} className={styles.line}>
+            {when}
           </p>
         ) : null}
         {(details ?? []).map((detail, i) => (
@@ -157,6 +189,18 @@ export function HomeCard({
             {detail}
           </p>
         ))}
+        {lister ? (
+          <p id={`${id}-lister`} className={styles.lister}>
+            {lister.logo ? (
+              // A lister's own logo, already small where it is kept. Their name is beside it,
+              // so the picture adds no words.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className={styles.logo} src={lister.logo} alt="" loading="lazy" />
+            ) : null}
+            <span className={styles.listerName}>{lister.name}</span>
+            {lister.listed ? <span className={styles.listed}>{` · ${lister.listed}`}</span> : null}
+          </p>
+        ) : null}
         {needsYou ? (
           <p className={styles.needs}>
             <span className={styles.dot} aria-hidden="true" />

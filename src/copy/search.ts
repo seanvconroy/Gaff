@@ -498,13 +498,16 @@ const typeWords: Record<string, string> = {
   studio: 'studio',
 };
 
-/** Where a home is, as a card says it: "Ranelagh, Dublin 6", "Bray, Co. Wicklow". */
-function whereWords(home: { area: string; county: string }): string {
+/** UX-SR-6: where a home is, as its card says it: "Ranelagh, Dublin 6", "Bray, Co. Wicklow". */
+export function cardWhere(home: { area: string; county: string }): string {
   if (` ${normalise(home.area)} `.includes(` ${normalise(home.county)} `)) return home.area;
   return `${home.area}, ${home.county === 'Dublin' ? 'Dublin' : `Co. ${home.county}`}`;
 }
 
-/** UX-SR-6: a card's one line: "2-bed apartment · Ranelagh, Dublin 6". */
+/**
+ * A home in one line, where it is named and not shown: what a heart saves, what a pin stands
+ * for, an alert's subject. "2-bed apartment · Ranelagh, Dublin 6".
+ */
 export function cardLine(home: {
   bedrooms: number;
   propertyType: string;
@@ -515,12 +518,91 @@ export function cardLine(home: {
     home.propertyType === 'studio' || home.bedrooms === 0
       ? 'Studio'
       : `${home.bedrooms}-bed ${typeWords[home.propertyType] ?? 'home'}`;
-  return `${kind} · ${whereWords(home)}`;
+  return `${kind} · ${cardWhere(home)}`;
 }
 
-/** UX-SR-6: the date a home is free, in words. */
-export function freeFrom(availableFrom: string, today: string, now = new Date()): string {
-  return availableFrom <= today ? 'Free now' : `Free from ${formatDate(availableFrom, now)}`;
+const typeTitles: Record<string, string> = {
+  apartment: 'Apartment',
+  house: 'House',
+  studio: 'Studio',
+};
+
+/**
+ * UX-SR-6, Q85: what a home is, as its card says it: "2 bed · 1 bath · Apartment",
+ * "Studio · 1 bath". Bathrooms are left out where the lister didn't say.
+ */
+export function cardFacts(home: {
+  bedrooms: number;
+  bathrooms: number | null;
+  propertyType: string;
+}): string {
+  const baths = home.bathrooms ? [`${home.bathrooms} bath`] : [];
+  if (home.propertyType === 'studio' || home.bedrooms === 0)
+    return ['Studio', ...baths].join(' · ');
+  return [`${home.bedrooms} bed`, ...baths, typeTitles[home.propertyType] ?? 'Home'].join(' · ');
+}
+
+/** UX-SR-6: a rent in two parts, for a card to weigh the figure: "€1,850", "a month". */
+export function rentParts(cents: number): { figure: string; per: string } {
+  return { figure: formatEuro(cents), per: 'a month' };
+}
+
+/** UX-SR-6, Q85: when a home can be moved into: "Available now", "Available from 1 December". */
+export function availableFrom(from: string, today: string, now = new Date()): string {
+  return from <= today ? 'Available now' : `Available from ${formatShortDate(from, now)}`;
+}
+
+/**
+ * UX-SR-6, Q85: when a home was listed, as its card says it: "Listed today", "Listed yesterday",
+ * "Listed 3 days ago", and from a week on its date, "Listed 2 December". By the day in Ireland.
+ */
+export function cardListed(liveAt: Date, now = new Date()): string {
+  const day = (of: Date) => Date.parse(`${irishToday(of)}T00:00:00Z`);
+  const days = Math.round((day(now) - day(liveAt)) / 86_400_000);
+  if (days <= 0) return 'Listed today';
+  if (days === 1) return 'Listed yesterday';
+  if (days < 7) return `Listed ${days} days ago`;
+  return `Listed ${formatShortDate(liveAt, now)}`;
+}
+
+/**
+ * UX-SR-6, Q85: who lists a home, as its card names them: an agency or a landlord's team by its
+ * name; a private landlord, who is one person, in these words and never by name.
+ */
+export function listerWords(name: string | null): string {
+  return name ?? 'Private landlord';
+}
+
+/**
+ * UX-SR-6, Q85: a home's card in words, the same wherever it is shown: the list, the map, Saved,
+ * an alert. One line a question, in the order a renter decides: how much, what, where, when,
+ * and who lists it.
+ */
+export function cardWords(
+  home: {
+    rentCents: number;
+    bedrooms: number;
+    bathrooms: number | null;
+    propertyType: string;
+    area: string;
+    county: string;
+    availableFrom: string;
+    liveAt: Date;
+    /** Null: a private landlord. */
+    listerName: string | null;
+  },
+  now = new Date(),
+) {
+  return {
+    rent: rentParts(home.rentCents),
+    facts: cardFacts(home),
+    where: cardWhere(home),
+    available: availableFrom(home.availableFrom, irishToday(now), now),
+    lister: listerWords(home.listerName),
+    listed: cardListed(home.liveAt, now),
+    /** The home in one line, to name its heart and its photos. */
+    line: cardLine(home),
+  };
 }
 
 function stayOffered(months: number): string {
@@ -579,13 +661,13 @@ export function missWords(miss: Miss, now = new Date()): string {
     case 'baths':
       return `${miss.bathrooms === null ? 'Doesn’t say how many bathrooms' : plural(miss.bathrooms, 'bathroom', 'bathrooms')}. You asked for ${miss.asked} or more.`;
     case 'moveIn':
-      return `Free from ${formatDate(miss.availableFrom, now)}. You asked for ${formatDate(miss.asked, now)} at the latest.`;
+      return `Available from ${formatDate(miss.availableFrom, now)}. You asked for ${formatDate(miss.asked, now)} at the latest.`;
     case 'moveFrom':
-      return `${freeFrom(miss.availableFrom, irishToday(now), now)}. You asked to move in from ${formatDate(miss.asked, now)}.`;
+      return `${miss.availableFrom <= irishToday(now) ? 'Available now' : `Available from ${formatDate(miss.availableFrom, now)}`}. You asked to move in from ${formatDate(miss.asked, now)}.`;
     case 'moveInBy':
       return `Move in by ${formatDate(miss.moveInBy, now)}. You asked for ${formatDate(miss.asked, now)}.`;
     case 'moveWhen':
-      return `Free from ${formatDate(miss.availableFrom, now)}. You asked for ${miss.asked === 'now' ? 'now' : 'within a month'}.`;
+      return `Available from ${formatDate(miss.availableFrom, now)}. You asked for ${miss.asked === 'now' ? 'now' : 'within a month'}.`;
     case 'lease': {
       const offered =
         miss.minStayMonths === null

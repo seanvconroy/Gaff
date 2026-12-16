@@ -1,4 +1,5 @@
 import type { Tx } from '@/db/client';
+import { cardListerName } from '@/domain/homes/home-page';
 import { CARD_PHOTOS } from '@/domain/lettings/photo-files';
 import type { SearchFilters, SearchOrder } from '@/domain/search/filters';
 import type { SearchCount } from '@/domain/search/count';
@@ -39,6 +40,11 @@ export interface HomeOnGaff extends SearchableHome {
    */
   alikeKey: string | null;
   alike: { developmentRef: string; developmentName: string; typeName: string } | null;
+  /**
+   * UX-SR-6, Q85: who lists it, as its card names them: an agency or a landlord's team. Null: a
+   * private landlord, who is one person and isn't named on a card (`cardListerName`).
+   */
+  listerName: string | null;
 }
 
 export async function liveHomesOnGaff(): Promise<HomeOnGaff[]> {
@@ -71,6 +77,7 @@ function homeOnGaffOf({ home, addressLine2, eircode, point }: PlacedHome): HomeO
     criteria: home.home.criteria,
     description: home.home.description,
     liveAt: home.liveAt,
+    listerName: cardListerName(home.lister),
     // The address is beside it on the card, so the picture adds no words.
     cover: home.photos[0] ? { src: home.photos[0].small, alt: '' } : null,
     photos: home.photos.slice(0, CARD_PHOTOS).map((photo) => ({ src: photo.small })),

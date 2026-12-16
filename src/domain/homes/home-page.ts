@@ -103,6 +103,16 @@ export function publicLister(lister: ListerFacts): PublicLister {
   return { kind: 'landlord', name: lister.name.trim(), identityVerified: false };
 }
 
+/**
+ * UX-SR-6, Q85: the name a home's card gives its lister: an agency's, or a landlord's team's. A
+ * private landlord is one person, and a card doesn't name them (null): their first name is on
+ * the home's own page. Their homes are public only once they've confirmed it's them, which is
+ * how one is told from a landlord's team here.
+ */
+export function cardListerName(lister: PublicLister): string | null {
+  return lister.kind === 'landlord' && lister.identityVerified ? null : lister.name;
+}
+
 /** What decides whether a home's page shows, and how. */
 export interface HomeVisibility {
   status: 'draft' | 'live' | 'let' | 'withdrawn';

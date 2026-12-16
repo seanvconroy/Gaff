@@ -933,4 +933,8 @@ Sean, on 16 December 2026: "Why is every change I'm asking for taking >30 minute
 
 **What isn't changed.** Tests first, the axe check on every page, the compliance tests, and the docs kept with each change (one to two minutes of each change measured).
 
-**To confirm (Sean).** GitHub doesn't yet hold a merge until CI is green: on 15 December one pull request was merged while its run was still going (it passed). Requiring CI's jobs on `claude/gaff-mvp`, and allowing auto-merge, would hold it, and would let a session ask for the merge and stop, with no waiting at all. Only the repository's owner can set that.
+**To confirm (Sean).** GitHub doesn't yet hold a merge until CI is green: on 15 December one pull request was merged while its run was still going (it passed). Two settings would hold it, and would let a session ask for the merge and stop, with no waiting at all. Only the repository's owner can set them.
+
+- **Allow auto-merge** (Settings, General, Pull Requests).
+- **A rule on `claude/gaff-mvp` that requires one check, "all checks".** CI's last job, added for this: it passes only when every other job passed, or was rightly left out for a branch of documents. The ten jobs can't be required themselves: a job that is left out reports under another name, so a docs-only pull request would wait for ever.
+- Not "Require branches to be up to date": with several sessions at once, every merge would send the others round CI again.

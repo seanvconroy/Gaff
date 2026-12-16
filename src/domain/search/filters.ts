@@ -255,7 +255,11 @@ export const searchFiltersSchema = z
 export type SearchFilters = z.infer<typeof searchFiltersSchema>;
 export type FilterKey = keyof SearchFilters;
 
-/** The order filters are shown in, as chips and in the Filters sheet. */
+/**
+ * The order filters are shown in, as chips and in the Filters sheet: what a home must be (its
+ * rent, rooms, type and furnishing), then whether it can be got in time (moving in, when it was
+ * listed, the lease), then what it is like (its features and energy rating).
+ */
 export const filterKeys = [
   'where',
   'within',
@@ -265,11 +269,14 @@ export const filterKeys = [
   'maxRent',
   'beds',
   'baths',
+  'type',
+  'furnishing',
   'moveFrom',
   'moveTo',
   'moveWhen',
-  'type',
-  'furnishing',
+  'listed',
+  'minLease',
+  'maxLease',
   'pets',
   'parking',
   'outdoor',
@@ -281,10 +288,7 @@ export const filterKeys = [
   'access',
   'fibre',
   'tour',
-  'minLease',
-  'maxLease',
   'ber',
-  'listed',
 ] as const satisfies readonly FilterKey[];
 
 /**

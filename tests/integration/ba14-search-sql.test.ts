@@ -675,7 +675,10 @@ describe('M58, M59, M61: search answered by the database', () => {
     expect(outcome.found).toBeGreaterThan(1000);
     expect(outcome.close).toBeGreaterThan(300);
     // Every point a search can be close on was reached, the new ones among them, and so were
-    // searches of one, two and three places.
+    // searches of one, two and three places. Q88: a home is close only by a little, or because
+    // it doesn't say, so "pets" and "type" are never among them (a lister always says both),
+    // nor "ber" (a home on Gaff always has one). The two answers agreeing on every search
+    // above is what holds `farOff` to its twin in the query.
     expect(outcome.points).toEqual(
       expect.arrayContaining([
         // Q84.
@@ -689,16 +692,15 @@ describe('M58, M59, M61: search answered by the database', () => {
         'moveInBy',
         'moveWhen',
         'lease',
-        'pets',
-        'type',
         'furnishing',
         'parking',
-        'ber',
       ]),
     );
-    // Q75: a lease was missed every way it can be: longer than the most asked for, shorter than
-    // the least, and not said by a home asked for a least.
-    expect(outcome.leaseMissed).toEqual(['long', 'short', 'unsaid']);
+    expect(outcome.points).not.toContain('pets');
+    expect(outcome.points).not.toContain('type');
+    // Q75, Q88: a lease is close only where the home doesn't say one. A lease the lister said,
+    // longer than the most asked for or shorter than the least, is no close match.
+    expect(outcome.leaseMissed).toEqual(['unsaid']);
     expect(outcome.placesNamed).toEqual(expect.arrayContaining([0, 1, 2, 3]));
     // A distance found homes past a place's edge, and left others just beyond it.
     expect(outcome.edge.found).toBeGreaterThan(50);

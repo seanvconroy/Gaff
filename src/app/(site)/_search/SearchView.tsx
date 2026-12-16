@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from 'react';
 import { mapWords } from '@/copy/map';
+import { searchCopy } from '@/copy/search';
 import { searchWords } from '@/copy/saved';
 import { mapAreaOf, startBox } from '@/domain/map/camera';
 import type { BBox } from '@/domain/places/geo';
@@ -28,8 +29,8 @@ import { ListAndMap } from '@/ui/ListAndMap';
 import { Results, ResultsLoading, type Saver } from './Results';
 import { ResultsMap } from './ResultsMap';
 import { SaveSearchChip } from './Saving';
-import { SearchControls } from './SearchControls';
-import { type ChosenPlace, SearchField } from './SearchField';
+import { type DistanceOf, SearchControls } from './SearchControls';
+import { SearchField } from './SearchField';
 import styles from './search.module.css';
 
 /** The most pins a page carries itself: past this the map asks for them, once for a search. */
@@ -95,13 +96,22 @@ export function SearchView({
   const searching = hasFilters(filters);
   const places = given ?? (where ? [where] : []);
   const near = where?.kind === 'near';
-  // What the Filters sheet lists under "Where": each place, and what a distance means to it.
-  const chosen: ChosenPlace[] = places.map((place) => ({
-    slug: place.slug,
-    label: placeLabel(place),
-    reach: reachOf(place),
-    ...(place.kind === 'near' ? { nearKm: defaultNearMetres(place.place, g) / 1000 } : {}),
-  }));
+  // Q88: where the search looks, as the search box says it, and what a distance means there.
+  const [one] = places;
+  const inBox = filters.shapes
+    ? placeName || searchCopy.labels.shapes
+    : filters.box
+      ? searchCopy.labels.box
+      : one
+        ? placeLabel(one)
+        : '';
+  const distance: DistanceOf | null =
+    one && reachOf(one) !== 'none'
+      ? {
+          reach: reachOf(one) === 'near' ? 'near' : 'area',
+          ...(one.kind === 'near' ? { usualKm: defaultNearMetres(one.place, g) / 1000 } : {}),
+        }
+      : null;
   // "Nearest first" is for a search near a road or landmark: anywhere else it is newest first.
   const order: SearchOrder = asked === 'nearest' && !near ? 'newest' : asked;
   const keep: SearchKeep = { rent: keepRent, order };
@@ -155,8 +165,7 @@ export function SearchView({
       primary={!searching}
       filters={filters}
       keep={keep}
-      places={chosen}
-      placeName={placeName}
+      place={inBox}
     />
   );
   const controls = (
@@ -166,6 +175,7 @@ export function SearchView({
       today={irishToday()}
       priceChart={env().SEARCH_PRICE_CHART === 'on'}
       nearby={nearby}
+      distance={distance}
       save={
         searching ? (
           <SaveSearchChip

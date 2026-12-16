@@ -436,9 +436,9 @@ test('UX-SR-10, UX-SR-13: a drawn area is saved with its search, named on Saved,
   await page.goto(`/?draw=${encodeURIComponent(square)}&beds=2`);
   const chips = page.getByRole('list', { name: 'What Gaff understood' });
   // Q75: where a search looks, a drawn area included, is said in the search box.
-  await expect(
-    page.getByRole('search').getByRole('button', { name: 'Remove Drawn area near Dingle' }),
-  ).toHaveText('Drawn area near Dingle');
+  await expect(page.getByRole('combobox', { name: 'What are you looking for?' })).toHaveValue(
+    'Drawn area near Dingle',
+  );
   await chips.getByRole('button', { name: 'Save search' }).click();
   await saveFromSheet(page);
   await expect(page.getByRole('status').filter({ hasText: 'Search saved' })).toBeVisible();

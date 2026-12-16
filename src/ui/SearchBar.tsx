@@ -4,7 +4,6 @@ import { Search, X } from 'lucide-react';
 import {
   type FocusEvent,
   type KeyboardEvent,
-  type ReactNode,
   useCallback,
   useEffect,
   useId,
@@ -44,19 +43,6 @@ export interface SearchBarWords {
   /** Under the list when nothing matches a place that was typed. */
   notFound: (typed: string) => string;
   clear: string;
-  /** What the places in the box are, for a screen reader: "Where". */
-  chosen?: string;
-  /** A chosen place's button, which takes it out: "Remove Rathgar, Dublin 6". */
-  remove?: (name: string) => string;
-}
-
-/** A place the search already looks in, shown in the box. */
-export interface ChosenInBar {
-  id: string;
-  /** On the chip, short: "Rathgar", "Rathgar + 2 km". */
-  label: string;
-  /** In full, for its button's name: "Rathgar, Dublin 6". */
-  name: string;
 }
 
 /**
@@ -84,12 +70,14 @@ export interface ChosenInBar {
  * knows nothing about who finds places or how a sentence is read. What is typed goes only to
  * `action`, never into the page's address.
  *
- * Q75, Q87: where a search looks is in the box itself (`chosen`): one chip (a place, a map area
- * or drawn areas), pressed to take it out, with the box after it. With `onPlace`, picking a
- * place from the list hands it over and leaves the rest of the search alone, where without it a
- * pick starts a search of that place. `aside` is shown at the head of the open list: what goes
- * with the place chosen (the distance round it). The list stays open while the keyboard is
- * anywhere in the box or the list, so `aside` can be reached with Tab.
+ * Q88: where a search looks is the words in the box, as in any location search (Rightmove,
+ * Zoopla, Google Maps): `initial` is the place the search looks in already ("Rathmines, Dublin
+ * 6", "Map area"), there to be read, typed over or cleared with the box's own clear button.
+ * Left as it is, the box is at rest: the list offers what it offers an empty box, and Search
+ * does nothing, because the page is already that search. With `onPlace`, picking a place from
+ * the list hands it to the page and leaves the rest of the search alone, where without it a
+ * pick starts a search of that place. How far round the place to look is asked beside the
+ * filters, never in here.
  */
 export function SearchBar({
   labelledBy,
@@ -103,10 +91,8 @@ export function SearchBar({
   placeIn,
   reads,
   onPick,
-  chosen = [],
-  onRemove,
+  initial = '',
   onPlace,
-  aside,
   words,
 }: {
   /** The id of the heading or label that names the search. */
@@ -129,13 +115,10 @@ export function SearchBar({
   reads: (typed: string) => string[];
   /** A place was picked from the list. */
   onPick?: (option: PlaceOption) => void;
-  /** Where the search looks already, as a chip in the box. */
-  chosen?: ReadonlyArray<ChosenInBar>;
-  onRemove?: (id: string) => void;
+  /** Where the search looks already, as the box's words: "Rathmines, Dublin 6". */
+  initial?: string;
   /** Picking a place hands it to the page, and nothing is sent. */
   onPlace?: (option: PlaceOption) => void;
-  /** At the head of the open list: what goes with the places chosen. */
-  aside?: ReactNode;
   words: SearchBarWords;
 }) {
   const listId = useId();
@@ -143,7 +126,7 @@ export function SearchBar({
   const place = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const [typed, setTyped] = useState('');
+  const [typed, setTyped] = useState(initial);
   /** What to offer before anything is typed, as it was last given: on show at once, then renewed. */
   const [start, setStart] = useState<PlaceSuggestions | null>(null);
   /** The places for what was typed: for these letters or, until those arrive, the ones before. */
@@ -162,7 +145,9 @@ export function SearchBar({
   const latest = useRef(0);
   const answers = useRef(new Map<string, PlaceSuggestions>());
 
-  const text = typed.trim();
+  /** The box still says where the search looks: nothing has been typed. */
+  const atRest = initial !== '' && typed === initial;
+  const text = atRest ? '' : typed.trim();
   const fragment = text ? placeIn(typed) : '';
   /** What is asked of the place index: nothing typed, or the part that could be a place. */
   const query =
@@ -210,8 +195,8 @@ export function SearchBar({
     return () => clearTimeout(timer);
   }, [open, query, ask]);
 
-  /** The examples stand in the box only while it holds nothing: no words and no chosen place. */
-  const byExample = examples.length > 0 && chosen.length === 0;
+  /** The examples stand in the box only while it holds nothing. */
+  const byExample = examples.length > 0;
   // They take turns while the box is empty and nobody is in it.
   const resting = !byExample || typed !== '' || focused;
   useEffect(() => {
@@ -241,7 +226,7 @@ export function SearchBar({
   const sentence = open && understood.length > 0;
   const rows = (sentence ? 1 : 0) + options.length;
   const nothing = open && Boolean(query) && current !== null && options.length === 0 && !sentence;
-  const shown = open && (rows > 0 || nothing || Boolean(aside));
+  const shown = open && (rows > 0 || nothing);
 
   /** The list closes once the keyboard, or a press, is out of both the box and the list. */
   function leaves(event: FocusEvent) {
@@ -263,9 +248,9 @@ export function SearchBar({
     // A place picked on its own is added to the search as it stands. Picked with more words
     // typed ("2 bed near …"), it is sent with them, so nothing typed is lost.
     if (option && onPlace && understood.length === 0) {
-      // The box is emptied for the next place.
+      // The box says the place at once; the page it hands it to says it again when it comes.
       onPick?.(option);
-      write('');
+      write(option.label);
       setOpen(false);
       onPlace(option);
       return;
@@ -312,30 +297,15 @@ export function SearchBar({
       role="search"
       aria-labelledby={labelledBy}
       className={styles.form}
+      onSubmit={(event) => {
+        // Q88: the box still says where the search looks, so the page is already this search.
+        if (!atRest) return;
+        event.preventDefault();
+        setOpen(false);
+      }}
     >
-      <div
-        ref={field}
-        className={`${styles.field} ${chosen.length > 0 ? styles.filled : ''}`}
-        onBlur={leaves}
-      >
+      <div ref={field} className={styles.field} onBlur={leaves}>
         <Search className={styles.icon} size={20} strokeWidth={1.75} aria-hidden="true" />
-        {chosen.length > 0 ? (
-          <ul className={styles.chosen} aria-label={words.chosen}>
-            {chosen.map((each) => (
-              <li key={each.id}>
-                <button
-                  type="button"
-                  className={styles.place}
-                  aria-label={words.remove?.(each.name) ?? each.name}
-                  onClick={() => onRemove?.(each.id)}
-                >
-                  <span>{each.label}</span>
-                  <X size={14} strokeWidth={2.5} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
         <input
           name="words"
           type="text"
@@ -401,7 +371,6 @@ export function SearchBar({
         ) : null}
       </div>
       <div ref={panel} className={styles.panel} hidden={!shown} onBlur={leaves}>
-        {aside ? <div className={styles.aside}>{aside}</div> : null}
         <ul id={listId} role="listbox" aria-labelledby={labelledBy} className={styles.list}>
           {sentence ? (
             <li

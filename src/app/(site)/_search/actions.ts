@@ -12,8 +12,8 @@ export async function searchWords(formData: FormData): Promise<void> {
     words: formData.get('words') ?? '',
     rent: formData.get('rent') ?? undefined,
     place: formData.get('place') || undefined,
-    // Q75: the places already in the box stand, and the words add to them.
-    places: formData.get('places') || undefined,
+    // Q88: the search the box was on: a place typed alone keeps the rest of it.
+    current: formData.get('current') || undefined,
   });
   redirect(href);
 }

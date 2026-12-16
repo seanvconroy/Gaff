@@ -311,10 +311,11 @@ test('UX-AV-3: what the renter told search is carried in, and nothing is sent un
   const card = phone.locator(`a[href^="${home.homePath}"]`).first();
   await phone.goto(`/?where=ranelagh&max=5000&earliest=${earliest}`);
   await expect(card).toHaveAttribute('href', `${home.homePath}?earliest=${earliest}`);
-  // Q75: nor what a search asks of a home, which says nothing of who asks: "Pets considered",
-  // and the lease it gives. (This home's lister said no pets, so it is close to that search,
-  // and says so.) Only the earliest day the renter can move in is their own to carry.
-  await phone.goto(`/?where=ranelagh&earliest=${earliest}&pets=yes&maxlease=12`);
+  // Q75: nor what a search asks of a home, which says nothing of who asks: its bedrooms, and
+  // the lease it gives. Only the earliest day the renter can move in is their own to carry.
+  // (Q88: it was asked with "Pets considered" until a home that says no pets stopped being
+  // shown as close to that.)
+  await phone.goto(`/?where=ranelagh&earliest=${earliest}&beds=1&maxlease=12`);
   await expect(card).toHaveAttribute('href', `${home.homePath}?earliest=${earliest}`);
   await card.click();
   await phone

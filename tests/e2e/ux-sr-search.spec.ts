@@ -162,6 +162,18 @@ test.beforeAll(async () => {
       criteria: { maxOccupants: 2, noPets: false },
       hoursAgo: 4,
     },
+    // Q85: a home in Dublin, so "Popular" has Dublin to offer whatever else a run has made.
+    {
+      address: '8 Fenian Street',
+      area: 'Dublin 2',
+      county: 'Dublin',
+      rent: 2300,
+      beds: 2,
+      type: 'apartment',
+      availableInDays: 30,
+      criteria: { noPets: true },
+      hoursAgo: 5,
+    },
   ]);
 });
 
@@ -185,7 +197,7 @@ const placeInBox = (page: Page, place: string | RegExp) =>
     .getByRole('button', { name: typeof place === 'string' ? `Remove ${place}` : place });
 const fits = (page: Page) =>
   page.getByRole('list', { name: /fits? what you asked$|^(\d+|Over 1,000) homes?$/ });
-const closeList = (page: Page) => page.getByRole('list', { name: 'Close to what you asked' });
+const closeList = (page: Page) => page.getByRole('list', { name: 'Close matches' });
 
 async function searchFor(page: Page, words: string) {
   await box(page).fill(words);
@@ -286,7 +298,7 @@ test('UX-SR-3: a chip opens its own control, and changing it changes the search'
   await expect(page).toHaveURL('/?where=greystones&max=2000&beds=3');
   await expect(understood(page).getByRole('button', { name: '3+ bedrooms' })).toBeVisible();
   // Nothing fits now, but one home is close: 3 bedrooms, over the rent.
-  await expect(page.getByRole('heading', { name: 'No homes match yet.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No exact matches' })).toBeVisible();
   await expect(
     closeList(page).getByText('€2,600 a month. You asked for up to €2,000.'),
   ).toBeVisible();
@@ -381,8 +393,10 @@ for (const [width, viewport] of widths) {
   }) => {
     await page.setViewportSize(viewport);
     await page.goto('/?where=greystones&max=900');
-    await expect(page.getByRole('heading', { name: 'No homes match yet.' })).toBeVisible();
-    await expect(page.getByText('Gaff is new, and homes are added every week.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'No exact matches' })).toBeVisible();
+    await expect(
+      page.getByText('Try changing or removing some filters, or searching a wider area.'),
+    ).toBeVisible();
     await expect(page.locator('[data-button="primary"]')).toHaveCount(1);
     await settled(page);
     await screenshot(page, `ux-sr-empty-${width}`);
@@ -433,10 +447,9 @@ test('UX-AI-12, UX-SR-3: search works with the reader switched off, and says whe
 
   await searchFor(page, 'somewhere lovely');
   await expect(page).toHaveURL('/?unclear=1');
+  // Q85: what happened and what to try, with no made-up place and no "Gaff".
   await expect(
-    page.getByText(
-      'Gaff didn’t understand that. Try an area or a road, like Ranelagh or Highfield Road.',
-    ),
+    page.getByText('We couldn’t find that. Try a town, an area or a road.'),
   ).toBeVisible();
   await expectAccessible(page);
 });
@@ -544,17 +557,35 @@ for (const [width, viewport] of widths) {
   });
 }
 
-test('M121, M114, Q68: before typing, suggested places, then recent searches first', async ({
-  page,
+test('M121, M114, Q68, Q85: before typing, the renter’s own county and the popular places; then recent searches first', async ({
+  browser,
 }) => {
-  await page.setViewportSize(phone);
+  // A connection in Cork city, as the host says it (ADR-0035).
+  const context = await browser.newContext({
+    viewport: phone,
+    locale: 'en-IE',
+    extraHTTPHeaders: { 'x-vercel-ip-latitude': '51.8985', 'x-vercel-ip-longitude': '-8.4756' },
+  });
+  const page = await context.newPage();
   await page.goto('/');
   await box(page).focus();
-  // The places with the most homes on Gaff. Other journeys add homes too, so which places lead
-  // isn't fixed here. Q68: none shows a count.
-  const suggested = page.getByRole('group', { name: 'Suggested' });
-  await expect(suggested.getByRole('option').first()).toBeVisible();
-  await expect(suggested.getByRole('option', { name: /\d+ homes?$/ })).toHaveCount(0);
+  // Q85: "Near you" is their county, which has a home (Kinsale), and nothing finer.
+  const near = page.getByRole('group', { name: 'Near you' });
+  await expect(near.getByRole('option')).toHaveText(['Cork County']);
+  // "Popular" is Dublin and the four other cities, each only while it has a home on Gaff: never
+  // whichever town happens to have one. Other journeys add homes too, so which cities show
+  // isn't fixed here; Dublin always does, and comes first. Q68: none shows a count.
+  const popular = page.getByRole('group', { name: 'Popular' });
+  await expect(popular.getByRole('option').first()).toHaveText('Dublin County');
+  const offered = await popular.getByRole('option').allTextContents();
+  for (const place of offered) {
+    expect(place).toMatch(/^(Dublin County|(Cork|Galway|Limerick|Waterford) city Co\. \w+)$/);
+  }
+  await expect(page.getByRole('option', { name: /Kinsale|Greystones/ })).toHaveCount(0);
+  await expect(page.getByRole('option', { name: /\d+ homes?$/ })).toHaveCount(0);
+  await settled(page);
+  await screenshot(page, 'q85-before-typing-390');
+  await expectAccessible(page);
   await box(page).fill('Kinsa');
   await page.getByRole('option', { name: /^Kinsale Co\. Cork/ }).click();
   await expect(page).toHaveURL('/?where=kinsale');
@@ -569,6 +600,7 @@ test('M121, M114, Q68: before typing, suggested places, then recent searches fir
   // Kept in this tab only: nothing about it goes to Gaff or anyone else.
   const kept = await page.evaluate(() => Object.keys(window.localStorage));
   expect(kept).toEqual([]);
+  await context.close();
 });
 
 for (const [width, viewport] of widths) {
@@ -678,13 +710,12 @@ for (const [width, viewport] of widths) {
     // from, and no paragraph about how to search (Q68).
     await expect(box(page)).toHaveAttribute('placeholder', 'Area, road or what you’re looking for');
     await expect(
-      page.getByText(
-        width === '390' ? '2-bed in Ranelagh' : '2-bed in Ranelagh with a balcony under €2,000',
-        { exact: true },
-      ),
+      page.getByText(width === '390' ? '2 bed in Dublin 6' : '2 bed in Dublin 6 under €2,000', {
+        exact: true,
+      }),
     ).toBeVisible();
     await box(page).click();
-    await expect(page.getByRole('group', { name: 'Suggested' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Popular' })).toBeVisible();
     await expect(page.getByText(/^Type an area/)).toHaveCount(0);
     await settled(page);
     await screenshot(page, `ux-sr-14-before-typing-${width}`);

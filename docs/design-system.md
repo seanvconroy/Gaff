@@ -41,6 +41,8 @@ Plain, warm Irish English. Short sentences. No jargon, no exclamation marks, no 
 - No disclaimers. A line of caution appears only when the law needs it at that moment, or it stops a real mistake about to happen. It is one line.
 - No commentary (Q71). A screen never describes itself: no sentence that counts what is already on it, says where its own things are, or explains a control its label already names. A line stays only if it tells the person something they can't see and need, says what happens next, or the law needs it. "4 of 5 homes on the map. The others are in the list." was one, and is gone.
 - An error never blames and never shows a code. It says what to do.
+- A message says what happened and what to do, in a sentence each. It says "we" or names nobody: never "Gaff" as someone else ("Gaff didn't understand that"). It names no made-up place as an example of what to type, and says nothing that will stop being true as Gaff grows ("Gaff is new"). One situation has one wording everywhere (Q85).
+- Where a control can settle what was typed, it does, and says nothing: a price below the least is brought up to it, as Airbnb does (Q85).
 
 ## Colour
 

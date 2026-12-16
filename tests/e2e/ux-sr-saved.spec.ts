@@ -238,7 +238,7 @@ test('Q83, UX-SR-10, UX-SR-43, UX-SR-47: signed out, saving a search takes a sig
   const page = await context.newPage();
   // Nothing in Westport yet: the empty state.
   await page.goto('/?where=westport&beds=2&max=1800');
-  await expect(page.getByRole('heading', { name: 'No homes match yet.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No exact matches' })).toBeVisible();
   await page.getByRole('button', { name: 'Tell me when one comes up' }).click();
   // Q83: a sign-in, and nothing else is asked first.
   await expect(page.getByRole('heading', { name: /Sign in/ }).first()).toBeVisible();

@@ -33,6 +33,7 @@ Measured on the test copy that day:
 - **What it never is.** Stored, logged, in an event, in an address, or part of how homes are matched or ordered within the list. No vendor is added: Vercel already carries every request. The browser's own location is never asked for (`Permissions-Policy: geolocation=()` stays).
 - **Switch:** `SEARCH_NEARBY=off`. Locally and in tests there are no such headers; a journey sends them to try it.
 - A robot gets no box: the list it reads is every home.
+- **Added on 16 December 2026 (Q85).** The same rough place says which county the search box offers under "Near you" before anything is typed (`GET /api/places/near`, `nearWhere`, `countyNear`). The same rules hold: it is worked out for the one answer, never stored or logged, the answer is `private, no-store`, and a county is the finest thing said. The county goes into an address only if the renter presses it, as any place they pick does.
 
 Considered and not done: the browser's Geolocation API (a prompt before anything is shown, and exact where rough is enough); a redirect to a map-area address (a second request on the first visit, and a place for the person in the address).
 

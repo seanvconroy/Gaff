@@ -338,9 +338,11 @@ describe('Q68: under a suggestion, where it is and nothing more', () => {
     expect(placeDescription({ kind: 'county', county: 'Cork' })).toBe('County');
   });
 
-  it('Q68: the list’s two groups before typing are named as people expect', () => {
+  it('Q68, Q85: the list’s groups before typing are named as people expect', () => {
     expect(searchCopy.where.groups.recent).toBe('Recent searches');
-    expect(searchCopy.where.groups.popular).toBe('Suggested');
+    // Q85: the renter's own county, then Dublin and the other cities.
+    expect(searchCopy.where.groups.near).toBe('Near you');
+    expect(searchCopy.where.groups.popular).toBe('Popular');
   });
 });
 
@@ -434,9 +436,23 @@ describe('Q75: the price from and to, and a number of rooms as a least, in words
     expect(JSON.stringify(searchCopy)).not.toMatch(/At least|At most|Bedrooms and bathrooms/);
   });
 
-  it('Q75: a price that can’t be read, or the wrong way round, is said at its box', () => {
-    expect(searchCopy.rentProblem).toBe('Enter a price in euro, like 2,400.');
-    expect(searchCopy.rentOrder).toBe('Min can’t be more than Max.');
+  it('Q85: a price is settled as it is typed, so no message about one exists', () => {
+    expect(JSON.stringify(searchCopy)).not.toMatch(/Enter a price|can’t be more than/);
+  });
+
+  it('Q85: no message speaks of Gaff as someone else, names a made-up place or says Gaff is new', () => {
+    const said = JSON.stringify([
+      searchCopy.unclear,
+      searchCopy.unclearTry,
+      searchCopy.empty,
+      searchCopy.noHomes,
+      searchCopy.bar.notFound('Kinsael'),
+      searchCopy.where.notFound('Kinsael'),
+    ]);
+    expect(said).not.toMatch(/Gaff|Ranelagh|Highfield|new|yet|every week/i);
+    // One wording for a place nobody found, wherever a place is typed.
+    expect(searchCopy.bar.notFound('Kinsael')).toBe('No places match ‘Kinsael’.');
+    expect(searchCopy.where.notFound('Kinsael')).toBe(searchCopy.bar.notFound('Kinsael'));
   });
 
   it('Q75: the order of the results says "price"', () => {

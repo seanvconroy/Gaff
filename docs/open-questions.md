@@ -1116,3 +1116,25 @@ Sean, on 16 December 2026, after testing search signed out as a renter would: th
 - **Signing in to save a search or a home opens the renting side** (`savingFromNext`), adding it for someone who only lets. They land back on what they were saving. Their letting side is one switch away in the account menu. Opening Saved, Enquiries or a home's page still changes nothing for someone who lets: only the act of saving does.
 - **An address that asks a search is that search.** A renter with an enquiry waiting was sent to Enquiries on signing in, even when signing in to save a search. Now only the bare `/` is "opening Gaff" (UX-RH-2).
 
+**Part 2, built: plain messages, short examples, and a price that is never wrong (UX-SR-55 to UX-SR-57).**
+
+- **The examples are three, and short**: "2 bed in Dublin 6 under €2,000", "Studio in Galway available now", "House in Cork with parking". Each is still a search Gaff reads in full.
+- **The rules for a message**, now in the design system: say what happened and what to do; "we" or nobody, never "Gaff" as someone else; no made-up place as an example; nothing that stops being true as Gaff grows; one wording for one situation.
+- **What changed.** "Gaff didn't understand that. Try an area or a road, like Ranelagh or Highfield Road." is "We couldn't find that. Try a town, an area or a road." (or "Did you mean …?"). Three wordings for a place nobody found are one: "No places match 'Kinsael'." "No homes match yet. Gaff is new, and homes are added every week." is "No exact matches. Try changing or removing some filters, or searching a wider area." "Homes are added every week" is gone from the pages for a home that has been let or taken off Gaff.
+- **A price is settled, never refused.** €50 was refused with "Enter a price in euro, like 2,400": a search's least is €100, and the message blamed the format. Now a box keeps only digits, a price past either end is brought to that end, and Max is never below Min: the one just typed gives way. Both messages are gone. Airbnb does the same, which is where Sean saw it.
+
+**Calls made in the build. Sean's to overrule:**
+
+- **The box just typed in gives way, and takes the other's price exactly.** Airbnb adds its smallest step; Gaff has no step for a typed price. So with Min €2,000, typing Max €1,500 gives €2,000 to €2,000.
+- **The messages on the letting side are not changed here** ("Gaff couldn't make that out"). There Gaff is the assistant doing the lister's work. They are for a later sweep by the same rules.
+
+**Part 3, built: what the search box suggests before anything is typed (UX-SR-58).**
+
+- **The fault.** The list was "the places with the most homes". With nine homes every place has one, so it was whichever came first in the alphabet: Ballintemple, Knocknacarra.
+- **Now, in order: Recent searches, Near you, Popular.** "Near you" is the renter's own county, from the rough place Search already opens on (ADR-0035), and a county is the finest thing said. "Popular" is Dublin and the four other cities. On the test copy, from Dublin: Dublin, then Cork city and Galway city.
+- **A place is offered only while it has a home on Gaff**, so a suggestion never opens on nothing. With ten homes the list is short; with a thousand it is the same list, filled.
+
+**Calls made in the build. Sean's to overrule:**
+
+- **The popular list is fixed, not counted.** By count, with a thousand homes it would be six Dublin neighbourhoods. The areas inside the renter's own county, ranked by homes once there are enough, is the next step if it is wanted.
+

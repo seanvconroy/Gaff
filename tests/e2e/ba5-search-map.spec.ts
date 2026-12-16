@@ -828,15 +828,15 @@ test('UX-SR-15: with no home where the renter searched, the nearest homes that f
   const page = await context.newPage();
   // A map area just north of the town, with no home in it.
   await page.goto('/?area=-9.6,51.885,-9.57,51.89&beds=2');
-  await expect(page.getByRole('heading', { name: 'No homes match yet.' })).toBeVisible();
-  const nearest = page.getByRole('list', { name: 'The nearest homes' });
+  await expect(page.getByRole('heading', { name: 'No exact matches' })).toBeVisible();
+  const nearest = page.getByRole('list', { name: 'Homes nearby' });
   await expect(nearest.getByRole('listitem').first()).toContainText('€1,400 a month');
   await expect(nearest.getByRole('listitem').first()).toContainText(/\d+ m away|km away/);
   // The home without a pin can't be measured, so it isn't offered as near.
   await expect(nearest.getByRole('link', { name: '€1,550 a month' })).toHaveCount(0);
   // What else was asked still holds: nothing with three bedrooms is near.
   await page.goto('/?area=-9.6,51.885,-9.57,51.89&beds=3');
-  await expect(page.getByRole('list', { name: 'The nearest homes' })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Homes nearby' })).toHaveCount(0);
   await expectAccessible(page);
   await context.close();
 });

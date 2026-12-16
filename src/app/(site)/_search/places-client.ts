@@ -14,6 +14,7 @@ const groupLabels: Record<WhereGroupKind, string> = {
   places: searchCopy.where.groups.places,
   streets: searchCopy.where.groups.streets,
   landmarks: searchCopy.where.groups.landmarks,
+  near: searchCopy.where.groups.near,
   popular: searchCopy.where.groups.popular,
 };
 
@@ -24,14 +25,8 @@ function iconOf(option: WhereOption): PlaceIcon {
   return 'place';
 }
 
-/** Suggestions from Gaff's own place index; before typing, recent searches first. */
-export async function findPlaces(query: string, from?: 'bar'): Promise<PlaceSuggestions> {
-  const response = await fetch(
-    `/api/places?q=${encodeURIComponent(query)}${from === 'bar' && query ? '&bar=1' : ''}`,
-  );
-  if (!response.ok) throw new Error(`Place search: ${response.status}`);
-  const found = (await response.json()) as WhereSuggestions;
-  const groups = found.groups.map((group) => ({
+const optionsOf = (found: WhereSuggestions) =>
+  found.groups.map((group) => ({
     label: groupLabels[group.kind],
     options: group.items.map((item): PlaceOption => ({
       id: item.slug,
@@ -42,16 +37,43 @@ export async function findPlaces(query: string, from?: 'bar'): Promise<PlaceSugg
       kind: item.kind,
     })),
   }));
-  if (query) return { groups, didYouMean: found.didYouMean };
+
+/** Q85: "Near you": the renter's own county, where it is known and has homes. Never in the way. */
+async function nearYou(): Promise<WhereSuggestions> {
+  try {
+    const response = await fetch('/api/places/near');
+    if (response.ok) return (await response.json()) as WhereSuggestions;
+  } catch {
+    // Without it the list is recent searches and the popular places.
+  }
+  return { groups: [], didYouMean: false };
+}
+
+/**
+ * Suggestions from Gaff's own place index. Before typing (Q85): recent searches, then the
+ * renter's own county, then the popular places, each place once.
+ */
+export async function findPlaces(query: string, from?: 'bar'): Promise<PlaceSuggestions> {
+  const asked = fetch(
+    `/api/places?q=${encodeURIComponent(query)}${from === 'bar' && query ? '&bar=1' : ''}`,
+  );
+  const [response, near] = await Promise.all([asked, query ? null : nearYou()]);
+  if (!response.ok) throw new Error(`Place search: ${response.status}`);
+  const found = (await response.json()) as WhereSuggestions;
+  if (query) return { groups: optionsOf(found), didYouMean: found.didYouMean };
   const recent = recentPlaces();
-  const seen = new Set(recent.map((o) => o.id));
+  const seen = new Set<string>();
   return {
     groups: [
       ...(recent.length ? [{ label: searchCopy.where.groups.recent, options: recent }] : []),
-      ...groups
-        .map((group) => ({ ...group, options: group.options.filter((o) => !seen.has(o.id)) }))
-        .filter((group) => group.options.length > 0),
-    ],
+      ...(near ? optionsOf(near) : []),
+      ...optionsOf(found),
+    ]
+      .map((group) => ({
+        ...group,
+        options: group.options.filter((o) => !seen.has(o.id) && seen.add(o.id)),
+      }))
+      .filter((group) => group.options.length > 0),
     didYouMean: false,
   };
 }

@@ -132,7 +132,7 @@ export const developmentCopy = {
       floor === null ? unit : `${unit} · ${floor === 0 ? 'ground floor' : `floor ${floor}`}`,
     notAvailable: {
       title: 'This development isn’t on Gaff',
-      text: 'Its homes may have been let, or taken off Gaff. Homes are added every week.',
+      text: 'Its homes may have been let, or taken off Gaff.',
       action: 'See homes on Gaff',
     },
   },

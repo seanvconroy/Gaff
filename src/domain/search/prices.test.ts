@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { onTheLine, PRICE_BARS, PRICE_STEP, priceChart } from './prices';
+import { onTheLine, PRICE_BARS, PRICE_STEP, priceChart, priceTyped, settlePrices } from './prices';
 
 describe('UX-SR-41, Q77: the chart of rents a price is chosen on', () => {
   it('UX-SR-41: no homes, no chart', () => {
@@ -70,5 +70,37 @@ describe('UX-SR-41, Q77: the chart of rents a price is chosen on', () => {
     expect(onTheLine(1625, line)).toBe(1650);
     expect(onTheLine(900, line)).toBe(1300);
     expect(onTheLine(4000, line)).toBe(3000);
+  });
+});
+
+describe('Q85: a typed price is settled, never refused', () => {
+  const bounds = { least: 100, most: 20_000 };
+
+  it('only its digits count, and nothing typed is no price', () => {
+    expect(priceTyped('2400', bounds)).toBe(2400);
+    expect(priceTyped('€2,400', bounds)).toBe(2400);
+    expect(priceTyped(' 2 400 ', bounds)).toBe(2400);
+    expect(priceTyped('', bounds)).toBeNull();
+    expect(priceTyped('abc', bounds)).toBeNull();
+  });
+
+  it('a price past either end is brought to that end', () => {
+    // The ends are a search's own, unless others are given.
+    expect(priceTyped('50')).toBe(100);
+    expect(priceTyped('50', bounds)).toBe(100);
+    expect(priceTyped('1', bounds)).toBe(100);
+    expect(priceTyped('0', bounds)).toBe(100);
+    expect(priceTyped('25000', bounds)).toBe(20_000);
+    expect(priceTyped('999999999999', bounds)).toBe(20_000);
+  });
+
+  it('Min is never more than Max: the one just typed gives way', () => {
+    expect(settlePrices(1500, 1000, 'max')).toEqual({ min: 1500, max: 1500 });
+    expect(settlePrices(3000, 2400, 'min')).toEqual({ min: 2400, max: 2400 });
+    // The right way round, or with one of them empty, they are left as typed.
+    expect(settlePrices(1500, 2400, 'min')).toEqual({ min: 1500, max: 2400 });
+    expect(settlePrices(1500, 1500, 'max')).toEqual({ min: 1500, max: 1500 });
+    expect(settlePrices(null, 1000, 'max')).toEqual({ min: null, max: 1000 });
+    expect(settlePrices(1500, null, 'min')).toEqual({ min: 1500, max: null });
   });
 });

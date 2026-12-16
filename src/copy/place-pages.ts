@@ -29,8 +29,8 @@ export const placePageCopy = {
   everywhere: 'See every home on Gaff',
   /** An address under /to-rent that names no place Gaff knows. */
   notFound: {
-    title: 'Gaff doesn’t know that place yet',
-    text: 'Try searching for a town, a Dublin district or a county. Homes are added every week.',
+    title: 'We couldn’t find that place',
+    text: 'Try a town, an area or a county.',
     action: 'Search homes',
   },
 } as const;

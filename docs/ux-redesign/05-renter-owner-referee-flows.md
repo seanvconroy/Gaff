@@ -27,7 +27,7 @@ Anyone can open gaff.ie and search. Nothing needs a sign-in until the renter wan
 | Part | Content |
 | --- | --- |
 | Header | The wordmark. "List a home". "Sign in", or the person's avatar |
-| Search | One box, which shows what it takes by example: "2-bed in Ranelagh with a balcony under €2,000", then others in turn (Q81). What a sentence says is shown as it is understood |
+| Search | One box, which shows what it takes by example: "2 bed in Dublin 6 under €2,000", then others in turn (Q81, shortened by Q85). What a sentence says is shown as it is understood |
 | Below it | Homes on Gaff now, newest first, as photo cards, beside the map at 900px and up |
 
 **UX-SR-1.** The site opens on the search and the homes. The search is the header (Q69, 14 December 2026): the search bar in the top bar and the filters in a row under it, with the homes and the map starting together beneath; on a phone the same rows in the same order. There is no hero image, no feature tour and no marketing sections. Every line on the screen is the search or its results: no promise line, no line for people letting (the header has "List a home"), and no links under the results (Q60, 20 November 2026). The place data's credit is at the foot of the suggestions, and its page is linked from Help. There is no "How results are ordered" page or icon (Q67, 14 December 2026): the menu beside the results' heading names the order, and the headings say which homes fit and which are close. `[P1, P4]`
@@ -62,7 +62,7 @@ Anything else a renter writes is ignored and not kept ([UX-MT-12](06-matching-an
 
 **UX-SR-13.** A renter can draw the area to search on the map (Q60). "Draw", then a loop traced with a finger or the mouse, or a tap for each corner; with a keyboard, Enter gives a square. The area is the search at once, with no Apply. It shows its corners: dragging one reshapes it, the small dot half way along a side pulls out a new corner, and Delete or a double-click takes one away; the arrow keys move the corner in focus. Up to five areas, each removed on its own or all cleared. While there are drawn areas, moving the map looks around and doesn't change the search. A drawn area is in the search's address, so it is shared and saved like any search, and named by the area it is nearest: "Drawn area near Rathgar". `[P6, P10, P13]`
 
-**UX-SR-14.** The search box takes a place, a road, an Eircode area or a sentence, and helps with each as it's typed. The part that could be a place is suggested from Gaff's own place index (places, streets and landmarks, each with where it is); whatever else the words ask for is shown as it is understood ("Search for: 2 bedrooms"). Picking a suggestion searches there with the rest of what was typed; Enter sends the words. A road typed alone, or inside a sentence ("2 bed near Highfield Road under €2,000"), is found. Only the part that could be a place is sent for suggestions, never the sentence, and it is never kept. Before anything is typed the list offers "Recent searches", from this browser tab alone, and "Suggested", the places with the most homes. The list holds only things to pick: no instructions, no counts and no credit (Q68). `[P13, rule 3]`
+**UX-SR-14.** The search box takes a place, a road, an Eircode area or a sentence, and helps with each as it's typed. The part that could be a place is suggested from Gaff's own place index (places, streets and landmarks, each with where it is); whatever else the words ask for is shown as it is understood ("Search for: 2 bedrooms"). Picking a suggestion searches there with the rest of what was typed; Enter sends the words. A road typed alone, or inside a sentence ("2 bed near Highfield Road under €2,000"), is found. Only the part that could be a place is sent for suggestions, never the sentence, and it is never kept. Before anything is typed the list offers "Recent searches", from this browser tab alone, then "Near you" and "Popular" (UX-SR-58, Q85; it was "Suggested", the places with the most homes). The list holds only things to pick: no instructions, no counts and no credit (Q68). `[P13, rule 3]`
 
 **UX-SR-15.** When no home is where the renter searched, the empty state is followed by "The nearest homes": up to six homes that fit the rest of what they asked, nearest first, each saying how far it is, within 30 km. `[P9, P14]`
 
@@ -110,7 +110,7 @@ Set beside Rightmove, Zoopla, Zillow and Daft on 16 December 2026, and changed t
 
 | State | What the renter sees |
 | --- | --- |
-| Gaff didn't understand the words | The words are used as a place search, and "Filters" is offered: "Try a place, like Ranelagh, or use Filters." |
+| Gaff didn't understand the words | The words are used as a place search. Where they were nearly a place: "We couldn't find that. Did you mean Kinsale, Co. Cork?" Otherwise: "We couldn't find that. Try a town, an area or a road." (UX-SR-56, Q85) |
 | Loading | Cards as skeletons, in place |
 | A home was let while they looked | Its card goes. Its page says "This home has been let" |
 

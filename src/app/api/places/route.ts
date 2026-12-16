@@ -8,8 +8,8 @@ const query = z.string().trim().max(60).catch('');
 
 /**
  * M56, M121, M124 (ADR-0018): place suggestions as a renter types under "Where", from Gaff's own
- * place index; with nothing typed, the places with the most homes on Gaff. The same answer for
- * everyone, with nothing about who asked, so the CDN may keep it for a few minutes. What was
+ * place index; with nothing typed, the popular places that have a home on Gaff (Q85). The same
+ * answer for everyone, with nothing about who asked, so the CDN may keep it for a few minutes. What was
  * typed goes nowhere else: no map or address provider sees it (rule 10), and it is never logged
  * (a place nobody found is counted, without digits, in `place_misses`).
  */

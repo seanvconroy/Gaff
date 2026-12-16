@@ -113,15 +113,16 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
       order={orderFromParams(query)}
       understood={
         unclear ? (
+          // Q85: what happened, then what to do: the place it nearly was, or what to try.
           <p className={styles.unclear} role="status">
+            {searchCopy.unclear}{' '}
             {maybe?.where ? (
-              <>
-                <Link href={searchHref(maybe.filters, { rent: rent === '1' })}>
-                  {searchCopy.didYouMean(maybe.placeName)}
-                </Link>{' '}
-              </>
-            ) : null}
-            {searchCopy.unclear}
+              <Link href={searchHref(maybe.filters, { rent: rent === '1' })}>
+                {searchCopy.didYouMean(maybe.placeName)}
+              </Link>
+            ) : (
+              searchCopy.unclearTry
+            )}
           </p>
         ) : null
       }

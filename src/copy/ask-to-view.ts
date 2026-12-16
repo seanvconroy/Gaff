@@ -61,7 +61,7 @@ export const askCopy = {
   },
   gone: {
     title: 'This home isn’t taking enquiries now',
-    text: 'It may have been let, or taken off Gaff. Nothing was sent. Homes are added every week.',
+    text: 'It may have been let, or taken off Gaff. Nothing was sent.',
     action: 'See homes on Gaff',
   },
   sent: {

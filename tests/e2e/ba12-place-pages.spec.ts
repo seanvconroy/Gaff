@@ -209,7 +209,7 @@ for (const [width, viewport] of widths) {
       page.getByRole('heading', { level: 1, name: 'Homes to rent in County Leitrim' }),
     ).toBeVisible();
     await expect(page.getByText('No homes free in Co. Leitrim on Gaff just now.')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'No homes match yet.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'No exact matches' })).toBeVisible();
     // UX-SR-9: the one primary action saves the search.
     await expect(page.locator('[data-button="primary"]')).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Tell me when one comes up' })).toBeVisible();

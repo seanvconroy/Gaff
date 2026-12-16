@@ -1,0 +1,150 @@
+/* One kind of home in a development: what it is, then its homes, a row each. */
+.card {
+  overflow: hidden;
+  background-color: var(--color-surface-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.head {
+  display: grid;
+  grid-template-columns: calc(var(--space-16) + var(--space-12)) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: center;
+  padding: var(--space-4);
+}
+
+.photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-2);
+}
+
+.words {
+  display: grid;
+  gap: var(--space-1);
+  align-content: center;
+  min-width: 0;
+}
+
+.name {
+  font-size: var(--type-heading-size);
+  line-height: var(--type-heading-line);
+  font-weight: var(--type-heading-weight);
+}
+
+.from {
+  color: var(--color-ink-muted);
+}
+
+/* The whole card as one link: its words in ink, and a chevron at its end. */
+.link {
+  display: block;
+  color: var(--color-ink);
+  text-decoration: none;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+
+.link:hover {
+  background-color: var(--color-surface-2);
+}
+
+.go {
+  display: none;
+  color: var(--color-ink-muted);
+}
+
+.homes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The whole row is the link: the home, its terms under it on a phone, and a chevron. */
+.home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  min-height: var(--size-row);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-ink);
+  text-decoration: none;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+
+.home:hover {
+  background-color: var(--color-surface-2);
+}
+
+.home:focus-visible {
+  outline-offset: calc(var(--space-1) * -1);
+}
+
+.homeGo {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  color: var(--color-ink-muted);
+}
+
+.homeName {
+  grid-column: 1;
+  min-width: 0;
+  font-weight: var(--type-title-weight);
+}
+
+.homeTerms {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1;
+  gap: 0 var(--space-2);
+}
+
+/* On a phone the two are told apart by their colour, and wrap as two lines when they must. */
+.when {
+  color: var(--color-ink-muted);
+}
+
+@media (width > 900px) {
+  .head {
+    grid-template-columns: calc(var(--size-field-short) + var(--space-12)) minmax(0, 1fr);
+    padding: var(--space-5);
+  }
+
+  .photo {
+    aspect-ratio: 3 / 2;
+  }
+
+  .home {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    padding-inline: var(--space-5);
+  }
+
+  .homeGo {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .homeTerms {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .when::before {
+    content: '·';
+    margin-right: var(--space-2);
+  }
+
+  .link .head {
+    grid-template-columns: calc(var(--size-field-short) + var(--space-12)) minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .go {
+    display: block;
+  }
+}

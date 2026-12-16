@@ -22,7 +22,9 @@ import {
 } from '@/domain/homes/home-page';
 import { enquiriesClosed } from '@/domain/lettings/enquiries-close';
 import { type MoreFacts, readMoreFacts, withUnitFacts } from '@/domain/lettings/more-facts';
-import { placedPoint, publicPoint } from '@/domain/map/pin';
+import { placedPoint, publicPoint, shownApproximately } from '@/domain/map/pin';
+import type { OrganisationKind } from '@/domain/organisations/kinds';
+import { mayHaveLogo } from '@/domain/organisations/logo';
 import type { Point } from '@/domain/places/geo';
 import { COVER_WIDTH, SHOWN_WIDTH } from '@/domain/lettings/photo-files';
 import { previewPhotoKey } from '@/domain/lettings/photos';
@@ -74,6 +76,8 @@ export interface PublicHome {
   /** M44: floor plans, shown after the photos. */
   floorPlans: PublicPhoto[];
   lister: PublicLister;
+  /** Q86, Q87: the lister's logo, named by the lister. Null: none, and always for a person. */
+  logo: ListerLogo | null;
   /** Q43: the number renters can ring instead, as the lister gave it. Null: no "Call". */
   phone: string | null;
   /** When it went live: homes are newest first. */
@@ -85,6 +89,22 @@ export interface PublicHome {
   askable: boolean;
   /** BA-15 (M33, M75): the development and type it belongs to. Null: a home on its own. */
   unit: PublicUnit | null;
+}
+
+/** Q86, Q87: a lister's logo as a page draws it: where it loads from, and whose it is. */
+export interface ListerLogo {
+  src: string;
+  name: string;
+}
+
+/** An agency's or a landlord team's logo, where it has one. Never a private landlord's. */
+export function listerLogoOf(lister: {
+  kind: OrganisationKind;
+  name: string;
+  logoKey: string | null;
+}): ListerLogo | null {
+  if (!lister.logoKey || !mayHaveLogo(lister.kind)) return null;
+  return { src: photoHref(lister.logoKey), name: lister.name.trim() };
 }
 
 /**
@@ -193,6 +213,7 @@ const columns = {
   identityVerifiedAt: organisations.identityVerifiedAt,
   listingsPausedAt: organisations.listingsPausedAt,
   phone: organisations.phone,
+  logoKey: organisations.logoKey,
   // BA-15: the development and type it belongs to, by their public references.
   developmentRef: developments.publicRef,
   developmentName: developments.name,
@@ -329,6 +350,7 @@ function toPublicHome(loaded: Loaded): PublicHome {
     photos,
     floorPlans: loaded.floorPlans,
     lister: publicLister(listerOf(row)),
+    logo: listerLogoOf({ kind: row.listerKind, name: row.listerName, logoKey: row.logoKey }),
     phone: row.phone?.trim() || null,
     liveAt: row.liveAt ?? new Date(0),
     unit:
@@ -433,7 +455,16 @@ export async function publicHomes(query: PublicHomesQuery = {}): Promise<PublicH
 
 /** What a home's address shows (UX-LS-1, UX-LS-10): its page, "has been let", or nothing. */
 export type PublicHomePage =
-  | { state: 'live'; home: PublicHome }
+  | {
+      state: 'live';
+      home: PublicHome;
+      /**
+       * Q87: where the page's map shows the home: the lister's pin, or for a private landlord's
+       * home a point within about 150 metres of it, drawn as an area (`publicPoint`). Null: no
+       * pin was placed, so the page has no map.
+       */
+      where: { point: Point; approximate: boolean } | null;
+    }
   | {
       state: 'let';
       title: string;
@@ -493,9 +524,14 @@ export async function publicHomePage(ref: string): Promise<PublicHomePage | null
   );
   if (!found) return null;
   const state = stateOf(found);
-  if (state === 'live') return { state, home: toPublicHome(found) };
+  if (state === 'live') return { state, home: toPublicHome(found), where: whereOf(found.row) };
   if (state === 'let') return letPageOf(found);
   return null;
+}
+
+function whereOf(row: Row): { point: Point; approximate: boolean } | null {
+  const point = publicPointOf(row);
+  return point ? { point, approximate: shownApproximately(row.listerKind) } : null;
 }
 
 /**
@@ -517,8 +553,13 @@ export async function publicHomePages(
   );
   for (const found of loaded) {
     const state = stateOf(found);
-    if (state === 'live') pages.set(found.row.publicRef, { state, home: toPublicHome(found) });
-    else if (state === 'let') pages.set(found.row.publicRef, letPageOf(found));
+    if (state === 'live') {
+      pages.set(found.row.publicRef, {
+        state,
+        home: toPublicHome(found),
+        where: whereOf(found.row),
+      });
+    } else if (state === 'let') pages.set(found.row.publicRef, letPageOf(found));
   }
   return pages;
 }

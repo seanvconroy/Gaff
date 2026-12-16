@@ -1,41 +1,25 @@
-import {
-  Bath,
-  BedDouble,
-  Building2,
-  Car,
-  Check,
-  ExternalLink,
-  Flag,
-  Flame,
-  Ruler,
-  Sofa,
-  Trees,
-  WashingMachine,
-  Wifi,
-  type LucideIcon,
-} from 'lucide-react';
+import { ExternalLink, Flag } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache, type ReactNode } from 'react';
 import { answersBesideDetails } from '@/copy/fit';
+import { availableFrom, cardFacts, cardListed } from '@/copy/search';
 import { developmentCopy } from '@/copy/developments';
 import { homePageCopy as copy } from '@/copy/home-page';
 import { legalCopy, legalLinks } from '@/copy/legal';
-import { developmentHref } from '@/domain/developments/development';
+import { developmentFacts, developmentHref } from '@/domain/developments/development';
 import { questionsFor } from '@/domain/criteria/criteria';
 import { answersToOffer } from '@/domain/profile/offer-back';
 import { savedCopy } from '@/copy/saved';
 import {
-  HIGHLIGHTS_SHOWN,
-  type HighlightKind,
-  homeBer,
+  FEATURES_SHOWN,
   homeDescription,
-  homeHighlights,
-  homeLettingDetails,
+  homeFeatures,
+  homeFloorArea,
+  homeLettingPairs,
   homeHref,
   homesInHref,
-  homeSummary,
   homePageRobots,
   homeTitle,
   reportHref,
@@ -48,22 +32,31 @@ import { homeStructuredData, jsonForScript } from '@/domain/search/structured-da
 import { askHref } from '@/domain/search/links';
 import { env } from '@/lib/env';
 import { formatRent, irishToday } from '@/lib/format';
+import { type MapSettings, mapSettings } from '@/lib/map';
 import { readRenterProfile } from '@/server/accounts/renter-profile';
 import { currentPerson } from '@/server/context/current-person';
-import { type PublicHome, publicHomePage } from '@/server/homes/public-homes';
+import { type PublicDevelopment, publicDevelopmentPage } from '@/server/developments/public';
+import { type PublicHome, type PublicHomePage, publicHomePage } from '@/server/homes/public-homes';
+import { streetsRound } from '@/server/lettings/location';
 import { savedHomeRefs } from '@/server/saved/homes';
 import { similarTo, similarToLiveHome } from '@/server/search/similar';
 import { ActionCard } from '@/ui/ActionCard';
+import { BerBadge } from '@/ui/BerBadge';
 import { ButtonLink } from '@/ui/Button';
-import { Disclosure } from '@/ui/Disclosure';
+import { DetailGrid } from '@/ui/DetailGrid';
+import { Features } from '@/ui/Features';
 import { Gallery } from '@/ui/Gallery';
+import { HomeMap, type MapStreet } from '@/ui/HomeMap';
+import { Lister } from '@/ui/Lister';
 import { Notice } from '@/ui/Notice';
 import { Outcome } from '@/ui/Outcome';
+import { ShareButton } from '@/ui/ShareButton';
 import { ShowMore } from '@/ui/ShowMore';
 import { StatusPill } from '@/ui/StatusPill';
+import { TypeCard } from '@/ui/TypeCard';
 import { SaveHome } from '../../_search/Saving';
 import { SimilarHomes } from '../../_search/SimilarHomes';
-import styles from './home.module.css';
+import styles from '../../_homes/home-page.module.css';
 import { PageOpened } from './PageOpened';
 
 /** One read per request, shared by the page and its sharing preview. */
@@ -161,13 +154,34 @@ export default async function HomePage({ params, searchParams }: Params) {
   const saved = savedRefs.includes(ref);
   // M73: up to three live homes like it nearby, from the same public query search reads.
   const similar = await similarToLiveHome(ref);
+  // BA-15: the other homes of its own development are one card on the page already.
+  const unit = page.home.unit;
+  const nearby = unit
+    ? similar.homes.filter((home) => home.alike?.developmentRef !== unit.developmentRef)
+    : similar.homes;
   // UX-MT-10: a signed-in renter's own kept answers, beside what the home is for. Read only for
   // them, through their own profile; nothing of it reaches whoever lets the home (UX-MT-14).
   const beside = person ? await keptBeside(person.userId, page.home.home.criteria) : [];
+  // Q87: the map of where it is, and for the stand-in map the streets it draws.
+  const settings = mapSettings();
+  const map =
+    settings && page.where
+      ? {
+          settings,
+          where: page.where,
+          streets: settings.provider === 'static' ? await streetsRound(page.where.point) : [],
+        }
+      : null;
+  // BA-15: the other homes in its development, a card a type.
+  const development = page.home.unit
+    ? await publicDevelopmentPage(page.home.unit.developmentRef)
+    : null;
   return (
     <LiveHome
       beside={beside}
       home={page.home}
+      map={map}
+      development={development}
       ask={ask}
       aboveTabBar={person !== null}
       save={
@@ -183,11 +197,13 @@ export default async function HomePage({ params, searchParams }: Params) {
         <SimilarHomes
           id="similar-homes"
           heading={copy.similar}
-          homes={similar.homes}
+          homes={nearby}
           signedIn={person !== null}
           savedRefs={savedRefs}
           back={page.home.href}
           className={styles.block}
+          headingClassName={styles.heading}
+          beside={false}
         />
       }
       structuredData={structuredDataOf(page.home)}
@@ -211,48 +227,6 @@ function structuredDataOf(home: PublicHome): string {
   );
 }
 
-const icons: Record<HighlightKind, LucideIcon> = {
-  bedrooms: BedDouble,
-  bathrooms: Bath,
-  furnished: Sofa,
-  parking: Car,
-  // M39 (BA-14): the further facts.
-  ensuites: Bath,
-  floorAreaSqm: Ruler,
-  floor: Building2,
-  heating: Flame,
-  outdoorSpace: Trees,
-  appliances: WashingMachine,
-  broadband: Wifi,
-  fact: Check,
-};
-
-function Highlights({ items }: { items: ReturnType<typeof homeHighlights> }) {
-  const list = (from: number, to?: number) => (
-    <ul className={styles.highlights}>
-      {items.slice(from, to).map((item) => {
-        const Icon = icons[item.kind];
-        return (
-          <li key={`${item.kind}:${item.text}`} className={styles.highlight}>
-            <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
-            <span>{item.text}</span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-  return (
-    <>
-      {list(0, HIGHLIGHTS_SHOWN)}
-      {items.length > HIGHLIGHTS_SHOWN ? (
-        <Disclosure summary={copy.showAllHighlights(items.length)}>
-          {list(HIGHLIGHTS_SHOWN)}
-        </Disclosure>
-      ) : null}
-    </>
-  );
-}
-
 /** UX-MT-10: their kept answers to what this home asks, as "You said: …" lines. */
 async function keptBeside(
   userId: string,
@@ -265,9 +239,14 @@ async function keptBeside(
   return answersBesideDetails(criteria, offered);
 }
 
+/** Q87: where the home is, for the page's map. */
+type HomeWhere = NonNullable<Extract<PublicHomePage, { state: 'live' }>['where']>;
+
 function LiveHome({
   beside,
   home: found,
+  map,
+  development,
   ask,
   aboveTabBar,
   save,
@@ -277,25 +256,44 @@ function LiveHome({
   /** UX-MT-10: a signed-in renter's kept answers beside the letting details. */
   beside: readonly string[];
   home: PublicHome;
+  /** Q87: the map, where the home has a pin and this copy of Gaff has a map. */
+  map: { settings: MapSettings; where: HomeWhere; streets: readonly MapStreet[] } | null;
+  /** BA-15: its development, for "More homes in …". Null: a home on its own. */
+  development: PublicDevelopment | null;
   ask: string;
   aboveTabBar: boolean;
-  /** Save (the heart), at the top right of the title. */
+  /** Save (the heart), over the photos beside Share. */
   save: ReactNode;
   /** M73: similar homes nearby, before the page's foot. */
   similar: ReactNode;
   /** M111: the page's structured data, as JSON safe inside a script. */
   structuredData: string;
 }) {
-  const { home, photos, floorPlans, lister, phone, ref } = found;
+  const { home, photos, floorPlans, lister, logo, phone, ref, unit } = found;
   const title = homeTitle(home);
-  const highlights = homeHighlights(home);
-  const details = homeLettingDetails(home);
+  const features = [
+    ...homeFeatures(home),
+    // M40: the BER's own number, among everything else the lister said.
+    ...(home.more?.berNumber
+      ? [{ kind: 'fact' as const, text: copy.berNumber(home.more.berNumber) }]
+      : []),
+  ];
+  const details = homeLettingPairs(home);
   const description = homeDescription(home.description);
-  const ber = homeBer(home.berRating);
   const tour = tourLink(home.more ?? {});
   const closed = !found.askable;
+  const call = phone
+    ? { label: copy.call(phone), href: `tel:${phone.replace(/[^\d+]/g, '')}` }
+    : null;
+  // Its development's other homes: the lowest rent among them, and how many.
+  const others = (development?.types ?? [])
+    .flatMap((type) => type.homes)
+    .filter((other) => other.ref !== ref);
   return (
-    <article className={styles.page} aria-labelledby="home-title">
+    <article
+      className={`${styles.page} ${closed ? '' : styles.withBar}`}
+      aria-labelledby="home-title"
+    >
       {/* M92: one count for the day that the page was opened. No cookies, nothing about who. */}
       <PageOpened homeRef={ref} />
       <Gallery
@@ -304,22 +302,39 @@ function LiveHome({
           ...floorPlans.map((plan) => ({ ...plan, kind: 'floor_plan' as const })),
         ]}
         label={home.addressLine1}
+        actions={
+          <>
+            <ShareButton
+              label={copy.share(home.addressLine1)}
+              title={title}
+              copied={copy.linkCopied}
+            />
+            {save}
+          </>
+        }
       />
       <div className={styles.columns}>
         <div className={styles.content}>
+          {/* Q87: a home card's lines in a card's order: where, what, and when. The rent is in
+              the action card, beside this on a desktop and at the foot of a phone's screen. */}
           <header className={styles.head}>
-            <div className={styles.titleRow}>
-              <h1 id="home-title" className={styles.title}>
-                {title}
-              </h1>
-              <div className={styles.save}>{save}</div>
+            <h1 id="home-title" className={styles.title}>
+              {title}
+            </h1>
+            <p className={styles.facts}>
+              {[cardFacts(home), homeFloorArea(home)].filter(Boolean).join(' · ')}
+            </p>
+            <div className={styles.meta}>
+              {home.berRating ? <BerBadge rating={home.berRating} /> : null}
+              <p className={styles.muted}>
+                {availableFrom(home.availableFrom, irishToday())} · {cardListed(found.liveAt)}
+              </p>
             </div>
-            <p className={styles.summary}>{homeSummary(home)}</p>
-            {found.unit ? (
-              // BA-15 (M33, M75): the development it is part of, and its other homes there.
+            {unit ? (
+              // BA-15 (M33, M75): the development it is part of.
               <p>
-                <Link href={developmentHref(found.unit.developmentRef, found.unit.typeRef)}>
-                  {developmentCopy.partOf(found.unit.developmentName)}
+                <Link href={developmentHref(unit.developmentRef, unit.typeRef)}>
+                  {developmentCopy.partOf(unit.developmentName)}
                 </Link>
               </p>
             ) : null}
@@ -339,12 +354,41 @@ function LiveHome({
             </div>
           ) : null}
 
-          {highlights.length > 0 ? (
-            <section className={styles.block} aria-labelledby="highlights">
-              <h2 id="highlights" className="type-heading">
-                {copy.highlights}
+          <section className={styles.block} aria-labelledby="letting-details">
+            <h2 id="letting-details" className={styles.heading}>
+              {copy.lettingDetails}
+            </h2>
+            <DetailGrid details={details} />
+            {beside.length > 0 ? (
+              <div className={styles.beside} data-beside="">
+                <p className={styles.muted}>{copy.yourAnswers}</p>
+                {beside.map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+              </div>
+            ) : null}
+          </section>
+
+          {description.length > 0 ? (
+            <section className={styles.block} aria-labelledby="about">
+              <h2 id="about" className={styles.heading}>
+                {copy.about}
               </h2>
-              <Highlights items={highlights} />
+              <ShowMore paragraphs={description} more={copy.showMore} less={copy.showLess} />
+            </section>
+          ) : null}
+
+          {features.length > 0 || tour ? (
+            <section className={styles.block} aria-labelledby="features">
+              <h2 id="features" className={styles.heading}>
+                {copy.features}
+              </h2>
+              <Features
+                items={features}
+                shown={FEATURES_SHOWN}
+                title={copy.features}
+                showAll={copy.showAllFeatures(features.length)}
+              />
               {tour ? (
                 // M44: a link out to the tour. Gaff never loads or plays it.
                 <p className={styles.tour}>
@@ -358,110 +402,96 @@ function LiveHome({
             </section>
           ) : null}
 
-          <section className={styles.block} aria-labelledby="letting-details">
-            <h2 id="letting-details" className="type-heading">
-              {copy.lettingDetails}
-            </h2>
-            <ul className={styles.details}>
-              {details.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-            {beside.length > 0 ? (
-              <div className={styles.beside} data-beside="">
-                <p className={styles.muted}>{copy.yourAnswers}</p>
-                {beside.map((line) => (
-                  <p key={line}>{line}</p>
-                ))}
-              </div>
-            ) : null}
-          </section>
-
-          {description.length > 0 ? (
-            <section className={styles.block} aria-labelledby="about">
-              <h2 id="about" className="type-heading">
-                {copy.about}
+          {map ? (
+            <section className={styles.block} aria-labelledby="where">
+              <h2 id="where" className={styles.heading}>
+                {copy.where}
               </h2>
-              <ShowMore paragraphs={description} more={copy.showMore} less={copy.showLess} />
+              <HomeMap
+                settings={map.settings}
+                point={map.where.point}
+                approximate={map.where.approximate}
+                streets={map.streets}
+                words={{ ...copy.map, label: copy.map.label(home.addressLine1) }}
+              />
             </section>
           ) : null}
 
-          {ber ? (
-            <section className={styles.block} aria-labelledby="ber">
-              <h2 id="ber" className="type-heading">
-                {copy.ber}
-              </h2>
-              <p>{ber}</p>
-              {home.more?.berNumber ? (
-                <p className={styles.muted}>{copy.berNumber(home.more.berNumber)}</p>
-              ) : null}
-            </section>
-          ) : null}
-
-          <section className={styles.block} aria-labelledby="let-by">
-            <h2 id="let-by" className="type-heading">
+          <section id="let-by" className={styles.block} aria-labelledby="let-by-heading">
+            <h2 id="let-by-heading" className={styles.heading}>
               {copy.letBy}
             </h2>
-            <div className={styles.lister}>
-              {lister.kind === 'landlord' && lister.identityVerified ? (
-                // Q47, UX-TS-1: a private landlord's homes are public only once they've
-                // confirmed it's them, and say so beside their first name.
-                <p className={styles.listerLine}>
-                  <span className={styles.listerName}>{lister.name}</span>
+            <Lister
+              name={lister.name}
+              logo={logo}
+              line={
+                lister.kind === 'agency' && lister.licence ? copy.licence(lister.licence) : null
+              }
+              mark={
+                lister.kind === 'landlord' && lister.identityVerified ? (
+                  // Q47, UX-TS-1: a private landlord's homes are public only once they've
+                  // confirmed it's them, and say so beside their first name.
                   <StatusPill tone="success" large>
                     {copy.identityVerified}
                   </StatusPill>
-                </p>
-              ) : (
-                <p className={styles.listerName}>{lister.name}</p>
-              )}
-              {lister.kind === 'agency' && lister.licence ? (
-                <p className={styles.muted}>{copy.licence(lister.licence)}</p>
-              ) : null}
-              {phone ? <p className={styles.muted}>{copy.ring(lister.name, phone)}</p> : null}
-            </div>
+                ) : null
+              }
+              call={call}
+            />
           </section>
 
-          {similar}
-
-          {/* UX-LG-9: the foot of a home's page is where someone who isn't signed in finds
-              Gaff's terms, its privacy notice and its cookies page. */}
-          <div className={styles.report}>
-            <Link href={reportHref(ref)} className={styles.reportLink}>
-              <Flag size={20} strokeWidth={1.75} aria-hidden="true" />
-              {copy.report}
-            </Link>
-            <nav aria-label={legalCopy.footer}>
-              <ul className={styles.legal}>
-                {legalLinks.map((item) => (
-                  <li key={item.href}>
-                    <Link href={item.href} className={styles.reportLink}>
-                      {item.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          </div>
+          {unit && development && others.length > 0 ? (
+            // BA-15, Q87: the rest of its development, as one card that opens it.
+            <section className={styles.block} aria-labelledby="more-homes">
+              <h2 id="more-homes" className={styles.heading}>
+                {copy.moreHomes(unit.developmentName)}
+              </h2>
+              <TypeCard
+                id="development"
+                href={developmentHref(unit.developmentRef)}
+                name={development.name}
+                facts={developmentFacts(development.types)}
+                from={developmentCopy.public.typeFrom(
+                  Math.min(...others.map((other) => other.rentCents)),
+                  others.length,
+                )}
+                photo={development.photos[0] ? { src: development.photos[0].small } : null}
+              />
+            </section>
+          ) : null}
         </div>
 
         {closed ? null : (
           <ActionCard
             price={formatRent(home.monthlyRentCents)}
-            action={{ href: ask, label: copy.askToView }}
-            call={
-              phone
-                ? {
-                    label: copy.call,
-                    name: copy.callName(phone),
-                    href: `tel:${phone.replace(/[^\d+]/g, '')}`,
-                  }
-                : null
-            }
-            line={copy.reassurance}
+            logo={logo}
+            action={{ href: ask, label: copy.enquire }}
+            call={call}
+            by={{ label: copy.letByName(lister.name), href: '#let-by' }}
             aboveTabBar={aboveTabBar}
+            room={false}
           />
         )}
+      </div>
+      {similar}
+      {/* UX-LG-9: the foot of a home's page is where someone who isn't signed in finds
+          Gaff's terms, its privacy notice and its cookies page. */}
+      <div className={styles.report}>
+        <Link href={reportHref(ref)} className={styles.reportLink}>
+          <Flag size={20} strokeWidth={1.75} aria-hidden="true" />
+          {copy.report}
+        </Link>
+        <nav aria-label={legalCopy.footer}>
+          <ul className={styles.legal}>
+            {legalLinks.map((item) => (
+              <li key={item.href}>
+                <Link href={item.href} className={styles.reportLink}>
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </div>
       <script
         type="application/ld+json"

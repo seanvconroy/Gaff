@@ -1,0 +1,57 @@
+/* Who lets a home: a logo's tile, then the name and what is known of them. */
+.lister {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* Always white, in both themes: a logo is drawn for a white ground. */
+.tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-choice-card);
+  height: var(--size-choice-card);
+  padding: var(--space-2);
+  background-color: var(--color-ink-inverse);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.logo {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.words {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.nameLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.name {
+  font-size: var(--type-heading-size);
+  line-height: var(--type-heading-line);
+  font-weight: var(--type-heading-weight);
+}
+
+.line {
+  color: var(--color-ink-muted);
+}
+
+.call {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-target);
+}

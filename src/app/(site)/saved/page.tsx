@@ -119,6 +119,7 @@ function SavedCard({ home }: { home: SavedHome }) {
         when={words.available}
         details={changeWords(home)}
         listed={words.listed}
+        logo={home.home.logo}
         photo={home.home.photos[0] ? { src: home.home.photos[0].small, alt: '' } : null}
         action={
           <SaveHome homeRef={home.ref} label={saveLabel(line)} saved signedIn back="/saved" />

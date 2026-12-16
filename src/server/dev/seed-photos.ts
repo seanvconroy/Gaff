@@ -19,6 +19,14 @@ export const seedPhotos = {
   'bed-by-the-window': 'Bed and sofa by tall windows with a city view',
   studio: 'Studio with its kitchen, sofa and bed',
   outside: 'The building from the street, with its balconies',
+  // Closer crops of the five (scripts/seed-photos/build.ts), so a home has photos enough.
+  kitchen: 'The kitchen',
+  'dining-table': 'The dining table by the window',
+  'corner-sofa': 'The corner sofa',
+  'city-view': 'The view from the window',
+  bed: 'The bed',
+  'studio-kitchen': 'The studio’s kitchen',
+  'studio-bed': 'The studio’s bed',
 } as const;
 
 export type SeedPhoto = keyof typeof seedPhotos;
@@ -31,4 +39,14 @@ export function seedPhotoFile(photo: SeedPhoto, framing: Framing): string {
 /** The photo as a lister's phone would send it. */
 export async function seedPhoto(photo: SeedPhoto, framing: Framing): Promise<Buffer> {
   return readFile(seedPhotoFile(photo, framing));
+}
+
+/** M44: a lister's floor plan, drawn for the test copy: one drawing a framing. */
+export async function seedFloorPlan(framing: Framing): Promise<Buffer> {
+  return readFile(join(SEED_PHOTO_DIR, `floor-plan-${framing}.jpg`));
+}
+
+/** Q87: a made-up agency's made-up logo. */
+export async function seedLogo(name: string): Promise<Buffer> {
+  return readFile(join('data/seed-logos', `${name}.png`));
 }

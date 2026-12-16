@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Button } from './Button';
 import styles from './Gallery.module.css';
 import { reducedMotion } from './motion';
@@ -45,10 +45,13 @@ const sizesFor = (index: number) =>
 export function Gallery({
   photos,
   label,
+  actions,
 }: {
   photos: readonly GalleryPhoto[];
   /** What the photos are of: the home's address. */
   label: string;
+  /** Q87: Share and Save, over the photos' top right corner, as a card's heart is. */
+  actions?: ReactNode;
 }) {
   const count = photos.length;
   const track = useRef<HTMLUListElement>(null);
@@ -128,6 +131,7 @@ export function Gallery({
           </Button>
         </div>
       ) : null}
+      {actions ? <div className={styles.actions}>{actions}</div> : null}
       <FullScreen photos={photos} label={label} index={open} onChange={setOpen} />
     </section>
   );

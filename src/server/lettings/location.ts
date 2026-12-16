@@ -1,7 +1,7 @@
 import { and, between, eq, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { pinWhere } from '@/copy/map';
-import { type Tx, withOrg } from '@/db/client';
+import { type Tx, withOrg, withSystem } from '@/db/client';
 import { developments, lettingDrafts, lettings, places } from '@/db/schema';
 import { draftAnswersSchema, withAnswers } from '@/domain/lettings/add-letting';
 import {
@@ -218,6 +218,20 @@ async function pinState(
       : [],
     closed: home.closed,
   };
+}
+
+/**
+ * Q87: the streets round a point, for the stand-in map on a home's page to draw: the nearest
+ * few dozen from Gaff's own place index. Read only where the stand-in is the map (never in
+ * production): Google's map draws its own.
+ */
+export async function streetsRound(point: Point): Promise<PinState['streets']> {
+  const near = await withSystem((tx) => streetsNear(tx, point));
+  return near
+    .filter((street) => street.line?.length)
+    .sort((a, b) => distanceMetres(a.centre, point) - distanceMetres(b.centre, point))
+    .slice(0, STAND_IN_STREETS)
+    .map((street) => ({ name: street.name, line: street.line! }));
 }
 
 /** What "Where is it on the map?" shows: where the pin is, or where it starts. */

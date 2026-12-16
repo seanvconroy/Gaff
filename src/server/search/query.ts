@@ -36,7 +36,8 @@ import {
   searchPlace,
   searchPlaces,
 } from '@/domain/search/places';
-import { onGaff, openToEnquiries, publicPhotoOf } from '@/server/homes/public-homes';
+import type { OrganisationKind } from '@/domain/organisations/kinds';
+import { listerLogoOf, onGaff, openToEnquiries, publicPhotoOf } from '@/server/homes/public-homes';
 import type { HomeOnGaff } from './homes';
 
 /**
@@ -150,6 +151,9 @@ function publicRows() {
       ${lettings.criteria} as criteria,
       ${lettings.description} as description,
       ${lettings.liveAt} as live_at,
+      ${organisations.kind} as lister_kind,
+      ${organisations.name} as lister_name,
+      ${organisations.logoKey} as logo_key,
       ${developments.publicRef} as development_ref,
       ${developments.name} as development_name,
       ${unitTypes.publicRef} as type_ref,
@@ -393,6 +397,9 @@ interface Row extends Record<string, unknown> {
   type_ref: string | null;
   type_name: string | null;
   unit_label: string | null;
+  lister_kind: OrganisationKind;
+  lister_name: string;
+  logo_key: string | null;
   misses: string[];
 }
 
@@ -461,6 +468,7 @@ function homeOf(row: Row, photos: HomeOnGaff['photos'] = []): HomeOnGaff {
     // The address is beside it on the card, so the picture adds no words.
     cover: photos[0] ? { src: photos[0].src, alt: '' } : null,
     photos,
+    logo: listerLogoOf({ kind: row.lister_kind, name: row.lister_name, logoKey: row.logo_key }),
     ...alikeOf(row),
   };
 }

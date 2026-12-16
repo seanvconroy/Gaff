@@ -329,6 +329,7 @@ function Card({
             ? searchCopy.newSince
             : undefined
       }
+      logo={home.logo}
       photo={home.cover}
       photos={home.photos}
       photosOf={line}
@@ -386,6 +387,7 @@ function AlikeCard({
       when={availableFrom(soonest, today)}
       details={[developmentCopy.search.alike(homes.length), ...(note ? [note] : [])]}
       listed={cardListed(newest)}
+      logo={first.logo}
       photo={first.cover}
       photos={first.photos}
       photosOf={`${cardLine(first)} · ${alike.developmentName}`}

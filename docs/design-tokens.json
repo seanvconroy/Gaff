@@ -207,6 +207,70 @@
     "usage": "Background for the AI label and the AI tile."
    },
    {
+    "name": "ber-ink",
+    "value": {
+     "light": "#131a2a",
+     "dark": "#131a2a"
+    },
+    "usage": "The rating written on a BER badge’s band. The bands are the same in both themes, so this is too."
+   },
+   {
+    "name": "ber-a",
+    "value": {
+     "light": "#00a651",
+     "dark": "#00a651"
+    },
+    "usage": "The BER badge’s band for A1 to A3: the energy rating scale’s own colour, green for A to red for G, the same in both themes. Always with the rating in words on it."
+   },
+   {
+    "name": "ber-b",
+    "value": {
+     "light": "#50b848",
+     "dark": "#50b848"
+    },
+    "usage": "The BER badge’s band for B1 to B3: the energy rating scale’s own colour, green for A to red for G, the same in both themes. Always with the rating in words on it."
+   },
+   {
+    "name": "ber-c",
+    "value": {
+     "light": "#bfd730",
+     "dark": "#bfd730"
+    },
+    "usage": "The BER badge’s band for C1 to C3: the energy rating scale’s own colour, green for A to red for G, the same in both themes. Always with the rating in words on it."
+   },
+   {
+    "name": "ber-d",
+    "value": {
+     "light": "#fff200",
+     "dark": "#fff200"
+    },
+    "usage": "The BER badge’s band for D1 and D2: the energy rating scale’s own colour, green for A to red for G, the same in both themes. Always with the rating in words on it."
+   },
+   {
+    "name": "ber-e",
+    "value": {
+     "light": "#fdb913",
+     "dark": "#fdb913"
+    },
+    "usage": "The BER badge’s band for E1 and E2: the energy rating scale’s own colour, green for A to red for G, the same in both themes. Always with the rating in words on it."
+   },
+   {
+    "name": "ber-f",
+    "value": {
+     "light": "#f37021",
+     "dark": "#f37021"
+    },
+    "usage": "The BER badge’s band for F: the energy rating scale’s own colour, green for A to red for G, the same in both themes. Always with the rating in words on it."
+   },
+   {
+    "name": "ber-g",
+    "value": {
+     "light": "#f0504f",
+     "dark": "#f0504f"
+    },
+    "usage": "The BER badge’s band for G: the energy rating scale’s own colour, green for A to red for G, the same in both themes. Always with the rating in words on it."
+   },
+   {
     "name": "focus",
     "value": {
      "light": "{brand-text}",
@@ -973,6 +1037,55 @@
     "rule": "ui",
     "light": 5.4,
     "dark": 6.25
+   },
+   {
+    "fg": "ber-ink",
+    "bg": "ber-a",
+    "rule": "text",
+    "light": 5.44,
+    "dark": 5.44
+   },
+   {
+    "fg": "ber-ink",
+    "bg": "ber-b",
+    "rule": "text",
+    "light": 6.86,
+    "dark": 6.86
+   },
+   {
+    "fg": "ber-ink",
+    "bg": "ber-c",
+    "rule": "text",
+    "light": 10.74,
+    "dark": 10.74
+   },
+   {
+    "fg": "ber-ink",
+    "bg": "ber-d",
+    "rule": "text",
+    "light": 14.85,
+    "dark": 14.85
+   },
+   {
+    "fg": "ber-ink",
+    "bg": "ber-e",
+    "rule": "text",
+    "light": 10.03,
+    "dark": 10.03
+   },
+   {
+    "fg": "ber-ink",
+    "bg": "ber-f",
+    "rule": "text",
+    "light": 5.92,
+    "dark": 5.92
+   },
+   {
+    "fg": "ber-ink",
+    "bg": "ber-g",
+    "rule": "text",
+    "light": 4.93,
+    "dark": 4.93
    }
   ]
  }

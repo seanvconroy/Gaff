@@ -1,0 +1,139 @@
+/* Where a home is: one map in a rounded frame, with Gaff's own zoom buttons. */
+.frame {
+  position: relative;
+  height: 320px;
+  overflow: hidden;
+  background-color: var(--color-surface-2);
+  border-radius: var(--radius-lg);
+}
+
+.map,
+.google {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.land {
+  fill: var(--color-surface-2);
+}
+
+/* The stand-in draws the streets round the home from Gaff's own place index. */
+.street {
+  fill: none;
+  stroke: var(--color-surface-0);
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.streetName {
+  fill: var(--color-ink-muted);
+  font-family: var(--type-body-sm-family);
+  font-size: var(--type-body-sm-size);
+  text-anchor: middle;
+}
+
+/* A home shown approximately: an area about it, never a pin. */
+.area {
+  fill: var(--color-brand);
+  fill-opacity: 0.16;
+  stroke: var(--color-brand);
+  stroke-width: 2;
+}
+
+/* The pin, its tip on the middle of the map. */
+.pinAt {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -44px;
+  pointer-events: none;
+}
+
+.pin {
+  display: block;
+  overflow: visible;
+}
+
+.pin path {
+  fill: var(--color-primary);
+  stroke: var(--color-surface-0);
+  stroke-width: 2;
+}
+
+.pin circle {
+  fill: var(--color-surface-0);
+}
+
+.zoom {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: grid;
+  overflow: hidden;
+  background-color: var(--color-surface-0);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-raised);
+}
+
+.zoom button {
+  display: grid;
+  place-items: center;
+  width: var(--size-target);
+  height: var(--size-target);
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.zoom button + button {
+  border-top: 1px solid var(--color-border);
+}
+
+.zoom button:disabled {
+  color: var(--color-ink-muted);
+  cursor: default;
+}
+
+.zoom button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+
+/* "Approximate location": on the map's corner, on the surface so it reads on any map. */
+.approximate {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  background-color: var(--color-surface-0);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-raised);
+  color: var(--color-ink);
+}
+
+.failed {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  padding: var(--space-6);
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+
+@media (width > 900px) {
+  .frame {
+    height: 440px;
+  }
+}

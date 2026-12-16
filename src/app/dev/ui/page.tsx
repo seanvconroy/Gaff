@@ -1118,9 +1118,10 @@ export default function ComponentsPage() {
               <ActionCard
                 inPlace
                 price="€1,850 a month"
-                action={{ href: '#home-page', label: 'Ask to view' }}
-                call={{ label: 'Call', name: 'Call 01 234 5678', href: 'tel:012345678' }}
-                line="Free. You’ll hear back either way."
+                logo={{ src: testLogoSquare.src, name: 'Sherry FitzGerald' }}
+                action={{ href: '#home-page', label: 'Enquire' }}
+                call={{ label: 'Call 01 234 5678', href: 'tel:012345678' }}
+                by={{ label: 'Let by Sherry FitzGerald', href: '#home-page' }}
               />
             </Example>
             <Example label="Show more">

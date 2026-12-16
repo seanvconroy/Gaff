@@ -155,6 +155,7 @@ export function SearchView({
       filters={filters}
       keep={keep}
       today={irishToday()}
+      nearby={nearby}
       save={
         searching ? (
           <SaveSearchChip

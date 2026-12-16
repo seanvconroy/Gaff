@@ -152,6 +152,7 @@ export function SearchView({
             words={saveWords}
             signedIn={saver.signedIn}
             keptId={saver.signedIn ? (saver.kept?.id ?? null) : null}
+            back={searchHref(nearby ? { ...filters, box: nearby } : filters, { order })}
           />
         ) : undefined
       }

@@ -49,8 +49,6 @@ export const emailCopy = {
     payment_request: 'See how to pay',
     inventory_shared: 'Look over the inventory',
   } as Record<string, string>,
-  /** UX-SR-33: on a home in an alert whose rent has come down: what it was. */
-  rentDown: (was: string) => `Rent down from ${was}`,
   /** For a link to a renter's own page in a message that has no button of its own. */
   openPage: 'Open your page',
   /** UX-AI-2: every message has a route to a person. Replies reach the lister. */
@@ -295,7 +293,7 @@ export function layOutGaffEmail(input: {
  * UX-SR-33: a saved search's alert, in the same frame as every other email from Gaff: the
  * wordmark, what it's about, then each home as a card (its photo, its rent, what and where it
  * is, when it's free), one button to the search, what happens next, and two quiet links under a
- * hairline: how often, and stop. It says nothing the plain text doesn't. A photo is a link to
+ * hairline: manage, and unsubscribe. It says nothing the plain text doesn't. A photo is a link to
  * the home and is named by the home, so it is never a picture alone.
  */
 export function layOutAlertEmail(input: {
@@ -308,8 +306,6 @@ export function layOutAlertEmail(input: {
     photo: string | null;
     /** "€1,900 a month" */
     rent: string;
-    /** "€1,950 a month", where the rent has come down. */
-    rentWas: string | null;
     /** "2-bed apartment" */
     kind: string;
     /** "4 Harbour Road, Greystones, Co. Wicklow" */
@@ -331,9 +327,6 @@ export function layOutAlertEmail(input: {
         : '',
       '<tr><td>',
       `<p style="margin:0 0 4px;font-family:${s.font};font-size:18px;line-height:24px;font-weight:600;color:${s.ink};"><a href="${escape(home.url)}" style="color:${s.ink};text-decoration:none;">${escape(home.rent)}</a></p>`,
-      home.rentWas
-        ? `<p data-email="rent-down" style="margin:0 0 8px;"><span style="display:inline-block;padding:4px 12px;border-radius:999px;background-color:${s.quiet};font-family:${s.font};font-size:${s.size};line-height:${s.line};font-weight:600;color:${s.ink};">${escape(emailCopy.rentDown(home.rentWas))}</span></p>`
-        : '',
       `<p style="margin:0 0 4px;${text}">${escape(home.kind)} · ${escape(home.address)}</p>`,
       `<p style="${muted}">${escape(home.free)}</p>`,
       '</td></tr>',

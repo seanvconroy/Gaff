@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { savedCopy } from '@/copy/saved';
 import { Button } from '@/ui/Button';
-import { alertFrequencies, emailingFrequencies } from '@/domain/saved/saved';
-import { ChoiceGroup, FieldError, TextField } from '@/ui/Field';
+import { alertFrequencies } from '@/domain/saved/saved';
+import { ChoiceGroup, FieldError } from '@/ui/Field';
 import { filterChipClass } from '@/ui/FilterChips';
 import { HeartButton } from '@/ui/HeartButton';
 import { Stack } from '@/ui/Layout';
@@ -137,15 +137,31 @@ export interface SearchToSave {
   signedIn: boolean;
   /** The id of this search on their profile, where they already keep it. */
   keptId: string | null;
+  /** This search's own address: where signing in comes back to. */
+  back: string;
 }
 
 /**
- * Keeping a search (UX-SR-9, UX-SR-10, UX-SR-32, UX-SR-36), whichever control asks. One sheet
- * for everyone: the search in words, and how often to email. Signed out, it asks for an email
- * address too, and one email then asks them to confirm it. Where they opened a saved search and
- * changed it, it first offers to update that one.
+ * Q75: a search someone signed out asked to save, kept in the tab while they sign in: its
+ * address query. Back on that search, signed in, the sheet opens by itself. The browser empties
+ * it with the tab, and it is never sent anywhere.
  */
-function useSaveSearch({ query, words, signedIn, keptId }: SearchToSave) {
+const WAITING = 'gaff-save-after-sign-in';
+
+/** Where "Save search" sends someone signed out: sign in, then back to this search. */
+export function saveSearchSignInHref(back: string): string {
+  const after = `/saved/search?${new URLSearchParams({ back })}`;
+  return `/sign-in?${new URLSearchParams({ next: after })}`;
+}
+
+/**
+ * Keeping a search (UX-SR-9, UX-SR-10, UX-SR-32, UX-SR-36; Q75), whichever control asks. Signed
+ * in, one sheet: the search in words, and how often to email. Signed out, it asks for a sign-in
+ * first, then opens the sheet on the same search. Where they opened a saved search and changed
+ * it, the sheet first offers to update that one.
+ */
+function useSaveSearch({ query, words, signedIn, keptId, back }: SearchToSave) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   // Each opening is a new sheet: it asks again, rather than showing the last send.
   const [round, setRound] = useState(0);
@@ -165,8 +181,35 @@ function useSaveSearch({ query, words, signedIn, keptId }: SearchToSave) {
     if (before && placeOf(before.query) !== placeOf(query)) rememberOpened(null);
   }, [keptId, query, words]);
 
+  useEffect(() => {
+    // Q75: back from signing in to save this search: the sheet they asked for opens, once the
+    // page has drawn, as a press would open it.
+    if (!signedIn) return;
+    const due = requestAnimationFrame(() => {
+      try {
+        if (storage()?.getItem(WAITING) !== query) return;
+        storage()?.removeItem(WAITING);
+      } catch {
+        return;
+      }
+      if (keptId) return;
+      setRound((n) => n + 1);
+      setOpen(true);
+    });
+    return () => cancelAnimationFrame(due);
+  }, [signedIn, keptId, query]);
+
   const press = () => {
-    const before = signedIn && !keptId ? openedSearch() : null;
+    if (!signedIn) {
+      try {
+        storage()?.setItem(WAITING, query);
+      } catch {
+        // Storage switched off: they press "Save search" again once signed in.
+      }
+      router.push(saveSearchSignInHref(back));
+      return;
+    }
+    const before = keptId ? null : openedSearch();
     setOpened(before && before.query !== query ? before : null);
     setRound((n) => n + 1);
     setOpen(true);
@@ -174,18 +217,17 @@ function useSaveSearch({ query, words, signedIn, keptId }: SearchToSave) {
   return {
     done: keptId !== null || savedQuery === query,
     press,
-    sheet: (
+    sheet: signedIn ? (
       <SaveSheet
         key={round}
         query={query}
         words={words}
-        signedIn={signedIn}
         opened={opened}
         open={open}
         onClose={() => setOpen(false)}
         onSaved={() => setSavedQuery(query)}
       />
-    ),
+    ) : null,
   };
 }
 
@@ -245,14 +287,13 @@ export function SaveSearchChip(search: SearchToSave) {
 }
 
 /**
- * UX-SR-32, UX-SR-36: the sheet. What is being saved, in words; how often to email; an email
- * address for someone signed out. Where a saved search was opened and changed, it asks first
- * whether to update that one, which keeps how often it emails.
+ * UX-SR-32, UX-SR-36: the sheet. What is being saved, in words, and how often to email. Where a
+ * saved search was opened and changed, it asks first whether to update that one, which keeps how
+ * often it emails.
  */
 function SaveSheet({
   query,
   words,
-  signedIn,
   opened,
   open,
   onClose,
@@ -260,7 +301,6 @@ function SaveSheet({
 }: {
   query: string;
   words: string;
-  signedIn: boolean;
   opened: OpenedSearch | null;
   open: boolean;
   onClose: () => void;
@@ -274,7 +314,6 @@ function SaveSheet({
   const [state, send] = useSend(
     saveSearchAction.bind(null, query, replacing ? opened.id : null),
     c.alert.failed,
-    signedIn ? 'form' : 'email',
   );
   const result = state as SaveSearchState;
   const errors = state.errors ?? {};
@@ -289,30 +328,14 @@ function SaveSheet({
           ? c.alert.updated
           : result.done === 'already'
             ? c.alert.already
-            : result.emails
-              ? c.alert.saved
-              : c.alert.savedQuietly,
+            : c.alert.saved,
     });
     onSaved();
     onClose();
     // Every other control on the page that saves this search hears of it.
     router.refresh();
-  }, [result.done, result.emails, result.attempt, toast, router, onSaved, onClose]);
+  }, [result.done, result.attempt, toast, router, onSaved, onClose]);
 
-  if (result.sentTo !== undefined) {
-    return (
-      <Sheet open={open} onClose={onClose} title={c.alert.checkTitle}>
-        <Stack gap={6}>
-          <p role="status">{c.alert.check(result.sentTo)}</p>
-          <div className={styles.sheetButtons}>
-            <Button variant="primary" fullWidth="phone" onClick={onClose}>
-              {c.alert.done}
-            </Button>
-          </div>
-        </Stack>
-      </Sheet>
-    );
-  }
   if (replacing) {
     return (
       <Sheet open={open} onClose={onClose} title={c.alert.sheetTitle} description={words}>
@@ -337,25 +360,12 @@ function SaveSheet({
     <Sheet open={open} onClose={onClose} title={c.alert.sheetTitle} description={words}>
       <form key={state.attempt ?? 'first'} action={send} noValidate>
         <Stack gap={6}>
-          {signedIn ? null : (
-            <TextField
-              name="email"
-              label={c.alert.emailLabel}
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              defaultValue={state.values?.email ?? ''}
-              error={errors.email}
-            />
-          )}
           <ChoiceGroup
             name="frequency"
             legend={c.alert.howOften}
+            inline="pairs"
             defaultValue={state.values?.frequency ?? 'instant'}
-            options={(signedIn ? alertFrequencies : emailingFrequencies).map((value) => ({
-              value,
-              label: c.howOften[value],
-            }))}
+            options={alertFrequencies.map((value) => ({ value, label: c.howOften[value] }))}
           />
           {errors.form ? <FieldError id="save-search-problem">{errors.form}</FieldError> : null}
           <div className={styles.sheetButtons}>

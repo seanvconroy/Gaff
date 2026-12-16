@@ -353,15 +353,9 @@ for (const [width, viewport] of widths) {
     await settled(page);
     await screenshot(page, `ux-sr-empty-${width}`);
     await expectAccessible(page);
-    // UX-SR-10 (WP-23): signed out, it asks for an email address and nothing more.
+    // Q75: signed out, saving a search asks for a sign-in first.
     await page.getByRole('button', { name: 'Tell me when one comes up' }).click();
-    // UX-SR-32: one sheet: the search in words, an email address, and how often. Nothing more.
-    const sheet = page.getByRole('dialog', { name: 'Save search' });
-    await expect(sheet.getByText('Greystones, Co. Wicklow · Up to €900 a month')).toBeVisible();
-    await expect(sheet.getByRole('textbox')).toHaveCount(1);
-    await expect(sheet.getByLabel('Your email')).toBeVisible();
-    await expect(sheet.getByRole('radio')).toHaveCount(3);
-    await expect(sheet.getByRole('radio', { name: 'As soon as one is listed' })).toBeChecked();
+    await expect(page).toHaveURL(/\/sign-in\?next=%2Fsaved%2Fsearch/);
   });
 }
 

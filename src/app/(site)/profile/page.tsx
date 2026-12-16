@@ -106,7 +106,7 @@ export default async function ProfilePage({
           }
         : null,
     keepsDetails: kept.keepsDetails,
-    looking: { searches: await searchRows(saved.searches), alerts: saved.alerts },
+    looking: { searches: await searchRows(saved) },
     nothingYet: !kept.exists,
     signIn: signInView(signIn, query, Boolean(staffFrom(session?.user))),
     hasPasskey: signIn.passkeys.length > 0,

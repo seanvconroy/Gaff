@@ -244,24 +244,20 @@ test('M85, M86: Saved shows a saved home’s lower rent, and each search’s cho
     .getByRole('dialog', { name: 'Save search' })
     .getByRole('button', { name: 'Save search' })
     .click();
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Saved. We’ll email you when a new home fits.' }),
-  ).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Search saved' })).toBeVisible();
 
   // The lister lowers the rent.
   await asSystem('update lettings set monthly_rent_cents = 155000 where id = $1', [lettingId]);
   await page.goto('/saved');
   const homes = page.getByRole('list', { name: 'Homes' });
   await expect(homes.getByText('Rent down to €1,550 a month, from €1,650 a month')).toBeVisible();
-  const emails = page.getByLabel('Emails');
-  await expect(emails).toHaveValue('instant');
+  const alerts = page.getByLabel('Email alerts');
+  await expect(alerts).toHaveValue('instant');
   await atBothWidths(page, 'saved-changes');
 
   // M86, UX-SR-32: how often is chosen on the search itself.
-  await emails.selectOption({ label: 'Once a day, at 8am' });
-  await expect(
-    page.getByRole('status').filter({ hasText: 'You’ll hear once a day, at 8am' }),
-  ).toBeVisible();
+  await alerts.selectOption({ label: 'Daily' });
+  await expect(page.getByRole('status').filter({ hasText: 'Alerts updated' })).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel('Emails')).toHaveValue('daily');
+  await expect(page.getByLabel('Email alerts')).toHaveValue('daily');
 });

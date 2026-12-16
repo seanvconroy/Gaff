@@ -1,15 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { type Tx, withSystem } from '@/db/client';
-import { events, lettings, renterProfiles, savedSearches } from '@/db/schema';
+import { savedSearches } from '@/db/schema';
 import {
   ALERT_GROUP_SECONDS,
-  type AlertableHome,
   alertDueToday,
-  CONFIRM_WITHIN_HOURS,
   dailyAlertsMayGo,
   type EmailingFrequency,
-  emailSearchRetention,
   filtersToKeep,
   homesForOneEmail,
   newHomesFor,
@@ -17,7 +14,7 @@ import {
 } from '@/domain/saved/saved';
 import { enqueue } from '@/server/jobs/enqueue';
 import { loadGazetteer } from '@/server/places/places';
-import { type HomeOnGaff, liveHomesOnGaff } from '@/server/search/homes';
+import { liveHomesOnGaff } from '@/server/search/homes';
 
 /**
  * M86, M87 (Q51), UX-SR-30: a home just became public, or its rent came down. Searches that hear
@@ -41,7 +38,10 @@ export async function queueInstantAlerts(tx: Tx, now = new Date()): Promise<void
   );
 }
 
-/** M86: a live home's rent changed. Lower, it may now fit searches it didn't: they hear soon. */
+/**
+ * M86, Q75: a live home's rent changed. Lower, it may now fit searches it didn't, and they hear
+ * of it as a new match. A search it already fitted hears nothing: nobody asked for that.
+ */
 export async function rentChanged(
   tx: Tx,
   letting: { status: string },
@@ -49,31 +49,6 @@ export async function rentChanged(
   toCents: number,
 ): Promise<void> {
   if (letting.status === 'live' && toCents < fromCents) await queueInstantAlerts(tx);
-}
-
-/**
- * M86: when each live home's rent last came down, and from what, by public reference, from the
- * letting's own record (`letting.rent_changed`, which holds only the amounts). A lower rent is
- * news again.
- */
-async function rentsLoweredAt(tx: Tx): Promise<Map<string, { at: Date; fromCents: number }>> {
-  const rows = await tx
-    .selectDistinctOn([lettings.publicRef], {
-      ref: lettings.publicRef,
-      at: events.occurredAt,
-      fromCents: sql<number>`(${events.data}->>'fromCents')::int`,
-    })
-    .from(events)
-    .innerJoin(lettings, eq(lettings.id, events.lettingId))
-    .where(
-      and(
-        eq(lettings.status, 'live'),
-        eq(events.type, 'letting.rent_changed'),
-        sql`(${events.data}->>'toCents')::int < (${events.data}->>'fromCents')::int`,
-      ),
-    )
-    .orderBy(lettings.publicRef, desc(events.occurredAt));
-  return new Map(rows.map((row) => [row.ref, { at: row.at, fromCents: Number(row.fromCents) }]));
 }
 
 /**
@@ -96,45 +71,29 @@ export async function sendSearchAlerts(
 ): Promise<{ emails: number; homes: number }> {
   if (frequency === 'daily' && !dailyAlertsMayGo(now)) return { emails: 0, homes: 0 };
   if (frequency === 'weekly' && !weeklyAlertsMayGo(now)) return { emails: 0, homes: 0 };
-  const live = await liveHomesOnGaff();
+  const homes = await liveHomesOnGaff();
   return withSystem(async (tx) => {
     // One run at a time: a second run waits, then finds everything already told.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('saved-search-alerts'))`);
-    const lowered = await rentsLoweredAt(tx);
-    const homes = live.map((home): HomeOnGaff & AlertableHome => {
-      const was = lowered.get(home.id);
-      return was && was.at > home.liveAt
-        ? { ...home, newsAt: was.at, rentWasCents: was.fromCents }
-        : home;
-    });
     const searches = await tx
       .select({
         id: savedSearches.id,
         userId: savedSearches.userId,
-        email: savedSearches.email,
         filters: savedSearches.filters,
         frequency: savedSearches.frequency,
         confirmedAt: savedSearches.confirmedAt,
+        createdAt: savedSearches.createdAt,
         changedAt: savedSearches.changedAt,
         told: savedSearches.toldHomeRefs,
         known: savedSearches.knownHomeRefs,
         lastAlertAt: savedSearches.lastAlertAt,
       })
       .from(savedSearches)
-      .leftJoin(renterProfiles, eq(renterProfiles.userId, savedSearches.userId))
-      .where(
-        and(
-          isNotNull(savedSearches.confirmedAt),
-          // A profile's searches email only while its alerts are on.
-          or(isNull(savedSearches.userId), eq(renterProfiles.searchAlerts, true)),
-        ),
-      )
       .orderBy(savedSearches.createdAt);
 
     const byRecipient = new Map<string, typeof searches>();
     for (const search of searches) {
-      const key = search.userId ? `person:${search.userId}` : `email:${search.email}`;
-      byRecipient.set(key, [...(byRecipient.get(key) ?? []), search]);
+      byRecipient.set(search.userId, [...(byRecipient.get(search.userId) ?? []), search]);
     }
 
     // Every place these searches name, from Gaff's own place index (ADR-0018).
@@ -166,7 +125,7 @@ export async function sendSearchAlerts(
         homes: newHomesFor(
           {
             filters: filtersToKeep(search.filters),
-            since: search.changedAt ?? search.confirmedAt!,
+            since: search.changedAt ?? search.confirmedAt ?? search.createdAt,
             told: toldAlready,
             known: search.known,
           },
@@ -190,51 +149,14 @@ export async function sendSearchAlerts(
       }
       await enqueue(tx, 'send_saved_search_email', {
         kind: 'alert',
-        frequency,
         savedSearchIds: held.filter((search) => perSearch.has(search.id)).map((s) => s.id),
         homeRefs: toShow.map((home) => home.id),
         more,
-        // What each rent was before it came down, where that is why the home is news.
-        rentWas: Object.fromEntries(
-          toShow.flatMap((home) =>
-            home.rentWasCents !== undefined && home.rentWasCents > home.rentCents
-              ? [[home.id, home.rentWasCents] as const]
-              : [],
-          ),
-        ),
         alertId: randomUUID(),
       });
       emails += 1;
       told += toShow.length + more;
     }
     return { emails, homes: told };
-  });
-}
-
-/**
- * Rule 9, for saved searches held by an email alone (no profile): the nightly retention job
- * deletes one not confirmed within a day, and one confirmed two years ago. A profile's searches
- * go with the profile (src/server/accounts/delete-profile.ts).
- */
-export async function sweepEmailSearches(now = new Date()): Promise<{ deleted: number }> {
-  return withSystem(async (tx) => {
-    const candidates = await tx
-      .select({
-        id: savedSearches.id,
-        createdAt: savedSearches.createdAt,
-        confirmedAt: savedSearches.confirmedAt,
-      })
-      .from(savedSearches)
-      .where(
-        and(
-          isNotNull(savedSearches.email),
-          lte(savedSearches.createdAt, new Date(now.getTime() - CONFIRM_WITHIN_HOURS * 3_600_000)),
-        ),
-      );
-    const gone = candidates
-      .filter((search) => emailSearchRetention(search, now) === 'delete')
-      .map((search) => search.id);
-    if (gone.length > 0) await tx.delete(savedSearches).where(inArray(savedSearches.id, gone));
-    return { deleted: gone.length };
   });
 }

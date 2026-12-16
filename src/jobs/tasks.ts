@@ -24,7 +24,7 @@ import { sweepFreshness } from '@/server/lettings/freshness';
 import { sweepHomeCounts } from '@/server/lettings/home-numbers';
 import { endLetHomePages } from '@/server/homes/let-pages';
 import { purgeListingCases } from '@/server/homes/report';
-import { sendSearchAlerts, sweepEmailSearches } from '@/server/saved/alerts';
+import { sendSearchAlerts } from '@/server/saved/alerts';
 import { sendSavedSearchEmail } from '@/server/saved/emails';
 import { expireOffer, offerFreedPlace } from '@/server/viewings/waitlist';
 import { redactIdentitySessions, redactSession } from '@/server/identity/redact';
@@ -124,9 +124,6 @@ export const taskList: TaskList = {
     // UX-AV-6: any enquiry still waiting past its 24 hours, should its own job have missed it.
     const waiting = await dropExpiredWaitingEnquiries();
     console.log(`Asking to view: ${waiting} unconfirmed enquiries dropped.`);
-    // UX-SR-10 (rule 9): saved searches held by an email alone, unconfirmed or two years old.
-    const searches = await sweepEmailSearches();
-    console.log(`Saved searches: ${searches.deleted} held by an email alone deleted.`);
     // P26 (rule 9): Stripe deletes the ID and selfie of each check 30 days after its result.
     const redaction = await redactIdentitySessions();
     console.log(

@@ -2,7 +2,6 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
-  check,
   index,
   integer,
   jsonb,
@@ -90,8 +89,6 @@ export const renterProfiles = pgTable(
     incomeAt: timestamp({ withTimezone: true }),
     lastUsedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     deletionNoticeSentAt: timestamp({ withTimezone: true }),
-    /** UX-SR-10: whether their saved searches email them when a new home fits. */
-    searchAlerts: boolean().notNull().default(true),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -130,29 +127,26 @@ export const savedHomes = pgTable(
  * holds the chips' values (`src/domain/saved/saved.ts`, `filtersToKeep`) and never the sentence,
  * and never step-free access or a lift (UX-MT-12).
  *
- * It is held either on a person's profile (`user_id`), or by an email address alone for someone
- * who isn't signed in (`email`), never both. Like everything a person keeps it has
- * `personPolicy()`: a profile's searches are read only through `withPerson()`, and one held by an
- * email alone has no person, so only the system path reaches it, from the links in its own
- * emails. No operator's path can read either (UX-MT-14), and operators don't choose who is told
- * (UX-MT-16).
+ * It is held on a person's profile (Q75: saving a search takes a sign-in, which is what shows
+ * the address is theirs). Like everything a person keeps it has `personPolicy()` and is read
+ * only through `withPerson()`. No operator's path can read it (UX-MT-14), and operators don't
+ * choose who is told (UX-MT-16). The alert job and "Unsubscribe" reach it as the system.
  *
- * Its links carry a random token: only its hash is used to find the search, and the token is
- * kept sealed (ADR-0005) so a later email can carry "Stop these". Rule 9: one held by an email
- * alone is deleted when stopped, if it isn't confirmed within a day, and two years after it was
- * confirmed; one on a profile goes with the profile.
+ * Its "Unsubscribe" link carries a random token: only its hash is used to find the search, and
+ * the token is kept sealed (ADR-0005) so every email can carry the link. Rule 9: it goes with
+ * the profile, or when its renter removes it.
  */
 export const savedSearches = pgTable(
   'saved_searches',
   {
     id: uuid().primaryKey().defaultRandom(),
-    userId: text().references(() => users.id, { onDelete: 'cascade' }),
-    /** Only for a search held without a profile: where its email goes. Lower case. */
-    email: text(),
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
     filters: jsonb().$type<SearchFilters>().notNull(),
     /** The filters in their fixed order: the same search saved twice is one. */
     searchKey: text().notNull(),
-    /** A profile's search is confirmed when saved; an email's, when its link is opened. */
+    /** When it was saved. */
     confirmedAt: timestamp({ withTimezone: true }),
     tokenHash: text().notNull().unique(),
     tokenSealed: text().notNull(),
@@ -189,16 +183,7 @@ export const savedSearches = pgTable(
     changedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [
-    uniqueIndex('saved_searches_person_key')
-      .on(t.userId, t.searchKey)
-      .where(sql`${t.userId} is not null`),
-    uniqueIndex('saved_searches_email_key')
-      .on(t.email, t.searchKey)
-      .where(sql`${t.email} is not null`),
-    check('saved_searches_one_holder', sql`(${t.userId} is null) <> (${t.email} is null)`),
-    personPolicy(),
-  ],
+  (t) => [uniqueIndex('saved_searches_person_key').on(t.userId, t.searchKey), personPolicy()],
 ).enableRLS();
 
 /**

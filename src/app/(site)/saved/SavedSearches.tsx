@@ -21,9 +21,7 @@ export interface SearchRow {
   words: string;
   /** The search's own address: Search opens on it. */
   href: string;
-  /** "Saved Tuesday 17 November" */
-  saved: string;
-  /** M86, UX-SR-32: as soon as one is listed, once a day, once a week, or no emails. */
+  /** M86, UX-SR-32: instantly, daily, weekly, or never. */
   frequency: AlertFrequency;
   /** UX-SR-35: how many homes that fit were listed since they last opened it. */
   newHomes: number;
@@ -77,11 +75,10 @@ export function SavedSearchList({ searches }: { searches: readonly SearchRow[] }
                 const to = event.target.value as AlertFrequency;
                 startTransition(async () => {
                   await setFrequencyAction(search.id, to);
-                  toast.show({ message: c.changedTo[to] });
+                  toast.show({ message: c.changed });
                 });
               }}
             />
-            <span className={styles.quiet}>{search.saved}</span>
           </span>
         ),
         action: (

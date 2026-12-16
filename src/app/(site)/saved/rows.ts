@@ -1,6 +1,5 @@
-import { savedCopy, searchWords } from '@/copy/saved';
+import { searchWords } from '@/copy/saved';
 import { searchHref } from '@/domain/search/filters';
-import { formatDate } from '@/lib/format';
 import type { OwnSavedSearch } from '@/server/saved/searches';
 import { nameKey, placeNames } from '@/server/search/where';
 import type { SearchRow } from './SavedSearches';
@@ -16,7 +15,6 @@ export async function searchRows(
     id: search.id,
     words: searchWords(search.filters, now, names.get(nameKey(search.filters)) ?? ''),
     href: searchHref(search.filters),
-    saved: savedCopy.page.savedOn(formatDate(search.savedAt, now)),
     frequency: search.frequency,
     newHomes: search.newHomes,
   }));

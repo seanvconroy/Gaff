@@ -19,7 +19,6 @@ import { SubmitButton } from '@/ui/SubmitButton';
 import { SummaryList } from '@/ui/SummaryList';
 import { useToast } from '@/ui/Toast';
 import { useSend } from '@/ui/useSend';
-import { setAlertsAction } from '../saved/actions';
 import { SignInSection, type SignInView } from './SignInSection';
 import { SavedSearchList, type SearchRow } from '../saved/SavedSearches';
 import {
@@ -54,7 +53,7 @@ export interface ProfileView {
   } | null;
   keepsDetails: boolean;
   /** "What you're looking for": their saved searches, as chips, and whether they email them. */
-  looking: { searches: SearchRow[]; alerts: boolean };
+  looking: { searches: SearchRow[] };
   /** Nothing has ever been kept. */
   nothingYet: boolean;
   /** BA-8: "How you sign in" and "Signed-in devices". */
@@ -165,23 +164,7 @@ export function ProfileRows({ view }: { view: ProfileView }) {
 
       <Section id="looking" title={savedCopy.profile.title} lead={savedCopy.profile.lead}>
         {view.looking.searches.length > 0 ? (
-          <>
-            <SavedSearchList searches={view.looking.searches} />
-            <OptionRow
-              name="searchAlerts"
-              label={savedCopy.profile.alertsLabel}
-              hint={savedCopy.profile.alertsHint}
-              defaultOn={view.looking.alerts}
-              onChange={(on) =>
-                startTransition(async () => {
-                  await setAlertsAction(on);
-                  toast.show({
-                    message: on ? savedCopy.profile.alertsOn : savedCopy.profile.alertsOff,
-                  });
-                })
-              }
-            />
-          </>
+          <SavedSearchList searches={view.looking.searches} />
         ) : (
           <p className={styles.nothing}>{savedCopy.profile.none}</p>
         )}

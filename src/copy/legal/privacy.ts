@@ -3,7 +3,6 @@ import { SESSION_LASTS_DAYS } from '@/domain/auth/session';
 import { UNSHARED_KEEP_DAYS } from '@/domain/documents/keeping';
 import { REDACT_AFTER_DAYS } from '@/domain/identity/attempts';
 import { PROFILE_NOTICE_DAYS, PROFILE_UNUSED_YEARS } from '@/domain/profile/retention';
-import { CONFIRM_WITHIN_HOURS } from '@/domain/saved/saved';
 import { reachGaff, whoWeAre } from './company';
 import { providers } from './providers';
 import { heading, type LegalDocument, link, list, p, table } from './types';
@@ -130,7 +129,7 @@ export const privacyDocument: LegalDocument = {
               'Homes and searches you save, how often you asked to be emailed about each search, and when you last opened it',
               'To show them to you, to say which homes are new since you last looked, and to email you when a home matches',
               'Our agreement with you',
-              `Until you remove them. A saved search held by an email address alone is dropped if it isn’t confirmed within ${CONFIRM_WITHIN_HOURS} hours, and deleted ${years} after it was confirmed`,
+              'Until you remove them or delete your profile',
             ],
             [
               'Which homes you’ve asked about, if you’re signed in',

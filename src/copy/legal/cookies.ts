@@ -160,6 +160,9 @@ export const cookiesDocument: LegalDocument = {
         p(
           'When you open one of your saved searches, your browser tab remembers which one (“gaff-opened-search”, in session storage), so that if you change it, “Save search” can offer to update it. Your browser clears it when you close the tab.',
         ),
+        p(
+          'If you press “Save search” before signing in, your browser tab remembers which search it was (“gaff-save-after-sign-in”, in session storage), so the sheet opens when you’re back. Your browser clears it when you close the tab.',
+        ),
       ],
     },
     {

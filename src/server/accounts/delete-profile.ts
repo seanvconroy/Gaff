@@ -183,8 +183,13 @@ export interface ProfileDownload {
   /** Saved: each home by its public reference, and each search as its chips' values. */
   saved: {
     homes: Array<{ ref: string; savedAt: Date }>;
-    searches: Array<{ filters: Record<string, unknown>; savedAt: Date }>;
-    alerts: boolean;
+    searches: Array<{
+      filters: Record<string, unknown>;
+      savedAt: Date;
+      frequency: string;
+      changedAt: Date | null;
+      lastOpenedAt: Date | null;
+    }>;
   };
   /** UX-PF-10: a kept ID check, as the three things kept: it passed, the name, the date. */
   identity: { verifiedName: string; verifiedAt: Date } | null;
@@ -234,7 +239,7 @@ export async function profileForDownload(person: SignedInPerson): Promise<Profil
         applicationId: enquiry.applicationId,
         addedAt: enquiry.addedAt,
       })),
-      saved: { homes, searches, alerts: kept.searchAlerts },
+      saved: { homes, searches },
       identity,
     };
   });

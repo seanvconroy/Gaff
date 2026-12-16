@@ -330,6 +330,7 @@ describe('UX-LG-6: the cookies page lists every cookie the code sets', () => {
     expect(page).toContain('g_state');
     expect(page).toContain('gaff-recent-places');
     expect(page).toContain('gaff-opened-search');
+    expect(page).toContain('gaff-save-after-sign-in');
   });
 
   it('nothing in the browser’s storage goes unlisted', () => {

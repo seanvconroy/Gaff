@@ -54,6 +54,8 @@ export const profileEventCatalogue = {
   'profile.search_removed': z.object({ savedSearchId: z.uuid() }),
   /** UX-SR-10: the alerts of their saved searches were switched on or off ("Stop these" too). */
   'profile.search_alerts_set': z.object({ on: z.boolean(), from: z.enum(['profile', 'email']) }),
+  /** Q75: "Unsubscribe", from an email: every search of theirs was set to send nothing. */
+  'profile.search_alerts_stopped': z.object({ searches: z.number().int().min(0) }),
   /** M86, UX-SR-32: how often a saved search emails: as listed, daily, weekly, or never. */
   'profile.search_frequency_set': z.object({
     savedSearchId: z.uuid(),

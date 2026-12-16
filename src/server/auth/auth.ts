@@ -21,7 +21,6 @@ import { passkeyName } from '@/domain/auth/passkeys';
 import { SESSION_LASTS_DAYS, SESSION_RENEWED_EVERY_DAYS } from '@/domain/auth/session';
 import { env, type Env } from '@/lib/env';
 import { appleConfigured, appleSecretFrom } from './apple-client-secret';
-import { joinEmailSearches } from '@/server/saved/searches';
 import { checkProviderIdentity } from './identity';
 import { limitTries, type HookContext } from './limits';
 import { rememberMadeByProvider, wasMadeByProvider } from './made-by-provider';
@@ -208,9 +207,6 @@ function createAuth() {
           }),
           after: async (session, ctx) => {
             await endPreviousSession(session.token, ctx);
-            // UX-SR-31: searches saved with only their email address are theirs on Saved from
-            // now. Signing in never fails because of it.
-            await joinEmailSearches(session.userId).catch(() => 0);
           },
         },
       },

@@ -18,6 +18,7 @@ import {
   Wind,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import type { BBox } from '@/domain/places/geo';
 import {
   type FormEvent,
   type ReactNode,
@@ -42,6 +43,7 @@ import {
   type Must,
   musts,
   paramNames,
+  saysWhere,
   type SearchFilters,
   searchHref,
   type SearchKeep,
@@ -73,7 +75,10 @@ import styles from './search.module.css';
  * fit as each choice is made ("Show closest homes" when none does), and "Clear". Pressing the
  * button makes the search's address from the controls' values alone (UX-SR-12).
  *
- * The count is asked of Gaff with the same values a search's address holds, and nothing else.
+ * The count is asked of Gaff with the same values a search's address holds, and nothing else:
+ * except that a search which names no place is counted where its homes are shown, in the box
+ * near the renter that the list and the map opened on (UX-SR-28). The button's number is always
+ * the number of homes its press shows.
  */
 
 /** What a sheet shows: every filter, or the few asked together that a chip opens. */
@@ -127,14 +132,18 @@ const withoutKeys = (filters: SearchFilters, keys: readonly FilterKey[]): Search
   return rest;
 };
 
-const queryOf = (filters: SearchFilters) =>
-  new URLSearchParams(filtersToParams(filters)).toString();
+/** The search to count: as its address has it, in the box the homes are shown in (`nearby`). */
+const queryOf = (filters: SearchFilters, nearby: BBox | null) =>
+  new URLSearchParams(
+    filtersToParams(nearby && !saysWhere(filters) ? { ...filters, box: nearby } : filters),
+  ).toString();
 
 export function SearchControls({
   filters,
   keep,
   today,
   save,
+  nearby = null,
 }: {
   filters: SearchFilters;
   /** What the search's address carries beside its filters: the order, and `rent=1`. */
@@ -143,6 +152,8 @@ export function SearchControls({
   today: string;
   /** "Save search", beside Filters (UX-SR-10). */
   save?: ReactNode;
+  /** UX-SR-28: the box near the renter that a search naming no place shows its homes in. */
+  nearby?: BBox | null;
 }) {
   const router = useRouter();
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -231,6 +242,7 @@ export function SearchControls({
           panel={panel}
           anchor={panel === 'all' ? undefined : from}
           filters={filters}
+          nearby={nearby}
           today={today}
           onClose={close}
           onShow={go}
@@ -271,6 +283,7 @@ function FilterSheet({
   panel,
   anchor,
   filters,
+  nearby,
   today,
   onClose,
   onShow,
@@ -279,14 +292,15 @@ function FilterSheet({
   panel: Panel;
   anchor?: RefObject<HTMLElement | null>;
   filters: SearchFilters;
+  nearby: BBox | null;
   today: string;
   onClose: () => void;
   onShow: (filters: SearchFilters) => void;
   onClear: () => void;
 }) {
   const formId = useId();
-  /** The search the controls hold now, as its address would write it. Null: a value is wrong. */
-  const [draft, setDraft] = useState<string | null>(() => queryOf(filters));
+  /** The search the controls hold now, as it would be counted. Null: a value is wrong. */
+  const [draft, setDraft] = useState<string | null>(() => queryOf(filters, nearby));
   const [counted, setCounted] = useState<{ query: string; answer: Counted } | null>(null);
 
   useEffect(() => {
@@ -338,7 +352,7 @@ function FilterSheet({
         panel={panel}
         base={filters}
         today={today}
-        onChange={(next) => setDraft(next ? queryOf(next) : null)}
+        onChange={(next) => setDraft(next ? queryOf(next, nearby) : null)}
         onShow={onShow}
       />
     </Sheet>
@@ -531,9 +545,10 @@ function FilterForm({
       ) : null}
       {shows('moveIn') ? (
         <Section heading={all ? searchCopy.groups.move : null}>
-          <div className={styles.pair}>
+          <div className={styles.dates}>
             <DateField
               name="earliest"
+              fill
               label={words.moveFrom}
               min={today}
               defaultValue={base.moveFrom ?? ''}
@@ -545,6 +560,7 @@ function FilterForm({
             />
             <DateField
               name="latest"
+              fill
               label={words.moveTo}
               min={earliest && earliest > today ? earliest : today}
               defaultValue={base.moveTo ?? ''}

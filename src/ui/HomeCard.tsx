@@ -41,7 +41,7 @@ export function HomeGrid({
  * described by the lines under it. `needsYou` adds a small dot with its words, so it isn't told
  * by colour alone.
  *
- * In search (UX-SR-6, Q85) each line answers one question, in the order a renter decides: the
+ * In search (UX-SR-6, Q86) each line answers one question, in the order a renter decides: the
  * title is the rent, its figure weighed over "a month" (`titleNote`); `facts` say what the home
  * is ("2 bed · 1 bath · Apartment"); the line says where ("Ranelagh, Dublin 6"); `when` says
  * when it can be moved into; `details` say, for a close home, what differs; and `listed` is the
@@ -83,10 +83,10 @@ export function HomeCard({
   when?: string;
   /** Further short lines in ink, each a sentence or a phrase: what differs, what has changed. */
   details?: readonly ReactNode[];
-  /** Q85: when the home was listed, the quiet last line: "Listed 3 days ago". */
+  /** Q86: when the home was listed, the quiet last line: "Listed 3 days ago". */
   listed?: string;
   /**
-   * Q85: the logo of the agency that lists the home, at the end of the rent's row. `name` is
+   * Q86: the logo of the agency that lists the home, at the end of the rent's row. `name` is
    * the agency's, which names the picture. Nothing is drawn for a lister without one.
    */
   logo?: { src: string; name: string } | null;

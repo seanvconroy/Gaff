@@ -30,8 +30,11 @@ export const savedCopy = {
   },
   /** UX-SR-9, UX-SR-10, UX-SR-46: saving a search. */
   alert: {
-    /** UX-SR-9: the empty state's one action. It opens the same sheet. */
-    action: 'Tell me when one comes up',
+    /**
+     * UX-SR-9 (Q85): the empty state's primary action. It opens the same sheet as the chip, so
+     * it has the same name: one thing, called one thing.
+     */
+    action: 'Save search',
     /** UX-SR-10: beside Filters, on every search: keep it, and hear about new homes. */
     chip: 'Save search',
     /** UX-SR-33: on a phone the chip says "Save"; "search" is still read out. */
@@ -49,7 +52,8 @@ export const savedCopy = {
     failed: 'That didn’t save. Try again in a moment.',
     saved: 'Search saved',
     already: 'You already have this search saved.',
-    kept: 'You’ll hear when one comes up',
+    /** In place of that button once the search is saved, before "Manage alerts". */
+    kept: 'Search saved.',
     /** UX-SR-50: a saved search was opened and changed. */
     replaces: (words: string) => `You opened your saved search “${words}” and changed it.`,
     update: 'Update saved search',
@@ -103,7 +107,7 @@ export const savedCopy = {
   },
 } as const;
 
-/** One home in an alert: public facts only, as its card in search says them (Q85). */
+/** One home in an alert: public facts only, as its card in search says them (Q86). */
 export interface AlertHome {
   /** "2-bed apartment": the subject names a single home by it. */
   kind: string;
@@ -137,7 +141,7 @@ export interface SearchAlertEmail extends AccountEmail {
 
 /**
  * UX-SR-10, UX-SR-47, UX-SR-48, Q83: the alert. The homes that newly fit what the renter asked,
- * each as its card says it (Q85): its rent, what it is, where, when it's available, and its
+ * each as its card says it (Q86): its rent, what it is, where, when it's available, and its
  * page. It shows ten homes at most
  * and says how many there are in all. Then one button to the search, "Manage alerts" (Saved,
  * signed in) and "Unsubscribe" (no sign-in). NEW WORDING for the solicitor.

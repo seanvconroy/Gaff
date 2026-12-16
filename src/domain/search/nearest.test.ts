@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { nearestHomes, searchCentre } from './nearest';
+import { distanceMetres, inBBox } from '@/domain/places/geo';
+import { nearbyArea, nearestHomes, searchCentre, widenedTo } from './nearest';
 
 const home = (id: string, lat: number | null, lng = -6.26) => ({
   id,
@@ -46,5 +47,37 @@ describe('UX-SR-15: the nearest homes, when none is where the renter searched', 
         { kind: 'routing_key', slug: 'p17', routingKey: 'P17', town: null },
       ),
     ).toBeNull();
+  });
+});
+
+describe('Q85, UX-SR-60: the map area "Show homes nearby" searches', () => {
+  const centre = { lat: 53.325, lng: -6.255 };
+
+  it('holds the nearest homes, round where the search looked, with room to spare', () => {
+    const home = { lat: 53.34, lng: -6.3 };
+    const metres = distanceMetres(centre, home);
+    const box = nearbyArea(centre, [{ metres: 400 }, { metres }])!;
+    expect(inBBox(home, box)).toBe(true);
+    expect(inBBox(centre, box)).toBe(true);
+    // Not on the edge: a quarter as far again is still inside.
+    expect(box.minLng).toBeLessThan(home.lng - 0.005);
+  });
+
+  it('is never smaller than a neighbourhood, and there is none without homes', () => {
+    const box = nearbyArea(centre, [{ metres: 40 }])!;
+    expect(distanceMetres(centre, { lat: box.maxLat, lng: centre.lng })).toBeGreaterThan(1_400);
+    expect(nearbyArea(centre, [])).toBeNull();
+  });
+
+  it('takes the place of where the search looked, and leaves the rest as asked', () => {
+    const box = nearbyArea(centre, [{ metres: 900 }])!;
+    expect(widenedTo({ where: ['ranelagh'], within: 2, beds: 2, maxRent: 2000 }, box)).toEqual({
+      beds: 2,
+      maxRent: 2000,
+      box,
+    });
+    expect(
+      widenedTo({ box: { minLat: 1, maxLat: 2, minLng: 1, maxLng: 2 }, pets: true }, box),
+    ).toEqual({ pets: true, box });
   });
 });

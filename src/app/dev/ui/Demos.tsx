@@ -356,7 +356,7 @@ const demoPlaces: Array<PlaceOption & { group: string }> = [
 async function findDemoPlaces(query: string): Promise<PlaceSuggestions> {
   const typed = query.trim().toLowerCase();
   const group = (label: string, options: PlaceOption[]) => ({ label, options });
-  if (!typed) return { groups: [group('Suggested', [demoPlaces[0]!])], didYouMean: false };
+  if (!typed) return { groups: [group('Popular', [demoPlaces[0]!])], didYouMean: false };
   if (typed === 'kinsael') return { groups: [group('Places', [demoPlaces[0]!])], didYouMean: true };
   const found = demoPlaces.filter((p) => p.name.toLowerCase().startsWith(typed));
   const labels = [...new Set(found.map((p) => p.group))];
@@ -381,7 +381,7 @@ export function PlaceSearchDemo() {
         label="Where"
         suggest={findDemoPlaces}
         onPick={(option) => setPicked(option.label)}
-        notFound={(typed) => `We couldn’t find ‘${typed}’.`}
+        notFound={(typed) => `No places match ‘${typed}’.`}
         didYouMeanLabel="Did you mean"
         foundWords={(count) => (count === 1 ? '1 place found' : `${count} places found`)}
       />
@@ -564,8 +564,8 @@ function SearchBoxParts() {
         labelledBy="ui-search-question"
         placeholder="Area, road or what you’re looking for"
         examples={[
-          { long: '2-bed in Ranelagh with a balcony under €2,000', short: '2-bed in Ranelagh' },
-          { long: 'Studio in Galway city, pets allowed', short: 'Galway, pets allowed' },
+          { long: '2 bed in Dublin 6 under €2,000', short: '2 bed in Dublin 6' },
+          { long: 'Studio in Galway available now', short: 'Studio in Galway' },
         ]}
         submitLabel="Search"
         action={() => toast.show({ message: 'Searched' })}
@@ -577,7 +577,7 @@ function SearchBoxParts() {
           searchFor: 'Search for',
           didYouMean: 'Did you mean',
           found: (count) => (count === 1 ? '1 suggestion' : `${count} suggestions`),
-          notFound: (typed) => `We couldn’t find ‘${typed}’.`,
+          notFound: (typed) => `No places match ‘${typed}’.`,
           clear: 'Clear the search box',
         }}
       />

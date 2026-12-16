@@ -62,6 +62,7 @@ import { Keywords } from '@/ui/Keywords';
 import { DateField } from '@/ui/Pickers';
 import { Sheet } from '@/ui/Sheet';
 import { Stepper } from '@/ui/Stepper';
+import { priceTyped, settlePrices } from '@/domain/search/prices';
 import { PriceFilter } from './PriceFilter';
 import styles from './search.module.css';
 
@@ -413,7 +414,7 @@ function FilterForm({
     queryOf({ ...base, minRent: undefined, maxRent: undefined }, nearby),
   );
   const [earliest, setEarliest] = useState(base.moveFrom ?? '');
-  const [errors, setErrors] = useState<{ min?: string; max?: string; dates?: string }>({});
+  const [errors, setErrors] = useState<{ dates?: string }>({});
   const [allFeatures, setAllFeatures] = useState(() =>
     musts.slice(FIRST_FEATURES).some((must) => base[must]),
   );
@@ -422,28 +423,23 @@ function FilterForm({
   const all = panel === 'all';
 
   /** The search as the controls hold it, with what isn't in this sheet kept as it was. */
-  function read(problems?: { min?: string; max?: string; dates?: string }): SearchFilters | null {
+  function read(problems?: { dates?: string }): SearchFilters | null {
     if (!form.current) return null;
     const data = new FormData(form.current);
     const text = (name: string) => {
       const value = name in held.current ? held.current[name] : data.get(name);
       return typeof value === 'string' && value !== '' ? value : undefined;
     };
-    const euro = (name: 'min' | 'max') => {
-      const typed = text(name)?.replace(/[€,\s]/g, '');
-      const key = name === 'min' ? 'minRent' : 'maxRent';
-      if (typed !== undefined && filtersFromParams({ [name]: typed })[key] === undefined) {
-        if (problems) problems[name] = searchCopy.rentProblem;
-        return null;
-      }
-      return typed;
-    };
-    const [min, max] = [euro('min'), euro('max')];
-    if (min === null || max === null) return null;
-    if (min !== undefined && max !== undefined && Number(min) > Number(max)) {
-      if (problems) problems.min = searchCopy.rentOrder;
-      return null;
-    }
+    // Q85: a price is settled, never refused: PriceFilter hands over prices a search can hold,
+    // and what the boxes held as the sheet opened is settled the same way.
+    const prices = settlePrices(
+      priceTyped(text('min') ?? ''),
+      priceTyped(text('max') ?? ''),
+      'max',
+    );
+    const [min, max] = [prices.min ?? undefined, prices.max ?? undefined].map((price) =>
+      price === undefined ? undefined : String(price),
+    );
     const [from, to] = [text('earliest'), text('latest')];
     if (from && to && from > to) {
       if (problems) problems.dates = searchCopy.dateOrder;
@@ -496,7 +492,7 @@ function FilterForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const problems: { min?: string; max?: string; dates?: string } = {};
+    const problems: { dates?: string } = {};
     const next = read(problems);
     setErrors(problems);
     if (next) onShow(next);
@@ -523,7 +519,6 @@ function FilterForm({
             max={base.maxRent}
             chart={priceChart}
             others={others}
-            errors={errors}
             onPrice={(min, max) => {
               held.current.min = min;
               held.current.max = max;

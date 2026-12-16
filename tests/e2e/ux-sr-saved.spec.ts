@@ -7,8 +7,11 @@ import {
   expectAccessible,
   isoDateInDays,
   latestCodeFor,
+  openAccountMenu,
   screenshot,
   settled,
+  signOut,
+  signUpLandlord,
   signUpRenter,
   uniqueEmail,
 } from './support';
@@ -235,8 +238,9 @@ test('Q83, UX-SR-10, UX-SR-43, UX-SR-47: signed out, saving a search takes a sig
   const page = await context.newPage();
   // Nothing in Westport yet: the empty state.
   await page.goto('/?where=westport&beds=2&max=1800');
-  await expect(page.getByRole('heading', { name: 'No homes match yet.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Tell me when one comes up' }).click();
+  await expect(page.getByRole('heading', { name: 'No exact matches' })).toBeVisible();
+  // Q85: the empty state's button has the chip's name: one thing, called one thing.
+  await page.getByRole('main').getByRole('button', { name: 'Save search' }).click();
   // Q83: a sign-in, and nothing else is asked first.
   await expect(page.getByRole('heading', { name: /Sign in/ }).first()).toBeVisible();
   const email = uniqueEmail('ciara');
@@ -302,7 +306,7 @@ test('Q83, UX-SR-10, UX-SR-43, UX-SR-47: signed out, saving a search takes a sig
   const alert = alerts[0]!;
   expect(alert.text).toContain(`/homes/${ref}`);
   expect(alert.text).not.toContain('16 James Street');
-  // UX-SR-47, Q85: the home is a card, as search shows it: its photo, which opens its page,
+  // UX-SR-47, Q86: the home is a card, as search shows it: its photo, which opens its page,
   // what it is, where and when it's available. Never its address, or who lists it.
   expect(alert.html).toMatch(
     new RegExp(`<a href="[^"]+/homes/${ref}"><img src="[^"]+/media/homes/[^"]+"`),
@@ -342,6 +346,38 @@ test('Q83, UX-SR-10, UX-SR-43, UX-SR-47: signed out, saving a search takes a sig
   await page.reload();
   await expect(page.getByLabel('Email alerts')).toHaveValue('off');
   await signedOut.close();
+  await context.close();
+});
+
+test('Q85: someone who lets homes signs in to save a search, and lands back on it with the sheet open', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ viewport: desktop, locale: 'en-IE' });
+  const page = await context.newPage();
+  // They let a home they own, and nothing else: Gaff opens on the letting side for them.
+  const email = await signUpLandlord(page);
+  await page.goto('/today');
+  await signOut(page);
+
+  // Signed out, they look for a home and ask to save the search.
+  await page.goto('/?where=westport&beds=3');
+  await page.getByRole('button', { name: 'Save search' }).click();
+  await expect(page.getByRole('heading', { name: /Sign in/ }).first()).toBeVisible();
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
+  await page.getByLabel('Six-digit code').fill(await latestCodeFor(email));
+
+  // Back on the search, never Today, with the sheet they asked for open.
+  await expect(page).toHaveURL(/[?&]where=westport/);
+  const sheet = page.getByRole('dialog', { name: 'Save search' });
+  await expect(sheet.getByText('Westport, Co. Mayo · 3+ bedrooms')).toBeVisible();
+  await saveFromSheet(page);
+  await expect(page.getByRole('status').filter({ hasText: 'Search saved' })).toBeVisible();
+  // They are on the renting side now, where Saved is; what they let is one switch away.
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Saved' })).toBeVisible();
+  const menu = await openAccountMenu(page);
+  await expect(menu.getByRole('menuitem', { name: 'Switch to letting' })).toBeVisible();
   await context.close();
 });
 
@@ -430,9 +466,14 @@ test('UX-SR-49, UX-SR-50: Saved says what is new in a search; opened and changed
   await page.setViewportSize(phone);
   await signUpRenter(page);
   await page.goto('/?where=tralee&beds=1&max=1600');
-  await page.getByRole('button', { name: 'Tell me when one comes up' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Save search' }).click();
   await saveFromSheet(page);
-  await expect(page.getByText('You’ll hear when one comes up')).toBeVisible();
+  // Q85: in the button's place, that it is saved and the way to its alerts.
+  await expect(page.getByRole('main').getByText('Search saved.')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Manage alerts' })).toHaveAttribute(
+    'href',
+    '/saved',
+  );
   // Saved has it, with nothing new: the search has finished being saved before a home is listed.
   await page.goto('/saved');
   await expect(page.getByLabel('Email alerts')).toHaveValue('instant');
@@ -489,10 +530,7 @@ test('UX-SR-49, UX-SR-50: Saved says what is new in a search; opened and changed
 
   // A search somewhere else is a new search: nothing offers to change this one.
   await page.goto('/?where=dingle&beds=2');
-  await page
-    .getByRole('button', { name: /Save search|Tell me when one comes up/ })
-    .first()
-    .click();
+  await page.getByRole('button', { name: 'Save search' }).first().click();
   await expect(sheet.getByRole('radio')).toHaveCount(4);
   await expect(sheet.getByRole('button', { name: 'Update saved search' })).toHaveCount(0);
 });
@@ -504,12 +542,11 @@ test('UX-SR-43: a mail app’s own unsubscribe is one post, and opening its addr
   await page.setViewportSize(phone);
   const renter = await signUpRenter(page);
   await page.goto('/?where=listowel&beds=1');
-  await page
-    .getByRole('button', { name: /Save search|Tell me when one comes up/ })
-    .first()
-    .click();
+  await page.getByRole('button', { name: 'Save search' }).first().click();
   await saveFromSheet(page);
-  await expect(page.getByText('You’ll hear when one comes up')).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Search saved. Open your saved searches' }),
+  ).toBeVisible();
   await aHomeGoesLive({
     address: '2 Church Street',
     area: 'Listowel',

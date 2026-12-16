@@ -67,7 +67,7 @@ export function formatShortDate(value: Date | string, now: Date = new Date()): s
   return `${day} ${MONTHS[month - 1]}${year === parts(now).year ? '' : ` ${year}`}`;
 }
 
-/** "6 January": a day on a home's card, where the year is never in doubt (Q85). */
+/** "6 January": a day on a home's card, where the year is never in doubt (Q86). */
 export function formatDayAndMonth(value: Date | string): string {
   const { month, day } = parts(value);
   return `${day} ${MONTHS[month - 1]}`;

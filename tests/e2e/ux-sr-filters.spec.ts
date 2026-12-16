@@ -199,7 +199,7 @@ const DUNGARVAN = 'Dungarvan, Co. Waterford';
 const bar = (page: Page) => page.getByRole('list', { name: 'What Gaff understood' });
 const fits = (page: Page) =>
   page.getByRole('list', { name: /fits? what you asked$|^(\d+|Over 1,000) homes?$/ });
-const closeList = (page: Page) => page.getByRole('list', { name: 'Close to what you asked' });
+const closeList = (page: Page) => page.getByRole('list', { name: 'Close matches' });
 const rents = (page: Page) => fits(page).getByRole('heading');
 const box = (page: Page) => page.getByRole('combobox', { name: 'What are you looking for?' });
 /** The places in the search box: the first list of them (open, the list under it has them too). */
@@ -339,7 +339,7 @@ test('UX-SR-39, Q75: when no home fits the button says "Show closest homes" and 
   await page.setViewportSize(phone);
   // A dryer and a B or better: no home has both. One has the dryer; two have the rating.
   await page.goto(`${HERE}&dryer=yes&ber=B`);
-  await expect(page.getByRole('heading', { name: 'No homes match yet.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No exact matches' })).toBeVisible();
   await bar(page).getByRole('button', { name: 'Filters' }).click();
   const sheet = page.getByRole('dialog', { name: 'Filters' });
   await expect(sheet.getByRole('button', { name: 'Show closest homes' })).toBeVisible();
@@ -437,14 +437,21 @@ test('UX-SR-36, UX-SR-41, Q75, Q79: the price is typed, Min and Max, with no cha
   await expect(sheet.getByRole('slider')).toHaveCount(0);
   await expect(sheet.locator('svg rect')).toHaveCount(0);
   await expect(sheet.getByText(/At least|At most/)).toHaveCount(0);
+  // Q85: nothing typed in a price box is wrong, so there is no message. A box keeps only digits,
+  // a price below the least a home is let for is brought up to it, and Max is never below Min:
+  // each is settled as its box is left.
+  await min.fill('lots');
+  await expect(min).toHaveValue('');
+  await min.fill('50');
+  await min.blur();
+  await expect(min).toHaveValue('100');
   await min.fill('2000');
   await max.fill('1500');
-  await sheet.getByRole('button', { name: /^Show / }).click();
-  await expect(sheet.getByText('Min can’t be more than Max.')).toBeVisible();
+  await max.blur();
+  await expect(max).toHaveValue('2,000');
+  await expect(min).toHaveValue('2,000');
+  await expect(sheet.getByText(/Enter a price|can’t be more/)).toHaveCount(0);
   await expectAccessible(page);
-  await min.fill('lots');
-  await sheet.getByRole('button', { name: /^Show / }).click();
-  await expect(sheet.getByText('Enter a price in euro, like 2,400.')).toBeVisible();
   await min.fill('1,400');
   await max.fill('1,900');
   await sheet.getByRole('button', { name: 'Show 2 homes' }).click();

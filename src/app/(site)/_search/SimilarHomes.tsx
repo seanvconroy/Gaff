@@ -7,7 +7,7 @@ import styles from './search.module.css';
 
 /**
  * M73, M74 (BA-12): similar homes, on a home's page and on its page once it's let. The same
- * cards search shows (UX-SR-6, Q85): the photos, the heart, and the rent, what the home is,
+ * cards search shows (UX-SR-6, Q86): the photos, the heart, and the rent, what the home is,
  * where, when it's available and when it was listed. Nothing about anyone, and no count of interest (UX-LS-9).
  */
 export function SimilarHomes({

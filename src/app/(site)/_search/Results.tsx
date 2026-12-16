@@ -24,16 +24,17 @@ import {
   type SearchFilters,
   type SearchKeep,
   type SearchOrder,
+  whereAlone,
 } from '@/domain/search/filters';
 import { ordersFor } from '@/domain/search/order';
 import { homePageHref } from '@/domain/search/links';
-import type { Gazetteer } from '@/domain/search/places';
 import { developmentCopy } from '@/copy/developments';
 import { type Alike, developmentHref, groupAlike } from '@/domain/developments/development';
 import { irishToday } from '@/lib/format';
-import { findHomes, type HomeOnGaff, nearestHomesTo } from '@/server/search/homes';
+import type { HomeOnGaff, HomesForPage } from '@/server/search/homes';
 import { coldMark, coldSay } from '@/server/ops/cold';
 import { countSearch } from '@/server/search/search';
+import { ButtonLink } from '@/ui/Button';
 import { EmptyState } from '@/ui/EmptyState';
 import { HomeCard, HomeGrid } from '@/ui/HomeCard';
 import { Skeleton, SkeletonGroup } from '@/ui/Skeleton';
@@ -59,17 +60,24 @@ export type Saver =
  * UX-SR-2, UX-SR-6, UX-SR-7, UX-SR-9: the homes under the header. With no filters, every home
  * on Gaff, newest first, or the homes near the renter where that is known (UX-SR-28). With
  * filters, the homes that fit, then those close to what was asked, each saying the one point it
- * misses; or, when nothing fits, the empty state. The heading says how many there are.
+ * misses. The heading says how many there are.
  *
- * UX-SR-10: a search is saved from "Save search" beside Filters, and from the empty state
- * ("Tell me when one comes up", its one primary action).
+ * UX-SR-59 (Q85): when nothing fits, as Airbnb has it. "No exact matches" is a plain heading
+ * over what there is instead: "Close matches" (homes where the search looks that miss one thing,
+ * each saying which) and "Homes nearby" (homes that fit everything but where, nearest first,
+ * each saying how far), with "Show homes nearby" to widen the search to them (UX-SR-60). Only
+ * with neither is there an empty state: what to try, "Save search" and "Clear filters". A search
+ * that only says where has no filter to miss, so it says "No homes here right now".
+ *
+ * UX-SR-10: a search is saved from "Save search" beside Filters on every search, and from the
+ * empty state, by the same name.
  *
  * UX-SR-22: the order the renter chose is beside the first heading. UX-SR-27: a home listed
  * today says so on its photo.
  */
 export async function Results({
   filters,
-  g,
+  found,
   saver,
   words,
   order = 'newest',
@@ -80,8 +88,8 @@ export async function Results({
 }: {
   /** The search, as its address has it. */
   filters: SearchFilters;
-  /** The search's place, looked up (`resolveSearch`). */
-  g: Gazetteer;
+  /** Its homes, on their way: found once for the list and the map (`homesForPage`). */
+  found: Promise<HomesForPage>;
   saver: Saver;
   /** The search in words, as its chips say it: what "Save search" says it is saving. */
   words: string;
@@ -98,13 +106,12 @@ export async function Results({
 }) {
   // What is looked for: the search, in the box the map opened on when it names no place.
   const asked = nearby ? { ...filters, box: nearby } : filters;
-  const { fits, close } = await findHomes(asked, g, order);
+  // UX-SR-15: with nothing where they searched, the nearest homes that fit the rest come too.
+  const { fits, close, nearest, wider } = await found;
   // Q69: a server's first answer says, once, what it spent its time on.
   coldMark('homes');
   coldSay();
   const searching = hasFilters(filters);
-  // UX-SR-15: nothing where they searched: the nearest homes that fit the rest.
-  const nearest = fits.length === 0 ? await nearestHomesTo(asked, g) : [];
   // Counted once the homes are on their way: the count never holds the list up.
   if (searching) {
     const found = { fits: fits.length, close: close.length };
@@ -170,17 +177,38 @@ export async function Results({
         />
       </div>
     ) : null;
-  const tellMe = searching ? (
-    <TellMeWhen
-      key={query}
-      query={query}
-      words={words}
-      primary
-      signedIn={saver.signedIn}
-      keptId={saver.signedIn ? (saver.kept?.id ?? null) : null}
-      back={back}
-    />
+  // UX-SR-59: what nothing fitting is called. A search that only says where has no filter to
+  // miss: no home is there.
+  const asks = asksOfHomes(filters);
+  const noneTitle = !searching
+    ? searchCopy.noHomes.title
+    : asks
+      ? searchCopy.empty.title
+      : searchCopy.empty.titleHere;
+  // With nothing close and nothing nearby, the empty state: save the search, or start again
+  // from where it looks.
+  const emptyActions = searching ? (
+    <div className={styles.emptyActions}>
+      <TellMeWhen
+        key={query}
+        query={query}
+        words={words}
+        primary
+        signedIn={saver.signedIn}
+        keptId={saver.signedIn ? (saver.kept?.id ?? null) : null}
+        back={back}
+      />
+      {asks ? (
+        <ButtonLink variant="quiet" href={searchHref(whereAlone(filters), keep)}>
+          {searchCopy.empty.clear}
+        </ButtonLink>
+      ) : null}
+    </div>
   ) : undefined;
+  // UX-SR-60: the same search over the map area that holds the homes nearby.
+  const widerHref = wider
+    ? searchHref(wider, { ...keep, order: order === 'nearest' ? 'newest' : order })
+    : null;
 
   return (
     <div className={styles.results}>
@@ -188,7 +216,7 @@ export async function Results({
         <section className={styles.section} aria-labelledby="homes-fit">
           <div className={styles.heading}>
             <h2 id="homes-fit" className="type-title">
-              {asksOfHomes(filters) ? fitHeading(fits.length) : homesHeading(fits.length)}
+              {asks ? fitHeading(fits.length) : homesHeading(fits.length)}
             </h2>
             {ordering}
           </div>
@@ -196,25 +224,20 @@ export async function Results({
             {groupAlike(fits).map((group) => shown(group))}
           </HomeGrid>
         </section>
+      ) : close.length + nearest.length > 0 ? (
+        // UX-SR-59: there are homes to show instead, so this is a heading over them, not a stop.
+        <h2 className="type-title">{noneTitle}</h2>
       ) : (
-        <EmptyState
-          icon={SearchX}
-          title={searching ? searchCopy.empty.title : searchCopy.noHomes.title}
-          action={tellMe}
-        >
-          <p>{searching ? searchCopy.empty.text : searchCopy.noHomes.text}</p>
+        <EmptyState icon={SearchX} title={noneTitle} action={emptyActions}>
+          <p>
+            {!searching
+              ? searchCopy.noHomes.text
+              : asks
+                ? searchCopy.empty.text
+                : searchCopy.empty.textHere}
+          </p>
         </EmptyState>
       )}
-      {nearest.length > 0 ? (
-        <section className={styles.section} aria-labelledby="homes-nearest">
-          <h2 id="homes-nearest" className="type-title">
-            {searchCopy.nearest}
-          </h2>
-          <HomeGrid labelledBy="homes-nearest" beside={beside}>
-            {nearest.map((each) => card(each.home, awayWords(each.metres)))}
-          </HomeGrid>
-        </section>
-      ) : null}
       {close.length > 0 ? (
         <section className={styles.section} aria-labelledby="homes-close">
           <div className={styles.heading}>
@@ -235,12 +258,27 @@ export async function Results({
           </HomeGrid>
         </section>
       ) : null}
+      {nearest.length > 0 ? (
+        <section className={styles.section} aria-labelledby="homes-nearest">
+          <h2 id="homes-nearest" className="type-title">
+            {searchCopy.nearest}
+          </h2>
+          <HomeGrid labelledBy="homes-nearest" beside={beside}>
+            {nearest.map((each) => card(each.home, awayWords(each.metres)))}
+          </HomeGrid>
+          {widerHref ? (
+            <div>
+              <ButtonLink href={widerHref}>{searchCopy.showNearby}</ButtonLink>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
     </div>
   );
 }
 
 /**
- * UX-SR-6, Q85: the home's photos (the cover first, the rest to look through in place), the
+ * UX-SR-6, Q86: the home's photos (the cover first, the rest to look through in place), the
  * heart, and a line a question: the rent, what it is, where, when it's available, and when it
  * was listed.
  */

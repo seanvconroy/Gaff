@@ -1,3 +1,5 @@
+import { MAX_SEARCH_RENT, MIN_SEARCH_RENT } from './filters';
+
 /**
  * UX-SR-41 (Q77): the rents of the homes a search finds, as a chart to choose a price from, as
  * Airbnb and Zillow show it: bars along a line, tallest where most homes are, with a handle at
@@ -70,4 +72,32 @@ export function priceChart(rents: readonly number[]): PriceChart | null {
 export function onTheLine(price: number, chart: Pick<PriceChart, 'min' | 'max' | 'step'>): number {
   const stepped = Math.round(price / chart.step) * chart.step;
   return Math.min(chart.max, Math.max(chart.min, stepped));
+}
+
+/**
+ * Q85: a price as someone typed it, settled into one a search can hold, as Airbnb settles its
+ * own. Only its digits count ("€2,400" is 2400), and a price past either end of what a search
+ * can ask is brought to that end: €50 becomes the least a home is let for. Null: nothing typed.
+ * Nothing typed here is ever wrong, so the boxes have no message to show.
+ */
+export function priceTyped(
+  text: string,
+  bounds: { least: number; most: number } = { least: MIN_SEARCH_RENT, most: MAX_SEARCH_RENT },
+): number | null {
+  const digits = text.replace(/\D/g, '').slice(0, 9);
+  if (!digits) return null;
+  return Math.min(bounds.most, Math.max(bounds.least, Number(digits)));
+}
+
+/**
+ * Q85: the two prices together. Min is never more than Max: the one just typed gives way and
+ * takes the other's price, so the box nobody is in never changes under them.
+ */
+export function settlePrices(
+  min: number | null,
+  max: number | null,
+  edited: 'min' | 'max',
+): { min: number | null; max: number | null } {
+  if (min === null || max === null || min <= max) return { min, max };
+  return edited === 'min' ? { min: max, max } : { min, max: min };
 }

@@ -344,7 +344,7 @@ describe('M75: the public side', () => {
     const card = await mapCard(pins[0]!.id);
     expect(card).toMatchObject({
       title: 'From €2,650 a month',
-      // Q85: what the homes are, then the development and where it is.
+      // Q86: what the homes are, then the development and where it is.
       facts: expect.stringMatching(/^4 homes like this · /),
       line: expect.stringMatching(/^Alike Gardens · /),
     });

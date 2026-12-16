@@ -105,7 +105,7 @@ describe('UX-SR-6: a card says the home in one line', () => {
     );
   });
 
-  it('UX-SR-6, Q85: what the home is, with its bathrooms where the lister said', () => {
+  it('UX-SR-6, Q86: what the home is, with its bathrooms where the lister said', () => {
     const home = { bedrooms: 2, bathrooms: 1, propertyType: 'apartment' };
     expect(cardFacts(home)).toBe('2 bed · 1 bath · Apartment');
     expect(cardFacts({ ...home, bedrooms: 4, bathrooms: 3, propertyType: 'house' })).toBe(
@@ -118,19 +118,19 @@ describe('UX-SR-6: a card says the home in one line', () => {
     expect(cardFacts({ bedrooms: 0, bathrooms: null, propertyType: 'apartment' })).toBe('Studio');
   });
 
-  it('UX-SR-6, Q85: where it is, the area and never the address', () => {
+  it('UX-SR-6, Q86: where it is, the area and never the address', () => {
     expect(cardWhere({ area: 'Ranelagh, Dublin 6', county: 'Dublin' })).toBe('Ranelagh, Dublin 6');
     expect(cardWhere({ area: 'Bray', county: 'Wicklow' })).toBe('Bray, Co. Wicklow');
   });
 
-  it('UX-SR-6, Q85: when it’s available, with no weekday and no year', () => {
+  it('UX-SR-6, Q86: when it’s available, with no weekday and no year', () => {
     expect(availableFrom('2026-12-01', '2026-11-17')).toBe('Available from 1 December');
     expect(availableFrom('2027-01-06', '2026-11-17')).toBe('Available from 6 January');
     expect(availableFrom('2026-11-01', '2026-11-17')).toBe('Available now');
     expect(availableFrom('2026-11-17', '2026-11-17')).toBe('Available now');
   });
 
-  it('UX-SR-6, Q85: when it was listed, by the day in Ireland', () => {
+  it('UX-SR-6, Q86: when it was listed, by the day in Ireland', () => {
     expect(cardListed(new Date('2026-11-17T08:00:00Z'), NOW)).toBe('Listed today');
     expect(cardListed(new Date('2026-11-16T23:30:00Z'), NOW)).toBe('Listed yesterday');
     expect(cardListed(new Date('2026-11-14T12:00:00Z'), NOW)).toBe('Listed 3 days ago');
@@ -142,7 +142,7 @@ describe('UX-SR-6: a card says the home in one line', () => {
     );
   });
 
-  it('UX-SR-6, Q85: a card is a line a question, and names nobody who lists it', () => {
+  it('UX-SR-6, Q86: a card is a line a question, and names nobody who lists it', () => {
     const words = cardWords(
       {
         rentCents: 185_000,
@@ -400,9 +400,11 @@ describe('Q68: under a suggestion, where it is and nothing more', () => {
     expect(placeDescription({ kind: 'county', county: 'Cork' })).toBe('County');
   });
 
-  it('Q68: the list’s two groups before typing are named as people expect', () => {
+  it('Q68, Q85: the list’s groups before typing are named as people expect', () => {
     expect(searchCopy.where.groups.recent).toBe('Recent searches');
-    expect(searchCopy.where.groups.popular).toBe('Suggested');
+    // Q85: the renter's own county, then Dublin and the other cities.
+    expect(searchCopy.where.groups.near).toBe('Near you');
+    expect(searchCopy.where.groups.popular).toBe('Popular');
   });
 });
 
@@ -496,9 +498,23 @@ describe('Q75: the price from and to, and a number of rooms as a least, in words
     expect(JSON.stringify(searchCopy)).not.toMatch(/At least|At most|Bedrooms and bathrooms/);
   });
 
-  it('Q75: a price that can’t be read, or the wrong way round, is said at its box', () => {
-    expect(searchCopy.rentProblem).toBe('Enter a price in euro, like 2,400.');
-    expect(searchCopy.rentOrder).toBe('Min can’t be more than Max.');
+  it('Q85: a price is settled as it is typed, so no message about one exists', () => {
+    expect(JSON.stringify(searchCopy)).not.toMatch(/Enter a price|can’t be more than/);
+  });
+
+  it('Q85: no message speaks of Gaff as someone else, names a made-up place or says Gaff is new', () => {
+    const said = JSON.stringify([
+      searchCopy.unclear,
+      searchCopy.unclearTry,
+      searchCopy.empty,
+      searchCopy.noHomes,
+      searchCopy.bar.notFound('Kinsael'),
+      searchCopy.where.notFound('Kinsael'),
+    ]);
+    expect(said).not.toMatch(/Gaff|Ranelagh|Highfield|new|yet|every week/i);
+    // One wording for a place nobody found, wherever a place is typed.
+    expect(searchCopy.bar.notFound('Kinsael')).toBe('No places match ‘Kinsael’.');
+    expect(searchCopy.where.notFound('Kinsael')).toBe(searchCopy.bar.notFound('Kinsael'));
   });
 
   it('Q75: the order of the results says "price"', () => {

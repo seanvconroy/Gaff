@@ -167,12 +167,16 @@ export async function databaseError(promise: Promise<unknown>): Promise<string> 
   throw new Error('expected the database to refuse this');
 }
 
-/** Payloads of queued jobs for a task (graphile-worker keeps payloads in a private table). */
+/**
+ * Payloads of queued jobs for a task, in the order they were queued (graphile-worker keeps
+ * payloads in a private table, and Postgres promises no order without one asked for).
+ */
 export async function queuedJobs(task: string): Promise<Array<Record<string, unknown>>> {
   const { rows } = await db().execute<{ payload: Record<string, unknown> }>(sql`
     select j.payload from graphile_worker._private_jobs j
     join graphile_worker._private_tasks t on t.id = j.task_id
-    where t.identifier = ${task}`);
+    where t.identifier = ${task}
+    order by j.id`);
   return rows.map((row) => row.payload);
 }
 

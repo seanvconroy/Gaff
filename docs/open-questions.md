@@ -1106,7 +1106,56 @@ Sean, on 16 December 2026, as final feedback on the search filters. The plan was
 - A sentence in the search box that says "3 months" or "9 months" is read as that length; before, anything under a year was 6.
 - A keyword is plain text matching in the database, with no model. "Pets" still finds "no pets": the Pets considered chip is the way to ask that.
 
-### Q85. What a home's card says (**Decided**; an agency's logo is open)
+### Q85. Signed-out search after Sean's review: saving works for everyone, plain messages, deliberate suggestions, and "No exact matches" (**Decided**, built in parts)
+
+Sean, on 16 December 2026, after testing search signed out as a renter would: the example searches are too long; the messages are odd ("Gaff didn't understand that", "Enter a price in euro", "Gaff is new"); the empty state should be as good as Airbnb's; "Save search" sent him to Today after sign-in; and the places suggested in an empty search box looked random. The plan was put to him and he left the calls to the build: "think carefully from first principles and follow UX best practice", for ten homes and for a thousand.
+
+**Part 1, built: saving a search or a home works for someone who lets.**
+
+- **The fault.** Sign-in came back to the search at `/`, and `/` sends anyone whose open side is letting to Today. Sean's account lets homes, so the sheet never opened. The journey only ever signed in a new person, who is made a renter on the way.
+- **Signing in to save a search or a home opens the renting side** (`savingFromNext`), adding it for someone who only lets. They land back on what they were saving. Their letting side is one switch away in the account menu. Opening Saved, Enquiries or a home's page still changes nothing for someone who lets: only the act of saving does.
+- **An address that asks a search is that search.** A renter with an enquiry waiting was sent to Enquiries on signing in, even when signing in to save a search. Now only the bare `/` is "opening Gaff" (UX-RH-2).
+
+**Part 2, built: plain messages, short examples, and a price that is never wrong (UX-SR-55 to UX-SR-57).**
+
+- **The examples are three, and short**: "2 bed in Dublin 6 under €2,000", "Studio in Galway available now", "House in Cork with parking". Each is still a search Gaff reads in full.
+- **The rules for a message**, now in the design system: say what happened and what to do; "we" or nobody, never "Gaff" as someone else; no made-up place as an example; nothing that stops being true as Gaff grows; one wording for one situation.
+- **What changed.** "Gaff didn't understand that. Try an area or a road, like Ranelagh or Highfield Road." is "We couldn't find that. Try a town, an area or a road." (or "Did you mean …?"). Three wordings for a place nobody found are one: "No places match 'Kinsael'." "No homes match yet. Gaff is new, and homes are added every week." is "No exact matches. Try changing or removing some filters, or searching a wider area." "Homes are added every week" is gone from the pages for a home that has been let or taken off Gaff.
+- **A price is settled, never refused.** €50 was refused with "Enter a price in euro, like 2,400": a search's least is €100, and the message blamed the format. Now a box keeps only digits, a price past either end is brought to that end, and Max is never below Min: the one just typed gives way. Both messages are gone. Airbnb does the same, which is where Sean saw it.
+
+**Calls made in the build. Sean's to overrule:**
+
+- **The box just typed in gives way, and takes the other's price exactly.** Airbnb adds its smallest step; Gaff has no step for a typed price. So with Min €2,000, typing Max €1,500 gives €2,000 to €2,000.
+- **The messages on the letting side are not changed here** ("Gaff couldn't make that out"). There Gaff is the assistant doing the lister's work. They are for a later sweep by the same rules.
+
+**Part 3, built: what the search box suggests before anything is typed (UX-SR-58).**
+
+- **The fault.** The list was "the places with the most homes". With nine homes every place has one, so it was whichever came first in the alphabet: Ballintemple, Knocknacarra.
+- **Now, in order: Recent searches, Near you, Popular.** "Near you" is the renter's own county, from the rough place Search already opens on (ADR-0035), and a county is the finest thing said. "Popular" is Dublin and the four other cities. On the test copy, from Dublin: Dublin, then Cork city and Galway city.
+- **A place is offered only while it has a home on Gaff**, so a suggestion never opens on nothing. With ten homes the list is short; with a thousand it is the same list, filled.
+
+**Calls made in the build. Sean's to overrule:**
+
+- **The popular list is fixed, not counted.** By count, with a thousand homes it would be six Dublin neighbourhoods. The areas inside the renter's own county, ranked by homes once there are enough, is the next step if it is wanted.
+
+**Part 4, built: "No exact matches", as Airbnb has it (UX-SR-59, UX-SR-60).**
+
+- **The fault.** The parts were there (homes that miss one thing; the nearest homes that fit the rest), but a boxed empty state with an icon sat above them, so a screen with good homes on it read as a dead end. And the map drew only exact fits, so it was a blank beside a list of homes.
+- **Some are close or near:** "No exact matches" is a plain heading over "Close matches" and "Homes nearby". Nothing else.
+- **None is:** the empty state says what to try and what saving does, with "Save search" and "Clear filters".
+- **A search that only says where** says "No homes here right now": there is no filter to miss.
+- **"Show homes nearby"**, under the nearby homes and on the map, widens the search to the map area that holds them.
+- **One name for saving.** The empty state's button was "Tell me when one comes up", over a sheet called "Save search". It is "Save search" now, and the line above it says what saving does. Saved, its place says "Search saved." and "Manage alerts".
+
+**Calls made in the build. Sean's to overrule:**
+
+- **Close matches come before homes nearby**, the reverse of Airbnb. A close match is often a home that simply doesn't say whether it has what was asked (UX-SR-23), in the place the renter chose.
+- **With close or nearby homes there is no second "Save search" in the list.** The chip is on every search; two buttons for one thing was the alternative.
+- **"Show homes nearby" is among the map's own controls**, top left, at both widths. Airbnb's is at the foot of the map, where Gaff's phone map has "List".
+- **A close match can be far off what was asked**: a home at €2,600 is "close" to a search for up to €900, because it misses one thing only. Ordering close matches by how near they miss, and showing homes that miss two things, are the next steps if wanted.
+- **A place's own page** (`/to-rent/…`) with no homes says so twice: its own line, then "No homes here right now". The page's line was there before; it is left for the place pages' own pass.
+
+### Q86. What a home's card says (**Decided**; an agency's logo is open)
 
 Sean, on 16 December 2026: "I want to make sure our component UI/UX for when we display a listing is world-class", modelled on Airbnb, with Zoopla, Rightmove, Zillow and Daft for what is particular to renting and to Ireland. As a renter he wants to know how much, where (the area, not the address), what it is, and when it was posted and is available. The plan was put to him first and the card as screenshots, twice, before its tests and docs (Q75).
 

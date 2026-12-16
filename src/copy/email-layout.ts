@@ -291,7 +291,7 @@ export function layOutGaffEmail(input: {
 
 /**
  * UX-SR-47: a saved search's alert, in the same frame as every other email from Gaff: the
- * wordmark, what it's about, then each home as its card in search (Q85: its photo, its rent, what
+ * wordmark, what it's about, then each home as its card in search (Q86: its photo, its rent, what
  * it is, where, when it's available), one button to the search, what happens next, and two quiet links under a
  * hairline: manage, and unsubscribe. It says nothing the plain text doesn't. A photo is a link to
  * the home and is named by the home, so it is never a picture alone.

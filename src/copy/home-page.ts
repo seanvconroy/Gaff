@@ -30,7 +30,7 @@ export const homePageCopy = {
    */
   closed: {
     title: 'This home is no longer taking enquiries',
-    text: 'Whoever is letting it has stopped taking new enquiries. Homes are added to Gaff every week.',
+    text: 'Whoever is letting it has stopped taking new enquiries.',
     otherHomes: 'See homes on Gaff',
   },
   letBy: 'Let by',
@@ -44,12 +44,12 @@ export const homePageCopy = {
   similar: 'Similar homes nearby',
   let: {
     title: 'This home has been let',
-    text: 'It’s no longer taking enquiries. Homes are added to Gaff every week.',
+    text: 'It’s no longer taking enquiries.',
     otherHomes: (place: string) => `See other homes in ${place}`,
   },
   notAvailable: {
     title: 'This home isn’t on Gaff',
-    text: 'It may have been let, or taken off Gaff by whoever was letting it. Homes are added every week.',
+    text: 'It may have been let, or taken off Gaff by whoever was letting it.',
     action: 'See homes on Gaff',
   },
 } as const;

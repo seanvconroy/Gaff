@@ -372,7 +372,7 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
     const mail = await mailTo(renter.email);
     expect(mail).toHaveLength(1);
     expect(mail[0]!.subject).toBe('New: 2-bed apartment in Westport, €1,850 a month');
-    // Q85: an alert names a home by where it is, never by its address: its page tells it apart.
+    // Q86: an alert names a home by where it is, never by its address: its page tells it apart.
     expect(mail[0]!.text).toContain('Westport, Co. Mayo · Available');
     expect(mail[0]!.text).not.toContain('Bridge Street');
     expect(mail[0]!.text).toContain(`/homes/${ref}`);
@@ -734,7 +734,7 @@ describe('UX-SR-46: how often a search emails', () => {
 });
 
 describe('UX-SR-47, UX-SR-48: the alert as it is sent', () => {
-  it('UX-SR-47, Q85: each home is a card: its photo, linked to its page, its rent, what and where it is, and when it’s available', async () => {
+  it('UX-SR-47, Q86: each home is a card: its photo, linked to its page, its rent, what and where it is, and when it’s available', async () => {
     const renter = await createTestPerson();
     await saveSearchFor(renter.id, WESTPORT);
     const lister = await createTestMember();
@@ -749,7 +749,7 @@ describe('UX-SR-47, UX-SR-48: the alert as it is sent', () => {
         `<a href="http://localhost:3000/homes/${ref}"><img src="http://localhost:3000/media/homes/[^"]+/preview\\.jpg" width="560" alt="2 bed · 1 bath · Apartment, Westport, Co\\. Mayo"`,
       ),
     );
-    // Q85: what its card in search says, and never its address or who lists it.
+    // Q86: what its card in search says, and never its address or who lists it.
     for (const said of ['2 bed · 1 bath · Apartment', 'Westport, Co. Mayo', 'Available from ']) {
       expect(html).toContain(said);
       expect(mail!.text).toContain(said);

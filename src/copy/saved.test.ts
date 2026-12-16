@@ -147,7 +147,7 @@ describe('UX-SR-10, UX-SR-47, Q83: the saved-search alert says exactly this', ()
       expect(html).toContain(
         `<a href="${APP}/homes/0a1b2c3d4e5f"><img src="${APP}/media/homes/a/b/preview.jpg" width="560" alt="2 bed · 1 bath · Apartment, Greystones, Co. Wicklow"`,
       );
-      // Q85: each card says what a card in search says, and all of it is in the plain text too.
+      // Q86: each card says what a card in search says, and all of it is in the plain text too.
       for (const home of homes.slice(0, count)) {
         for (const said of [home.facts, home.where, home.free]) {
           expect(html).toContain(said);

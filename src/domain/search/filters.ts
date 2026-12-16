@@ -605,6 +605,16 @@ export function asksOfHomes(filters: SearchFilters): boolean {
   );
 }
 
+/** The search with where it looks and nothing else: what "Clear filters" leaves (UX-SR-59). */
+export function whereAlone(filters: SearchFilters): SearchFilters {
+  const kept: SearchFilters = {};
+  if (filters.where !== undefined) kept.where = filters.where;
+  if (filters.within !== undefined) kept.within = filters.within;
+  if (filters.box !== undefined) kept.box = filters.box;
+  if (filters.shapes !== undefined) kept.shapes = filters.shapes;
+  return kept;
+}
+
 /** The search without one of its filters: what a chip's "Remove" leads to. */
 export function without(filters: SearchFilters, key: FilterKey): SearchFilters {
   const rest = { ...filters };

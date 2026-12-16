@@ -118,7 +118,7 @@ const colours = [
   ['infoBg', 'info-bg', 'Its tint'],
 ] as const;
 
-// Q85: two agencies' logos to try the card with, a square and a wordmark, until an agency can
+// Q86: two agencies' logos to try the card with, a square and a wordmark, until an agency can
 // add its own. They are on this page alone.
 
 /** A made-up cover photo for the examples: a drawing, so the page needs no picture of a real home. */

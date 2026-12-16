@@ -24,6 +24,9 @@ import {
   irishToday,
 } from '@/lib/format';
 
+/** Q85: a place nobody found, said one way wherever a place is typed: "No places match ‘Kinsael’." */
+const noPlaces = (typed: string) => `No places match ‘${typed}’.`;
+
 /**
  * The words of the public site's first screen and of search (UX-SR-1 to UX-SR-9). Plain, warm
  * Irish English. Nothing here hurries anyone or describes who a home would suit (rule 3).
@@ -36,12 +39,14 @@ export const searchCopy = {
    * on the first. Each is a search Gaff reads in full (a test holds that), about a home and never
    * about a person (rule 3). `short` is the same kind of search in fewer words, for the box at
    * phone width: it must be read whole on a phone 360px wide (Q68).
+   *
+   * Q85: each is short enough to take in at a glance, and between them they show what a search
+   * can say: what a home is, where, the price, when, and something it has.
    */
   examples: [
-    { long: '2-bed in Ranelagh with a balcony under €2,000', short: '2-bed in Ranelagh' },
-    { long: '1-bed apartment in Dublin 6 under €1,500', short: '1-bed under €1,500' },
-    { long: 'Studio in Galway city, pets allowed', short: 'Galway, pets allowed' },
-    { long: 'House in Cork with a garden and parking', short: 'Cork with a garden' },
+    { long: '2 bed in Dublin 6 under €2,000', short: '2 bed in Dublin 6' },
+    { long: 'Studio in Galway available now', short: 'Studio in Galway' },
+    { long: 'House in Cork with parking', short: 'House in Cork' },
   ],
   /** What a screen reader hears for the empty box, where the examples are drawn for everyone else. */
   placeholder: 'Area, road or what you’re looking for',
@@ -50,8 +55,7 @@ export const searchCopy = {
     searchFor: 'Search for',
     didYouMean: 'Did you mean',
     found: (count: number) => (count === 1 ? '1 suggestion' : `${count} suggestions`),
-    notFound: (typed: string) =>
-      `We couldn’t find ‘${typed}’. Try a town, a road, a Dublin district or a county.`,
+    notFound: (typed: string) => noPlaces(typed),
     clear: 'Clear the search box',
     chosen: 'Where',
     remove: (place: string) => `Remove ${place}`,
@@ -62,21 +66,35 @@ export const searchCopy = {
   /** UX-SR-17: said after the number on "Filters", for a screen reader: "3 in use". */
   inUse: 'in use',
   understood: 'What Gaff understood',
-  /** States table: the words weren't understood. */
-  unclear: 'Gaff didn’t understand that. Try an area or a road, like Ranelagh or Highfield Road.',
-  close: 'Close to what you asked',
-  /** UX-SR-15: no home is where they searched: the nearest that fit the rest. */
-  nearest: 'The nearest homes',
-  /** UX-SR-9. */
+  /** States table: the words weren't understood. Then a near spelling, or what to try. */
+  unclear: 'We couldn’t find that.',
+  unclearTry: 'Try a town, an area or a road.',
+  /** UX-SR-7: homes where the search looks that miss one thing it asked, each saying which. */
+  close: 'Close matches',
+  /** UX-SR-15: homes that fit everything asked but where: the nearest, each with how far. */
+  nearest: 'Homes nearby',
+  /**
+   * UX-SR-9, UX-SR-59 (Q85): nothing fits. With close matches or homes nearby the title stands
+   * alone over them; with neither, the text says what to try and what saving the search does.
+   * A search that only says where has no filters to change, and says so in its own words.
+   */
   empty: {
-    title: 'No homes match yet.',
-    text: 'Gaff is new, and homes are added every week.',
-    action: 'Tell me when one comes up',
+    title: 'No exact matches',
+    text: 'Try changing or removing some filters, or searching a wider area. Save this search to get an email when a home matches.',
+    titleHere: 'No homes here right now',
+    textHere:
+      'Try searching a wider area. Save this search to get an email when a home is listed here.',
+    clear: 'Clear filters',
   },
+  /**
+   * UX-SR-60: under "Homes nearby" and on the map: widens the search to the map area that holds
+   * them.
+   */
+  showNearby: 'Show homes nearby',
   /** UX-SR-2: no home is live on Gaff at all. */
   noHomes: {
-    title: 'No homes on Gaff yet.',
-    text: 'Homes are added every week.',
+    title: 'No homes listed right now',
+    text: 'Check back soon.',
   },
   loading: 'Finding homes',
   sheet: {
@@ -164,8 +182,6 @@ export const searchCopy = {
   },
   /** UX-SR-41: the two handles on the price chart, for a screen reader. */
   price: { lowest: 'Minimum price', highest: 'Maximum price' },
-  rentProblem: 'Enter a price in euro, like 2,400.',
-  rentOrder: 'Min can’t be more than Max.',
   /** UX-SR-31: the two dates, when they are the wrong way round. */
   dateOrder: 'The earliest day can’t be after the latest.',
   /** UX-SR-22: the order of the results. */
@@ -181,7 +197,6 @@ export const searchCopy = {
   newToday: 'New today',
   /** UX-SR-49: in a saved search, a home listed since its renter last looked. */
   newSince: 'New',
-  whereNotFound: 'Gaff doesn’t know that place yet. Try a town, a Dublin district or a county.',
   /** M56, M121: the place search under "Where". */
   where: {
     groups: {
@@ -189,10 +204,12 @@ export const searchCopy = {
       streets: 'Streets',
       landmarks: 'Landmarks',
       recent: 'Recent searches',
-      popular: 'Suggested',
+      /** Q85: the renter's own county, then Dublin and the other cities. */
+      near: 'Near you',
+      popular: 'Popular',
     },
     /** Nothing matched what was typed: "We couldn’t find ‘Kinsael’". */
-    notFound: (typed: string) => `We couldn’t find ‘${typed}’.`,
+    notFound: (typed: string) => noPlaces(typed),
     didYouMean: 'Did you mean',
     found: (count: number) => (count === 1 ? '1 place found' : `${count} places found`),
   },
@@ -535,7 +552,7 @@ const typeTitles: Record<string, string> = {
 };
 
 /**
- * UX-SR-6, Q85: what a home is, as its card says it: "2 bed · 1 bath · Apartment",
+ * UX-SR-6, Q86: what a home is, as its card says it: "2 bed · 1 bath · Apartment",
  * "Studio · 1 bath". Bathrooms are left out where the lister didn't say.
  */
 export function cardFacts(home: {
@@ -554,13 +571,13 @@ export function rentParts(cents: number): { figure: string; per: string } {
   return { figure: formatEuro(cents), per: 'a month' };
 }
 
-/** UX-SR-6, Q85: when a home can be moved into: "Available now", "Available from 1 December". */
+/** UX-SR-6, Q86: when a home can be moved into: "Available now", "Available from 1 December". */
 export function availableFrom(from: string, today: string): string {
   return from <= today ? 'Available now' : `Available from ${formatDayAndMonth(from)}`;
 }
 
 /**
- * UX-SR-6, Q85: when a home was listed, as its card says it: "Listed today", "Listed yesterday",
+ * UX-SR-6, Q86: when a home was listed, as its card says it: "Listed today", "Listed yesterday",
  * "Listed 3 days ago", and from a week on its date, "Listed 2 December". By the day in Ireland.
  */
 export function cardListed(liveAt: Date, now = new Date()): string {
@@ -573,7 +590,7 @@ export function cardListed(liveAt: Date, now = new Date()): string {
 }
 
 /**
- * UX-SR-6, Q85: a home's card in words, the same wherever it is shown: the list, the map, Saved,
+ * UX-SR-6, Q86: a home's card in words, the same wherever it is shown: the list, the map, Saved,
  * an alert. One line a question, in the order a renter decides: how much, what, where, when it's
  * available, and when it was listed. Nothing names who lists it: an agency's logo does that,
  * where it has one.

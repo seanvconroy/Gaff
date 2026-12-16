@@ -62,9 +62,13 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
   const [person, query] = await Promise.all([currentPerson(), searchParams]);
   coldMark('person');
   // UX-RH-2: a renter opening Gaff (arriving from outside it, or signing in) opens on Enquiries
-  // when a home needs them. Tapping Search in the bar comes from one of Gaff's own pages.
+  // when a home needs them. Tapping Search in the bar comes from one of Gaff's own pages. Q85: an
+  // address that asks a search is that search, never "opening Gaff": a link to one, or the
+  // search someone signed in to save.
   const opening =
-    person?.side === 'renting' && (await arrivingFromOutside())
+    person?.side === 'renting' &&
+    !hasFilters(filtersFromParams(query)) &&
+    (await arrivingFromOutside())
       ? { needsThem: await enquiriesNeedingThem(person.userId) }
       : null;
   const rent = query.rent === '1' ? '1' : undefined;
@@ -84,7 +88,7 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
   // UX-SR-28: a search that names no place opens on the homes near the renter. A robot is
   // nowhere, and the list it reads is every home.
   const nearby = saysWhere(filters) || robot ? null : await nearbyForRequest();
-  // WP-23: the hearts and "Tell me when one comes up" know what this person already keeps.
+  // WP-23: the hearts and "Save search" know what this person already keeps.
   const saver: Saver = person
     ? {
         signedIn: true,
@@ -109,15 +113,16 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
       order={orderFromParams(query)}
       understood={
         unclear ? (
+          // Q85: what happened, then what to do: the place it nearly was, or what to try.
           <p className={styles.unclear} role="status">
+            {searchCopy.unclear}{' '}
             {maybe?.where ? (
-              <>
-                <Link href={searchHref(maybe.filters, { rent: rent === '1' })}>
-                  {searchCopy.didYouMean(maybe.placeName)}
-                </Link>{' '}
-              </>
-            ) : null}
-            {searchCopy.unclear}
+              <Link href={searchHref(maybe.filters, { rent: rent === '1' })}>
+                {searchCopy.didYouMean(maybe.placeName)}
+              </Link>
+            ) : (
+              searchCopy.unclearTry
+            )}
           </p>
         ) : null
       }

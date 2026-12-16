@@ -28,7 +28,7 @@ import type { LeftOut } from '@/domain/search/left-out';
  * | 10 | Send Mary the summary | Agency members | A letting has just closed and the owner hasn't seen it | The results screen |
  * | 11 | Add your next letting | Everyone running lettings | A letting has just closed | The results screen |
  * | 12 | Keep my details for next time | Renters without a profile | Applying; a letting ends for them | The renter's page (`src/domain/profile`) |
- * | 13 | Tell me when one comes up | Renters | A search finds nothing | Search (`src/domain/saved`) |
+ * | 13 | Save search | Renters | A search finds nothing | Search (`src/domain/saved`) |
  * | 14 | Add what this home has | The letting's lead | A home on Gaff leaves out facts renters search on | The letting |
  *
  * The two on the results screen follow UX-TN-6's order (`nextAfterLet` in
@@ -226,7 +226,7 @@ export const promptConditions: Record<PromptCode, (facts: PromptFacts) => Prompt
       : null,
   add_next_letting: (f) => (f.justClosed ? { code: 'add_next_letting' } : null),
   // The renter's page and search are a renter's: their own rules decide (`keepingFor`,
-  // "Tell me when one comes up"), and no operator's prompt is ever on them.
+  // "Save search"), and no operator's prompt is ever on them.
   keep_my_details: () => null,
   tell_me_when: () => null,
   // UX-SR-24: the lead of a home on Gaff that leaves out facts renters search on.

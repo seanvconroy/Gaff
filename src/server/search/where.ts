@@ -1,6 +1,8 @@
 import { cache } from 'react';
 import { drawnAreaName, placeDescription } from '@/copy/search';
 import type { Gazetteer, LandmarkKind, Place } from '@/domain/places/gazetteer';
+import type { Point } from '@/domain/places/geo';
+import { countyNear, POPULAR_SLUGS, popularPlaces } from '@/domain/places/popular';
 import { rankSuggestions, type Suggestion } from '@/domain/places/suggest';
 import type { SearchFilters } from '@/domain/search/filters';
 import {
@@ -18,8 +20,8 @@ import { countHomesIn } from './query';
 /**
  * UX-SR-4, UX-SR-5, M56, M121, M124: "Where", on the server. A search's address holds only its
  * place's slug; here the slug is looked up in Gaff's own place index (ADR-0018), and the place
- * search's suggestions are made. The homes on Gaff in each place are counted to rank them and to
- * choose what to suggest before typing; the count itself isn't shown (Q68).
+ * search's suggestions are made. The homes on Gaff in each place are counted to rank them, and
+ * a place is suggested before typing only while it has one; the count itself isn't shown (Q68).
  */
 
 /** A search with its places looked up: a slug the index doesn't know is left out. */
@@ -125,7 +127,7 @@ export interface WhereOption {
   landmarkKind?: LandmarkKind;
 }
 
-export type WhereGroupKind = 'places' | 'streets' | 'landmarks' | 'popular';
+export type WhereGroupKind = 'places' | 'streets' | 'landmarks' | 'near' | 'popular';
 
 export interface WhereSuggestions {
   groups: Array<{ kind: WhereGroupKind; items: WhereOption[] }>;
@@ -203,39 +205,55 @@ export async function suggestWhere(
   };
 }
 
-/** M121: before anything is typed, the places with the most homes on Gaff. */
-export async function popularWhere(limit = 6): Promise<WhereSuggestions> {
-  const g = await loadGazetteer();
-  const counted = await withHomes(
-    g.places.filter((p) => p.kind !== 'county'),
+/** An area as one of the list's options, or null when search couldn't look there. */
+function areaOption(place: Place, g: Gazetteer): WhereOption | null {
+  return option(
+    {
+      slug: place.slug,
+      name: place.name,
+      kind: place.kind,
+      context: place.context ?? null,
+      homes: place.liveHomes ?? null,
+      score: 0,
+      place,
+      routingKey: null,
+    },
     g,
-    true,
   );
-  const items = counted
-    .filter((p) => (p.liveHomes ?? 0) > 0)
-    .sort(
-      (a, b) =>
-        (b.liveHomes ?? 0) - (a.liveHomes ?? 0) ||
-        // Of places with as many homes, the one that says most: Ranelagh before Dublin 6.
-        Number(b.kind === 'area') - Number(a.kind === 'area') ||
-        a.name.localeCompare(b.name, 'en-IE'),
-    )
-    .slice(0, limit)
-    .flatMap(
-      (place) =>
-        option(
-          {
-            slug: place.slug,
-            name: place.name,
-            kind: place.kind,
-            context: place.context ?? null,
-            homes: place.liveHomes ?? null,
-            score: 0,
-            place,
-            routingKey: null,
-          },
-          g,
-        ) ?? [],
-    );
+}
+
+/** The places the list starts from, with their homes counted, kept a minute: the popular ones and every county. */
+async function startingPlaces(g: Gazetteer): Promise<Place[]> {
+  const popular = POPULAR_SLUGS.flatMap((slug) => g.bySlug(slug) ?? []);
+  const counties = g.places.filter((place) => place.kind === 'county');
+  return withHomes([...new Set([...popular, ...counties])], g, true);
+}
+
+/**
+ * M121, Q85: before anything is typed, the popular places: Dublin and the four other cities, each
+ * only while it has a home on Gaff (src/domain/places/popular.ts). The same answer for everyone.
+ */
+export async function popularWhere(): Promise<WhereSuggestions> {
+  const g = await loadGazetteer();
+  const items = popularPlaces(await startingPlaces(g)).flatMap(
+    (place) => areaOption(place, g) ?? [],
+  );
   return { groups: items.length ? [{ kind: 'popular', items }] : [], didYouMean: false };
+}
+
+/**
+ * Q85: "Near you", before anything is typed: the county this rough point is in, while it has a
+ * home on Gaff. The point is a connection's rough place and is let go with the answer
+ * (src/server/search/nearby.ts, ADR-0035); a county is the finest thing said of it.
+ */
+export async function nearWhere(at: Point | null): Promise<WhereSuggestions> {
+  const nothing: WhereSuggestions = { groups: [], didYouMean: false };
+  if (!at) return nothing;
+  const g = await loadGazetteer();
+  const county = countyNear(at, g.places);
+  const place = county
+    ? (await startingPlaces(g)).find((each) => each.kind === 'county' && each.name === county)
+    : undefined;
+  const item = place && (place.liveHomes ?? 0) > 0 ? areaOption(place, g) : null;
+  return item ? { groups: [{ kind: 'near', items: [item] }], didYouMean: false } : nothing;
 }

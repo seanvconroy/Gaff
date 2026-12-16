@@ -30,8 +30,11 @@ export const savedCopy = {
   },
   /** UX-SR-9, UX-SR-10, UX-SR-46: saving a search. */
   alert: {
-    /** UX-SR-9: the empty state's one action. It opens the same sheet. */
-    action: 'Tell me when one comes up',
+    /**
+     * UX-SR-9 (Q85): the empty state's primary action. It opens the same sheet as the chip, so
+     * it has the same name: one thing, called one thing.
+     */
+    action: 'Save search',
     /** UX-SR-10: beside Filters, on every search: keep it, and hear about new homes. */
     chip: 'Save search',
     /** UX-SR-33: on a phone the chip says "Save"; "search" is still read out. */
@@ -49,7 +52,8 @@ export const savedCopy = {
     failed: 'That didn’t save. Try again in a moment.',
     saved: 'Search saved',
     already: 'You already have this search saved.',
-    kept: 'You’ll hear when one comes up',
+    /** In place of that button once the search is saved, before "Manage alerts". */
+    kept: 'Search saved.',
     /** UX-SR-50: a saved search was opened and changed. */
     replaces: (words: string) => `You opened your saved search “${words}” and changed it.`,
     update: 'Update saved search',

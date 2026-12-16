@@ -3,7 +3,13 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import pg from 'pg';
 import { aPng } from '../fixtures/photos';
 import { E2E_DATABASE_URL } from '../../playwright.config';
-import { expectAccessible, expectNoSidewaysScroll, isoDateInDays, screenshot } from './support';
+import {
+  expectAccessible,
+  expectNoSidewaysScroll,
+  isoDateInDays,
+  screenshot,
+  settled,
+} from './support';
 
 /**
  * BA-5: the search map, on the stand-in (MAP_PROVIDER unset in end-to-end runs): M57, M113,
@@ -828,15 +834,30 @@ test('UX-SR-15: with no home where the renter searched, the nearest homes that f
   const page = await context.newPage();
   // A map area just north of the town, with no home in it.
   await page.goto('/?area=-9.6,51.885,-9.57,51.89&beds=2');
-  await expect(page.getByRole('heading', { name: 'No homes match yet.' })).toBeVisible();
-  const nearest = page.getByRole('list', { name: 'The nearest homes' });
+  await expect(page.getByRole('heading', { name: 'No exact matches' })).toBeVisible();
+  const nearest = page.getByRole('list', { name: 'Homes nearby' });
   await expect(nearest.getByRole('listitem').first()).toContainText('€1,400 a month');
   await expect(nearest.getByRole('listitem').first()).toContainText(/\d+ m away|km away/);
   // The home without a pin can't be measured, so it isn't offered as near.
   await expect(nearest.getByRole('link', { name: '€1,550 a month' })).toHaveCount(0);
+  await settled(page);
+  await screenshot(page, 'q85-no-exact-nearby-1280');
+  await expectAccessible(page);
+  // UX-SR-60 (Q85): "Show homes nearby", under them and on the map, is the same search over the
+  // map area that holds them. There they are the homes that fit.
+  const wider = page.getByRole('main').getByRole('link', { name: 'Show homes nearby' });
+  const widerHref = (await wider.getAttribute('href'))!;
+  expect(widerHref).toMatch(/^\/\?area=[^&]+&beds=2$/);
+  await expect(map(page)).toBeVisible();
+  // The map's own control, among its others: the one in the list is a link.
+  await page.getByRole('button', { name: 'Show homes nearby' }).click();
+  await expect(page).toHaveURL(widerHref);
+  await expect(page.getByRole('heading', { name: 'No exact matches' })).toHaveCount(0);
+  await expect(fits(page).getByRole('listitem').first()).toContainText('€1,400 a month');
+  await expect(page.getByRole('button', { name: 'Show homes nearby' })).toHaveCount(0);
   // What else was asked still holds: nothing with three bedrooms is near.
   await page.goto('/?area=-9.6,51.885,-9.57,51.89&beds=3');
-  await expect(page.getByRole('list', { name: 'The nearest homes' })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Homes nearby' })).toHaveCount(0);
   await expectAccessible(page);
   await context.close();
 });

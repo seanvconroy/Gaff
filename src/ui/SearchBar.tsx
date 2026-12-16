@@ -29,9 +29,8 @@ const IN_BOX_WIDE = 2;
 const EXAMPLE_MS = 3200;
 
 /**
- * A search someone might type, shown in the empty box: "2-bed in Ranelagh with a balcony under
- * €2,000". `short` is said in fewer words, for the box at phone width, where the whole of
- * `long` can't be read.
+ * A search someone might type, shown in the empty box: "2 bed in Dublin 6 under €2,000". `short`
+ * is said in fewer words, for the box at phone width, where the whole of `long` can't be read.
  */
 export interface SearchExample {
   long: string;

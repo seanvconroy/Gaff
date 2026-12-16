@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { searchCopy } from '@/copy/search';
-import { onTheLine, type PriceChart } from '@/domain/search/prices';
+import { onTheLine, type PriceChart, priceTyped, settlePrices } from '@/domain/search/prices';
 import { formatEuro } from '@/lib/format';
 import { TextField } from '@/ui/Field';
 import { RangeSlider } from '@/ui/RangeSlider';
@@ -22,22 +22,27 @@ import styles from './search.module.css';
  * Q79: the chart is shown only where the copy turns it on (`SEARCH_PRICE_CHART`). Off, this is
  * the two boxes and nothing is asked of Gaff: with few homes the chart is a handful of thin
  * bars, and no help in choosing.
+ *
+ * Q85: nothing typed in a box is ever wrong, so there is no message to show. A box keeps only
+ * digits; a price past either end of what a search can ask is brought to that end; and Min is
+ * never more than Max, the one just typed giving way (`priceTyped`, `settlePrices`). The search
+ * is told the settled prices as they are typed, and the box shows them once it is left, so
+ * nothing changes under a person's fingers.
  */
 
-/** A price as typed ("2,400"), or null when it isn't one. */
-const typed = (text: string): number | null => {
-  const digits = text.replace(/[€,\s]/g, '');
-  return /^\d{1,6}$/.test(digits) ? Number(digits) : null;
-};
+/** What a price box keeps of what is typed in it: digits, and the commas a price is written with. */
+const kept = (text: string) => text.replace(/[^\d,]/g, '');
 
 const plain = (euro: number) => formatEuro(euro * 100).replace('€', '');
+
+/** A box's words for a price, or for none. */
+const written = (price: number | null) => (price === null ? '' : plain(price));
 
 export function PriceFilter({
   min: startMin,
   max: startMax,
   chart: wanted,
   others,
-  errors,
   onPrice,
 }: {
   /** The price the search holds, in whole euro. */
@@ -47,8 +52,7 @@ export function PriceFilter({
   chart: boolean;
   /** The rest of the search as its address writes it: what the chart is counted over. */
   others: string;
-  errors: { min?: string; max?: string };
-  /** The two boxes as they stand, whenever either changes. */
+  /** The two prices as a search holds them (whole euro, or '' for none), whenever either changes. */
   onPrice: (min: string, max: string) => void;
 }) {
   const [min, setMin] = useState(startMin ? plain(startMin) : '');
@@ -74,12 +78,19 @@ export function PriceFilter({
     };
   }, [others, wanted]);
 
-  const set = (nextMin: string, nextMax: string) => {
+  const set = (nextMin: string, nextMax: string, edited: 'min' | 'max') => {
     setMin(nextMin);
     setMax(nextMax);
-    onPrice(nextMin, nextMax);
+    const settled = settlePrices(priceTyped(nextMin), priceTyped(nextMax), edited);
+    onPrice(String(settled.min ?? ''), String(settled.max ?? ''));
   };
-  const [low, high] = [typed(min), typed(max)];
+  /** A box is left: it shows the price the search holds for it. */
+  const settle = (edited: 'min' | 'max') => {
+    const settled = settlePrices(priceTyped(min), priceTyped(max), edited);
+    if (edited === 'min') setMin(written(settled.min));
+    else setMax(written(settled.max));
+  };
+  const [low, high] = [priceTyped(min), priceTyped(max)];
   return (
     <div className={styles.price}>
       {wanted && chart ? (
@@ -102,21 +113,18 @@ export function PriceFilter({
                 : searchCopy.noMax
               : formatEuro(asked * 100);
           }}
-          onChange={(nextLow, nextHigh) =>
+          onChange={(nextLow, nextHigh) => {
+            // A handle that hasn't moved leaves its box as it was typed.
+            const lowStays =
+              nextLow === (low === null || low <= chart.min ? null : onTheLine(low, chart));
+            const highStays =
+              nextHigh === (high === null || high >= chart.max ? null : onTheLine(high, chart));
             set(
-              // A handle that hasn't moved leaves its box as it was typed.
-              nextLow === (low === null || low <= chart.min ? null : onTheLine(low, chart))
-                ? min
-                : nextLow === null
-                  ? ''
-                  : plain(nextLow),
-              nextHigh === (high === null || high >= chart.max ? null : onTheLine(high, chart))
-                ? max
-                : nextHigh === null
-                  ? ''
-                  : plain(nextHigh),
-            )
-          }
+              lowStays ? min : written(nextLow),
+              highStays ? max : written(nextHigh),
+              lowStays ? 'max' : 'min',
+            );
+          }}
         />
       ) : null}
       <div className={styles.pair}>
@@ -128,8 +136,8 @@ export function PriceFilter({
           autoComplete="off"
           placeholder={wanted && chart ? plain(chart.min) : searchCopy.noMin}
           value={min}
-          onChange={(event) => set(event.target.value, max)}
-          error={errors.min}
+          onChange={(event) => set(kept(event.target.value), max, 'min')}
+          onBlur={() => settle('min')}
         />
         <TextField
           name="max"
@@ -139,8 +147,8 @@ export function PriceFilter({
           autoComplete="off"
           placeholder={wanted && chart ? `${plain(chart.max)}+` : searchCopy.noMax}
           value={max}
-          onChange={(event) => set(min, event.target.value)}
-          error={errors.max}
+          onChange={(event) => set(min, kept(event.target.value), 'max')}
+          onBlur={() => settle('max')}
         />
       </div>
     </div>

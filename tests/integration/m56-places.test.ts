@@ -23,10 +23,12 @@ import { saveSearchFor, savedSearchesOf } from '@/server/saved/searches';
 import { findHomes } from '@/server/search/homes';
 import {
   forgetHomeAddresses,
+  nearWhere,
   popularWhere,
   resolveSearch,
   suggestWhere,
 } from '@/server/search/where';
+import { POPULAR_SLUGS } from '@/domain/places/popular';
 import { aPng } from '../fixtures/photos';
 import { aLiveLetting, createTestMember, createTestPerson } from './helpers';
 
@@ -363,11 +365,23 @@ describe('M121: homes counted beside places', () => {
     forgetHomeAddresses();
     const clifden = (await suggestWhere('Clifden')).groups[0]!.items[0]!;
     expect(clifden.slug).toBe('clifden');
-    // Q68: the count ranks the place and puts it in "Suggested"; it isn't shown.
+    // Q68: the count ranks the place; it isn't shown.
     expect(clifden.description).toBe('Co. Galway');
-    const popular = await popularWhere(50);
-    expect(popular.groups[0]?.kind).toBe('popular');
-    expect(popular.groups[0]!.items.map((i) => i.slug)).toContain('clifden');
+    // Q85: before typing, "Popular" is Dublin and the other cities that have a home, never
+    // whichever place happens to have one.
+    const popular = (await popularWhere()).groups.flatMap((group) => group.items);
+    expect(popular.map((item) => item.slug)).not.toContain('clifden');
+    for (const item of popular) expect(POPULAR_SLUGS).toContain(item.slug);
+    // "Near you", for a connection in Connemara, is its county, which has this home.
+    const near = await nearWhere({ lat: 53.49, lng: -10.02 });
+    expect(near.groups).toEqual([
+      {
+        kind: 'near',
+        items: [expect.objectContaining({ slug: 'galway', name: 'Galway', description: 'County' })],
+      },
+    ]);
+    // Where the connection's place isn't known, nothing is offered.
+    expect((await nearWhere(null)).groups).toEqual([]);
     // Search finds it by the same place.
     const { filters, g } = await resolveSearch({ where: ['clifden'] });
     const { fits } = await findHomes(filters, g);

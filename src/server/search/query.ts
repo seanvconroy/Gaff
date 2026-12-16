@@ -16,6 +16,8 @@ import type { BBox, Point } from '@/domain/places/geo';
 import type { SearchCount } from '@/domain/search/count';
 import { berBands, musts, type SearchFilters, type SearchOrder } from '@/domain/search/filters';
 import {
+  CLOSE_RENT_TENTHS,
+  CLOSE_ROOMS_FEWER,
   type FactPoint,
   listedSince,
   type Miss,
@@ -274,24 +276,35 @@ const factMisses: Record<FactPoint, SQL> = {
 
 /**
  * `missesOf`, as SQL: each point a home misses on, as its code, in the domain's order. A home
- * that misses none fits; one that misses one is "close to what you asked".
+ * that misses none fits; one that misses one, and not by far, is a close match.
  */
 function missesCondition(filters: SearchFilters, now: Date): SQL {
   const points: SQL[] = [];
   const crit = (key: keyof Criteria) => sql`(h.criteria ->> ${key})`;
+  // Q86 (`farOff`): a miss too big to be close counts twice, so the home is never one that
+  // misses on one point. 'far' comes after the point it is about, and is never read as one.
   if (filters.minRent !== undefined) {
     points.push(sql`case when h.rent_cents < ${filters.minRent * 100} then 'minRent' end`);
+    points.push(
+      sql`case when h.rent_cents * 10 < ${filters.minRent * 100 * (10 - CLOSE_RENT_TENTHS)} then 'far' end`,
+    );
   }
   if (filters.maxRent !== undefined) {
     points.push(sql`case when h.rent_cents > ${filters.maxRent * 100} then 'maxRent' end`);
+    points.push(
+      sql`case when h.rent_cents * 10 > ${filters.maxRent * 100 * (10 + CLOSE_RENT_TENTHS)} then 'far' end`,
+    );
   }
   if (filters.beds !== undefined) {
     points.push(sql`case when h.bedrooms < ${filters.beds} then 'beds' end`);
+    points.push(sql`case when h.bedrooms < ${filters.beds - CLOSE_ROOMS_FEWER} then 'far' end`);
   }
   if (filters.baths !== undefined) {
     points.push(
       sql`case when h.bathrooms is null or h.bathrooms < ${filters.baths} then 'baths' end`,
     );
+    // A home that doesn't say its bathrooms is never far off for that.
+    points.push(sql`case when h.bathrooms < ${filters.baths - CLOSE_ROOMS_FEWER} then 'far' end`);
   }
   // UX-SR-31: one point for when the home is free, in the domain's order (`moveWindow`).
   const today = irishToday(now);

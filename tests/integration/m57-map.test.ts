@@ -172,8 +172,12 @@ describe('UX-SR-13, UX-SR-15: drawn areas, and the nearest homes', () => {
     expect(close).toEqual([]);
     const pins = await mapPins({ shapes: [round(spot)] }, view);
     expect(pins.points).toHaveLength(1);
-    // With another filter, a home in the area that misses it is close to what was asked.
-    const asked = await resolveSearch({ shapes: [round(spot)], maxRent: 1000 });
+    // With another filter, a home in the area that misses it, and not by far (Q86), is close to
+    // what was asked.
+    const asked = await resolveSearch({
+      shapes: [round(spot)],
+      maxRent: Math.ceil(fits[0]!.rentCents / 100 / 1.05),
+    });
     const found = await findHomes(asked.filters, asked.g);
     expect(found.fits).toEqual([]);
     expect(found.close.map((each) => each.miss.point)).toEqual(['maxRent']);

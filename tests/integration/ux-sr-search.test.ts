@@ -199,15 +199,12 @@ describe('UX-SR-29: several places, and a distance round them', () => {
     expect(km.ids).not.toContain(unpinned.ref);
     expect(km.resolved.filters).toEqual({ where: ['rush'], within: 1 });
     expect((await found(5)).ids).toContain(outside.ref);
-    // Q75: a distance goes with one place. With another place beside it the search has none,
-    // so the home past Rush's edge is no longer in it; with Rush alone it is again.
-    const asked = filtersFromParams({ where: 'dalkey,rush', km: '1' });
-    expect(asked).toEqual({ where: ['dalkey', 'rush'] });
-    const two = await resolveSearch(asked);
-    expect(two.filters).toEqual({ where: ['dalkey', 'rush'] });
-    expect((await findHomes(two.filters, two.g)).fits.map((home) => home.id)).not.toContain(
-      outside.ref,
-    );
+    // Q86: a search looks in one place. An address that names two, as one could until 16
+    // December 2026, is read as its first, with its distance.
+    expect(filtersFromParams({ where: 'rush,dalkey', km: '1' })).toEqual({
+      where: ['rush'],
+      within: 1,
+    });
     expect(filtersFromParams({ where: 'rush', km: '1' })).toEqual({ where: ['rush'], within: 1 });
     // A county is its own edge: a distance means nothing to it, and is left out.
     expect((await resolveSearch({ where: ['mayo'], within: 2 })).filters).toEqual({
@@ -215,58 +212,40 @@ describe('UX-SR-29: several places, and a distance round them', () => {
     });
   });
 
-  it('Q75: the places already in the search box stand, and a place the words name joins them', async () => {
-    // Words that name no place: the box's places stand, with what the words ask.
-    expect(await searchFromWords({ words: '2 bed under €2,000', places: 'dalkey,rush' })).toEqual({
-      href: '/?where=dalkey%2Crush&max=2000&beds=2',
+  it('Q86: the place in the search box stands until the words name another, which takes its place', async () => {
+    // Words that name no place: the box's place stands, with what the words ask.
+    expect(await searchFromWords({ words: '2 bed under €2,000', places: 'dalkey' })).toEqual({
+      href: '/?where=dalkey&max=2000&beds=2',
       understood: true,
     });
-    // A place's name alone joins them, and so does one picked from the suggestions.
+    // A place's name alone takes its place, and so does one picked from the suggestions.
     expect((await searchFromWords({ words: 'Kinsale', places: 'dalkey' })).href).toBe(
-      '/?where=dalkey%2Ckinsale',
+      '/?where=kinsale',
     );
     expect(
-      (await searchFromWords({ words: 'kins', place: 'kinsale', places: 'dalkey,rush' })).href,
-    ).toBe('/?where=dalkey%2Crush%2Ckinsale');
-    // In a sentence too, and a place already there is there once.
-    expect(
-      (await searchFromWords({ words: 'house in Kinsale or Dalkey', places: 'dalkey' })).href,
-    ).toBe('/?where=dalkey%2Ckinsale&type=house');
-    // Nothing typed: the box's places are still the search.
-    expect(await searchFromWords({ words: '', places: 'dalkey,rush' })).toEqual({
-      href: '/?where=dalkey%2Crush',
+      (await searchFromWords({ words: 'kins', place: 'kinsale', places: 'dalkey' })).href,
+    ).toBe('/?where=kinsale');
+    // In a sentence too.
+    expect((await searchFromWords({ words: 'house in Kinsale', places: 'dalkey' })).href).toBe(
+      '/?where=kinsale&type=house',
+    );
+    // Nothing typed: the box's place is still the search.
+    expect(await searchFromWords({ words: '', places: 'dalkey' })).toEqual({
+      href: '/?where=dalkey',
       understood: true,
     });
-    // Five is the most a search names: a sixth isn't added, and the five stand.
-    const five = 'dalkey,rush,kinsale,ranelagh,westport';
-    expect((await searchFromWords({ words: 'Clifden', places: five })).href).toBe(
-      '/?where=dalkey%2Crush%2Ckinsale%2Cranelagh%2Cwestport',
-    );
-    // The homes of every place in the box are found, as any search of several places finds them.
-    const member = await createTestMember();
-    const dalkey = await aHomeOnGaff(member, {
-      addressLine1: '21 Castle Street',
-      area: `${PLACE}, Co. Dublin`,
-      eircode: '',
-    });
-    const rush = await aHomeOnGaff(member, {
-      addressLine1: '6 Harbour Road',
-      area: 'Rush, Co. Dublin',
-      eircode: '',
-    });
-    const { href } = await searchFromWords({ words: '2 bed', places: 'dalkey,rush' });
-    const query = Object.fromEntries(new URLSearchParams(href.slice(2)));
-    const { filters, g } = await resolveSearch(filtersFromParams(query));
-    expect((await findHomes(filters, g)).fits.map((home) => home.id)).toEqual(
-      expect.arrayContaining([dalkey.ref, rush.ref]),
+    // A box that holds several, as an older page's could, is its first.
+    expect((await searchFromWords({ words: '2 bed', places: 'dalkey,rush' })).href).toBe(
+      '/?where=dalkey&beds=2',
     );
   });
 
-  it('UX-SR-29: a sentence that joins two places is a search of both', async () => {
-    expect(await searchFromWords({ words: '2 bed in Dalkey or Kinsale under €2,000' })).toEqual({
-      href: '/?where=dalkey%2Ckinsale&max=2000&beds=2',
-      understood: true,
+  it('Q86: a sentence that joins two places is a search of one of them', async () => {
+    const { href, understood } = await searchFromWords({
+      words: '2 bed in Dalkey or Kinsale under €2,000',
     });
+    expect(understood).toBe(true);
+    expect(href).toMatch(/^\/\?where=(dalkey|kinsale)&max=2000&beds=2$/);
     // A place said with the place it is in is still the one place.
     expect((await searchFromWords({ words: 'Ranelagh, Dublin 6' })).href).toBe('/?where=ranelagh');
   });

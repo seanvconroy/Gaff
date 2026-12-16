@@ -3,7 +3,6 @@ import { counties } from '@/domain/lettings/new-letting';
 import { fixtureGazetteer } from '@/domain/places/fixture';
 import { gazetteer, type Place } from '@/domain/places/gazetteer';
 import { slugify } from '@/domain/places/slug';
-import { MAX_PLACES } from './filters';
 import {
   canonicalPlaceSlug,
   defaultNearMetres,
@@ -13,7 +12,6 @@ import {
   placeInSentence,
   placeLabel,
   placePlan,
-  placesInSentence,
   placesLabel,
   reachOf,
   reachOfKind,
@@ -247,9 +245,7 @@ describe('M113: near a street or landmark', () => {
   });
 });
 
-describe('UX-SR-29: several places in one search', () => {
-  const slugs = (sentence: string) => placesInSentence(sentence, g).map((place) => place.slug);
-
+describe('UX-SR-29, Q86: the places a search holds, and the one a sentence names', () => {
   it('UX-SR-29: the places a search names, each once, in the order it names them', () => {
     const found = searchPlaces(['rathgar', 'donnybrook', 'rathgar'], g);
     expect(found.map((place) => place.slug)).toEqual(['rathgar', 'donnybrook']);
@@ -271,51 +267,18 @@ describe('UX-SR-29: several places in one search', () => {
     );
   });
 
-  it('UX-SR-29: a sentence that joins places names them all', () => {
-    expect(slugs('Rathgar and Donnybrook').sort()).toEqual(['donnybrook', 'rathgar']);
-    expect(slugs('2 bed in Rathgar or Donnybrook under 2000').sort()).toEqual([
-      'donnybrook',
-      'rathgar',
-    ]);
-    expect(slugs('Rathgar, Ranelagh or Milltown').sort()).toEqual([
-      'milltown',
-      'ranelagh',
-      'rathgar',
-    ]);
-    expect(slugs('Rathgar, Ranelagh, Rathmines').sort()).toEqual([
-      'ranelagh',
-      'rathgar',
-      'rathmines',
-    ]);
-    // The first is the one a single place would be, so `placeInSentence` is unchanged.
-    expect(slugs('Rathgar and Donnybrook')[0]).toBe(
-      placeInSentence('Rathgar and Donnybrook', g)?.slug,
-    );
-  });
-
-  it('UX-SR-29: a place with the place it is in is one place, the more exact one', () => {
-    expect(slugs('Ranelagh, Dublin 6')).toEqual(['ranelagh']);
-    expect(slugs('Ranelagh, Dublin')).toEqual(['ranelagh']);
-    expect(slugs('Kinsale, Co. Cork')).toEqual(['kinsale']);
-    // Wherever in the list the wider place is said.
-    expect(slugs('Rathgar, Dublin 6 and Donnybrook').sort()).toEqual(['donnybrook', 'rathgar']);
-    // Two places that aren't one inside the other both stand, a county among them.
-    expect(slugs('Ranelagh and Cork').sort()).toEqual(['cork', 'ranelagh']);
-    expect(slugs('Dublin 6 or Dublin 4').sort()).toEqual(['dublin-4', 'dublin-6']);
-  });
-
-  it('UX-SR-29: places the sentence doesn’t join are not a list: the best one stands', () => {
-    expect(slugs('Ranelagh')).toEqual(['ranelagh']);
-    expect(slugs('2 bed in Ranelagh, with parking, not far from Rathgar')).toHaveLength(1);
-    expect(slugs('a house in Kinsale for a year, I work in Cork')).toEqual(['kinsale']);
-    expect(slugs('somewhere nice')).toEqual([]);
-    expect(slugs('')).toEqual([]);
-  });
-
-  it('UX-SR-29: never more than a search may hold', () => {
-    const many = slugs('Rathgar, Ranelagh, Rathmines, Milltown, Donnybrook and Terenure');
-    expect(many).toHaveLength(MAX_PLACES);
-    expect(new Set(many).size).toBe(MAX_PLACES);
+  it('Q86: a sentence names one place: the one that says most', () => {
+    const slug = (sentence: string) => placeInSentence(sentence, g)?.slug ?? null;
+    // A place with the place it is in is the more exact one.
+    expect(slug('Ranelagh, Dublin 6')).toBe('ranelagh');
+    expect(slug('Ranelagh, Dublin')).toBe('ranelagh');
+    expect(slug('Kinsale, Co. Cork')).toBe('kinsale');
+    // Two places joined are still one search: a neighbourhood before a county.
+    expect(slug('Ranelagh and Cork')).toBe('ranelagh');
+    expect(['rathgar', 'donnybrook']).toContain(slug('Rathgar and Donnybrook'));
+    expect(slug('a house in Kinsale for a year, I work in Cork')).toBe('kinsale');
+    expect(slug('somewhere nice')).toBeNull();
+    expect(slug('')).toBeNull();
   });
 });
 

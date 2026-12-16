@@ -36,6 +36,10 @@ import { inShapes } from './shapes';
  * with that point, newest first. "Where" isn't a point a home can be close on: a home somewhere
  * else isn't close to what was asked. Nor is "Listed": a home listed earlier isn't new.
  *
+ * Q86: close means close. Where a miss has a size, the home is close only when the miss is
+ * small (`farOff`): its rent within a tenth of what was asked, and one room fewer at most. A home
+ * at €2,600 isn't close to a search for up to €900, and isn't shown for it.
+ *
  * UX-SR-23: a home fits a fact asked for only when its lister said it has it. One that doesn't
  * say is never hidden for that alone: it misses on that point, and says so.
  */
@@ -112,6 +116,32 @@ export type Miss =
   | { point: 'keywords'; missing: string[] };
 
 export type MissPoint = Miss['point'];
+
+/** Q86: how far past the rent asked a home may be and still be close: a tenth, as a share of ten. */
+export const CLOSE_RENT_TENTHS = 1;
+/** Q86: how many rooms fewer than asked a home may have and still be close. */
+export const CLOSE_ROOMS_FEWER = 1;
+
+/**
+ * Q86: a miss too big for the home to be close to what was asked. Only a miss with a size can
+ * be: the rent (more than a tenth over the most asked, or under the least), and the bedrooms
+ * and bathrooms (more than one fewer). A home that doesn't say its bathrooms is never far off
+ * for that: it may have them (UX-SR-23). Every other point a home has or hasn't.
+ */
+export function farOff(miss: Miss): boolean {
+  switch (miss.point) {
+    case 'maxRent':
+      return miss.rentCents * 10 > miss.asked * 100 * (10 + CLOSE_RENT_TENTHS);
+    case 'minRent':
+      return miss.rentCents * 10 < miss.asked * 100 * (10 - CLOSE_RENT_TENTHS);
+    case 'beds':
+      return miss.bedrooms < miss.asked - CLOSE_ROOMS_FEWER;
+    case 'baths':
+      return miss.bathrooms !== null && miss.bathrooms < miss.asked - CLOSE_ROOMS_FEWER;
+    default:
+      return false;
+  }
+}
 
 /** What a home says of a fact: it has it, it hasn't, or it doesn't say. */
 export type Said = 'yes' | 'no' | 'not_said';
@@ -293,7 +323,7 @@ export function listedSince(days: number, now: Date): Date {
 export interface SearchResults<H extends SearchableHome> {
   /** Homes that fit everything asked, newest first. */
   fits: H[];
-  /** Homes that miss on one point, newest first, each with the point. */
+  /** Homes that miss on one point, and not by far (`farOff`), newest first, each with the point. */
   close: Array<{ home: H; miss: Miss }>;
 }
 
@@ -326,7 +356,7 @@ export function searchHomes<H extends SearchableHome>(
     if (filters.listed !== undefined && !listedWithin(home.liveAt, filters.listed, now)) continue;
     const misses = missesOf(home, filters, now);
     if (misses.length === 0) fits.push(home);
-    else if (misses.length === 1) close.push({ home, miss: misses[0]! });
+    else if (misses.length === 1 && !farOff(misses[0]!)) close.push({ home, miss: misses[0]! });
   }
   return { fits, close };
 }

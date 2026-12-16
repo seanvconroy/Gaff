@@ -199,7 +199,7 @@ Sean's points, each with what was built. The four sites were looked at again: Ri
 
 Every one is still a fact about the home or a term of its let, and none is about the renter (UX-SR-16, rule 3).
 
-**UX-SR-29.** A search can name up to five places, and one distance round them. A home is where the search looks when it is in any of them. The distance is "This area only" unless the renter adds one: + 500 m, 1, 2, 3, 5 or 10 km past a town, village, district or neighbourhood, measured from the place to the home's pin; round a road or landmark it is how far "near" reaches, as before (M113). A county and an Eircode area take no distance. The search box reads several places in a sentence when the sentence joins them itself ("Rathgar and Donnybrook", "Rathgar, Ranelagh or Milltown"), and never a place together with the place it is in ("Ranelagh, Dublin 6" is Ranelagh). The map takes in all the places. A search still has places, a map area or drawn areas, and only one of the three. `[P4, P13]`
+**UX-SR-29 (changed by UX-SR-62, Q86: a search looks in one place).** A search can name up to five places, and one distance round them. A home is where the search looks when it is in any of them. The distance is "This area only" unless the renter adds one: + 500 m, 1, 2, 3, 5 or 10 km past a town, village, district or neighbourhood, measured from the place to the home's pin; round a road or landmark it is how far "near" reaches, as before (M113). A county and an Eircode area take no distance. The search box reads several places in a sentence when the sentence joins them itself ("Rathgar and Donnybrook", "Rathgar, Ranelagh or Milltown"), and never a place together with the place it is in ("Ranelagh, Dublin 6" is Ranelagh). The map takes in all the places. A search still has places, a map area or drawn areas, and only one of the three. `[P4, P13]`
 
 **UX-SR-30.** The rent, the bedrooms and the bathrooms are each asked from and to: two lists side by side, "At least" and "At most", opening on "No min" and "No max". Choosing a least above the most moves the other to it, so the two can't cross and nothing has to be said about it. The rents offered are every €100 to €3,000, every €250 to €5,000, then a few above; a search may still hold any rent (a sentence can say "under €2,350"). "Exactly this many" is gone: two bedrooms and no more is from 2 to 2, and its chip says "2 bedrooms". A home is close on bedrooms whichever side it is past: "3 bedrooms. You asked for 2 at most." `[P4]`
 
@@ -269,7 +269,7 @@ Sean looked at the second pass built and said it was not what he wanted: it had 
 | Energy rating | Any · A · B or better · C or better | Chips | The BER |
 | Listed | Any time · Last 24 hours · 3, 7, 14, 30 days | Chips | When the home went live |
 
-**UX-SR-35 (replaces UX-SR-29's screen).** Where a search looks is in the search bar and nowhere else. Each place is a chip in the box, pressed to take it out; picking a place from the list adds it, up to five, and leaves the rest of the search as it was. The box shows one place below 900px and two above it, then "+2", which opens the list; open, the list starts with every place in full. With one place the open list starts with the distance round it, as one-tap choices, and choosing one searches at once. With two or more there is no distance: each is searched as it is. "Where" is gone from the Filters sheet and the filter row. Words typed and searched keep the places in the box. `[P4]`
+**UX-SR-35 (replaces UX-SR-29's screen; changed by UX-SR-62, Q86: one place, and a pick takes its place).** Where a search looks is in the search bar and nowhere else. Each place is a chip in the box, pressed to take it out; picking a place from the list adds it, up to five, and leaves the rest of the search as it was. The box shows one place below 900px and two above it, then "+2", which opens the list; open, the list starts with every place in full. With one place the open list starts with the distance round it, as one-tap choices, and choosing one searches at once. With two or more there is no distance: each is searched as it is. "Where" is gone from the Filters sheet and the filter row. Words typed and searched keep the places in the box. `[P4]`
 
 **UX-SR-36 (replaces UX-SR-30).** Nothing opens a list to pick from. What is asked from and to says "Min" and "Max". The price is two boxes to type in. Bedrooms and bathrooms are each a stepper, as Airbnb's: Any, 1+, 2+, a step a press, and a least only (the most, and "exactly", are gone; "2 to 3 bed" in a sentence is two or more). `[P4]`
 
@@ -351,7 +351,15 @@ Sean tested search signed out, as a renter would, and left the calls to the buil
 
 Once the search is saved, the button's place says "Search saved." and "Manage alerts", which opens Saved. `[P9, P13]`
 
-**UX-SR-60.** "Show homes nearby", under "Homes nearby" and on the map (among its own controls, at both widths): the same search over the map area that holds the nearest homes that fit, round the middle of where the search looked, at least 1.5 km each way. It is an ordinary map area, so the homes are then the ones that fit, and the map's pins are on show. The map offers it only while no home fits where it looks. `[P9, P14]`
+**UX-SR-60. Taken out the same day (Q86).** It was "Show homes nearby", under "Homes nearby" and on the map, which widened the search to the map area that held them. Sean: under the list it offered what was already on the screen, and on the map it went so far out that nothing was nearby. Nothing replaces it.
+
+## The sixth pass (16 December 2026, Q86)
+
+Sean, on the fifth pass built: simpler.
+
+**UX-SR-61 (changes UX-SR-7 and UX-SR-23's "close").** Close means close. A home that misses on one point is a close match only when the miss is small, where the miss has a size: its rent within a tenth of what was asked (over the most, or under the least), and one bedroom or bathroom fewer at most. Past that it isn't shown: a home at €2,600 is nothing to a search for up to €900. A home that doesn't say whether it has what was asked is still close (UX-SR-23), as is every other point a home simply has or hasn't. `[P10]`
+
+**UX-SR-62 (changes UX-SR-29 and UX-SR-35).** A search looks in one place, as Rightmove, Zoopla and Airbnb have it, with the distance round it for the places next door ("This area only", "+ 1 km" to "+ 10 km"). The place is a chip in the box; picking another takes its place and keeps the rest of the search, its distance too; pressing the chip takes it out. A sentence that joins two places ("Rathgar or Donnybrook") is read as the one that says most. An address or a saved search that names several, as one could on 15 and 16 December 2026, is read as its first. `[P4, P13]`
 
 ## What Gaff won't have, and why
 
@@ -425,7 +433,8 @@ The first stage, on 12 December 2026, by the rules a build session follows: the 
 | UX-SR-57, a price is settled | `priceTyped` and `settlePrices` (`src/domain/search/prices.ts`); `PriceFilter` in `_search` |
 | UX-SR-58, before typing | `POPULAR_SLUGS`, `popularPlaces` and `countyNear` (`src/domain/places/popular.ts`); `popularWhere` and `nearWhere` (`src/server/search/where.ts`); `/api/places/near`; `findPlaces` in `_search/places-client.ts` |
 | UX-SR-59, no exact matches | `Results` in `_search`; `searchCopy.empty`; `whereAlone` in `src/domain/search/filters.ts`; `TellMeWhen` in `_search/Saving.tsx` |
-| UX-SR-60, show homes nearby | `nearbyArea` and `widenedTo` (`src/domain/search/nearest.ts`); `homesForPage` (`src/server/search/homes.ts`); `SearchView`; `ResultsMap`; `nearby` on `src/ui/SearchMap` |
+| UX-SR-61, close means close | `farOff`, `CLOSE_RENT_TENTHS` and `CLOSE_ROOMS_FEWER` (`src/domain/search/match.ts`); the `'far'` point in `missesCondition` (`src/server/search/query.ts`) |
+| UX-SR-62, one place | `MAX_PLACES` and the `where` schema (`src/domain/search/filters.ts`); `placeInSentence` (`places.ts`); `searchFromWords` (`src/server/search/search.ts`); `choose` in `_search/SearchField.tsx`; `src/ui/SearchBar` |
 
 The third pass took these out again: the "Where" panel and its "Distance" list, the lists of rents and rooms, the most bedrooms and bathrooms, "Now" and "Within a month" as controls, the one-press chips (`FilterChips`' `toggle`), and the offer of a filter to drop (`dropOffers`, UX-SR-20). Its tests are named `Q75`.
 

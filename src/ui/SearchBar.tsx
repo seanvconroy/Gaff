@@ -22,9 +22,6 @@ const SHORTEST = 2;
 const PAUSE_MS = 120;
 /** Answers kept, so deleting a letter is instant. */
 const KEEP_ANSWERS = 20;
-/** How many chosen places the box shows before "+N": below 900px, and above it. */
-const IN_BOX = 1;
-const IN_BOX_WIDE = 2;
 /** How long each example search is on show in the empty box before the next takes its place. */
 const EXAMPLE_MS = 3200;
 
@@ -51,8 +48,6 @@ export interface SearchBarWords {
   chosen?: string;
   /** A chosen place's button, which takes it out: "Remove Rathgar, Dublin 6". */
   remove?: (name: string) => string;
-  /** The chip that stands for the places the box has no room for: "2 more places". */
-  morePlaces?: (count: number) => string;
 }
 
 /** A place the search already looks in, shown in the box. */
@@ -89,15 +84,12 @@ export interface ChosenInBar {
  * knows nothing about who finds places or how a sentence is read. What is typed goes only to
  * `action`, never into the page's address.
  *
- * Q75: the places a search looks in are in the box itself (`chosen`), as Daft has them: each is
- * a chip, pressed to take it out, and the box after them takes the next one. The box shows as
- * many as it has room for by rule, never by measuring: one below 900px and two above it,
- * then "+2" for the rest, which opens the list. Open, the list starts with every place in
- * full, so each can be read and taken out whatever the box had room for. With `onPlace`,
- * picking a place from the list adds it and leaves the rest of the search alone, where without
- * it a pick starts a search of that place. `aside` is shown at the head of the open list: what
- * goes with the places already chosen (the distance round one place). The list stays open while
- * the keyboard is anywhere in the box or the list, so `aside` can be reached with Tab.
+ * Q75, Q86: where a search looks is in the box itself (`chosen`): one chip (a place, a map area
+ * or drawn areas), pressed to take it out, with the box after it. With `onPlace`, picking a
+ * place from the list hands it over and leaves the rest of the search alone, where without it a
+ * pick starts a search of that place. `aside` is shown at the head of the open list: what goes
+ * with the place chosen (the distance round it). The list stays open while the keyboard is
+ * anywhere in the box or the list, so `aside` can be reached with Tab.
  */
 export function SearchBar({
   labelledBy,
@@ -137,10 +129,10 @@ export function SearchBar({
   reads: (typed: string) => string[];
   /** A place was picked from the list. */
   onPick?: (option: PlaceOption) => void;
-  /** The places the search looks in already, as chips in the box. */
+  /** Where the search looks already, as a chip in the box. */
   chosen?: ReadonlyArray<ChosenInBar>;
   onRemove?: (id: string) => void;
-  /** Picking a place adds it to the search, and nothing is sent. */
+  /** Picking a place hands it to the page, and nothing is sent. */
   onPlace?: (option: PlaceOption) => void;
   /** At the head of the open list: what goes with the places chosen. */
   aside?: ReactNode;
@@ -249,7 +241,7 @@ export function SearchBar({
   const sentence = open && understood.length > 0;
   const rows = (sentence ? 1 : 0) + options.length;
   const nothing = open && Boolean(query) && current !== null && options.length === 0 && !sentence;
-  const shown = open && (rows > 0 || nothing || Boolean(aside) || chosen.length > 1);
+  const shown = open && (rows > 0 || nothing || Boolean(aside));
 
   /** The list closes once the keyboard, or a press, is out of both the box and the list. */
   function leaves(event: FocusEvent) {
@@ -329,11 +321,8 @@ export function SearchBar({
         <Search className={styles.icon} size={20} strokeWidth={1.75} aria-hidden="true" />
         {chosen.length > 0 ? (
           <ul className={styles.chosen} aria-label={words.chosen}>
-            {chosen.map((each, at) => (
-              <li
-                key={each.id}
-                className={at >= IN_BOX_WIDE ? styles.never : at >= IN_BOX ? styles.wideOnly : ''}
-              >
+            {chosen.map((each) => (
+              <li key={each.id}>
                 <button
                   type="button"
                   className={styles.place}
@@ -345,24 +334,6 @@ export function SearchBar({
                 </button>
               </li>
             ))}
-            {/* The rest, as one chip that opens the list of them all: one count for each width. */}
-            {[IN_BOX, IN_BOX_WIDE].map((room) =>
-              chosen.length > room ? (
-                <li key={room} className={room === IN_BOX ? styles.narrowOnly : styles.wideOnly}>
-                  <button
-                    type="button"
-                    className={styles.place}
-                    aria-label={words.morePlaces?.(chosen.length - room)}
-                    onClick={() => {
-                      setOpen(true);
-                      field.current?.querySelector('input')?.focus();
-                    }}
-                  >
-                    <span>+{chosen.length - room}</span>
-                  </button>
-                </li>
-              ) : null,
-            )}
           </ul>
         ) : null}
         <input
@@ -430,24 +401,6 @@ export function SearchBar({
         ) : null}
       </div>
       <div ref={panel} className={styles.panel} hidden={!shown} onBlur={leaves}>
-        {/* Several places may not all fit in the box: open, the list starts with every one. */}
-        {chosen.length > 1 ? (
-          <ul className={styles.everyPlace} aria-label={words.chosen}>
-            {chosen.map((each) => (
-              <li key={each.id}>
-                <button
-                  type="button"
-                  className={styles.place}
-                  aria-label={words.remove?.(each.name) ?? each.name}
-                  onClick={() => onRemove?.(each.id)}
-                >
-                  <span>{each.name}</span>
-                  <X size={14} strokeWidth={2.5} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
         {aside ? <div className={styles.aside}>{aside}</div> : null}
         <ul id={listId} role="listbox" aria-labelledby={labelledBy} className={styles.list}>
           {sentence ? (

@@ -11,6 +11,7 @@ import {
   searchCopy,
 } from '@/copy/search';
 import type { BBox } from '@/domain/places/geo';
+import type { Gazetteer } from '@/domain/search/places';
 import {
   asksOfHomes,
   filtersToParams,
@@ -26,7 +27,7 @@ import { homePageHref } from '@/domain/search/links';
 import { developmentCopy } from '@/copy/developments';
 import { type Alike, developmentHref, groupAlike } from '@/domain/developments/development';
 import { formatRent, irishToday } from '@/lib/format';
-import type { HomeOnGaff, HomesForPage } from '@/server/search/homes';
+import { findHomes, type HomeOnGaff, nearestHomesTo } from '@/server/search/homes';
 import { coldMark, coldSay } from '@/server/ops/cold';
 import { countSearch } from '@/server/search/search';
 import { ButtonLink } from '@/ui/Button';
@@ -60,8 +61,7 @@ export type Saver =
  * UX-SR-59 (Q85): when nothing fits, as Airbnb has it. "No exact matches" is a plain heading
  * over what there is instead: "Close matches" (homes where the search looks that miss one thing,
  * each saying which) and "Homes nearby" (homes that fit everything but where, nearest first,
- * each saying how far), with "Show homes nearby" to widen the search to them (UX-SR-60). Only
- * with neither is there an empty state: what to try, "Save search" and "Clear filters". A search
+ * each saying how far). Only with neither is there an empty state: what to try, "Save search" and "Clear filters". A search
  * that only says where has no filter to miss, so it says "No homes here right now".
  *
  * UX-SR-10: a search is saved from "Save search" beside Filters on every search, and from the
@@ -72,7 +72,7 @@ export type Saver =
  */
 export async function Results({
   filters,
-  found,
+  g,
   saver,
   words,
   order = 'newest',
@@ -83,8 +83,8 @@ export async function Results({
 }: {
   /** The search, as its address has it. */
   filters: SearchFilters;
-  /** Its homes, on their way: found once for the list and the map (`homesForPage`). */
-  found: Promise<HomesForPage>;
+  /** The search's place, looked up (`resolveSearch`). */
+  g: Gazetteer;
   saver: Saver;
   /** The search in words, as its chips say it: what "Save search" says it is saving. */
   words: string;
@@ -101,12 +101,13 @@ export async function Results({
 }) {
   // What is looked for: the search, in the box the map opened on when it names no place.
   const asked = nearby ? { ...filters, box: nearby } : filters;
-  // UX-SR-15: with nothing where they searched, the nearest homes that fit the rest come too.
-  const { fits, close, nearest, wider } = await found;
+  const { fits, close } = await findHomes(asked, g, order);
   // Q69: a server's first answer says, once, what it spent its time on.
   coldMark('homes');
   coldSay();
   const searching = hasFilters(filters);
+  // UX-SR-15: nothing where they searched: the nearest homes that fit the rest.
+  const nearest = fits.length === 0 ? await nearestHomesTo(asked, g) : [];
   // Counted once the homes are on their way: the count never holds the list up.
   if (searching) {
     const found = { fits: fits.length, close: close.length };
@@ -200,10 +201,6 @@ export async function Results({
       ) : null}
     </div>
   ) : undefined;
-  // UX-SR-60: the same search over the map area that holds the homes nearby.
-  const widerHref = wider
-    ? searchHref(wider, { ...keep, order: order === 'nearest' ? 'newest' : order })
-    : null;
 
   return (
     <div className={styles.results}>
@@ -261,11 +258,6 @@ export async function Results({
           <HomeGrid labelledBy="homes-nearest" beside={beside}>
             {nearest.map((each) => card(each.home, awayWords(each.metres)))}
           </HomeGrid>
-          {widerHref ? (
-            <div>
-              <ButtonLink href={widerHref}>{searchCopy.showNearby}</ButtonLink>
-            </div>
-          ) : null}
         </section>
       ) : null}
     </div>

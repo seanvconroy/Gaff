@@ -59,8 +59,13 @@ export function keywordsOf(typed: string): string[] {
   return found.slice(0, MAX_KEYWORDS);
 }
 
-/** UX-SR-29: the most places one search may name. */
-export const MAX_PLACES = 5;
+/**
+ * Q86: a search looks in one place, as Rightmove, Zoopla and Airbnb have it, with a distance
+ * round it for the places next door. It could name five until 16 December 2026 (UX-SR-29). A
+ * search is still kept as a list of places, of one, so nothing kept before needs rewriting: an
+ * address or a saved search that names several is read as its first.
+ */
+export const MAX_PLACES = 1;
 
 /** The kinds of home a renter can ask for. "Other" is a lister's answer, not a renter's. */
 export const searchTypes = ['apartment', 'studio', 'house'] as const satisfies ReadonlyArray<
@@ -191,14 +196,21 @@ const placeSlugSchema = z
 export const searchFiltersSchema = z
   .object({
     /**
-     * UX-SR-29: up to five places, each by its slug in Gaff's own place index (places.ts, ADR-0018). Its shape is checked here;
-     * whether the index knows it is checked where the index is, on the server, and a place it
-     * doesn't know is left out of the search (src/server/places).
+     * Q86: the search's place, by its slug in Gaff's own place index (places.ts, ADR-0018), as a
+     * list of one (`MAX_PLACES`). Its shape is checked here; whether the index knows it is
+     * checked where the index is, on the server, and a place it doesn't know is left out of the
+     * search (src/server/places).
      */
     where: z
       .preprocess(
-        // One place on its own, as an older search holds it, is a list of one.
-        (value) => (typeof value === 'string' ? [value] : value),
+        // One place on its own, as an older search holds it, is a list of one; several, as a
+        // search could name until Q86, are read as the first.
+        (value) =>
+          typeof value === 'string'
+            ? [value]
+            : Array.isArray(value)
+              ? value.slice(0, MAX_PLACES)
+              : value,
         z.array(placeSlugSchema).min(1).max(MAX_PLACES),
       )
       .transform((slugs) => [...new Set(slugs)])
@@ -389,8 +401,6 @@ export function wholeSearch(filters: SearchFilters): SearchFilters {
   if (whole.shapes) delete whole.box;
   if (whole.box || whole.shapes) delete whole.where;
   if (!whole.where) delete whole.within;
-  // Q75: a distance goes with one place. With several, each is searched as it is.
-  if ((whole.where?.length ?? 0) > 1) delete whole.within;
   if (whole.moveFrom !== undefined || whole.moveTo !== undefined) delete whole.moveWhen;
   if (whole.garden) delete whole.outdoor;
   if (whole.furnishing?.length === furnishings.length) delete whole.furnishing;

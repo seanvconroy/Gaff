@@ -1,5 +1,4 @@
-import { clampToIreland } from '@/domain/map/camera';
-import { bboxAround, distanceMetres, type BBox, type Point } from '@/domain/places/geo';
+import { distanceMetres, type BBox, type Point } from '@/domain/places/geo';
 import type { SearchFilters } from './filters';
 import type { SearchPlace } from './places';
 import { shapesCentre } from './shapes';
@@ -39,34 +38,4 @@ export function nearestHomes<H extends { id: string; point?: Point | null }>(
     .filter((each) => each.metres <= NEAREST_WITHIN_METRES)
     .sort((a, b) => a.metres - b.metres || a.home.id.localeCompare(b.home.id))
     .slice(0, limit);
-}
-
-/** The least "nearby" reaches, so a home next door still gives a map worth looking at. */
-const NEARBY_LEAST_METRES = 1_500;
-/** Room past the farthest of the nearest homes, so its pin isn't on the map's edge. */
-const NEARBY_ROOM = 1.25;
-
-const round3 = (n: number) => Math.round(n * 1000) / 1000;
-
-/**
- * Q85, UX-SR-60: the map area "Show homes nearby" searches: round the middle of where the search
- * looked, wide enough to hold the nearest homes it was shown. Null with none to show. It is an
- * ordinary map area, as moving the map would make, so everything a map area does follows.
- */
-export function nearbyArea(centre: Point, nearest: ReadonlyArray<{ metres: number }>): BBox | null {
-  if (nearest.length === 0) return null;
-  const farthest = Math.max(...nearest.map((each) => each.metres));
-  const around = bboxAround(centre, Math.max(NEARBY_LEAST_METRES, farthest * NEARBY_ROOM));
-  return clampToIreland({
-    minLat: round3(around.minLat),
-    maxLat: round3(around.maxLat),
-    minLng: round3(around.minLng),
-    maxLng: round3(around.maxLng),
-  });
-}
-
-/** The search with that map area in place of where it looked, and the rest as it was asked. */
-export function widenedTo(filters: SearchFilters, box: BBox): SearchFilters {
-  const { where: _where, within: _within, shapes: _shapes, box: _box, ...rest } = filters;
-  return { ...rest, box };
 }

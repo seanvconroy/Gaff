@@ -22,7 +22,6 @@ import {
 import { env } from '@/lib/env';
 import { irishToday } from '@/lib/format';
 import type { MapSettings } from '@/lib/map';
-import { homesForPage } from '@/server/search/homes';
 import { mapPins, pinsSearch } from '@/server/search/map';
 import { AppShell } from '../../_shell/AppShell';
 import { ListAndMap } from '@/ui/ListAndMap';
@@ -133,25 +132,11 @@ export function SearchView({
   // Moving the map or reshaping a drawn area swaps the homes in place; any other change of the
   // search shows them loading.
   const loadingKey = searchHref(without(without(filters, 'box'), 'shapes'), { order });
-  // Q85: the homes are found once, for the list and for the map's "Show homes nearby". Near the
-  // renter, they are the homes in that box.
-  const found = homesForPage(nearby ? { ...filters, box: nearby } : filters, g, order);
-  // UX-SR-60: with no home that fits where the search looks, the same search over the map area
-  // that holds the nearest that do. A map area has no road to be nearest to.
-  const nearbyHref = map
-    ? found.then(
-        ({ wider }) =>
-          wider
-            ? searchHref(wider, { ...keep, order: order === 'nearest' ? 'newest' : order })
-            : null,
-        () => null,
-      )
-    : null;
   const results = (beside: boolean) => (
     <Suspense key={loadingKey} fallback={<ResultsLoading beside={beside} />}>
       <Results
         filters={filters}
-        found={found}
+        g={g}
         saver={saver}
         words={saveWords}
         order={order}
@@ -237,7 +222,6 @@ export function SearchView({
                 area={area}
                 pinsQuery={pinsQuery}
                 firstPins={firstPins}
-                nearbyHref={nearbyHref}
                 filters={filters}
                 keep={keep}
               />

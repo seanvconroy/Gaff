@@ -1,5 +1,5 @@
 import { developmentCopy } from '@/copy/developments';
-import { cardLine, freeFrom } from '@/copy/search';
+import { availableFrom, cardFacts, cardLine, cardWhere, rentParts } from '@/copy/search';
 import { developmentHref, groupAlike } from '@/domain/developments/development';
 import { CARD_PHOTOS } from '@/domain/lettings/photo-files';
 import type { MapPin } from '@/domain/map/points';
@@ -87,12 +87,18 @@ export async function mapPins(
 
 /**
  * M117: what a pin's card shows: the home's first photos to look through (the cover first, as
- * its card in the list has them), the rent, the line and the date.
+ * its card in the list has them), the rent, what the home is, where, and when it's available
+ * (Q86).
  */
 export interface MapCard {
   id: string;
   href: string;
   title: string;
+  /** The end of the title a card reads at an ordinary weight: "a month". */
+  per: string;
+  /** "2 bed · 1 bath · Apartment" */
+  facts: string;
+  /** "Ranelagh, Dublin 6"; for a development's homes, its name first. */
   line: string;
   free: string;
   photos: Array<{ src: string }>;
@@ -119,8 +125,10 @@ export async function mapCard(ref: string, now = new Date()): Promise<MapCard | 
         title: developmentCopy.search.from(
           Math.min(...alike.map((each) => each.home.monthlyRentCents)),
         ),
-        line: `${developmentCopy.search.alike(alike.length)} · ${unit.developmentName}`,
-        free: freeFrom(soonest, irishToday(now)),
+        per: rentParts(0).per,
+        facts: `${developmentCopy.search.alike(alike.length)} · ${cardFacts(home.home)}`,
+        line: `${unit.developmentName} · ${cardWhere(home.home)}`,
+        free: availableFrom(soonest, irishToday(now)),
         photos: cardPhotosOf(home),
       };
     }
@@ -129,8 +137,10 @@ export async function mapCard(ref: string, now = new Date()): Promise<MapCard | 
     id: home.ref,
     href: home.href,
     title: formatRent(home.home.monthlyRentCents),
-    line: cardLine(home.home),
-    free: freeFrom(home.home.availableFrom, irishToday(now)),
+    per: rentParts(0).per,
+    facts: cardFacts(home.home),
+    line: cardWhere(home.home),
+    free: availableFrom(home.home.availableFrom, irishToday(now)),
     photos: cardPhotosOf(home),
   };
 }

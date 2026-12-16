@@ -107,17 +107,19 @@ export const savedCopy = {
   },
 } as const;
 
-/** One home in an alert: public facts only, as its card says them. */
+/** One home in an alert: public facts only, as its card in search says them (Q86). */
 export interface AlertHome {
-  /** "4 Harbour Road, Greystones, Co. Wicklow" */
-  address: string;
-  /** "2-bed apartment" */
+  /** "2-bed apartment": the subject names a single home by it. */
   kind: string;
   /** "Greystones" */
   area: string;
   /** "€1,900 a month" */
   rent: string;
-  /** "Free now", or "Free from Tuesday 1 December". */
+  /** "2 bed · 1 bath · Apartment" */
+  facts: string;
+  /** "Greystones, Co. Wicklow" */
+  where: string;
+  /** "Available now", or "Available from 1 December". */
   free: string;
   url: string;
   /** Its first photo, as a JPEG a mail app can show. Null: the card has words alone. */
@@ -139,7 +141,8 @@ export interface SearchAlertEmail extends AccountEmail {
 
 /**
  * UX-SR-10, UX-SR-47, UX-SR-48, Q83: the alert. The homes that newly fit what the renter asked,
- * each with its rent, what it is, where, when it's free and its page. It shows ten homes at most
+ * each as its card says it (Q86): its rent, what it is, where, when it's available, and its
+ * page. It shows ten homes at most
  * and says how many there are in all. Then one button to the search, "Manage alerts" (Saved,
  * signed in) and "Unsubscribe" (no sign-in). NEW WORDING for the solicitor.
  */
@@ -184,7 +187,7 @@ export function searchAlertEmail(input: {
       lead,
       '',
       ...input.homes.flatMap((home) => [
-        `${home.rent} · ${home.kind} · ${home.address} · ${home.free}`,
+        `${home.rent} · ${home.facts} · ${home.where} · ${home.free}`,
         home.url,
         '',
       ]),

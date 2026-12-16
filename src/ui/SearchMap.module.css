@@ -419,6 +419,12 @@
   content: '';
 }
 
+/* "a month": the figure carries the weight, as on a card in the list. */
+.miniPer {
+  font-size: var(--type-body-size);
+  font-weight: var(--type-body-weight);
+}
+
 .miniLine {
   color: var(--color-ink-muted);
 }

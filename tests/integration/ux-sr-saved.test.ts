@@ -372,9 +372,11 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
     const mail = await mailTo(renter.email);
     expect(mail).toHaveLength(1);
     expect(mail[0]!.subject).toBe('New: 2-bed apartment in Westport, €1,850 a month');
-    expect(mail[0]!.text).toContain('21 Bridge Street, Westport, Co. Mayo');
+    // Q86: an alert names a home by where it is, never by its address: its page tells it apart.
+    expect(mail[0]!.text).toContain('Westport, Co. Mayo · Available');
+    expect(mail[0]!.text).not.toContain('Bridge Street');
     expect(mail[0]!.text).toContain(`/homes/${ref}`);
-    expect(mail[0]!.text).not.toContain('23 Bridge Street');
+    expect(mail[0]!.text).not.toContain(`/homes/${dear.ref}`);
     // Q83: "Manage alerts" is Saved; "Unsubscribe" needs no sign-in.
     expect(mail[0]!.text).toContain('Manage alerts: http://localhost:3000/saved');
     expect(mail[0]!.text).toMatch(
@@ -392,8 +394,8 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
     await saveSearchFor(renter.id, WESTPORT, { frequency: 'daily' });
     await saveSearchFor(renter.id, { where: ['westport'] }, { frequency: 'daily' });
     const lister = await createTestMember();
-    await aHomeOnGaff(lister, { addressLine1: '31 Bridge Street' });
-    await aHomeOnGaff(lister, { addressLine1: '32 Bridge Street' });
+    const first = await aHomeOnGaff(lister, { addressLine1: '31 Bridge Street' });
+    const second = await aHomeOnGaff(lister, { addressLine1: '32 Bridge Street' });
     // As soon as they're listed, the instant run tells a daily search nothing.
     await sendSearchAlerts('instant');
     await sendQueuedEmails();
@@ -402,21 +404,21 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
     // Before 8 in Ireland, the daily run waits.
     await sendSearchAlerts('daily', new Date(morning.getTime() - 60_000));
     await sendSearchAlerts('daily', morning);
-    await aHomeOnGaff(lister, { addressLine1: '33 Bridge Street' });
+    const third = await aHomeOnGaff(lister, { addressLine1: '33 Bridge Street' });
     await sendSearchAlerts('daily', new Date(morning.getTime() + 60 * 60_000));
     await sendQueuedEmails();
     const today = await mailTo(renter.email);
     expect(today).toHaveLength(1);
     expect(today[0]!.subject).toBe('2 new homes fit your search');
     // Two searches found the first home: it is in the one email once.
-    expect(today[0]!.text.match(/31 Bridge Street/g)).toHaveLength(1);
-    expect(today[0]!.text).toContain('32 Bridge Street');
+    expect(today[0]!.text.split(`/homes/${first.ref}`)).toHaveLength(2);
+    expect(today[0]!.text).toContain(`/homes/${second.ref}`);
     await sendSearchAlerts('daily', new Date(morning.getTime() + DAY));
     await sendQueuedEmails();
     const both = await mailTo(renter.email);
     expect(both).toHaveLength(2);
-    expect(both[1]!.text).toContain('33 Bridge Street');
-    expect(both[1]!.text).not.toContain('31 Bridge Street');
+    expect(both[1]!.text).toContain(`/homes/${third.ref}`);
+    expect(both[1]!.text).not.toContain(`/homes/${first.ref}`);
   });
 
   it('M86, M87: instantly: two homes listed together are one email, and never twice for one home', async () => {
@@ -425,8 +427,8 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
     const lister = await createTestMember();
     await clearJobs('instant_search_alerts');
     const before = Date.now();
-    await aHomeOnGaff(lister, { addressLine1: '71 Bridge Street' });
-    await aHomeOnGaff(lister, { addressLine1: '73 Bridge Street' });
+    const one = await aHomeOnGaff(lister, { addressLine1: '71 Bridge Street' });
+    const two = await aHomeOnGaff(lister, { addressLine1: '73 Bridge Street' });
     // Going live queued one run, a couple of minutes on, so both homes are in it.
     const runs = await queuedJobRuns('instant_search_alerts');
     expect(runs).toHaveLength(1);
@@ -437,8 +439,8 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
     const [mail, ...more] = await mailTo(renter.email);
     expect(more).toHaveLength(0);
     expect(mail!.subject).toBe('2 new homes fit your search');
-    expect(mail!.text).toContain('71 Bridge Street');
-    expect(mail!.text).toContain('73 Bridge Street');
+    expect(mail!.text).toContain(`/homes/${one.ref}`);
+    expect(mail!.text).toContain(`/homes/${two.ref}`);
     await sendSearchAlerts('instant');
     await sendQueuedEmails();
     expect(await mailTo(renter.email)).toHaveLength(1);
@@ -546,9 +548,8 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
     const mail = await mailTo(renter.email);
     expect(mail).toHaveLength(1);
     expect(mail[0]!.subject).toBe('New: 2-bed apartment in Westport, €1,850 a month');
-    expect(mail[0]!.text).toContain('31 Mill Street, Westport, Co. Mayo');
     expect(mail[0]!.text).toContain(`/homes/${ref}`);
-    expect(mail[0]!.text).not.toMatch(/3[35789] Mill Street/);
+    expect(mail[0]!.text.match(/\/homes\//g)).toHaveLength(1);
     // The email's link back is the search in today's address, and it is said in today's words.
     expect(mail[0]!.text).toContain(
       `/?where=westport&max=2000&beds=2&type=apartment&furnishing=furnished&latest=${by}&maxlease=12`,
@@ -667,7 +668,7 @@ describe('UX-SR-44: a home is told however it came to be public', () => {
     await sendQueuedEmails();
     const mail = await mailTo(renter.email);
     expect(mail).toHaveLength(1);
-    expect(mail[0]!.text).toContain('113 Bridge Street');
+    expect(mail[0]!.text).toContain(`/homes/${home.ref}`);
     // Off and on again: each home once.
     await setOnGaff(lister, home.lettingId, false);
     await setOnGaff(lister, home.lettingId, true);
@@ -733,7 +734,7 @@ describe('UX-SR-46: how often a search emails', () => {
 });
 
 describe('UX-SR-47, UX-SR-48: the alert as it is sent', () => {
-  it('UX-SR-47: each home is a card: its photo, linked to its page, its rent, what and where it is, and when it’s free', async () => {
+  it('UX-SR-47, Q86: each home is a card: its photo, linked to its page, its rent, what and where it is, and when it’s available', async () => {
     const renter = await createTestPerson();
     await saveSearchFor(renter.id, WESTPORT);
     const lister = await createTestMember();
@@ -745,13 +746,17 @@ describe('UX-SR-47, UX-SR-48: the alert as it is sent', () => {
     expect(html.match(/data-email="home"/g)).toHaveLength(1);
     expect(html).toMatch(
       new RegExp(
-        `<a href="http://localhost:3000/homes/${ref}"><img src="http://localhost:3000/media/homes/[^"]+/preview\\.jpg" width="560" alt="2-bed apartment, 141 Bridge Street, Westport, Co\\. Mayo"`,
+        `<a href="http://localhost:3000/homes/${ref}"><img src="http://localhost:3000/media/homes/[^"]+/preview\\.jpg" width="560" alt="2 bed · 1 bath · Apartment, Westport, Co\\. Mayo"`,
       ),
     );
-    for (const said of ['€1,850 a month', '2-bed apartment', '141 Bridge Street, Westport']) {
+    // Q86: what its card in search says, and never its address or who lists it.
+    for (const said of ['2 bed · 1 bath · Apartment', 'Westport, Co. Mayo', 'Available from ']) {
       expect(html).toContain(said);
       expect(mail!.text).toContain(said);
     }
+    expect(html).toContain('€1,850<span');
+    expect(mail!.text).toContain('€1,850 a month');
+    expect(html).not.toContain('Bridge Street');
     expect(html.match(/data-email="button"/g)).toHaveLength(1);
   });
 

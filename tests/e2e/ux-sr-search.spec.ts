@@ -220,14 +220,21 @@ for (const [width, viewport] of widths) {
     const homes = page.getByRole('list', { name: /^(\d+|Over 1,000) homes?$/ });
     await expect(homes).toBeVisible();
     await expect(homes.getByRole('listitem').filter({ hasText: 'Greystones' })).toHaveCount(3);
+    // UX-SR-6, Q86: a card is a line a question: the rent, what the home is, where, when it's
+    // available and when it was listed. Nothing names who lists it, or its address.
     const card = homes
       .getByRole('listitem')
-      .filter({ hasText: '2-bed apartment · Greystones, Co. Wicklow' });
+      .filter({ hasText: /2 bed · (\d bath · )?Apartment/ })
+      .filter({ hasText: 'Greystones, Co. Wicklow' });
     await expect(card.getByRole('link', { name: '€1,900 a month' })).toHaveAttribute(
       'href',
       /^\/homes\/[0-9a-f]{12}$/,
     );
-    await expect(card.getByText('Free now')).toBeVisible();
+    await expect(card.getByText('Available now')).toBeVisible();
+    await expect(
+      card.getByText(/^(New today|Listed (yesterday|\d+ days ago|\d+ \w+))$/),
+    ).toHaveCount(1);
+    await expect(card.getByText(/landlord|Lettings/i)).toHaveCount(0);
     await expect(page.getByText('Letting a home? Gaff runs it for you.')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Map and place data' })).toHaveCount(0);
     // One primary button: Search.

@@ -14,12 +14,16 @@ import {
   awayWords,
   bathWords,
   bedWords,
+  availableFrom,
+  cardFacts,
   cardLine,
+  cardListed,
+  cardWhere,
+  cardWords,
   chipLabel,
   chipsOf,
   featureWords,
   fitHeading,
-  freeFrom,
   homesHeading,
   keywordWords,
   leaseWords,
@@ -101,9 +105,65 @@ describe('UX-SR-6: a card says the home in one line', () => {
     );
   });
 
-  it('UX-SR-6: and the date it’s free', () => {
-    expect(freeFrom('2026-12-01', '2026-11-17', NOW)).toBe('Free from Tuesday 1 December');
-    expect(freeFrom('2026-11-01', '2026-11-17', NOW)).toBe('Free now');
+  it('UX-SR-6, Q86: what the home is, with its bathrooms where the lister said', () => {
+    const home = { bedrooms: 2, bathrooms: 1, propertyType: 'apartment' };
+    expect(cardFacts(home)).toBe('2 bed · 1 bath · Apartment');
+    expect(cardFacts({ ...home, bedrooms: 4, bathrooms: 3, propertyType: 'house' })).toBe(
+      '4 bed · 3 bath · House',
+    );
+    expect(cardFacts({ ...home, bathrooms: null })).toBe('2 bed · Apartment');
+    expect(cardFacts({ bedrooms: 0, bathrooms: 1, propertyType: 'studio' })).toBe(
+      'Studio · 1 bath',
+    );
+    expect(cardFacts({ bedrooms: 0, bathrooms: null, propertyType: 'apartment' })).toBe('Studio');
+  });
+
+  it('UX-SR-6, Q86: where it is, the area and never the address', () => {
+    expect(cardWhere({ area: 'Ranelagh, Dublin 6', county: 'Dublin' })).toBe('Ranelagh, Dublin 6');
+    expect(cardWhere({ area: 'Bray', county: 'Wicklow' })).toBe('Bray, Co. Wicklow');
+  });
+
+  it('UX-SR-6, Q86: when it’s available, with no weekday and no year', () => {
+    expect(availableFrom('2026-12-01', '2026-11-17')).toBe('Available from 1 December');
+    expect(availableFrom('2027-01-06', '2026-11-17')).toBe('Available from 6 January');
+    expect(availableFrom('2026-11-01', '2026-11-17')).toBe('Available now');
+    expect(availableFrom('2026-11-17', '2026-11-17')).toBe('Available now');
+  });
+
+  it('UX-SR-6, Q86: when it was listed, by the day in Ireland', () => {
+    expect(cardListed(new Date('2026-11-17T08:00:00Z'), NOW)).toBe('Listed today');
+    expect(cardListed(new Date('2026-11-16T23:30:00Z'), NOW)).toBe('Listed yesterday');
+    expect(cardListed(new Date('2026-11-14T12:00:00Z'), NOW)).toBe('Listed 3 days ago');
+    expect(cardListed(new Date('2026-11-11T12:00:00Z'), NOW)).toBe('Listed 6 days ago');
+    expect(cardListed(new Date('2026-11-10T12:00:00Z'), NOW)).toBe('Listed 10 November');
+    // A year is never said, even across one.
+    expect(cardListed(new Date('2026-12-28T12:00:00Z'), new Date('2027-01-08T12:00:00Z'))).toBe(
+      'Listed 28 December',
+    );
+  });
+
+  it('UX-SR-6, Q86: a card is a line a question, and names nobody who lists it', () => {
+    const words = cardWords(
+      {
+        rentCents: 185_000,
+        bedrooms: 2,
+        bathrooms: 1,
+        propertyType: 'apartment',
+        area: 'Ranelagh, Dublin 6',
+        county: 'Dublin',
+        availableFrom: '2026-12-01',
+        liveAt: new Date('2026-11-14T12:00:00Z'),
+      },
+      NOW,
+    );
+    expect(words).toEqual({
+      rent: { figure: '€1,850', per: 'a month' },
+      facts: '2 bed · 1 bath · Apartment',
+      where: 'Ranelagh, Dublin 6',
+      available: 'Available from 1 December',
+      listed: 'Listed 3 days ago',
+      line: '2-bed apartment · Ranelagh, Dublin 6',
+    });
   });
 });
 
@@ -117,7 +177,9 @@ describe('UX-SR-7: a close home says what differs, in words', () => {
     );
     expect(
       missWords({ point: 'moveIn', availableFrom: '2027-02-01', asked: '2027-01-15' }, NOW),
-    ).toBe('Free from Monday 1 February 2027. You asked for Friday 15 January 2027 at the latest.');
+    ).toBe(
+      'Available from Monday 1 February 2027. You asked for Friday 15 January 2027 at the latest.',
+    );
     expect(missWords({ point: 'lease', minStayMonths: 24, asked: 12 })).toBe(
       '2 years or longer. You asked for up to 1 year.',
     );
@@ -232,7 +294,7 @@ describe('UX-SR-23: a home that doesn’t say, in words', () => {
       '1 bathroom. You asked for 2 or more.',
     );
     expect(missWords({ point: 'moveWhen', availableFrom: '2027-02-01', asked: 'month' }, NOW)).toBe(
-      'Free from Monday 1 February 2027. You asked for within a month.',
+      'Available from Monday 1 February 2027. You asked for within a month.',
     );
     expect(
       missWords({
@@ -507,10 +569,10 @@ describe('UX-SR-31: when a search asks to move in, in words', () => {
   it('UX-SR-31: a home free too soon says so, and what was asked', () => {
     expect(
       missWords({ point: 'moveFrom', availableFrom: '2026-11-01', asked: '2027-01-15' }, NOW),
-    ).toBe('Free now. You asked to move in from Friday 15 January 2027.');
+    ).toBe('Available now. You asked to move in from Friday 15 January 2027.');
     expect(
       missWords({ point: 'moveFrom', availableFrom: '2026-12-01', asked: '2027-01-15' }, NOW),
-    ).toBe('Free from Tuesday 1 December. You asked to move in from Friday 15 January 2027.');
+    ).toBe('Available from Tuesday 1 December. You asked to move in from Friday 15 January 2027.');
     expect(missWords({ point: 'moveInBy', moveInBy: '2026-12-05', asked: '2026-12-12' }, NOW)).toBe(
       'Move in by Saturday 5 December. You asked for Saturday 12 December.',
     );

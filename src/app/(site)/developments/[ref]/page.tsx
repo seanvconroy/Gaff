@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { developmentCopy } from '@/copy/developments';
-import { freeFrom } from '@/copy/search';
+import { availableFrom } from '@/copy/search';
 import { developmentHref } from '@/domain/developments/development';
 import { kindOfHome } from '@/domain/frame/frame';
 import { homePageRobots } from '@/domain/homes/home-page';
@@ -97,7 +97,7 @@ export default async function DevelopmentPage({ params }: Params) {
                         {copy.homeLine(home.unitLabel, home.floor)}
                       </span>
                       <span>
-                        {formatRent(home.rentCents)} · {freeFrom(home.availableFrom, today)}
+                        {formatRent(home.rentCents)} · {availableFrom(home.availableFrom, today)}
                       </span>
                     </Link>
                   </li>

@@ -723,7 +723,7 @@ const demoLoadCard = async (id: string) => {
     href: '#',
     title: home ? listedRent(home) : '',
     line: `${home?.title ?? ''} · Example, Dublin`,
-    free: 'Free now',
+    free: 'Available now',
     photos: [],
   };
 };

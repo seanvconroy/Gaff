@@ -57,6 +57,12 @@
   text-decoration: none;
 }
 
+/* "a month": the figure carries the weight, and its period reads at the body's. */
+.titleNote {
+  font-size: var(--type-body-size);
+  font-weight: var(--type-body-weight);
+}
+
 .reach {
   position: absolute;
   inset: 0;
@@ -85,6 +91,37 @@
   color: var(--color-ink);
 }
 
+/*
+ * Q86: an agency's logo stands for it, at the end of the rent's row and the row under it, where
+ * a card's eye goes first: beside the words, never a line among them. It is drawn within one
+ * box, so a square and a wordmark both sit neatly, at the right and in the middle of the two
+ * rows.
+ */
+.text[data-logo] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+}
+
+.text[data-logo] > * {
+  grid-column: 1 / -1;
+}
+
+.text[data-logo] > .heading,
+.text[data-logo] > .facts {
+  grid-column: 1;
+}
+
+.text[data-logo] > .logo {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  place-self: center end;
+  width: auto;
+  max-width: var(--size-choice-card);
+  height: auto;
+  max-height: var(--space-10);
+  object-fit: contain;
+}
+
 /* The heart: over the photo's top corner, above the link that covers the card and the photos. */
 .action {
   position: absolute;
@@ -93,10 +130,13 @@
   right: var(--space-2);
 }
 
-/* "New today": two words on the page's own surface, over the photo's top left corner. */
+/*
+ * "New today": two words on the page's own surface, over the photo's top left corner. Above the
+ * photos, which lie over the card's link (`CardPhotos`); a press goes through it to them.
+ */
 .tag {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   top: var(--space-3);
   left: var(--space-3);
   margin: 0;

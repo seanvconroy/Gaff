@@ -157,7 +157,7 @@ That is 25 filters against today's 11. Daft has about the same number and Zillow
 
 ### The card
 
-**UX-SR-27.** A home listed today says "New today" on its photo. Nothing else is added to the card (UX-SR-6). `[P4]`
+**UX-SR-27.** A home listed today says "New today" on its photo. What else a card says is UX-SR-6, as Q86 set it. `[P4]`
 
 ## The second pass (15 December 2026)
 

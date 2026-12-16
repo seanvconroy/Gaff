@@ -18,5 +18,6 @@ export async function searchRows(
     href: searchHref(search.filters),
     saved: savedCopy.page.savedOn(formatDate(search.savedAt, now)),
     frequency: search.frequency,
+    newHomes: search.newHomes,
   }));
 }

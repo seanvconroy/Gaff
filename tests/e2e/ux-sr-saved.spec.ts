@@ -134,6 +134,13 @@ async function mailTo(address: string) {
   );
 }
 
+/** UX-SR-32: the "Save search" sheet, opened by the chip: how often, then its one button. */
+async function saveFromSheet(page: Page, often?: string): Promise<void> {
+  const sheet = page.getByRole('dialog', { name: 'Save search' });
+  if (often) await sheet.getByRole('radio', { name: often }).check();
+  await sheet.getByRole('button', { name: 'Save search' }).click();
+}
+
 async function emailAsPage(browser: Browser, html: string, name: string): Promise<void> {
   for (const [width, viewport] of widths) {
     const context = await browser.newContext({ viewport });
@@ -230,10 +237,14 @@ test('UX-SR-10, UX-MT-13, UX-MT-16: a search saved with just an email; a matchin
   await page.goto('/?where=westport&beds=2&max=1800');
   await expect(page.getByRole('heading', { name: 'No homes match yet.' })).toBeVisible();
   await page.getByRole('button', { name: 'Tell me when one comes up' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Tell me when one comes up' });
-  // An email address, and nothing more.
+  const sheet = page.getByRole('dialog', { name: 'Save search' });
+  // UX-SR-32: the search in words, an email address and how often, and nothing more.
+  await expect(
+    sheet.getByText('Westport, Co. Mayo · 2+ bedrooms · Up to €1,800 a month'),
+  ).toBeVisible();
   await expect(sheet.getByRole('textbox')).toHaveCount(1);
-  await sheet.getByRole('button', { name: 'Save this search' }).click();
+  await expect(sheet.getByRole('radio')).toHaveCount(3);
+  await sheet.getByRole('button', { name: 'Save search' }).click();
   await expect(sheet.getByText('Enter your email address, like name@example.ie.')).toBeVisible();
   for (const [width, viewport] of widths) {
     await page.setViewportSize(viewport);
@@ -243,7 +254,7 @@ test('UX-SR-10, UX-MT-13, UX-MT-16: a search saved with just an email; a matchin
   await page.setViewportSize(phone);
   const email = uniqueEmail('ciara');
   await sheet.getByLabel('Your email').fill(email);
-  await sheet.getByRole('button', { name: 'Save this search' }).click();
+  await sheet.getByRole('button', { name: 'Save search' }).click();
   const check = page.getByRole('dialog', { name: 'Check your email' });
   await expect(check.getByText(`We’ve sent a link to ${email}.`, { exact: false })).toBeVisible();
   await expectAccessible(page);
@@ -269,7 +280,21 @@ test('UX-SR-10, UX-MT-13, UX-MT-16: a search saved with just an email; a matchin
   expect(confirm!.subject).toBe('Confirm your search on Gaff');
   await emailAsPage(browser, confirm!.html, 'email-confirm');
   const confirmUrl = /https?:\/\/\S+\/alerts\/[A-Za-z0-9_-]{43}(?=\s)/.exec(confirm!.text)![0];
+  // UX-SR-29: opening the link changes nothing, however often: a mail filter confirms nothing.
   await page.goto(new URL(confirmUrl).pathname);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Confirm your search' })).toBeVisible();
+  await expect(
+    page.getByText('Westport, Co. Mayo · 2+ bedrooms · Up to €1,800 a month'),
+  ).toBeVisible();
+  expect(
+    await asSystem('select 1 from saved_searches where email = $1 and confirmed_at is null', [
+      email,
+    ]),
+  ).toHaveLength(1);
+  await atBothWidths(page, 'confirm');
+  // The page's one button confirms it.
+  await page.getByRole('button', { name: 'Confirm my search' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'You’ll hear when one comes up' }),
   ).toBeVisible();
@@ -297,7 +322,7 @@ test('UX-SR-10, UX-MT-13, UX-MT-16: a search saved with just an email; a matchin
   await runTheAlertJob();
   const alerts = (await mailTo(email)).filter((mail) => mail.subject !== confirm!.subject);
   expect(alerts.map((mail) => mail.subject)).toEqual([
-    'A new home fits your search: 14 James Street, Westport, Co. Mayo',
+    'New: 2-bed apartment in Westport, €1,700 a month',
   ]);
   const alert = alerts[0]!;
   expect(alert.text).toContain(`/homes/${ref}`);
@@ -309,9 +334,21 @@ test('UX-SR-10, UX-MT-13, UX-MT-16: a search saved with just an email; a matchin
   await page.goto(`/homes/${ref}`);
   await expect(page.getByRole('heading', { level: 1, name: /14 James Street/ })).toBeVisible();
 
-  // "Stop these": one tap, no sign-in. The search held by an email alone is deleted at once.
+  // UX-SR-33: the home is a card: its photo, which opens its page, and what it is.
+  expect(alert.html).toMatch(
+    new RegExp(`<a href="[^"]+/homes/${ref}"><img src="[^"]+/media/homes/[^"]+"`),
+  );
+  expect(alert.html).toContain('2-bed apartment · 14 James Street, Westport, Co. Mayo');
+
+  // "Stop these", with no sign-in. UX-SR-29: opening the link stops nothing; its button does,
+  // and the search held by an email alone is deleted at once.
   const stopUrl = /https?:\/\/\S+\/alerts\/[A-Za-z0-9_-]{43}\/stop/.exec(alert.text)![0];
   await page.goto(new URL(stopUrl).pathname);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Stop these emails?' })).toBeVisible();
+  expect(await asSystem('select 1 from saved_searches where email = $1', [email])).toHaveLength(1);
+  await atBothWidths(page, 'stop');
+  await page.getByRole('button', { name: 'Stop these emails' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'These emails have stopped' }),
   ).toBeVisible();
@@ -336,6 +373,18 @@ test('UX-SR-10: a renter saves a search, sees it on Profile and Saved, switches 
   // address uses the first place list's ID for Dingle: it still opens Dingle (M56).
   await page.goto('/?where=dingle&beds=1');
   await page.getByRole('button', { name: 'Save search' }).click();
+  // UX-SR-32: the sheet says what is being saved and asks how often: four choices, signed in.
+  const sheet = page.getByRole('dialog', { name: 'Save search' });
+  await expect(sheet.getByText('Dingle, Co. Kerry · 1+ bedrooms')).toBeVisible();
+  await expect(sheet.getByRole('textbox')).toHaveCount(0);
+  await expect(sheet.getByRole('radio')).toHaveCount(4);
+  for (const [width, viewport] of widths) {
+    await page.setViewportSize(viewport);
+    await expectAccessible(page);
+    await screenshot(page, `ux-sr-save-sheet-${width}`);
+  }
+  await page.setViewportSize(phone);
+  await saveFromSheet(page, 'Once a day, at 8am');
   await expect(
     page.getByRole('status').filter({ hasText: 'Saved. We’ll email you when a new home fits.' }),
   ).toBeVisible();
@@ -346,6 +395,13 @@ test('UX-SR-10: a renter saves a search, sees it on Profile and Saved, switches 
 
   await page.goto('/saved');
   await expect(page.getByRole('link', { name: 'Dingle, Co. Kerry · 1+ bedrooms' })).toBeVisible();
+  // How often is the search's own, as chosen, and changed here.
+  await expect(page.getByLabel('Emails')).toHaveValue('daily');
+  await page.getByLabel('Emails').selectOption({ label: 'No emails' });
+  await expect(
+    page.getByRole('status').filter({ hasText: 'No emails for this search' }),
+  ).toBeVisible();
+  await atBothWidths(page, 'saved-searches');
 
   await page.goto('/profile');
   const looking = page.getByRole('region', { name: 'What you’re looking for' });
@@ -374,6 +430,7 @@ test('UX-SR-10, UX-SR-13: a drawn area is saved with its search, named on Saved,
   const chips = page.getByRole('list', { name: 'What Gaff understood' });
   await expect(chips).toContainText('Drawn area near Dingle');
   await chips.getByRole('button', { name: 'Save search' }).click();
+  await saveFromSheet(page);
   await expect(
     page.getByRole('status').filter({ hasText: 'Saved. We’ll email you when a new home fits.' }),
   ).toBeVisible();
@@ -393,4 +450,134 @@ test('UX-SR-10, UX-SR-13: a drawn area is saved with its search, named on Saved,
   await expect(
     page.getByRole('link', { name: 'Search saved. Open your saved searches' }),
   ).toBeVisible();
+});
+
+test('UX-SR-35, UX-SR-36: Saved says what is new in a search; opened and changed, it is updated in place', async ({
+  page,
+}) => {
+  await page.setViewportSize(phone);
+  await signUpRenter(page);
+  await page.goto('/?where=tralee&beds=1&max=1600');
+  await page.getByRole('button', { name: 'Tell me when one comes up' }).click();
+  await saveFromSheet(page);
+  await expect(page.getByText('You’ll hear when one comes up')).toBeVisible();
+
+  // A home that fits is listed. Saved says so.
+  await aHomeGoesLive({
+    address: '8 Castle Street',
+    area: 'Tralee',
+    county: 'Kerry',
+    rent: 1500,
+    beds: 1,
+  });
+  await page.goto('/saved');
+  const search = page.getByRole('link', {
+    name: 'Tralee, Co. Kerry · 1+ bedrooms · Up to €1,600 a month',
+  });
+  await expect(search).toBeVisible();
+  await expect(page.getByText('1 new', { exact: true })).toBeVisible();
+  await atBothWidths(page, 'saved-new');
+
+  // Opening it is looking at it: the count is gone.
+  await search.click();
+  await expect(
+    page.getByRole('link', { name: 'Search saved. Open your saved searches' }),
+  ).toBeVisible();
+  await page.goto('/saved');
+  await expect(search).toBeVisible();
+  await expect(page.getByText('1 new', { exact: true })).toHaveCount(0);
+
+  // UX-SR-36: opened from Saved and changed, "Save search" offers to update it.
+  await search.click();
+  await expect(
+    page.getByRole('link', { name: 'Search saved. Open your saved searches' }),
+  ).toBeVisible();
+  await page.goto('/?where=tralee&beds=1&max=1800');
+  await page.getByRole('button', { name: 'Save search' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Save search' });
+  await expect(
+    sheet.getByText(
+      'You opened your saved search “Tralee, Co. Kerry · 1+ bedrooms · Up to €1,600 a month” and changed it.',
+    ),
+  ).toBeVisible();
+  await expect(sheet.locator('[data-button="primary"]')).toHaveCount(1);
+  await expectAccessible(page);
+  await screenshot(page, 'ux-sr-update-sheet-390');
+  await sheet.getByRole('button', { name: 'Update saved search' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Search updated' })).toBeVisible();
+  await page.goto('/saved');
+  await expect(
+    page.getByRole('link', { name: 'Tralee, Co. Kerry · 1+ bedrooms · Up to €1,800 a month' }),
+  ).toBeVisible();
+  await expect(search).toHaveCount(0);
+
+  // A search somewhere else is a new search: nothing offers to change this one.
+  await page.goto('/?where=dingle&beds=2');
+  await page
+    .getByRole('button', { name: /Save search|Tell me when one comes up/ })
+    .first()
+    .click();
+  await expect(sheet.getByRole('radio')).toHaveCount(4);
+  await expect(sheet.getByRole('button', { name: 'Update saved search' })).toHaveCount(0);
+});
+
+test('UX-SR-29, UX-SR-32: from an alert, how often is changed on a page with one button; a mail app’s unsubscribe is one post', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize(phone);
+  const renter = await signUpRenter(page);
+  await page.goto('/?where=listowel&beds=1');
+  await page
+    .getByRole('button', { name: /Save search|Tell me when one comes up/ })
+    .first()
+    .click();
+  await saveFromSheet(page);
+  await expect(page.getByText('You’ll hear when one comes up')).toBeVisible();
+  await aHomeGoesLive({
+    address: '2 Church Street',
+    area: 'Listowel',
+    county: 'Kerry',
+    rent: 1300,
+    beds: 1,
+  });
+  await runTheAlertJob();
+  const alerts = (await mailTo(renter)).filter((mail) => mail.subject.startsWith('New: '));
+  const [alert] = alerts;
+  expect(alert!.subject).toBe('New: 1-bed apartment in Listowel, €1,300 a month');
+  const token = /\/alerts\/([A-Za-z0-9_-]{43})\/often/.exec(alert!.text)![1]!;
+
+  // "Change how often": the page asks, and "Save" changes it.
+  await page.goto(`/alerts/${token}/often`);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'How often should we email you?' }),
+  ).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'As soon as one is listed' })).toBeChecked();
+  await atBothWidths(page, 'often');
+  await page.getByRole('radio', { name: 'Once a week, on Mondays at 8am' }).check();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'You’ll hear once a week' }),
+  ).toBeVisible();
+  await expectAccessible(page);
+  // An older email's switch opens the same page, with its choice picked, and changes nothing.
+  await page.goto(`/alerts/${token}/daily`);
+  await expect(page.getByRole('radio', { name: 'Once a day, at 8am' })).toBeChecked();
+  await page.goto('/saved');
+  await expect(page.getByLabel('Emails')).toHaveValue('weekly');
+
+  // The mail app's own "Unsubscribe": opened, it asks first; posted to, it stops the emails.
+  const opened = await request.get(`/api/alerts/${token}/stop`, { maxRedirects: 0 });
+  expect(opened.status()).toBe(307);
+  expect(opened.headers().location).toContain(`/alerts/${token}/stop`);
+  await page.goto('/saved');
+  await expect(
+    page.getByText('We’ll email you when a new home fits', { exact: false }),
+  ).toBeVisible();
+  const posted = await request.post(`/api/alerts/${token}/stop`, {
+    form: { 'List-Unsubscribe': 'One-Click' },
+  });
+  expect(posted.status()).toBe(200);
+  await page.goto('/saved');
+  await expect(page.getByText('Emails about new homes are off.', { exact: false })).toBeVisible();
 });

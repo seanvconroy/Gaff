@@ -239,6 +239,11 @@ test('M85, M86: Saved shows a saved home’s lower rent, and each search’s cho
   await page.getByRole('button', { name: 'Save 2-bed apartment · Kilrush, Co. Clare' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
   await page.getByRole('button', { name: 'Save search' }).click();
+  // UX-SR-32: the sheet asks how often; as soon as one is listed, unless they choose.
+  await page
+    .getByRole('dialog', { name: 'Save search' })
+    .getByRole('button', { name: 'Save search' })
+    .click();
   await expect(
     page.getByRole('status').filter({ hasText: 'Saved. We’ll email you when a new home fits.' }),
   ).toBeVisible();
@@ -248,14 +253,15 @@ test('M85, M86: Saved shows a saved home’s lower rent, and each search’s cho
   await page.goto('/saved');
   const homes = page.getByRole('list', { name: 'Homes' });
   await expect(homes.getByText('Rent down to €1,550 a month, from €1,650 a month')).toBeVisible();
-  await expect(page.getByText('As soon as one is listed')).toBeVisible();
+  const emails = page.getByLabel('Emails');
+  await expect(emails).toHaveValue('instant');
   await atBothWidths(page, 'saved-changes');
 
-  // M86: once a day instead, in one tap.
-  await page.getByRole('button', { name: /^Once a day instead/ }).click();
+  // M86, UX-SR-32: how often is chosen on the search itself.
+  await emails.selectOption({ label: 'Once a day, at 8am' });
   await expect(
     page.getByRole('status').filter({ hasText: 'You’ll hear once a day, at 8am' }),
   ).toBeVisible();
-  await expect(page.getByText('Once a day, at 8am', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^As soon as listed instead/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Emails')).toHaveValue('daily');
 });

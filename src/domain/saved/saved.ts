@@ -137,13 +137,23 @@ export function emailSearchRetention(
 }
 
 /**
- * M86 (Q51): how a saved search tells its renter. As soon as a home that fits is listed (the
- * default), a couple of minutes' worth of homes in one email; or once a day, at 8am Irish time.
- * The choice is on each search, changed on Saved and from the foot of every alert.
+ * M86 (Q51), UX-SR-32: how a saved search tells its renter. As soon as a home that fits is
+ * listed (the default), a couple of minutes' worth of homes in one email; once a day, at 8am
+ * Irish time; once a week, at 8am on a Monday; or not at all (`off`): the search is kept on
+ * Saved and sends nothing. The choice is on each search: asked as it is saved, and changed on
+ * Saved or from the foot of every alert.
  */
-export const alertFrequencies = ['instant', 'daily'] as const;
+export const alertFrequencies = ['instant', 'daily', 'weekly', 'off'] as const;
 export type AlertFrequency = (typeof alertFrequencies)[number];
 export const alertFrequencySchema = z.enum(alertFrequencies);
+
+/**
+ * UX-SR-32: the choices that send an email. A search held by an email alone has only these:
+ * with no account there is no Saved to keep a silent one on.
+ */
+export const emailingFrequencies = ['instant', 'daily', 'weekly'] as const;
+export type EmailingFrequency = (typeof emailingFrequencies)[number];
+export const emailingFrequencySchema = z.enum(emailingFrequencies);
 
 /**
  * M87: an instant alert waits this long for other homes, so several listed together are one
@@ -172,13 +182,24 @@ export function dailyAlertsMayGo(now: Date): boolean {
   return Number(irishClock(now).slice(0, 2)) >= DAILY_HOUR;
 }
 
-/** A home as an alert sees it: search's facts, and when it was last news. */
+/** UX-SR-32: the weekly email goes on a Monday (0 is Sunday). */
+export const WEEKLY_DAY = 1;
+
+/** UX-SR-32: whether it is a Monday in Ireland, at 8am or later, so the week's email may go. */
+export function weeklyAlertsMayGo(now: Date): boolean {
+  const today = new Date(`${irishToday(now)}T12:00:00Z`);
+  return today.getUTCDay() === WEEKLY_DAY && dailyAlertsMayGo(now);
+}
+
+/** A home as an alert sees it: search's facts, and when its rent last came down. */
 export type AlertableHome = SearchableHome & {
   /**
-   * M86: when it was last news: when it went live, or when its rent last came down, whichever
-   * is later. Missing: when it went live.
+   * M86: when its rent last came down, where that was after it went live. A lower rent is news
+   * again. Missing: it is news from when it went live.
    */
   newsAt?: Date;
+  /** UX-SR-33: what the rent was before it came down, for "Rent down from €1,900 a month". */
+  rentWasCents?: number;
 };
 
 const newsOf = (home: AlertableHome) => home.newsAt ?? home.liveAt;
@@ -186,16 +207,24 @@ const newsOf = (home: AlertableHome) => home.newsAt ?? home.liveAt;
 /** What the alert job knows of one saved search. */
 export interface SearchToAlert {
   filters: SearchFilters;
-  /** When it was saved (or confirmed): only homes that are news after it are new to it. */
+  /** When it was saved (or confirmed, or last changed). */
   since: Date;
   /** Homes already told about, by public reference: each home once. */
   told: readonly string[];
+  /**
+   * UX-SR-30: the homes that fitted when it was saved, by public reference: what the renter was
+   * looking at as they saved it. Null: a search saved before these were kept, which goes by
+   * when a home went live.
+   */
+  known: readonly string[] | null;
 }
 
 /**
- * UX-SR-10, UX-MT-16, M86: the homes a saved search tells its renter about. A home that fits
- * everything asked (search's own matcher, `searchHomes`), that went live or came down in rent
- * after the search was saved, and hasn't been told about before. Homes that are only close
+ * UX-SR-10, UX-MT-16, M86, UX-SR-30: the homes a saved search tells its renter about. A home
+ * that fits everything asked (search's own matcher, `searchHomes`), that the renter wasn't
+ * shown when they saved the search, and hasn't been told about since. It doesn't matter how the
+ * home came to be public: listed, switched on to gaff.ie later, put back after a hold. A home
+ * they were shown is news once more if its rent has come down since. Homes that are only close
  * aren't sent: an alert says a home fits. Nothing about any operator or any renter decides who
  * is told: only the search and the home's own facts.
  */
@@ -205,11 +234,29 @@ export function newHomesFor<H extends AlertableHome>(
   g: Gazetteer,
 ): H[] {
   const told = new Set(search.told);
+  const known = search.known === null ? null : new Set(search.known);
+  const since = search.since.getTime();
+  const isNews = (home: H) =>
+    known === null
+      ? newsOf(home).getTime() > since
+      : !known.has(home.id) || (home.newsAt !== undefined && home.newsAt.getTime() > since);
   return searchHomes(
-    homes.filter((home) => newsOf(home).getTime() > search.since.getTime() && !told.has(home.id)),
+    homes.filter((home) => !told.has(home.id) && isNews(home)),
     search.filters,
     g,
   ).fits;
+}
+
+/**
+ * UX-SR-30: the homes a search knows as it is saved: every home that fits it now. They are what
+ * the renter is looking at, so none of them is news.
+ */
+export function homesKnownTo<H extends SearchableHome>(
+  filters: SearchFilters,
+  homes: readonly H[],
+  g: Gazetteer,
+): string[] {
+  return searchHomes(homes, filters, g).fits.map((home) => home.id);
 }
 
 /**
@@ -220,28 +267,60 @@ export function alertDueToday(lastSentAt: Date | null, now: Date): boolean {
   return lastSentAt === null || irishToday(lastSentAt) !== irishToday(now);
 }
 
-/** The most homes one alert lists. The rest wait for the next email. */
+/**
+ * UX-SR-35: how long one look at a saved search lasts. Opening it again within this (a change
+ * of order, a refresh) is the same look: the homes marked "New" stay marked.
+ */
+export const SEARCH_VISIT_MINUTES = 30;
+
+/**
+ * UX-SR-35: what opening a saved search does to when it was seen. Every opening is seeing it,
+ * so `lastSeenAt` moves to now and Saved counts only what is listed after. What the search marks
+ * "New" is measured from the look before this one (`seenBeforeAt`), which moves only when a new
+ * look starts: within one look the same homes stay marked. `since` is when the search was saved
+ * or last changed: what "before" means the first time it is opened.
+ */
+export function openingSearch(
+  seen: { lastSeenAt: Date | null; seenBeforeAt: Date | null; since: Date },
+  now: Date,
+): { lastSeenAt: Date; seenBeforeAt: Date } {
+  const sameLook =
+    seen.lastSeenAt !== null &&
+    now.getTime() - seen.lastSeenAt.getTime() < SEARCH_VISIT_MINUTES * 60_000;
+  return {
+    lastSeenAt: now,
+    seenBeforeAt: sameLook ? (seen.seenBeforeAt ?? seen.since) : (seen.lastSeenAt ?? seen.since),
+  };
+}
+
+/** The most homes one alert shows. It says how many more there are, and links to them all. */
 export const MAX_HOMES_PER_ALERT = 10;
 
 /**
  * One email's homes, across every search of one person or address: each home once, even when
- * two searches find it, newest first, at most `MAX_HOMES_PER_ALERT`.
+ * two searches find it, newest first. UX-SR-34: the email shows `MAX_HOMES_PER_ALERT` at most
+ * and says how many `more` there are; every home found is told, so a long list is one email
+ * and never a run of them.
  */
 export function homesForOneEmail<H extends AlertableHome>(
   perSearch: ReadonlyArray<{ searchId: string; homes: readonly H[] }>,
-): { homes: H[]; told: Map<string, string[]> } {
+): { homes: H[]; more: number; told: Map<string, string[]> } {
   const seen = new Map<string, H>();
   for (const { homes } of perSearch) for (const home of homes) seen.set(home.id, home);
-  const homes = [...seen.values()]
-    .sort((a, b) => newsOf(b).getTime() - newsOf(a).getTime() || a.id.localeCompare(b.id))
-    .slice(0, MAX_HOMES_PER_ALERT);
-  const sent = new Set(homes.map((home) => home.id));
+  const all = [...seen.values()].sort(
+    (a, b) => newsOf(b).getTime() - newsOf(a).getTime() || a.id.localeCompare(b.id),
+  );
+  const homes = all.slice(0, MAX_HOMES_PER_ALERT);
   const told = new Map<string, string[]>();
   for (const { searchId, homes: found } of perSearch) {
-    const these = found.filter((home) => sent.has(home.id)).map((home) => home.id);
-    if (these.length > 0) told.set(searchId, these);
+    if (found.length > 0) {
+      told.set(
+        searchId,
+        found.map((home) => home.id),
+      );
+    }
   }
-  return { homes, told };
+  return { homes, more: all.length - homes.length, told };
 }
 
 /**

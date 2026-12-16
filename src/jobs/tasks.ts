@@ -139,6 +139,15 @@ export const taskList: TaskList = {
     const sent = await sendSearchAlerts('daily');
     // Counts only: never who was told, or about which home.
     console.log(`Saved searches: ${sent.emails} daily alerts queued, ${sent.homes} homes in them.`);
+    // UX-SR-32: the week's email, on a Monday. On any other day the job does nothing.
+    const weekly = await sendSearchAlerts('weekly');
+    console.log(
+      `Saved searches: ${weekly.emails} weekly alerts queued, ${weekly.homes} homes in them.`,
+    );
+    // UX-SR-30: and the searches that hear as soon as a home is listed, in case a home became
+    // public some way that queued no run of its own. Nothing waits past the next morning.
+    const late = await sendSearchAlerts('instant');
+    console.log(`Saved searches: ${late.emails} alerts queued, ${late.homes} homes in them.`);
   },
   // M86, M87: a couple of minutes after a home went public or came down in rent.
   instant_search_alerts: async () => {

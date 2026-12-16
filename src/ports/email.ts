@@ -10,6 +10,11 @@ export interface OutgoingEmail {
   html?: string;
   /** The same for every retry of one message, so a provider that supports it sends it once. */
   idempotencyKey?: string;
+  /**
+   * UX-SR-29: headers a mail app reads, by name: "List-Unsubscribe" and "List-Unsubscribe-Post",
+   * so an alert can be stopped from the mail app's own button. Never anything about a person.
+   */
+  headers?: Record<string, string>;
 }
 
 export interface EmailSender {

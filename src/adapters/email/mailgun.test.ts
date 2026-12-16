@@ -12,7 +12,9 @@ describe('ADR-0010: sending with Mailgun (EU)', () => {
     text: 'Hello',
   };
 
-  const send = async (message: typeof email & { html?: string }) => {
+  const send = async (
+    message: typeof email & { html?: string; headers?: Record<string, string> },
+  ) => {
     const fetchMock = vi.fn(async () => Response.json({ id: '<mg-1@mail.gaff.test>' }));
     vi.stubGlobal('fetch', fetchMock);
     await mailgunSender({ apiKey: 'key-test', domain: 'mail.gaff.test' }).send(message);
@@ -27,6 +29,18 @@ describe('ADR-0010: sending with Mailgun (EU)', () => {
     expect(form.get('html')).toBeNull();
     expect(form.get('h:Reply-To')).toBe('halcyon+r7@in.gaff.test');
     expect(form.get('o:tracking')).toBe('no');
+  });
+
+  it('UX-SR-29: sends the headers a mail app reads, such as its own unsubscribe button', async () => {
+    const { form } = await send({
+      ...email,
+      headers: {
+        'List-Unsubscribe': '<https://gaff.test/api/alerts/abc/stop>',
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      },
+    });
+    expect(form.get('h:List-Unsubscribe')).toBe('<https://gaff.test/api/alerts/abc/stop>');
+    expect(form.get('h:List-Unsubscribe-Post')).toBe('List-Unsubscribe=One-Click');
   });
 
   it('UX-PP-10: sends the laid-out email beside its plain text when there is one', async () => {

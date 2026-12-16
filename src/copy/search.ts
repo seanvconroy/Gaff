@@ -128,6 +128,8 @@ export const searchCopy = {
   } satisfies Record<SearchOrder, string>,
   /** UX-SR-27: on the photo of a home listed today. */
   newToday: 'New today',
+  /** UX-SR-35: in a saved search, a home listed since its renter last looked. */
+  newSince: 'New',
   whereNotFound: 'Gaff doesn’t know that place yet. Try a town, a Dublin district or a county.',
   /** M56, M121: the place search under "Where". */
   where: {

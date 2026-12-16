@@ -32,7 +32,7 @@ export const privacyDocument: LegalDocument = {
   linkLabel: 'Privacy',
   description:
     'What Gaff does with your personal details: what it keeps, why, for how long, who sees it and your rights.',
-  updated: '2026-12-15',
+  updated: '2026-12-16',
   intro: [
     'This says what Gaff does with your personal details when you use Gaff: what we keep, why, for how long, who sees it, and what you can do about it.',
   ],
@@ -127,8 +127,8 @@ export const privacyDocument: LegalDocument = {
               'While your homes are on Gaff, and until you delete your profile',
             ],
             [
-              'Homes and searches you save, and the alerts you ask for',
-              'To show them to you, and to email you when a home matches',
+              'Homes and searches you save, how often you asked to be emailed about each search, and when you last opened it',
+              'To show them to you, to say which homes are new since you last looked, and to email you when a home matches',
               'Our agreement with you',
               `Until you remove them. A saved search held by an email address alone is dropped if it isn’t confirmed within ${CONFIRM_WITHIN_HOURS} hours, and deleted ${years} after it was confirmed`,
             ],

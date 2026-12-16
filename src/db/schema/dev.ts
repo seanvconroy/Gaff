@@ -1,4 +1,4 @@
-import { customType, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { customType, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { createdAt } from './columns';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
@@ -20,6 +20,8 @@ export const devOutbox = pgTable('dev_outbox', {
   text: text().notNull(),
   /** The message in the email layout (UX-PP-10), where it was sent with one. */
   html: text(),
+  /** UX-SR-29: the headers it was sent with, where it had any ("List-Unsubscribe"). */
+  headers: jsonb().$type<Record<string, string>>(),
   createdAt: createdAt(),
 });
 

@@ -355,9 +355,13 @@ for (const [width, viewport] of widths) {
     await expectAccessible(page);
     // UX-SR-10 (WP-23): signed out, it asks for an email address and nothing more.
     await page.getByRole('button', { name: 'Tell me when one comes up' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Tell me when one comes up' });
+    // UX-SR-32: one sheet: the search in words, an email address, and how often. Nothing more.
+    const sheet = page.getByRole('dialog', { name: 'Save search' });
+    await expect(sheet.getByText('Greystones, Co. Wicklow · Up to €900 a month')).toBeVisible();
     await expect(sheet.getByRole('textbox')).toHaveCount(1);
     await expect(sheet.getByLabel('Your email')).toBeVisible();
+    await expect(sheet.getByRole('radio')).toHaveCount(3);
+    await expect(sheet.getByRole('radio', { name: 'As soon as one is listed' })).toBeChecked();
   });
 }
 

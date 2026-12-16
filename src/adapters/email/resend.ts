@@ -24,6 +24,7 @@ export function resendSender(config: { apiKey: string }): EmailSender {
           text: email.text,
           ...(email.html ? { html: email.html } : {}),
           ...(email.replyTo ? { reply_to: email.replyTo } : {}),
+          ...(email.headers ? { headers: email.headers } : {}),
         }),
       });
       if (!response.ok) {

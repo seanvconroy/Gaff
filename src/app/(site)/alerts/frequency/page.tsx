@@ -16,7 +16,7 @@ export default async function AlertsFrequency({
   searchParams: Promise<{ to?: string }>;
 }) {
   const { to } = await searchParams;
-  const words = savedCopy.frequencyChanged[to === 'daily' ? 'daily' : 'instant'];
+  const words = savedCopy.frequencyChanged[to === 'daily' || to === 'weekly' ? to : 'instant'];
   return (
     <div className={styles.page}>
       <Outcome tone="success" title={words.title} headingLevel={1}>

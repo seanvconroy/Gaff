@@ -120,7 +120,7 @@ export const cookiesDocument: LegalDocument = {
   linkLabel: 'Cookies',
   description:
     'The cookies Gaff keeps on your device. Only the ones it needs to sign you in and keep private links private.',
-  updated: '2026-12-15',
+  updated: '2026-12-16',
   intro: [
     'A cookie is a small file a website keeps in your browser. This page lists every one Gaff uses.',
   ],
@@ -156,6 +156,9 @@ export const cookiesDocument: LegalDocument = {
       blocks: [
         p(
           'The places you searched for are remembered in your browser tab (“gaff-recent-places”, in session storage), so Search can offer them again. They aren’t sent to Gaff, and your browser clears them when you close the tab.',
+        ),
+        p(
+          'When you open one of your saved searches, your browser tab remembers which one (“gaff-opened-search”, in session storage), so that if you change it, “Save search” can offer to update it. Your browser clears it when you close the tab.',
         ),
       ],
     },

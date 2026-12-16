@@ -8,6 +8,9 @@ import {
   alertFrequencySchema,
   type AlertableHome,
   dailyAlertsMayGo,
+  emailingFrequencySchema,
+  homesKnownTo,
+  weeklyAlertsMayGo,
   nextDailySend,
   savedHomeChanges,
   alertEmailSchema,
@@ -18,6 +21,7 @@ import {
   MAX_HOMES_PER_ALERT,
   NEVER_KEPT,
   newHomesFor,
+  openingSearch,
   savedHomeRefSchema,
   searchKey,
   worthKeeping,
@@ -136,7 +140,11 @@ describe('Saved homes are held by the home’s public reference', () => {
 });
 
 describe('UX-SR-10, UX-MT-16: which homes a saved search tells its renter about', () => {
-  const search = { filters: { where: 'greystones', beds: 2, maxRent: 2000 }, since: SAVED };
+  const search = {
+    filters: { where: 'greystones', beds: 2, maxRent: 2000 },
+    since: SAVED,
+    known: null,
+  };
 
   it('UX-SR-10: a new home that fits everything asked is told', () => {
     const home = aHome();
@@ -168,7 +176,11 @@ describe('UX-SR-10, UX-MT-16: which homes a saved search tells its renter about'
 });
 
 describe('M86: a home whose rent came down is news again, once', () => {
-  const search = { filters: { where: 'greystones', beds: 2, maxRent: 2000 }, since: SAVED };
+  const search = {
+    filters: { where: 'greystones', beds: 2, maxRent: 2000 },
+    since: SAVED,
+    known: null,
+  };
 
   it('M86: a home live before the search, whose rent came down after it, is told', () => {
     const cheaper = aHome({
@@ -189,9 +201,21 @@ describe('M86: a home whose rent came down is news again, once', () => {
 });
 
 describe('M86 (Q51): as soon as a home is listed, or once a day at 8am', () => {
-  it('M86: the two choices, and nothing else', () => {
-    expect(alertFrequencySchema.options).toEqual(['instant', 'daily']);
-    expect(alertFrequencySchema.safeParse('weekly').success).toBe(false);
+  it('UX-SR-32: four choices, and nothing else; a search held by an email alone has the three that email', () => {
+    expect(alertFrequencySchema.options).toEqual(['instant', 'daily', 'weekly', 'off']);
+    expect(alertFrequencySchema.safeParse('hourly').success).toBe(false);
+    expect(emailingFrequencySchema.options).toEqual(['instant', 'daily', 'weekly']);
+    expect(emailingFrequencySchema.safeParse('off').success).toBe(false);
+  });
+
+  it('UX-SR-32: the weekly email goes on a Monday, at 8am Irish time', () => {
+    // 23 November 2026 is a Monday.
+    expect(weeklyAlertsMayGo(new Date('2026-11-23T08:00:00Z'))).toBe(true);
+    expect(weeklyAlertsMayGo(new Date('2026-11-23T07:59:00Z'))).toBe(false);
+    expect(weeklyAlertsMayGo(new Date('2026-11-24T08:00:00Z'))).toBe(false);
+    // Late on a Sunday in UTC is already Monday in Ireland's summer, but not yet 8am.
+    expect(weeklyAlertsMayGo(new Date('2026-07-19T23:30:00Z'))).toBe(false);
+    expect(weeklyAlertsMayGo(new Date('2026-07-20T07:00:00Z'))).toBe(true);
   });
 
   it('M86: the daily email goes at 8am Irish time, in winter and in summer', () => {
@@ -282,13 +306,45 @@ describe('UX-SR-10: one email a day at most', () => {
     expect(told.get('s2')).toEqual([b.id]);
   });
 
-  it('UX-SR-10: a long list waits: only the homes sent are marked told', () => {
+  it('UX-SR-34: a long list is one email: ten are shown, the rest are counted, and all are told', () => {
     const many = Array.from({ length: MAX_HOMES_PER_ALERT + 2 }, (_, i) =>
       aHome({ liveAt: new Date(Date.UTC(2026, 10, 20, i)) }),
     );
-    const { homes, told } = homesForOneEmail([{ searchId: 's1', homes: many }]);
+    const { homes, more, told } = homesForOneEmail([{ searchId: 's1', homes: many }]);
     expect(homes).toHaveLength(MAX_HOMES_PER_ALERT);
-    expect(told.get('s1')).toHaveLength(MAX_HOMES_PER_ALERT);
+    expect(more).toBe(2);
+    expect(told.get('s1')).toHaveLength(MAX_HOMES_PER_ALERT + 2);
+    // A search that found nothing has nothing to mark.
+    expect(homesForOneEmail([{ searchId: 's2', homes: [] }]).told.has('s2')).toBe(false);
+  });
+});
+
+describe('UX-SR-30: a home is news however it came to be public', () => {
+  const filters = { where: 'greystones', beds: 2, maxRent: 2000 };
+
+  it('UX-SR-30: a search knows the homes that fit as it is saved, and only those', () => {
+    const fits = aHome();
+    const dear = aHome({ rentCents: 2_400_00 });
+    expect(homesKnownTo(filters, [fits, dear], g)).toEqual([fits.id]);
+  });
+
+  it('UX-SR-30: a home that went live before the search was saved, and public after, is told', () => {
+    // Live on the 10th, switched on to gaff.ie after the search was saved on the 17th.
+    const late = aHome({ liveAt: new Date('2026-11-10T12:00:00Z') });
+    const search = { filters, since: SAVED, told: [], known: [] };
+    expect(newHomesFor(search, [late], g)).toEqual([late]);
+    expect(newHomesFor({ ...search, told: [late.id] }, [late], g)).toEqual([]);
+  });
+
+  it('UX-SR-30: a home the renter was shown as they saved isn’t news, until its rent comes down', () => {
+    const shown = aHome({ liveAt: new Date('2026-11-10T12:00:00Z') });
+    const search = { filters, since: SAVED, told: [], known: [shown.id] };
+    expect(newHomesFor(search, [shown], g)).toEqual([]);
+    const cheaper = { ...shown, newsAt: new Date('2026-11-18T12:00:00Z'), rentWasCents: 1_950_00 };
+    expect(newHomesFor(search, [cheaper], g)).toEqual([cheaper]);
+    // A rent that came down before the search was saved is what they were shown.
+    const before = { ...shown, newsAt: new Date('2026-11-12T12:00:00Z') };
+    expect(newHomesFor(search, [before], g)).toEqual([]);
   });
 });
 
@@ -305,5 +361,35 @@ describe('Rule 9: a saved search held by an email alone', () => {
     const search = { createdAt: created, confirmedAt: created };
     expect(emailSearchRetention(search, new Date('2028-11-16T12:00:00Z'))).toBe('keep');
     expect(emailSearchRetention(search, new Date('2028-11-17T12:00:00Z'))).toBe('delete');
+  });
+});
+
+describe('UX-SR-35: looking at a saved search', () => {
+  const since = new Date('2026-11-17T12:00:00Z');
+
+  it('UX-SR-35: the first look is new against when it was saved', () => {
+    const now = new Date('2026-11-20T09:00:00Z');
+    expect(openingSearch({ lastSeenAt: null, seenBeforeAt: null, since }, now)).toEqual({
+      lastSeenAt: now,
+      seenBeforeAt: since,
+    });
+  });
+
+  it('UX-SR-35: opening it again within half an hour is seeing it again, and the same look: what was new stays new', () => {
+    const first = new Date('2026-11-20T09:00:00Z');
+    const again = new Date('2026-11-20T09:20:00Z');
+    expect(openingSearch({ lastSeenAt: first, seenBeforeAt: since, since }, again)).toEqual({
+      lastSeenAt: again,
+      seenBeforeAt: since,
+    });
+  });
+
+  it('UX-SR-35: a later look is new against the look before it', () => {
+    const first = new Date('2026-11-20T09:00:00Z');
+    const later = new Date('2026-11-21T09:00:00Z');
+    expect(openingSearch({ lastSeenAt: first, seenBeforeAt: since, since }, later)).toEqual({
+      lastSeenAt: later,
+      seenBeforeAt: first,
+    });
   });
 });

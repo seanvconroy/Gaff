@@ -33,6 +33,7 @@ import { EmptyState } from '@/ui/EmptyState';
 import { HomeCard, HomeGrid } from '@/ui/HomeCard';
 import { Skeleton, SkeletonGroup } from '@/ui/Skeleton';
 import { OrderMenu } from './OrderMenu';
+import type { KeptSearch } from '@/server/saved/searches';
 import { SaveHome, TellMeWhen } from './Saving';
 import styles from './search.module.css';
 
@@ -41,7 +42,13 @@ const FIRST_CARDS = 4;
 
 /** Who is looking, as far as saving goes: signed out, or the homes and this search they keep. */
 export type Saver =
-  { signedIn: false } | { signedIn: true; savedRefs: string[]; keepsSearch: boolean };
+  | { signedIn: false }
+  | {
+      signedIn: true;
+      savedRefs: string[];
+      /** This search on their profile, where they keep it, and when they last looked at it. */
+      kept: KeptSearch | null;
+    };
 
 /**
  * UX-SR-2, UX-SR-6, UX-SR-7, UX-SR-9: the homes under the header. With no filters, every home
@@ -59,6 +66,7 @@ export async function Results({
   filters,
   g,
   saver,
+  words,
   order = 'newest',
   near = false,
   keep = {},
@@ -70,6 +78,8 @@ export async function Results({
   /** The search's place, looked up (`resolveSearch`). */
   g: Gazetteer;
   saver: Saver;
+  /** The search in words, as its chips say it: what "Save search" says it is saving. */
+  words: string;
   /** UX-SR-22: the order asked for. */
   order?: SearchOrder;
   /** The search is near a road or landmark, so "Nearest first" can be offered. */
@@ -96,6 +106,8 @@ export async function Results({
     after(() => countSearch(found));
   }
   const today = irishToday();
+  // UX-SR-35: in a search they keep, a home listed since they last looked is marked "New".
+  const seenBefore = saver.signedIn ? (saver.kept?.seenBefore ?? null) : null;
   const query = new URLSearchParams(filtersToParams(asked)).toString();
   const back = searchHref(filters);
   // The first cards are on the screen as the page opens: their covers come with it.
@@ -113,6 +125,7 @@ export async function Results({
       signedIn={saver.signedIn}
       back={back}
       onMap={beside}
+      newSince={seenBefore}
     />
   );
   // BA-15 (M75): a development's alike homes are one card per type, as their own step after
@@ -156,9 +169,10 @@ export async function Results({
     <TellMeWhen
       key={query}
       query={query}
+      words={words}
       primary
       signedIn={saver.signedIn}
-      kept={saver.signedIn && saver.keepsSearch}
+      keptId={saver.signedIn ? (saver.kept?.id ?? null) : null}
     />
   ) : undefined;
 
@@ -233,6 +247,7 @@ function Card({
   back,
   onMap,
   first,
+  newSince,
 }: {
   home: HomeOnGaff;
   today: string;
@@ -244,6 +259,8 @@ function Card({
   /** M117: the home has a pin on the map beside the list, for the two to light each other. */
   onMap: boolean;
   first: boolean;
+  /** UX-SR-35: when they last looked at this saved search. Null: it isn't one of theirs. */
+  newSince: Date | null;
 }) {
   const line = cardLine(home);
   return (
@@ -252,8 +269,14 @@ function Card({
       title={formatRent(home.rentCents)}
       line={line}
       details={[freeFrom(home.availableFrom, today), ...(note ? [note] : [])]}
-      // UX-SR-27: listed today, in Ireland.
-      tag={irishToday(home.liveAt) === today ? searchCopy.newToday : undefined}
+      // UX-SR-27: listed today, in Ireland. UX-SR-35: or since they last looked at this search.
+      tag={
+        irishToday(home.liveAt) === today
+          ? searchCopy.newToday
+          : newSince && home.liveAt > newSince
+            ? searchCopy.newSince
+            : undefined
+      }
       photo={home.cover}
       photos={home.photos}
       photosOf={line}

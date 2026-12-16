@@ -17,7 +17,7 @@ import { mapSettings } from '@/lib/map';
 import { currentPerson } from '@/server/context/current-person';
 import { enquiriesNeedingThem } from '@/server/renter/enquiries';
 import { savedHomeRefs } from '@/server/saved/homes';
-import { keepsSearch } from '@/server/saved/searches';
+import { openKeptSearch } from '@/server/saved/searches';
 import { coldMark } from '@/server/ops/cold';
 import { nearbyForRequest } from '@/server/search/nearby';
 import { resolveSearch } from '@/server/search/where';
@@ -89,9 +89,9 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
     ? {
         signedIn: true,
         savedRefs: await savedHomeRefs(person.userId),
-        keepsSearch: searching
-          ? await keepsSearch(person.userId, nearby ? { ...filters, box: nearby } : filters)
-          : false,
+        kept: searching
+          ? await openKeptSearch(person.userId, nearby ? { ...filters, box: nearby } : filters)
+          : null,
       }
     : { signedIn: false };
   return (

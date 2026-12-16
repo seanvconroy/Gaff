@@ -212,7 +212,14 @@ export async function profileForDownload(person: SignedInPerson): Promise<Profil
       .from(savedHomes)
       .where(eq(savedHomes.userId, person.id));
     const searches = await tx
-      .select({ filters: savedSearches.filters, savedAt: savedSearches.createdAt })
+      .select({
+        filters: savedSearches.filters,
+        savedAt: savedSearches.createdAt,
+        // Q74: how often it emails, when it was last changed and when they last opened it.
+        frequency: savedSearches.frequency,
+        changedAt: savedSearches.changedAt,
+        lastOpenedAt: savedSearches.lastSeenAt,
+      })
       .from(savedSearches)
       .where(eq(savedSearches.userId, person.id));
     const identity = await keptIdentityIn(tx, person.id);

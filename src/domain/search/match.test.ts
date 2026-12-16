@@ -3,6 +3,7 @@ import { fixtureGazetteer } from '@/domain/places/fixture';
 import { countOf } from './count';
 import {
   berFits,
+  farOff,
   keywordsMissing,
   missesOf,
   moveWindow,
@@ -53,6 +54,48 @@ describe('UX-SR-7: homes that fit first, then "Close to what you asked"', () => 
     const { fits, close } = searchHomes([small], { beds: 3 }, g);
     expect(fits).toEqual([]);
     expect(close).toEqual([{ home: small, miss: { point: 'beds', bedrooms: 2, asked: 3 } }]);
+  });
+
+  it('Q87: close means close: a rent within a tenth of what was asked, and no further', () => {
+    const justOver = aHome({ rentCents: 990_00 });
+    const wellOver = aHome({ rentCents: 991_00 });
+    const farOver = aHome({ rentCents: 2_600_00 });
+    const found = searchHomes([justOver, wellOver, farOver], { maxRent: 900 }, g);
+    // €990 is a tenth over €900: close. €991 and €2,600 aren't, and aren't shown.
+    expect(found.fits).toEqual([]);
+    expect(found.close.map((each) => each.home.id)).toEqual([justOver.id]);
+    // The same under the least asked: €1,350 is a tenth under €1,500.
+    const under = aHome({ rentCents: 1_350_00 });
+    const wellUnder = aHome({ rentCents: 1_349_00 });
+    expect(
+      searchHomes([under, wellUnder], { minRent: 1500 }, g).close.map((each) => each.home.id),
+    ).toEqual([under.id]);
+  });
+
+  it('Q87: one room fewer is close, two fewer isn’t; a home that doesn’t say is never far off', () => {
+    const two = aHome({ bedrooms: 2 });
+    const one = aHome({ bedrooms: 1 });
+    expect(searchHomes([two, one], { beds: 3 }, g).close.map((each) => each.home.id)).toEqual([
+      two.id,
+    ]);
+    const oneBath = aHome({ bathrooms: 1 });
+    const notSaid = aHome({ bathrooms: null });
+    const baths = searchHomes([oneBath, notSaid, aHome({ bathrooms: 2 })], { baths: 3 }, g);
+    // One bathroom is two fewer than three. The home that doesn't say may have them (UX-SR-23).
+    expect(baths.close.map((each) => each.home.id).sort()).toEqual(
+      [notSaid.id, baths.close.find((each) => each.home.bathrooms === 2)!.home.id].sort(),
+    );
+    expect(baths.close.map((each) => each.home.id)).not.toContain(oneBath.id);
+  });
+
+  it('Q87: only a miss with a size can be far off', () => {
+    expect(farOff({ point: 'maxRent', rentCents: 2_200_00, asked: 2000 })).toBe(false);
+    expect(farOff({ point: 'maxRent', rentCents: 2_201_00, asked: 2000 })).toBe(true);
+    expect(farOff({ point: 'beds', bedrooms: 0, asked: 1 })).toBe(false);
+    expect(farOff({ point: 'beds', bedrooms: 0, asked: 2 })).toBe(true);
+    expect(farOff({ point: 'baths', bathrooms: null, asked: 4 })).toBe(false);
+    expect(farOff({ point: 'pets' })).toBe(false);
+    expect(farOff({ point: 'dishwasher', said: true })).toBe(false);
   });
 
   it('UX-SR-7: a home that misses on two points isn’t shown', () => {
@@ -425,7 +468,7 @@ describe('UX-SR-29: several places, and a distance round them', () => {
   });
 
   it('UX-SR-29: what a home misses is asked the same, whichever place it is in', () => {
-    const dear = aHome({ rentCents: 2_600_00, area: 'Donnybrook, Dublin 4' });
+    const dear = aHome({ rentCents: 2_150_00, area: 'Donnybrook, Dublin 4' });
     const { fits, close } = searchHomes(
       [ranelagh, dear, cork],
       { where: ['ranelagh', 'donnybrook'], maxRent: 2000 },
@@ -433,7 +476,7 @@ describe('UX-SR-29: several places, and a distance round them', () => {
     );
     expect(fits).toEqual([ranelagh]);
     expect(close).toEqual([
-      { home: dear, miss: { point: 'maxRent', rentCents: 2_600_00, asked: 2000 } },
+      { home: dear, miss: { point: 'maxRent', rentCents: 2_150_00, asked: 2000 } },
     ]);
   });
 

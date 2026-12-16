@@ -205,7 +205,6 @@ const box = (page: Page) => page.getByRole('combobox', { name: 'What are you loo
 /** The places in the search box: the first list of them (open, the list under it has them too). */
 const inBox = (page: Page) => page.getByRole('search').getByRole('list', { name: 'Where' }).first();
 /** Every chosen place in full, at the head of the open list. */
-const inList = (page: Page) => page.getByRole('search').getByRole('list', { name: 'Where' }).last();
 /** A stepper, by what it asks: its value, and its two buttons. */
 const stepper = (within: Locator, name: string, buttons = name) => {
   const group = within.getByRole('group', { name, exact: true });
@@ -607,16 +606,16 @@ test('UX-SR-37: beside its chip, a date’s calendar opens inside the sheet, and
 });
 
 for (const [width, viewport] of widths) {
-  test(`UX-SR-35, Q75: places are in the search box; a distance goes with one place alone (${width})`, async ({
+  test(`UX-SR-35, Q75, Q87: the search's one place is in the search box, with the distance round it (${width})`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
     await page.goto(HERE);
-    // The place is a chip in the box, and the box asks for another.
+    // The place is a chip in the box, and the box says another can take its place.
     const dungarvan = inBox(page).getByRole('button', { name: `Remove ${DUNGARVAN}` });
     await expect(dungarvan).toHaveText('Dungarvan');
-    await expect(box(page)).toHaveAttribute('placeholder', 'Add');
-    // With one place, the open list starts with the distance round it: one press each.
+    await expect(box(page)).toHaveAttribute('placeholder', 'Change');
+    // The open list starts with the distance round the place: one press each.
     await box(page).click();
     const distance = page.getByRole('search').getByRole('group', { name: 'Distance' });
     await expect(distance.getByRole('radio')).toHaveCount(5);
@@ -626,38 +625,25 @@ for (const [width, viewport] of widths) {
     await expectAccessible(page);
     await distance.getByRole('radio', { name: '+ 5 km' }).check();
     await expect(page).toHaveURL(`${HERE}&km=5`);
-    await expect(dungarvan).toHaveText('Dungarvan + 5 km');
+    // The chip says the distance, and its button's name holds what it says, whole.
+    await expect(
+      inBox(page).getByRole('button', { name: 'Remove Dungarvan + 5 km, Co. Waterford' }),
+    ).toHaveText('Dungarvan + 5 km');
     await expect(rents(page)).toHaveCount(4);
 
-    // Picking a second place adds it, and leaves the rest of the search as it was. With two
-    // places there is no distance, so the one asked for goes.
+    // Q87: a search looks in one place, as Rightmove, Zoopla and Airbnb have it. Picking another
+    // takes the first one's place, and leaves the rest of the search, its distance too.
     await page.goto(`${HERE}&km=5&beds=2`);
     await box(page).fill('Lismore');
     await page.getByRole('option', { name: 'Lismore Co. Waterford', exact: true }).click();
-    await expect(page).toHaveURL('/?where=dungarvan%2Clismore&beds=2');
-    await expect(dungarvan).toHaveText('Dungarvan');
+    await expect(page).toHaveURL('/?where=lismore&km=5&beds=2');
+    await expect(inBox(page).getByRole('button')).toHaveText(['Lismore + 5 km']);
     await expect(box(page)).toHaveValue('');
-    await expect(rents(page)).toHaveCount(3);
-    if (width === '390') {
-      // A phone's box has room for one place: the rest are "+1", which opens the list.
-      await expect(inBox(page).getByRole('button')).toHaveText(['Dungarvan', '+1']);
-      await inBox(page).getByRole('button', { name: '1 more place' }).click();
-    } else {
-      await expect(inBox(page).getByRole('button')).toHaveText(['Dungarvan', 'Lismore']);
-      await box(page).click();
-    }
-    // Open, the list starts with every place in full, and offers no distance.
-    await expect(inList(page).getByRole('listitem')).toHaveText([
-      DUNGARVAN,
-      'Lismore, Co. Waterford',
-    ]);
-    await expect(distance).toHaveCount(0);
     await settled(page);
-    await screenshot(page, `ux-sr-filters-places-${width}`);
+    await screenshot(page, `q86-one-place-${width}`);
     await expectAccessible(page);
-    // Each place is taken out on its own; the other stays, with the rest of the search.
-    await inList(page).getByRole('button', { name: 'Remove Lismore, Co. Waterford' }).click();
-    await expect(page).toHaveURL(`${HERE}&beds=2`);
+    // An address that names two places, as one could until Q87, opens on the first.
+    await page.goto('/?where=dungarvan%2Clismore&beds=2');
     await expect(inBox(page).getByRole('button')).toHaveText(['Dungarvan']);
     await dungarvan.click();
     await expect(page).toHaveURL('/?beds=2');

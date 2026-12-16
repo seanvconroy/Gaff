@@ -13,7 +13,7 @@ import {
   searchTypes,
   wholeSearch,
 } from './filters';
-import { type Gazetteer, guessPlace, normalise, placesInSentence } from './places';
+import { type Gazetteer, guessPlace, normalise, placeInSentence } from './places';
 
 /**
  * UX-SR-3, UX-SR-25, UX-MT-12: a renter's own words, turned into filters. This is plain code,
@@ -466,10 +466,10 @@ function order(text: string): SearchOrder | undefined {
  */
 export function parseSearch(sentence: string, today: string, g: Gazetteer): ParsedSearch {
   const text = prepare(sentence.slice(0, 500));
-  const places = placesInSentence(text, g);
+  const place = placeInSentence(text, g);
   const asked = rent(text);
   const candidate: Record<string, unknown> = {
-    where: places.length > 0 ? places.map((place) => place.slug) : undefined,
+    where: place ? [place.slug] : undefined,
     minRent: asked.min,
     maxRent: asked.max,
     beds: rooms(text, BED, MAX_BEDS),

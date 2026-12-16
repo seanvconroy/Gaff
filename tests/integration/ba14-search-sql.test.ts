@@ -540,20 +540,21 @@ describe('M58, M59, M61: search answered by the database', () => {
     searches.push({ where: ['nowhere-at-all', 'nor-here'] });
     searches.push({});
     for (const filters of searches) {
-      // Every search here is one a search's address could hold.
+      // Every search here is one a search's address could hold. Q87: but for those of several
+      // places, which an address no longer holds: the two answers are still handed them, and
+      // held to agree on whatever they are handed.
+      if ((filters.where?.length ?? 0) > 1) {
+        expect(searchFiltersSchema.parse(filters).where, JSON.stringify(filters)).toEqual([
+          filters.where![0],
+        ]);
+        continue;
+      }
       expect(wholeSearch(searchFiltersSchema.parse(filters)), JSON.stringify(filters)).toEqual(
         filters,
       );
     }
-    // Q75: several places with a distance: made whole, the distance is gone and the rest is
-    // as it was. Unmade, both answers still apply it to each place alike.
+    // Several places with a distance: both answers apply it to each place alike.
     const unwhole = WITHIN_KM.flatMap((within) => together.map((each) => ({ ...each, within })));
-    for (const filters of unwhole) {
-      const { within: _within, ...rest } = filters;
-      expect(wholeSearch(searchFiltersSchema.parse(filters)), JSON.stringify(filters)).toEqual(
-        rest,
-      );
-    }
     searches.push(...unwhole);
 
     const outcome = await inRolledBack(async (tx) => {

@@ -122,9 +122,9 @@ describe('UX-MT-12, UX-MT-13: a saved search keeps the chips, never the sentence
     );
   });
 
-  it('UX-SR-29 to UX-SR-32, Q75: each value is kept as search holds it', () => {
+  it('UX-SR-29 to UX-SR-32, Q75, Q87: each value is kept as search holds it', () => {
     const search = {
-      where: ['rathgar', 'donnybrook'],
+      where: ['rathgar'],
       minRent: 1800,
       maxRent: 2400,
       beds: 2,
@@ -139,24 +139,20 @@ describe('UX-MT-12, UX-MT-13: a saved search keeps the chips, never the sentence
     };
     expect(filtersToKeep(search)).toEqual(search);
     expect(searchKey(filtersToKeep(search))).toBe(
-      'where=rathgar%2Cdonnybrook&min=1800&max=2400&beds=2&baths=1&type=apartment&furnishing=furnished%2Cpart_furnished&earliest=2027-01-15&latest=2027-01-30&minlease=6&maxlease=12&pets=yes',
+      'where=rathgar&min=1800&max=2400&beds=2&baths=1&type=apartment&furnishing=furnished%2Cpart_furnished&earliest=2027-01-15&latest=2027-01-30&minlease=6&maxlease=12&pets=yes',
     );
     // What is kept is made whole, as any search is.
     expect(
       filtersToKeep({ minLease: 24, maxLease: 12, moveWhen: 'now', moveTo: '2027-01-30' }),
     ).toEqual({ maxLease: 12, moveTo: '2027-01-30' });
-    // Q75: a distance goes with one place, and is let go with several.
+    // The distance is kept with the place.
     expect(filtersToKeep({ where: ['rathgar'], within: 2 })).toEqual({
       where: ['rathgar'],
       within: 2,
     });
-    expect(filtersToKeep({ where: ['rathgar', 'donnybrook'], within: 2 })).toEqual({
-      where: ['rathgar', 'donnybrook'],
-    });
-    // The order places were named in is part of the search; the same places, the same search.
-    expect(searchKey({ where: ['rathgar', 'donnybrook'] })).toBe(
-      searchKey({ where: ['rathgar', 'donnybrook', 'rathgar'] }),
-    );
+    // Q87: a search looks in one place. One kept with several, as it could be until 16 December
+    // 2026, is its first.
+    expect(filtersToKeep({ where: ['rathgar', 'donnybrook'] })).toEqual({ where: ['rathgar'] });
   });
 
   it('UX-SR-32 (Q74, Q75): a search kept before 16 December 2026 is read into today’s values', () => {
@@ -199,7 +195,9 @@ describe('UX-MT-12, UX-MT-13: a saved search keeps the chips, never the sentence
         type: ['duplex', 'house'],
       }),
     ).toEqual({
-      where: ['rathgar', 'donnybrook'],
+      // Q87: its first place, with the distance it was kept with.
+      where: ['rathgar'],
+      within: 2,
       beds: 2,
       baths: 1,
       maxLease: 24,

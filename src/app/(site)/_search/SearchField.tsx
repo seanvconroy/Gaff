@@ -5,7 +5,6 @@ import { chipsOf, plusWords, searchCopy, withinWords } from '@/copy/search';
 import { gazetteer } from '@/domain/places/gazetteer';
 import {
   filterKeys,
-  MAX_PLACES,
   type SearchFilters,
   searchHref,
   type SearchKeep,
@@ -30,10 +29,10 @@ import { rememberPlace } from './recent';
  * Only the part that could be a place is ever sent for suggestions; the sentence itself goes
  * once, to `searchWords`, when the renter searches (UX-SR-11).
  *
- * Q75: where a search looks is here and nowhere else. Its places are chips in the box; picking
- * another from the list adds it, and pressing a chip takes it out, each leaving the rest of the
- * search as it was. With one place, the distance round it is offered at the head of the list;
- * with several there is none.
+ * Q75: where a search looks is here and nowhere else. Q87: it looks in one place, as Rightmove,
+ * Zoopla and Airbnb have it. The place is a chip in the box; picking another from the list takes
+ * its place, and pressing the chip takes it out, each leaving the rest of the search as it was.
+ * The distance round the place is offered at the head of the list: "This area only", "+ 1 km".
  */
 
 /** A place the search names, and what a distance means to it. */
@@ -104,29 +103,34 @@ export function SearchField({
       ]
     : filters.box
       ? [{ id: 'box', label: searchCopy.labels.box, name: searchCopy.labels.box }]
-      : places.map((place) => ({
-          id: place.slug,
-          label:
+      : places.map((place) => {
+          // What the chip says: the place, by its shortest name, and the distance round it.
+          const first = short(place.label);
+          const label =
             place === one && within !== undefined
               ? near
-                ? `${short(place.label)}, ${withinWords(within).toLowerCase()}`
-                : `${short(place.label)} ${plusWords(within)}`
-              : short(place.label),
-          name: place.label,
-        }));
+                ? `${first}, ${withinWords(within).toLowerCase()}`
+                : `${first} ${plusWords(within)}`
+              : first;
+          // Its button's name holds those words whole, then the rest of where the place is
+          // ("Lismore + 5 km, Co. Waterford"), so what is seen is what is heard (WCAG 2.5.3).
+          return { id: place.slug, label, name: `${label}${place.label.slice(first.length)}` };
+        });
 
-  const remove = (id: string) => {
-    const { box: _box, shapes: _shapes, where, within: _within, ...rest } = filters;
-    if (id === 'shapes' || id === 'box') return go(rest);
-    const left = (where ?? []).filter((slug) => slug !== id);
-    // One place left keeps the search's own distance; none has nowhere to measure from.
-    go(left.length > 0 ? { ...rest, where: left, ...(within ? { within } : {}) } : rest);
+  /** The chip is pressed: the search looks everywhere, and has nowhere to measure from. */
+  const remove = () => {
+    const { box: _box, shapes: _shapes, where: _where, within: _within, ...rest } = filters;
+    go(rest);
   };
 
-  const add = (option: PlaceOption) => {
-    const { box: _box, shapes: _shapes, where = [], ...rest } = filters;
-    if (where.includes(option.id) || where.length >= MAX_PLACES) return;
-    go({ ...rest, where: [...where, option.id] });
+  /**
+   * Q87: the place picked is where the search looks now, in place of wherever it looked. The
+   * distance asked for goes with it, as Rightmove keeps a radius when the place changes; a place
+   * that can't take one is searched without it (`resolveSearch`).
+   */
+  const choose = (option: PlaceOption) => {
+    const { box: _box, shapes: _shapes, where: _where, ...rest } = filters;
+    go({ ...rest, where: [option.id] });
   };
 
   // The distance round the one place. How far "near" reaches by default is known for a place
@@ -158,7 +162,7 @@ export function SearchField({
   return (
     <SearchBar
       labelledBy={labelledBy}
-      placeholder={chosen.length > 0 ? searchCopy.places.add : searchCopy.placeholder}
+      placeholder={chosen.length > 0 ? searchCopy.places.change : searchCopy.placeholder}
       examples={searchCopy.examples}
       submitLabel={searchCopy.search}
       action={searchWords}
@@ -174,8 +178,7 @@ export function SearchField({
       onPick={rememberPlace}
       chosen={chosen}
       onRemove={remove}
-      // Full, the box takes no more places: a pick then searches as it always has.
-      onPlace={(filters.where?.length ?? 0) < MAX_PLACES ? add : undefined}
+      onPlace={choose}
       aside={distance}
       words={searchCopy.bar}
     />

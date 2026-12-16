@@ -1180,3 +1180,23 @@ Sean, on 16 December 2026: "I want to make sure our component UI/UX for when we 
 **Open:**
 
 - **An agency's logo.** Gaff stores none, so no card on the site shows one yet. The card draws one when it is given one; two test logos Sean sent (a square and a wordmark) are on `/dev/ui` alone, and not in Search, where the test copy's agencies are made up. To come back to when the agent workflow is reviewed: where an agency adds its logo, how it is checked and kept (the photo pipeline, ADR-0023), and how a dark logo on a clear ground reads in the dark theme.
+
+### Q87. Search, simpler: no "Show homes nearby", close means close, and one place (**Decided**)
+
+Sean, on 16 December 2026, on Q85 as built: "I don't like the 'Show homes nearby' [...] On the list, it doesn't make sense to me, as we're already showing homes nearby. And on the map, it just really zooms out very far [...] so it's not actually nearby." "It feels a bit stupid that a close match can be far off on price. Someone searching for a €900 flat is not going to want to see a €2,600 one, so we can allow some buffer, but it should actually be a close match." And on places: "we're trying to achieve too much with the search UI/UX itself [...] not actually going ahead with the multiple-location search [...] Zoopla and Rightmove [...] just allow one search, so does Airbnb. [They] allow the radius [...] we should probably just replicate that, keep it simple."
+
+**Decided, and built:**
+
+- **"Show homes nearby" is gone**, from under the list and from the map, with everything behind it (UX-SR-60). Nothing replaces it. "Homes nearby" itself stays: up to six homes that fit everything but where, within 30 km, nearest first, each saying how far.
+- **Close means close** (UX-SR-61). A home that misses one thing is a close match only when the miss is small: its rent within a tenth of what was asked, and one bedroom or bathroom fewer at most. A home that doesn't say whether it has what was asked is still close. Anything further off isn't shown.
+- **A search looks in one place** (UX-SR-62), with the distance round it. Picking another place takes the first one's place. This reverses the several places of Q74 and Q75 (UX-SR-29).
+
+**Calls made in the build. Sean's to overrule:**
+
+- **The buffer is a tenth.** €2,000 asked shows homes up to €2,200 as close; €900 shows up to €990. Rooms: one fewer.
+- **When a move-in date is missed, the home is still close however far off the date is.** Only the rent and the rooms are measured so far.
+- **Close matches still come before homes nearby**, the reverse of Airbnb. Sean asked what that means, and was given an example; with close now meaning close, both are good answers, and the order is one line to change.
+- **Changing the place keeps the distance**, as Rightmove keeps a radius. A place that can't take one is searched without it.
+- **Of two places in a sentence, the one that says most is searched** ("Ranelagh and Cork" is Ranelagh).
+- **A search is still kept as a list of places, of one.** Nothing kept before needed rewriting, and an address or saved search with several is read as its first. The matching underneath can still be handed several; no screen can ask it to.
+- **With a place in the box, the box says "Change"**, where it said "Add".

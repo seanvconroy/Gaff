@@ -435,11 +435,8 @@ describe('UX-SR-29: where a search looks, and how far round it', () => {
     expect(searchCopy.places.remove('Ranelagh, Dublin 6')).toBe('Remove Ranelagh, Dublin 6');
     expect(searchCopy.bar.remove('Ranelagh, Dublin 6')).toBe('Remove Ranelagh, Dublin 6');
     expect(searchCopy.bar.chosen).toBe('Where');
-    // The chip that stands for the places the box has no room for.
-    expect(searchCopy.bar.morePlaces(1)).toBe('1 more place');
-    expect(searchCopy.bar.morePlaces(3)).toBe('3 more places');
-    // What the box says once a place is in it: short, to fit beside the chips on a phone.
-    expect(searchCopy.places.add).toBe('Add');
+    // Q87: what the box says once a place is in it: another typed there takes its place.
+    expect(searchCopy.places.change).toBe('Change');
     expect(searchCopy.places.distance).toBe('Distance');
     expect(searchCopy.places.only).toBe('This area only');
     expect(searchCopy.labels.within).toBe('Distance');

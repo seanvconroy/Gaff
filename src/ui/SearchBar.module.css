@@ -161,22 +161,6 @@
   list-style: none;
 }
 
-/* Past what the box shows at either width: it is in the open list. */
-.never,
-.wideOnly {
-  display: none;
-}
-
-/* Every chosen place, at the head of the open list, wrapping so all are in view. */
-.everyPlace {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-2) var(--space-4) var(--space-3);
-  list-style: none;
-}
-
 /* A chosen place: pressing it takes it out. 36px to look at, 44px to press. */
 .place {
   position: relative;
@@ -184,8 +168,6 @@
   gap: var(--space-1);
   align-items: center;
   justify-content: center;
-
-  /* A chip that says only "+1" is still a 44px target across. */
   min-width: var(--size-target);
   height: var(--size-chip);
   padding: 0 var(--space-3);
@@ -338,15 +320,4 @@
 
 .description {
   color: var(--color-ink-muted);
-}
-
-/* Above 900px the box has room for two places before "+N"; below it, for one. */
-@media (width > 900px) {
-  .wideOnly {
-    display: block;
-  }
-
-  .narrowOnly {
-    display: none;
-  }
 }

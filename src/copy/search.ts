@@ -59,8 +59,6 @@ export const searchCopy = {
     clear: 'Clear the search box',
     chosen: 'Where',
     remove: (place: string) => `Remove ${place}`,
-    /** The chip that stands for the places the box has no room for: "2 more places". */
-    morePlaces: (count: number) => (count === 1 ? '1 more place' : `${count} more places`),
   },
   filters: 'Filters',
   /** UX-SR-17: said after the number on "Filters", for a screen reader: "3 in use". */
@@ -86,11 +84,6 @@ export const searchCopy = {
       'Try searching a wider area. Save this search to get an email when a home is listed here.',
     clear: 'Clear filters',
   },
-  /**
-   * UX-SR-60: under "Homes nearby" and on the map: widens the search to the map area that holds
-   * them.
-   */
-  showNearby: 'Show homes nearby',
   /** UX-SR-2: no home is live on Gaff at all. */
   noHomes: {
     title: 'No homes listed right now',
@@ -173,8 +166,11 @@ export const searchCopy = {
   showLess: 'Show less',
   /** Q75: the places a search names, in the search bar itself. */
   places: {
-    /** What the box says once a place is in it: short, to fit beside the chips on a phone. */
-    add: 'Add',
+    /**
+     * Q87: what the box says once a place is in it: another place typed here takes its place.
+     * Short, to fit beside the chip on a phone.
+     */
+    change: 'Change',
     remove: (place: string) => `Remove ${place}`,
     distance: 'Distance',
     /** The distance's first choice, round a town or neighbourhood. */

@@ -2,7 +2,6 @@
 
 import {
   Check,
-  MapPinned,
   Maximize2,
   Minimize2,
   Minus,
@@ -132,7 +131,6 @@ export function SearchMap({
   openKind,
   expanded = false,
   onExpand,
-  nearby = null,
 }: {
   settings: MapSettings;
   area: MapArea;
@@ -163,11 +161,6 @@ export function SearchMap({
   /** Beside the list: whether the map has the list's space too, and the way to change that. */
   expanded?: boolean;
   onExpand?: () => void;
-  /**
-   * UX-SR-60: no home fits where the map looks, and some that fit are near: a control that goes
-   * to them, by its own words ("Show homes nearby"). Null: nothing to offer.
-   */
-  nearby?: { label: string; onPress: () => void } | null;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<'waiting' | 'loading' | 'ready' | 'failed'>('waiting');
@@ -795,17 +788,6 @@ export function SearchMap({
               </>
             )}
           </div>
-          {nearby && !drawing && selected === null ? (
-            <button
-              type="button"
-              className={styles.control}
-              data-map-controls
-              onClick={nearby.onPress}
-            >
-              <MapPinned size={18} strokeWidth={2} aria-hidden="true" />
-              {nearby.label}
-            </button>
-          ) : null}
           {drawing || selected !== null ? (
             <p className={styles.note} role="status">
               {drawing ? (tooSmall ? mapWords.drawTooSmall : mapWords.drawHint) : mapWords.editHint}

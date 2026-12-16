@@ -92,10 +92,11 @@ export async function searchFromWords(
   const g: Gazetteer = await loadGazetteer(place ? [place] : []);
   const read = parseSearch(words, irishToday(now), g);
   const { order, didYouMean } = read;
-  // Q75: the places already in the box stand, and a place the words name joins them.
+  // Q87: a search looks in one place. The place in the box stands while the words name none
+  // ("2 bed under 2000"); a place the words name, or one picked, takes its place.
   const boxed = (inBox ?? '').split(',').filter(Boolean);
   const joined = (named: readonly string[]): string[] =>
-    [...new Set([...boxed, ...named])].slice(0, MAX_PLACES);
+    (named.length > 0 ? named : boxed).slice(0, MAX_PLACES);
   const filters: SearchFilters =
     boxed.length > 0
       ? wholeSearch(
@@ -105,11 +106,6 @@ export async function searchFromWords(
   const understood = read.understood || (boxed.length > 0 && words.trim() === '');
   const withPlace = (slug: string): SearchFilters =>
     wholeSearch(searchFiltersSchema.parse({ ...filters, where: joined([slug]) }));
-  // UX-SR-29: the sentence named several places itself ("Rathgar and Donnybrook"): they stand.
-  if (!place && (read.filters.where?.length ?? 0) > 1) {
-    return { href: searchHref(filters, { ...keep, order }), understood: true };
-  }
-
   // A place picked from the suggestions is the place, whatever else the words say.
   const picked = place ? searchPlace(place, g) : null;
   if (picked) return { href: searchHref(withPlace(picked.slug), keep), understood: true };

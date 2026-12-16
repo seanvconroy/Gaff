@@ -327,18 +327,15 @@ describe('UX-SR-25: the box reads the new filters in a sentence', () => {
   });
 });
 
-describe('UX-SR-29: several places in one sentence', () => {
-  const places = (sentence: string) => [...(parse(sentence).where ?? [])].sort();
-
-  it('UX-SR-29: places the sentence joins itself are all searched', () => {
-    expect(places('2 bed in Rathgar and Donnybrook')).toEqual(['donnybrook', 'rathgar']);
+describe('Q87: a sentence names one place', () => {
+  it('Q87: of two places a sentence joins, the one that says most is searched', () => {
+    // A search looks in one place (Q87): the rest of the sentence still counts.
+    expect(parse('2 bed in Rathgar and Donnybrook').where).toHaveLength(1);
     expect(parse('2 bed in Rathgar and Donnybrook').beds).toBe(2);
-    expect(places('Rathgar, Ranelagh or Milltown under €2,000')).toEqual([
-      'milltown',
-      'ranelagh',
-      'rathgar',
-    ]);
+    expect(parse('Rathgar, Ranelagh or Milltown under €2,000').where).toHaveLength(1);
     expect(parse('Rathgar, Ranelagh or Milltown under €2,000').maxRent).toBe(2000);
+    // A neighbourhood says more than the county it is said with.
+    expect(parse('Ranelagh and Cork').where).toEqual(['ranelagh']);
   });
 
   it('UX-SR-29: a place with the place it is in is still one place', () => {
@@ -346,13 +343,13 @@ describe('UX-SR-29: several places in one sentence', () => {
     expect(parse('2 bed in Ranelagh, Dublin')).toEqual({ where: ['ranelagh'], beds: 2 });
   });
 
-  it('UX-SR-29: the result is a search the schema takes', () => {
+  it('Q87: the result is a search the schema takes', () => {
     const { filters } = parseSearch(
       'Rathgar, Ranelagh, Rathmines, Milltown, Donnybrook and Terenure',
       TODAY,
       g,
     );
     expect(() => searchFiltersSchema.parse(filters)).not.toThrow();
-    expect(filters.where).toHaveLength(5);
+    expect(filters.where).toHaveLength(1);
   });
 });

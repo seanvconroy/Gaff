@@ -846,17 +846,8 @@ test('UX-SR-15: with no home where the renter searched, the nearest homes that f
   await settled(page);
   await screenshot(page, 'q85-no-exact-nearby-1280');
   await expectAccessible(page);
-  // UX-SR-60 (Q85): "Show homes nearby", under them and on the map, is the same search over the
-  // map area that holds them. There they are the homes that fit.
-  const wider = page.getByRole('main').getByRole('link', { name: 'Show homes nearby' });
-  const widerHref = (await wider.getAttribute('href'))!;
-  expect(widerHref).toMatch(/^\/\?area=[^&]+&beds=2$/);
-  await expect(map(page)).toBeVisible();
-  // The map's own control, among its others: the one in the list is a link.
-  await page.getByRole('button', { name: 'Show homes nearby' }).click();
-  await expect(page).toHaveURL(widerHref);
-  await expect(page.getByRole('heading', { name: 'No exact matches' })).toHaveCount(0);
-  await expect(fits(page).getByRole('listitem').first()).toContainText('€1,400 a month');
+  // Q85: nothing offers to widen the search: the homes nearby are already on the screen.
+  await expect(page.getByRole('link', { name: 'Show homes nearby' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Show homes nearby' })).toHaveCount(0);
   // What else was asked still holds: nothing with three bedrooms is near.
   await page.goto('/?area=-9.6,51.885,-9.57,51.89&beds=3');

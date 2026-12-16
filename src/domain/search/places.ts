@@ -6,7 +6,7 @@ import { isArea, type Gazetteer, type Place, type PlaceKind } from '@/domain/pla
 import { distanceMetres, distanceToLineMetres, type Point } from '@/domain/places/geo';
 import { joinSurnames, normalise, queryWords } from '@/domain/places/normalise';
 import { rankSuggestions } from '@/domain/places/suggest';
-import { MAX_PLACES, WITHIN_KM } from './filters';
+import { WITHIN_KM } from './filters';
 import { canonicalPlaceSlug, PLACE_SLUG } from './place-slug';
 
 /**
@@ -391,43 +391,14 @@ function needsCue(place: Place, name: string): boolean {
  * names several ("Ranelagh, Dublin 6"), the most specific wins, then one in a county the sentence
  * also names, then a curated place, then the bigger place and county, then the first said. A name
  * inside a longer one ("Dublin" in "Dublin 6W") is the longer one.
+ *
+ * Q87: a search looks in one place, so a sentence that names two ("Rathgar or Donnybrook") is
+ * read as the one that says most, by the same order.
  */
 export function placeInSentence(sentence: string, g: Gazetteer): Place | null {
-  return placesSaid(sentence, g).best;
-}
-
-/** Words that join one place to the next: "Rathgar and Donnybrook", "Rathgar, Ranelagh or Milltown". */
-const JOINS = new Set(['and', 'or', 'in', 'near', 'around']);
-
-/** Whether `inner` is a place inside `outer`: Ranelagh is in Dublin 6, and both are in Dublin. */
-function isWithin(inner: Place, outer: Place): boolean {
-  if (inner.slug === outer.slug || inner.county !== outer.county) return false;
-  if (outer.kind === 'county') return true;
-  if (outer.kind === 'district') {
-    return Boolean(outer.routingKey && inner.routingKey === outer.routingKey) || saysSo();
-  }
-  return (outer.kind === 'city' || outer.kind === 'town') && saysSo();
-  function saysSo(): boolean {
-    const context = inner.context ? ` ${normalise(inner.context)} ` : '';
-    return namesOf(outer).some((name) => context.includes(` ${name} `));
-  }
-}
-
-/**
- * UX-SR-29: the places a sentence names, in the order it says them (the one that says best what was meant is
- * `placeInSentence`). More than one counts only when the sentence joins them itself, "Rathgar
- * and Donnybrook" or "Rathgar, Ranelagh or Milltown", and never a place together with the place
- * it is in: "Ranelagh, Dublin 6" is Ranelagh. At most `MAX_PLACES`.
- */
-export function placesInSentence(sentence: string, g: Gazetteer): Place[] {
-  return placesSaid(sentence, g).places;
-}
-
-/** The places a sentence names, in the order it says them, and the one that says most. */
-function placesSaid(sentence: string, g: Gazetteer): { best: Place | null; places: Place[] } {
   // Q60: surnames joined in the sentence and in each name, so "O Briensbridge" is the village.
   const words = joinSurnames(normalise(sentence)).split(' ').filter(Boolean);
-  if (words.length === 0) return { best: null, places: [] };
+  if (words.length === 0) return null;
   const found: Array<{ place: Place; at: number; end: number }> = [];
   for (const place of g.places) {
     for (const said of namesOf(place)) {
@@ -456,38 +427,7 @@ function placesSaid(sentence: string, g: Gazetteer): { best: Place | null; place
       (COUNTY_POPULATION[b.place.county] ?? 0) - (COUNTY_POPULATION[a.place.county] ?? 0) ||
       a.at - b.at,
   );
-  const best = whole[0];
-  if (!best) return { best: null, places: [] };
-  // The others the sentence joins to it: each said once, where it is said, in the same county
-  // as the best one when two places share a name.
-  const said = new Map<number, { place: Place; at: number; end: number }>();
-  for (const one of whole) {
-    if (!said.has(one.at) || one === best) said.set(one.at, one);
-  }
-  const inOrder = [...said.values()].sort((a, b) => a.at - b.at);
-  // Side by side counts as joined: a comma is gone by now, so "Rathgar, Ranelagh" is two words.
-  const joined = (a: { end: number }, b: { at: number }) =>
-    b.at >= a.end && words.slice(a.end, b.at).every((word) => JOINS.has(word));
-  const run = [best];
-  const start = inOrder.indexOf(best);
-  for (let i = start + 1; i < inOrder.length && joined(inOrder[i - 1]!, inOrder[i]!); i++) {
-    run.push(inOrder[i]!);
-  }
-  for (let i = start - 1; i >= 0 && joined(inOrder[i]!, inOrder[i + 1]!); i--) {
-    run.unshift(inOrder[i]!);
-  }
-  const named = run.map((one) => one.place);
-  // Never a place with the place it is in ("Rathgar, Dublin 6 and Donnybrook" is Rathgar and
-  // Donnybrook), or the best one with a place inside it.
-  const places = named.filter(
-    (place) =>
-      place === best.place ||
-      !(isWithin(place, best.place) || named.some((other) => isWithin(other, place))),
-  );
-  // In the order they were said. Past the most a search may name, the best one is still kept.
-  const kept = places.slice(0, MAX_PLACES);
-  if (!kept.includes(best.place)) kept[kept.length - 1] = best.place;
-  return { best: best.place, places: kept };
+  return whole[0]?.place ?? null;
 }
 
 /**

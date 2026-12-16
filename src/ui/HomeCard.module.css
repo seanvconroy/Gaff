@@ -114,8 +114,7 @@
 .text[data-logo] > .logo {
   grid-row: 1 / span 2;
   grid-column: 2;
-  align-self: center;
-  justify-self: end;
+  place-self: center end;
   width: auto;
   max-width: var(--size-choice-card);
   height: auto;

@@ -9,7 +9,7 @@ import styles from './homes.module.css';
 const copy = developmentCopy.public;
 
 /**
- * BA-15, Q87: a development's types, a card each, with their available homes to choose from:
+ * BA-15, Q89: a development's types, a card each, with their available homes to choose from:
  * on the development's own page ("Choose a home") and on the page of a home in it ("More homes
  * in …", without the home being looked at). Each home opens its own page, where it is enquired
  * about. What a type is, is said in a home card's own words (`cardFacts`).

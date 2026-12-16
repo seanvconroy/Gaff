@@ -185,16 +185,12 @@ const SENT_HREF = '/?where=greystones&max=2000&beds=2';
 const OLDER_HREF = '/?where=greystones&beds=2&max=2000&people=2&pets=no';
 
 const understood = (page: Page) => page.getByRole('list', { name: 'What Gaff understood' });
-/** The one search box: where a search looks is asked here and nowhere else (Q75). */
+/**
+ * The one search box: where a search looks is asked here and nowhere else (Q75). Q88: the place
+ * is the words in it, as in any location search.
+ */
 const box = (page: Page) => page.getByRole('combobox', { name: 'What are you looking for?' });
 const search = (page: Page) => page.getByRole('search');
-/** Q75: where a search looks is in the search box: each place a chip, pressed to take it out. */
-const placeInBox = (page: Page, place: string | RegExp) =>
-  page
-    .getByRole('search')
-    .getByRole('list', { name: 'Where' })
-    .first()
-    .getByRole('button', { name: typeof place === 'string' ? `Remove ${place}` : place });
 const fits = (page: Page) =>
   page.getByRole('list', { name: /fits? what you asked$|^(\d+|Over 1,000) homes?$/ });
 const closeList = (page: Page) => page.getByRole('list', { name: 'Close matches' });
@@ -259,23 +255,24 @@ for (const [width, viewport] of widths) {
     await expect(understood(page).getByRole('button')).toHaveText([
       'Filters2 in use',
       'Save search',
+      'Distance',
       'Up to €2,000 a month',
       '2+ bedrooms',
     ]);
-    await expect(placeInBox(page, 'Greystones, Co. Wicklow')).toHaveText('Greystones');
+    await expect(box(page)).toHaveValue('Greystones, Co. Wicklow');
     // UX-SR-32: nothing on the bar is about who is asking.
     await expect(understood(page).getByText(/people|No pets/)).toHaveCount(0);
-    // Homes that fit, newest first; then the one that misses on one point, saying it.
+    // Homes that fit, newest first.
     await expect(page.getByRole('heading', { name: '2 homes fit what you asked' })).toBeVisible();
     await expect(fits(page).getByRole('heading')).toHaveText(['€1,950 a month', '€1,900 a month']);
-    await expect(closeList(page).getByRole('listitem')).toHaveCount(1);
-    await expect(
-      closeList(page).getByText('€2,600 a month. You asked for up to €2,000.'),
-    ).toBeVisible();
+    // Q87: close means close. The home at €2,600 is nearly a third over €2,000: it isn't shown.
+    await expect(closeList(page)).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: '€2,600 a month' })).toHaveCount(0);
     // The sentence is gone: not on the page, not in the address, not in the database.
     expect(page.url()).not.toMatch(/quillon|nurse|hap|partner/i);
     await expect(page.getByText(/quillon|nurse/i)).toHaveCount(0);
-    await expect(page.getByRole('combobox', { name: 'What are you looking for?' })).toHaveValue('');
+    // Q88: the box says where the search looks, and nothing else of what was typed.
+    await expect(box(page)).toHaveValue('Greystones, Co. Wicklow');
     expect(await everythingStored()).not.toMatch(/quillon/i);
     await expectNoSidewaysScroll(page);
     await settled(page);
@@ -304,11 +301,13 @@ test('UX-SR-3: a chip opens its own control, and changing it changes the search'
   await sheet.getByRole('button', { name: 'Show closest homes' }).click();
   await expect(page).toHaveURL('/?where=greystones&max=2000&beds=3');
   await expect(understood(page).getByRole('button', { name: '3+ bedrooms' })).toBeVisible();
-  // Nothing fits now, but one home is close: 3 bedrooms, over the rent.
+  // Nothing fits now. The two homes within the rent have one bedroom fewer: close. The one
+  // with 3 bedrooms is €2,600, nearly a third over what was asked: Q87, close means close, so
+  // it isn't shown.
   await expect(page.getByRole('heading', { name: 'No exact matches' })).toBeVisible();
-  await expect(
-    closeList(page).getByText('€2,600 a month. You asked for up to €2,000.'),
-  ).toBeVisible();
+  await expect(closeList(page).getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('main')).not.toContainText('You asked');
+  await expect(page.getByRole('heading', { name: '€2,600 a month' })).toHaveCount(0);
 
   // "Clear" takes the chip's own filter off.
   await understood(page).getByRole('button', { name: 'Up to €2,000 a month' }).click();
@@ -332,8 +331,7 @@ for (const [width, viewport] of widths) {
     await box(page).fill('Kinsa');
     await page.getByRole('option', { name: /^Kinsale Co\. Cork/ }).click();
     await expect(page).toHaveURL('/?where=kinsale');
-    await expect(placeInBox(page, 'Kinsale, Co. Cork')).toHaveText('Kinsale');
-    await expect(box(page)).toHaveValue('');
+    await expect(box(page)).toHaveValue('Kinsale, Co. Cork');
     await understood(page).getByRole('button', { name: 'Filters' }).click();
     const sheet = page.getByRole('dialog', { name: 'Filters' });
     await expect(sheet).toBeVisible();
@@ -399,14 +397,19 @@ for (const [width, viewport] of widths) {
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await page.goto('/?where=greystones&max=900');
+    await page.goto('/?where=greystones&max=1850');
     // As Airbnb has it: the homes there are instead, under a plain heading. Nothing boxed, no
     // icon, and no line about what to try, which is for when there is nothing to show.
     await expect(page.getByRole('heading', { name: 'No exact matches' })).toBeVisible();
-    await expect(closeList(page).getByRole('listitem')).toHaveCount(3);
-    await expect(closeList(page).getByRole('listitem').first()).toContainText(
-      'You asked for up to €900.',
-    );
+    // Q87: close means close. €1,900 and €1,950 are within a tenth of €1,850; €2,600 isn't,
+    // and isn't shown.
+    await expect(closeList(page).getByRole('heading')).toHaveText([
+      '€1,950 a month',
+      '€1,900 a month',
+    ]);
+    // Q88: a close match needs no explaining: its card says what any card says.
+    await expect(page.getByRole('main')).not.toContainText(/You asked|away/);
+    await expect(page.getByRole('heading', { name: '€2,600 a month' })).toHaveCount(0);
     await expect(page.getByText(/Try changing or removing/)).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Clear filters' })).toHaveCount(0);
     // The search is saved from its chip, as on every search: there is no second button for it.
@@ -439,18 +442,23 @@ for (const [width, viewport] of widths) {
     await settled(page);
     await screenshot(page, `ux-sr-empty-${width}`);
     await expectAccessible(page);
-    // "Clear filters" leaves where the search looks. With no filter to miss, no home is there.
-    await main.getByRole('link', { name: 'Clear filters' }).click();
-    await expect(page).toHaveURL('/?where=carndonagh');
+    // A search of a place alone has no filter to miss: no home is there, said so.
+    await page.goto('/?where=carndonagh');
     await expect(page.getByRole('heading', { name: 'No homes here right now' })).toBeVisible();
     await expect(
       page.getByText(
         'Try searching a wider area. Save this search to get an email when a home is listed here.',
       ),
     ).toBeVisible();
-    await expect(main.getByRole('link', { name: 'Clear filters' })).toHaveCount(0);
     await expectAccessible(page);
+    // Q88: "Clear filters" clears everything the search asks, the place too: every home.
+    await page.goto('/?where=carndonagh&max=900');
+    await main.getByRole('link', { name: 'Clear filters' }).click();
+    await expect(page).toHaveURL('/');
+    await expect(box(page)).toHaveValue('');
+    await expect(page.getByRole('heading', { name: 'No exact matches' })).toHaveCount(0);
     // Q83: signed out, saving a search asks for a sign-in first.
+    await page.goto('/?where=carndonagh&max=900');
     await main.getByRole('button', { name: 'Save search' }).click();
     await expect(page).toHaveURL(/\/sign-in\?next=%2Fsaved%2Fsearch/);
   });
@@ -472,10 +480,11 @@ test('UX-SR-12: a shared address reopens the same search, with no account', asyn
     await expect(understood(page).getByRole('button')).toHaveText([
       'Filters2 in use',
       'Save search',
+      'Distance',
       'Up to €2,000 a month',
       '2+ bedrooms',
     ]);
-    await expect(placeInBox(page, 'Greystones, Co. Wicklow')).toBeVisible();
+    await expect(box(page)).toHaveValue('Greystones, Co. Wicklow');
     await expect(fits(page).getByRole('heading')).toHaveText(['€1,950 a month', '€1,900 a month']);
   }
   await context.close();
@@ -533,7 +542,7 @@ for (const [width, viewport] of widths) {
   });
 }
 
-test('M56, M113, Q75: a street opens a search near it, chosen with the keys, and how far "near" reaches is asked in the box', async ({
+test('M56, M113, Q75, Q88: a street opens a search near it, chosen with the keys, and how far "near" reaches is its own control', async ({
   page,
 }) => {
   await page.setViewportSize(phone);
@@ -549,13 +558,14 @@ test('M56, M113, Q75: a street opens a search near it, chosen with the keys, and
   await box(page).press('Enter');
   // In Dublin "near" is 1 km, said or not: nothing is written that the renter didn't choose.
   await expect(page).toHaveURL('/?where=highfield-road-rathgar-dublin-6');
-  const chip = placeInBox(page, 'Near Highfield Road, Rathgar');
-  await expect(chip).toHaveText('Near Highfield Road');
+  // Q88: the road is the words in the box, as in any location search.
+  await expect(box(page)).toHaveValue('Near Highfield Road, Rathgar');
   await expectAccessible(page);
-  // Q75: with one place in the box, the open list starts with the distance, one press each,
-  // asked from what "near" already reaches.
-  await box(page).click();
-  const distance = search(page).getByRole('group', { name: 'Distance' });
+  // Q88: how far "near" reaches is its own control, "Distance", on the bar: asked from what
+  // "near" already reaches, with the count on its button like any other filter.
+  await understood(page).getByRole('button', { name: 'Distance' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Distance' });
+  const distance = sheet.getByRole('group', { name: 'Distance' });
   await expect(distance.locator('label')).toHaveText([
     'Within 500 m',
     'Within 1 km',
@@ -569,12 +579,17 @@ test('M56, M113, Q75: a street opens a search near it, chosen with the keys, and
   await screenshot(page, 'm113-near-distance-390');
   await expectAccessible(page);
   await distance.getByRole('radio', { name: 'Within 2 km' }).check();
+  await sheet.getByRole('button', { name: /^Show / }).click();
   await expect(page).toHaveURL('/?where=highfield-road-rathgar-dublin-6&km=2');
-  await expect(chip).toHaveText('Near Highfield Road, within 2 km');
+  // The chip says the distance; the box still says the road, and only the road.
+  await expect(understood(page).getByRole('button', { name: 'Within 2 km' })).toBeVisible();
+  await expect(box(page)).toHaveValue('Near Highfield Road, Rathgar');
   // Back at what "near" reaches anyway, the distance isn't carried.
-  await box(page).click();
+  await understood(page).getByRole('button', { name: 'Within 2 km' }).click();
   await distance.getByRole('radio', { name: 'Within 1 km' }).check();
+  await sheet.getByRole('button', { name: /^Show / }).click();
   await expect(page).toHaveURL('/?where=highfield-road-rathgar-dublin-6');
+  await expect(understood(page).getByRole('button', { name: 'Distance' })).toBeVisible();
 });
 
 for (const [width, viewport] of widths) {
@@ -638,8 +653,9 @@ test('M121, M114, Q68, Q85: before typing, the renter’s own county and the pop
   await box(page).fill('Kinsa');
   await page.getByRole('option', { name: /^Kinsale Co\. Cork/ }).click();
   await expect(page).toHaveURL('/?where=kinsale');
-  // The box is empty again for the next place (Q75): opened, it offers what was picked.
-  await expect(box(page)).toHaveValue('');
+  // Q88: the box says the place. Opened as it stands, it offers what an empty box offers,
+  // with what was picked first.
+  await expect(box(page)).toHaveValue('Kinsale, Co. Cork');
   await box(page).click();
   await expect(
     page
@@ -779,18 +795,19 @@ for (const [width, viewport] of widths) {
     await screenshot(page, `ux-sr-14-suggestions-${width}`);
     await box(page).press('Enter');
     await expect(page).toHaveURL('/?where=highfield-road-rathgar-dublin-6');
-    // Q75: the road is in the search box; the row under it has only what is asked of a home.
-    await expect(placeInBox(page, 'Near Highfield Road, Rathgar')).toHaveText(
-      'Near Highfield Road',
-    );
+    // Q88: the road is the words in the search box. The row under it has how far round it to
+    // look, and what is asked of a home.
+    await expect(box(page)).toHaveValue('Near Highfield Road, Rathgar');
     await expect(understood(page).getByRole('button')).toHaveText([
       'Filters',
       'Save search',
+      'Distance',
       'Price',
       'Bedrooms',
     ]);
-    await expect(box(page)).toHaveValue('');
-    await expect(box(page)).toHaveAttribute('placeholder', 'Add');
+    // No chip in the box, and nothing that says "Change" or "Add": it is a search box.
+    await expect(search(page).getByRole('button', { name: /^Remove / })).toHaveCount(0);
+    await expect(box(page)).toHaveAttribute('placeholder', 'Area, road or what you’re looking for');
 
     // A sentence: what Gaff reads in it is shown as it's typed, and the road is suggested by
     // the part of it that could be a place.
@@ -801,7 +818,7 @@ for (const [width, viewport] of widths) {
     // Q75: a pick puts the place in the box. (Whether the rest of the words go with it is the
     // main line's to settle: either address is the place that was picked.)
     await expect(page).toHaveURL(/\/\?where=highfield-road-county-cavan(&beds=2)?$/);
-    await expect(placeInBox(page, 'Near Highfield Road, Co. Cavan')).toBeVisible();
+    await expect(box(page)).toHaveValue('Near Highfield Road, Co. Cavan');
 
     // The arrow keys and Enter pick a suggestion; with none in hand, Enter sends the words.
     await page.goto('/');
@@ -843,7 +860,7 @@ test('Q60: an acronym, and a surname typed apart, find their place from the sear
   await expect(page).toHaveURL(
     '/?where=university-college-dublin-belfield-campus-clonskeagh-dublin-4',
   );
-  await expect(placeInBox(page, /^Remove Near University College Dublin/)).toBeVisible();
+  await expect(box(page)).toHaveValue(/^Near University College Dublin/);
 
   // "O Connell Street Limerick" is the street, not Limerick: the space is an apostrophe.
   await page.goto('/');
@@ -851,7 +868,7 @@ test('Q60: an acronym, and a surname typed apart, find their place from the sear
   await expect(page.getByRole('option', { name: /^O'Connell Street .*Limerick/ })).toBeVisible();
   await box(page).press('Enter');
   await expect(page).toHaveURL('/?where=oconnell-street-caherdavin-limerick');
-  await expect(placeInBox(page, /^Remove Near O'Connell Street/)).toBeVisible();
+  await expect(box(page)).toHaveValue(/^Near O'Connell Street/);
   await expectAccessible(page);
 });
 

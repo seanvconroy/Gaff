@@ -851,7 +851,7 @@ const homeMapWords = {
 };
 
 /**
- * Q87: the parts of a home's page that need a browser: Share and Save over the photos, the
+ * Q89: the parts of a home's page that need a browser: Share and Save over the photos, the
  * features with their sheet, and the map, with a pin and as an area (a private landlord's home).
  */
 export function HomePageDemos() {

@@ -315,7 +315,7 @@ describe('UX-LS-11: search engines index a home’s page only where the deployme
   });
 });
 
-describe('UX-LS-12 to UX-LS-14, Q87: the page in a card’s order, and each thing said once', () => {
+describe('UX-LS-12 to UX-LS-14, Q89: the page in a card’s order, and each thing said once', () => {
   const furnishedHouse: HomeFacts = {
     ...home,
     parking: 'space',

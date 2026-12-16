@@ -76,7 +76,7 @@ export interface PublicHome {
   /** M44: floor plans, shown after the photos. */
   floorPlans: PublicPhoto[];
   lister: PublicLister;
-  /** Q86, Q87: the lister's logo, named by the lister. Null: none, and always for a person. */
+  /** Q86, Q89: the lister's logo, named by the lister. Null: none, and always for a person. */
   logo: ListerLogo | null;
   /** Q43: the number renters can ring instead, as the lister gave it. Null: no "Call". */
   phone: string | null;
@@ -91,7 +91,7 @@ export interface PublicHome {
   unit: PublicUnit | null;
 }
 
-/** Q86, Q87: a lister's logo as a page draws it: where it loads from, and whose it is. */
+/** Q86, Q89: a lister's logo as a page draws it: where it loads from, and whose it is. */
 export interface ListerLogo {
   src: string;
   name: string;
@@ -459,7 +459,7 @@ export type PublicHomePage =
       state: 'live';
       home: PublicHome;
       /**
-       * Q87: where the page's map shows the home: the lister's pin, or for a private landlord's
+       * Q89: where the page's map shows the home: the lister's pin, or for a private landlord's
        * home a point within about 150 metres of it, drawn as an area (`publicPoint`). Null: no
        * pin was placed, so the page has no map.
        */

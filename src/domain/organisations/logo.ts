@@ -1,7 +1,7 @@
 import type { OrganisationKind } from './kinds';
 
 /**
- * Q86, Q87: a lister's logo. An agency's or a landlord team's stands for it beside its homes: on
+ * Q86, Q89: a lister's logo. An agency's or a landlord team's stands for it beside its homes: on
  * a home's card, on its page and on a development's. A private landlord is a person, and has
  * none: nothing on Gaff pictures a person (rule 3).
  */

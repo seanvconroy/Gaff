@@ -7,7 +7,7 @@ export interface Detail {
 }
 
 /**
- * Short facts as pairs, a quiet label over its value (section 8, "Detail grid"; UX-LS-5, Q87): a
+ * Short facts as pairs, a quiet label over its value (section 8, "Detail grid"; UX-LS-5, Q89): a
  * letting's terms on a home's page. Two across on a phone and three on a desktop, so a handful
  * are read at a glance and none needs a sentence.
  */

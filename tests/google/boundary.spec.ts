@@ -6,7 +6,7 @@ import { SEARCH, expectPolicyHolds, fits, hasKey, watch } from './support';
  * BA-5, M119 (the live line's ADR-0028, ADR-0022 here): Google's script runs only in a document
  * loaded for a page that shows its map, and goes when the page does. A page's content security
  * policy comes with its document, and in-app links swap pages without one: so going between a
- * map page and any other page is a full page load, in both directions. Since Q87 a home's page
+ * map page and any other page is a full page load, in both directions. Since Q89 a home's page
  * and a development's show where they are, so they are map pages too, and Search opens them in
  * place; what is opened from them, where renters type, is not. These tests need no key:
  * Google's script loading at all, and being gone afterwards, is what they look at.
@@ -30,7 +30,7 @@ function nextDocument(page: Page, path: RegExp): Promise<Response> {
 const googleLoaded = (page: Page) =>
   page.evaluate(() => typeof (window as { google?: unknown }).google !== 'undefined');
 
-test('M119, Q87: Search and a home’s page are entered, and left, with a new document: Google’s script is never refused, and never left behind', async ({
+test('M119, Q89: Search and a home’s page are entered, and left, with a new document: Google’s script is never refused, and never left behind', async ({
   page,
 }) => {
   const seen = watch(page);
@@ -48,7 +48,7 @@ test('M119, Q87: Search and a home’s page are entered, and left, with a new do
   await expect.poll(() => seen.counted, { timeout: 30_000 }).toEqual(SETTLED);
   expectPolicyHolds(seen);
 
-  // Q87: a home's page shows where it is, so a card opens it in place, under the same policy.
+  // Q89: a home's page shows where it is, so a card opens it in place, under the same policy.
   await page.goto(SEARCH);
   await expect.poll(() => seen.counted.length, { timeout: 30_000 }).toBeGreaterThan(2);
   let reloaded = false;
@@ -76,7 +76,7 @@ test('M119, Q87: Search and a home’s page are entered, and left, with a new do
   expectPolicyHolds(seen);
 });
 
-test('Q87: a home’s page asks Google for nothing until its map is near the screen', async ({
+test('Q89: a home’s page asks Google for nothing until its map is near the screen', async ({
   page,
 }) => {
   const seen = watch(page);

@@ -267,11 +267,11 @@ export interface HomeFeature {
   text: string;
 }
 
-/** Q87: six features show; one button opens them all. */
+/** Q89: six features show; one button opens them all. */
 export const FEATURES_SHOWN = 6;
 
 /**
- * UX-LS-2, Q87: what the home has, a short phrase each, under "Features": parking, en-suites,
+ * UX-LS-2, Q89: what the home has, a short phrase each, under "Features": parking, en-suites,
  * its floor and lift, heating, outdoor space, each appliance on its own, broadband, then
  * anything else the lister said about the home. What the head of the page already says isn't
  * said again: bedrooms, bathrooms, the type and the floor area are in its line of facts, the
@@ -301,14 +301,14 @@ export function homeFeatures(home: HomeFacts): HomeFeature[] {
 }
 
 /**
- * Q87: the head's line of facts ends with the floor area, where the lister gave it: "105 m²".
+ * Q89: the head's line of facts ends with the floor area, where the lister gave it: "105 m²".
  */
 export function homeFloorArea(home: Pick<HomeFacts, 'more'>): string | null {
   return home.more?.floorAreaSqm ? `${home.more.floorAreaSqm} m²` : null;
 }
 
 /**
- * UX-LS-5, UX-MT-3, Q87: "Letting details" as pairs, a label over its value, written by Gaff:
+ * UX-LS-5, UX-MT-3, Q89: "Letting details" as pairs, a label over its value, written by Gaff:
  * the terms of the let, from the fixed criteria, the furnishing and the house rule. When the
  * home is available is in the head of the page, as on its card, so it isn't said again here.
  * Never "who it suits". Assistance dogs never count as pets, and the words say so wherever

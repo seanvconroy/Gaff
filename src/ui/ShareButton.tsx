@@ -5,7 +5,7 @@ import heart from './HeartButton.module.css';
 import { useToast } from './Toast';
 
 /**
- * Share (section 8, "Share"; a home's page, Q87): the device's own share sheet where it has
+ * Share (section 8, "Share"; a home's page, Q89): the device's own share sheet where it has
  * one, and otherwise the page's link copied, said in a toast. A 44px round button, the heart's
  * twin, over a photo's corner. Only the page's own address is shared: nothing about who is
  * looking.

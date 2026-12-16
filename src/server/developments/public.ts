@@ -58,7 +58,7 @@ export interface PublicDevelopment {
   logo: ListerLogo | null;
   /** Q43: the lister's number for "Call". */
   phone: string | null;
-  /** Q87: where the page's map shows it: the lister's pin. Null: none placed. */
+  /** Q89: where the page's map shows it: the lister's pin. Null: none placed. */
   point: Point | null;
 }
 

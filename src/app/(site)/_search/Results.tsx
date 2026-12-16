@@ -2,7 +2,6 @@ import { SearchX } from 'lucide-react';
 import { after } from 'next/server';
 import {
   availableFrom,
-  awayWords,
   cardFacts,
   cardListed,
   cardLine,
@@ -11,11 +10,11 @@ import {
   fitHeading,
   homesHeading,
   rentParts,
-  missWords,
   saveLabel,
   searchCopy,
 } from '@/copy/search';
 import type { BBox } from '@/domain/places/geo';
+import type { Gazetteer } from '@/domain/search/places';
 import {
   asksOfHomes,
   filtersToParams,
@@ -24,14 +23,13 @@ import {
   type SearchFilters,
   type SearchKeep,
   type SearchOrder,
-  whereAlone,
 } from '@/domain/search/filters';
 import { ordersFor } from '@/domain/search/order';
 import { homePageHref } from '@/domain/search/links';
 import { developmentCopy } from '@/copy/developments';
 import { type Alike, developmentHref, groupAlike } from '@/domain/developments/development';
 import { irishToday } from '@/lib/format';
-import type { HomeOnGaff, HomesForPage } from '@/server/search/homes';
+import { findHomes, type HomeOnGaff, nearestHomesTo } from '@/server/search/homes';
 import { coldMark, coldSay } from '@/server/ops/cold';
 import { countSearch } from '@/server/search/search';
 import { ButtonLink } from '@/ui/Button';
@@ -63,10 +61,10 @@ export type Saver =
  * misses. The heading says how many there are.
  *
  * UX-SR-59 (Q85): when nothing fits, as Airbnb has it. "No exact matches" is a plain heading
- * over what there is instead: "Close matches" (homes where the search looks that miss one thing,
- * each saying which) and "Homes nearby" (homes that fit everything but where, nearest first,
- * each saying how far), with "Show homes nearby" to widen the search to them (UX-SR-60). Only
- * with neither is there an empty state: what to try, "Save search" and "Clear filters". A search
+ * over what there is instead: "Close matches" (homes where the search looks that miss one thing
+ * by a little, or don't say) and "Homes nearby" (homes that fit everything, within two
+ * kilometres of where the search looks, nearest first). Q88: a card under either says what any
+ * card says and no more: the headings are the explanation, and the matching earns them. Only with neither is there an empty state: what to try, "Save search" and "Clear filters". A search
  * that only says where has no filter to miss, so it says "No homes here right now".
  *
  * UX-SR-10: a search is saved from "Save search" beside Filters on every search, and from the
@@ -77,7 +75,7 @@ export type Saver =
  */
 export async function Results({
   filters,
-  found,
+  g,
   saver,
   words,
   order = 'newest',
@@ -88,8 +86,8 @@ export async function Results({
 }: {
   /** The search, as its address has it. */
   filters: SearchFilters;
-  /** Its homes, on their way: found once for the list and the map (`homesForPage`). */
-  found: Promise<HomesForPage>;
+  /** The search's place, looked up (`resolveSearch`). */
+  g: Gazetteer;
   saver: Saver;
   /** The search in words, as its chips say it: what "Save search" says it is saving. */
   words: string;
@@ -106,12 +104,13 @@ export async function Results({
 }) {
   // What is looked for: the search, in the box the map opened on when it names no place.
   const asked = nearby ? { ...filters, box: nearby } : filters;
-  // UX-SR-15: with nothing where they searched, the nearest homes that fit the rest come too.
-  const { fits, close, nearest, wider } = await found;
+  const { fits, close } = await findHomes(asked, g, order);
   // Q69: a server's first answer says, once, what it spent its time on.
   coldMark('homes');
   coldSay();
   const searching = hasFilters(filters);
+  // UX-SR-15: nothing where they searched: the nearest homes that fit the rest.
+  const nearest = fits.length === 0 ? await nearestHomesTo(asked, g) : [];
   // Counted once the homes are on their way: the count never holds the list up.
   if (searching) {
     const found = { fits: fits.length, close: close.length };
@@ -125,14 +124,13 @@ export async function Results({
   // The first cards are on the screen as the page opens: their covers come with it.
   let drawn = 0;
   const amongFirst = () => drawn++ < FIRST_CARDS;
-  const card = (home: HomeOnGaff, note?: string) => (
+  const card = (home: HomeOnGaff) => (
     <Card
       key={home.id}
       first={amongFirst()}
       home={home}
       today={today}
       filters={filters}
-      note={note}
       saved={saver.signedIn && saver.savedRefs.includes(home.id)}
       signedIn={saver.signedIn}
       back={back}
@@ -142,26 +140,18 @@ export async function Results({
   );
   // BA-15 (M75): a development's alike homes are one card per type, as their own step after
   // search has found and ordered the homes (the matcher never sees it).
-  const shown = (group: Alike<HomeOnGaff>, note?: string) =>
+  const shown = (group: Alike<HomeOnGaff>) =>
     group.kind === 'one' ? (
-      card(group.home, note)
+      card(group.home)
     ) : (
       <AlikeCard
         key={group.key}
         homes={group.homes}
         today={today}
-        note={note}
         onMap={beside}
         early={amongFirst()}
       />
     );
-  const closeGroups = groupAlike(
-    close.map((each) => ({
-      ...each,
-      // Alike homes close to the search for the same reason are one card.
-      alikeKey: each.home.alikeKey ? `${each.home.alikeKey}:${missWords(each.miss)}` : null,
-    })),
-  );
   // UX-SR-22: the order a renter can choose, at the end of the first heading. With one home
   // there is nothing to order.
   const ordering =
@@ -198,17 +188,12 @@ export async function Results({
         keptId={saver.signedIn ? (saver.kept?.id ?? null) : null}
         back={back}
       />
-      {asks ? (
-        <ButtonLink variant="quiet" href={searchHref(whereAlone(filters), keep)}>
-          {searchCopy.empty.clear}
-        </ButtonLink>
-      ) : null}
+      {/* Q88: where a search looks is one of its filters: "Clear filters" clears them all. */}
+      <ButtonLink variant="quiet" href={searchHref({}, keep)}>
+        {searchCopy.empty.clear}
+      </ButtonLink>
     </div>
   ) : undefined;
-  // UX-SR-60: the same search over the map area that holds the homes nearby.
-  const widerHref = wider
-    ? searchHref(wider, { ...keep, order: order === 'nearest' ? 'newest' : order })
-    : null;
 
   return (
     <div className={styles.results}>
@@ -247,14 +232,7 @@ export async function Results({
             {fits.length === 0 ? ordering : null}
           </div>
           <HomeGrid labelledBy="homes-close" beside={beside}>
-            {closeGroups.map((group) =>
-              group.kind === 'one'
-                ? card(group.home.home, missWords(group.home.miss))
-                : shown(
-                    { kind: 'alike', key: group.key, homes: group.homes.map((each) => each.home) },
-                    missWords(group.homes[0]!.miss),
-                  ),
-            )}
+            {groupAlike(close.map((each) => each.home)).map((group) => shown(group))}
           </HomeGrid>
         </section>
       ) : null}
@@ -264,13 +242,8 @@ export async function Results({
             {searchCopy.nearest}
           </h2>
           <HomeGrid labelledBy="homes-nearest" beside={beside}>
-            {nearest.map((each) => card(each.home, awayWords(each.metres)))}
+            {nearest.map((each) => card(each.home))}
           </HomeGrid>
-          {widerHref ? (
-            <div>
-              <ButtonLink href={widerHref}>{searchCopy.showNearby}</ButtonLink>
-            </div>
-          ) : null}
         </section>
       ) : null}
     </div>
@@ -286,7 +259,6 @@ function Card({
   home,
   today,
   filters,
-  note,
   saved,
   signedIn,
   back,
@@ -297,7 +269,6 @@ function Card({
   home: HomeOnGaff;
   today: string;
   filters: SearchFilters;
-  note?: string;
   saved: boolean;
   signedIn: boolean;
   back: string;
@@ -318,7 +289,6 @@ function Card({
       facts={words.facts}
       line={words.where}
       when={words.available}
-      details={note ? [note] : undefined}
       // "New today" on the photo says when it was listed: the last line doesn't say it again.
       listed={listedToday ? undefined : words.listed}
       // UX-SR-27: listed today, in Ireland. UX-SR-49: or since they last looked at this search.
@@ -357,13 +327,11 @@ function Card({
 function AlikeCard({
   homes,
   today,
-  note,
   onMap,
   early,
 }: {
   homes: readonly HomeOnGaff[];
   today: string;
-  note?: string;
   onMap: boolean;
   /** Among the first cards on the page (`HomeCard`). */
   early: boolean;
@@ -385,7 +353,7 @@ function AlikeCard({
       facts={cardFacts(first)}
       line={`${alike.developmentName} · ${cardWhere(first)}`}
       when={availableFrom(soonest, today)}
-      details={[developmentCopy.search.alike(homes.length), ...(note ? [note] : [])]}
+      details={[developmentCopy.search.alike(homes.length)]}
       listed={cardListed(newest)}
       logo={first.logo}
       photo={first.cover}

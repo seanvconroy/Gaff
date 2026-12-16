@@ -221,7 +221,7 @@ async function pinState(
 }
 
 /**
- * Q87: the streets round a point, for the stand-in map on a home's page to draw: the nearest
+ * Q89: the streets round a point, for the stand-in map on a home's page to draw: the nearest
  * few dozen from Gaff's own place index. Read only where the stand-in is the map (never in
  * production): Google's map draws its own.
  */

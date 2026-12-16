@@ -66,7 +66,7 @@ function List({ items }: { items: readonly Feature[] }) {
 }
 
 /**
- * What a home has, each with its icon (section 8, "Features"; UX-LS-2, Q87): the first few, two
+ * What a home has, each with its icon (section 8, "Features"; UX-LS-2, Q89): the first few, two
  * across on a desktop, and one button that opens them all in a sheet, as Airbnb's "What this
  * place offers" does. With no more than `shown`, there is no button.
  */

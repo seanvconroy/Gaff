@@ -68,7 +68,7 @@ export interface SeedLister {
    * drama (020 91…), so it rings nobody.
    */
   phone?: string;
-  /** Q87: an agency's made-up logo (data/seed-logos). */
+  /** Q89: an agency's made-up logo (data/seed-logos). */
   logo?: string;
   homes: SeedHome[];
   /** BA-15: an agency's developments. */

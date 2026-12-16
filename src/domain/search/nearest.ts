@@ -1,19 +1,22 @@
-import { clampToIreland } from '@/domain/map/camera';
-import { bboxAround, distanceMetres, type BBox, type Point } from '@/domain/places/geo';
+import { distanceMetres, expandBBox, inBBox, type BBox, type Point } from '@/domain/places/geo';
 import type { SearchFilters } from './filters';
 import type { SearchPlace } from './places';
-import { shapesCentre } from './shapes';
+import { shapesBox, shapesCentre } from './shapes';
 
 /**
- * UX-SR-15 (Q60): when no home is where a renter searched, the nearest homes that fit the rest
- * of what they asked, nearest first, each with how far it is. A search for a road in a town
- * with no homes on Gaff yet still has somewhere to go. It reads only where homes are: a fact
- * about each home, the same for everyone, and nobody can pay to be nearer.
+ * UX-SR-15 (Q60): when no home is where a renter searched, the homes nearby that fit the rest of
+ * what they asked, nearest first. It reads only where homes are: a fact about each home, the
+ * same for everyone, and nobody can pay to be nearer.
+ *
+ * Q88: nearby means nearby. A home is nearby when it is within two kilometres of the edge of
+ * where the search looks: for Rathmines, that is Ranelagh, Rathgar, Donnybrook and Ballsbridge,
+ * and never Bray. It was thirty kilometres from the middle until then. Where nothing is that
+ * near, nothing is offered.
  */
 
 export const NEAREST_LIMIT = 6;
-/** Past this, a home isn't near in any sense a renter means. */
-export const NEAREST_WITHIN_METRES = 30_000;
+/** Q88: how far past the edge of where a search looks a home may be and still be nearby. */
+export const NEARBY_METRES = 2_000;
 
 /** The middle of where a search looks: its place, its map area or its drawn areas. */
 export function searchCentre(filters: SearchFilters, where: SearchPlace | null): Point | null {
@@ -28,45 +31,43 @@ const boxCentre = (box: BBox): Point => ({
   lng: (box.minLng + box.maxLng) / 2,
 });
 
-/** The homes nearest a point, nearest first; a home whose pin isn't placed can't be measured. */
+/**
+ * Q88: whether a point is nearby to where a search looks: within `NEARBY_METRES` of its edge.
+ * A place's edge is as far from its middle as the place reaches, with the distance the renter
+ * added; a map area's, or drawn areas', is their box. Null: the search looks nowhere that has
+ * an edge (everywhere, or an Eircode area).
+ */
+export function nearbyTo(
+  filters: SearchFilters,
+  where: SearchPlace | null,
+): ((point: Point) => boolean) | null {
+  const area = filters.shapes ? shapesBox(filters.shapes) : filters.box;
+  if (area) {
+    const wider = expandBBox(area, NEARBY_METRES);
+    return (point) => inBBox(point, wider);
+  }
+  if (!where || where.kind === 'routing_key') return null;
+  const { centre, radiusMetres } = where.place;
+  const reach = where.kind === 'near' ? where.withinMetres : radiusMetres + (where.plusMetres ?? 0);
+  return (point) => distanceMetres(centre, point) <= reach + NEARBY_METRES;
+}
+
+/**
+ * The homes nearby, nearest the middle first; a home whose pin isn't placed can't be measured.
+ * `nearby` says which points are near enough (`nearbyTo`).
+ */
 export function nearestHomes<H extends { id: string; point?: Point | null }>(
   centre: Point,
   homes: readonly H[],
+  nearby: (point: Point) => boolean,
   limit = NEAREST_LIMIT,
 ): Array<{ home: H; metres: number }> {
   return homes
-    .flatMap((home) => (home.point ? [{ home, metres: distanceMetres(centre, home.point) }] : []))
-    .filter((each) => each.metres <= NEAREST_WITHIN_METRES)
+    .flatMap((home) =>
+      home.point && nearby(home.point)
+        ? [{ home, metres: distanceMetres(centre, home.point) }]
+        : [],
+    )
     .sort((a, b) => a.metres - b.metres || a.home.id.localeCompare(b.home.id))
     .slice(0, limit);
-}
-
-/** The least "nearby" reaches, so a home next door still gives a map worth looking at. */
-const NEARBY_LEAST_METRES = 1_500;
-/** Room past the farthest of the nearest homes, so its pin isn't on the map's edge. */
-const NEARBY_ROOM = 1.25;
-
-const round3 = (n: number) => Math.round(n * 1000) / 1000;
-
-/**
- * Q85, UX-SR-60: the map area "Show homes nearby" searches: round the middle of where the search
- * looked, wide enough to hold the nearest homes it was shown. Null with none to show. It is an
- * ordinary map area, as moving the map would make, so everything a map area does follows.
- */
-export function nearbyArea(centre: Point, nearest: ReadonlyArray<{ metres: number }>): BBox | null {
-  if (nearest.length === 0) return null;
-  const farthest = Math.max(...nearest.map((each) => each.metres));
-  const around = bboxAround(centre, Math.max(NEARBY_LEAST_METRES, farthest * NEARBY_ROOM));
-  return clampToIreland({
-    minLat: round3(around.minLat),
-    maxLat: round3(around.maxLat),
-    minLng: round3(around.minLng),
-    maxLng: round3(around.maxLng),
-  });
-}
-
-/** The search with that map area in place of where it looked, and the rest as it was asked. */
-export function widenedTo(filters: SearchFilters, box: BBox): SearchFilters {
-  const { where: _where, within: _within, shapes: _shapes, box: _box, ...rest } = filters;
-  return { ...rest, box };
 }

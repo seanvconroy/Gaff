@@ -378,7 +378,7 @@ export function berRange(ratings: ReadonlyArray<string | null>): string | null {
 }
 
 /**
- * Q87: what a development's homes are, in a line under its name, as a home's line of facts
+ * Q89: what a development's homes are, in a line under its name, as a home's line of facts
  * says what it is: "Studio to 2 bed · Apartments", "2 to 3 bed · Apartments and houses".
  */
 export function developmentFacts(
@@ -397,7 +397,7 @@ export function developmentFacts(
   return `${range} · ${kinds.charAt(0).toUpperCase()}${kinds.slice(1)}`;
 }
 
-/** Q87: the best and the worst BER among a development's homes, for its badge. */
+/** Q89: the best and the worst BER among a development's homes, for its badge. */
 export function berEnds(
   ratings: ReadonlyArray<string | null>,
 ): { from: string; to: string } | null {

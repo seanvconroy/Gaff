@@ -4,7 +4,7 @@ import { isArea, type Gazetteer, type Place } from '@/domain/places/gazetteer';
 import { joinSurnames, normaliseQuery, placeQuery } from '@/domain/places/normalise';
 import { rankSuggestions } from '@/domain/places/suggest';
 import {
-  MAX_PLACES,
+  filtersFromParams,
   type SearchFilters,
   searchFiltersSchema,
   searchHref,
@@ -32,12 +32,12 @@ const wordsSchema = z.object({
   rent: z.literal('1').optional().catch(undefined),
   /** UX-SR-14: the place picked from the suggestions, as its slug. It is the search's place. */
   place: z.string().max(MAX_PLACE_SLUG).optional().catch(undefined),
-  /** Q75: the places already in the box, as slugs. They stand unless the words name others. */
-  places: z
-    .string()
-    .max(6 * MAX_PLACE_SLUG)
-    .optional()
-    .catch(undefined),
+  /**
+   * Q88: the search the box was on, as its own address writes it. A place typed alone takes the
+   * place of where that search looked, and the rest of it stands. Read like any address: each
+   * value is checked, and what isn't a filter is ignored.
+   */
+  current: z.string().max(4000).optional().catch(undefined),
 });
 
 export type WordsOutcome = { href: string; understood: boolean };
@@ -85,39 +85,38 @@ export async function searchFromWords(
   input: unknown,
   now: Date = new Date(),
 ): Promise<WordsOutcome> {
-  const { words, rent, place, places: inBox } = wordsSchema.parse(input);
+  const { words, rent, place, current } = wordsSchema.parse(input);
   const keep: SearchKeep = { rent: rent === '1' };
   // The index's areas, which a sentence's place is looked for among (ADR-0018), and the place
   // that was picked from the suggestions, whatever kind it is.
   const g: Gazetteer = await loadGazetteer(place ? [place] : []);
   const read = parseSearch(words, irishToday(now), g);
   const { order, didYouMean } = read;
-  // Q75: the places already in the box stand, and a place the words name joins them.
-  const boxed = (inBox ?? '').split(',').filter(Boolean);
-  const joined = (named: readonly string[]): string[] =>
-    [...new Set([...boxed, ...named])].slice(0, MAX_PLACES);
-  const filters: SearchFilters =
-    boxed.length > 0
-      ? wholeSearch(
-          searchFiltersSchema.parse({ ...read.filters, where: joined(read.filters.where ?? []) }),
-        )
-      : read.filters;
-  const understood = read.understood || (boxed.length > 0 && words.trim() === '');
+  // Q88: the box is a location search. Words that ask nothing but a place ("Cork", or nothing
+  // at all) change where the search looks and leave the rest of it standing, its distance too.
+  // Words that ask more ("2 bed in Cork under €2,000") are a search of their own.
+  const others = Object.keys(read.filters).filter((key) => key !== 'where');
+  const alone = others.length === 0;
+  const {
+    where: _where,
+    box: _box,
+    shapes: _shapes,
+    ...standing
+  } = filtersFromParams(Object.fromEntries(new URLSearchParams(current ?? '')));
+  const filters: SearchFilters = alone
+    ? wholeSearch({ ...standing, ...(read.filters.where ? { where: read.filters.where } : {}) })
+    : read.filters;
   const withPlace = (slug: string): SearchFilters =>
-    wholeSearch(searchFiltersSchema.parse({ ...filters, where: joined([slug]) }));
-  // UX-SR-29: the sentence named several places itself ("Rathgar and Donnybrook"): they stand.
-  if (!place && (read.filters.where?.length ?? 0) > 1) {
-    return { href: searchHref(filters, { ...keep, order }), understood: true };
-  }
-
+    wholeSearch(searchFiltersSchema.parse({ ...filters, where: [slug] }));
+  // Nothing typed: the box was cleared, so the search looks everywhere, as it otherwise stood.
+  if (words.trim() === '' && !place) return { href: searchHref(filters, keep), understood: true };
+  const understood = read.understood;
   // A place picked from the suggestions is the place, whatever else the words say.
   const picked = place ? searchPlace(place, g) : null;
   if (picked) return { href: searchHref(withPlace(picked.slug), keep), understood: true };
 
   // Nothing but a place's name: "Highfield Road", "ucd", "Kinsael". The place search's own
   // first suggestion is the place; a near spelling is offered, never assumed.
-  const others = Object.keys(read.filters).filter((key) => key !== 'where');
-  const alone = others.length === 0;
   // "near Trinity College" is asked as "trinity college".
   const fragments = placeFragments(words);
   const typed = fragments.length === 1 ? fragments[0]!.text : normaliseQuery(words.slice(0, 60));

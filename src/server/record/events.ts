@@ -299,7 +299,7 @@ export const eventCatalogue = {
   'forwarding.in_place': z.object({ via: z.enum(['test', 'enquiry']) }),
   /** Q43: the lister gave, changed or removed the number renters can call. Never the number. */
   'organisation.phone_set': z.object({ given: z.boolean() }),
-  /** Q87: an admin gave, changed or removed the logo renters see. Never the picture. */
+  /** Q89: an admin gave, changed or removed the logo renters see. Never the picture. */
   'organisation.logo_set': z.object({ given: z.boolean() }),
   'viewings.session_added': z.object({
     sessionId: z.uuid(),

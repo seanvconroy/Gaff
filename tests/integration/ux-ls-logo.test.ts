@@ -14,7 +14,7 @@ import { aPng } from '../fixtures/photos';
 import { aLiveLetting, createTestMember, createTestPerson, type Member } from './helpers';
 
 /**
- * UX-LS-16, Q86, Q87: an agency's logo, kept on its organisation and drawn beside its homes: on
+ * UX-LS-16, Q86, Q89: an agency's logo, kept on its organisation and drawn beside its homes: on
  * their cards, their pages and its developments'. A private landlord is a person: none.
  */
 

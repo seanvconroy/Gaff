@@ -2,8 +2,7 @@ import type { Tx } from '@/db/client';
 import { CARD_PHOTOS } from '@/domain/lettings/photo-files';
 import type { SearchFilters, SearchOrder } from '@/domain/search/filters';
 import type { SearchCount } from '@/domain/search/count';
-import type { Point } from '@/domain/places/geo';
-import { nearbyArea, nearestHomes, searchCentre, widenedTo } from '@/domain/search/nearest';
+import { nearbyTo, nearestHomes, searchCentre } from '@/domain/search/nearest';
 import { type Gazetteer, searchPlaces } from '@/domain/search/places';
 import { type SearchableHome, type SearchResults, searchFactsOf } from '@/domain/search/match';
 import {
@@ -40,7 +39,7 @@ export interface HomeOnGaff extends SearchableHome {
    * reference), so search can show them as one card (`groupAlike`). Null: a home on its own.
    */
   alikeKey: string | null;
-  /** Q86, Q87: the logo of the agency that lists it, for its card. Null: none. */
+  /** Q86, Q89: the logo of the agency that lists it, for its card. Null: none. */
   logo: ListerLogo | null;
   alike: { developmentRef: string; developmentName: string; typeName: string } | null;
 }
@@ -112,51 +111,21 @@ export async function countHomes(filters: SearchFilters, g: Gazetteer): Promise<
 }
 
 /**
- * UX-SR-15: when no home is where the renter searched, the nearest homes that fit the rest of
- * what they asked, nearest first (src/domain/search/nearest.ts). Through search's own query, so
+ * UX-SR-15, Q88: when no home is where the renter searched, the homes nearby (within two
+ * kilometres of its edge) that fit the rest of what they asked, nearest first
+ * (src/domain/search/nearest.ts). Through search's own query, so
  * only homes search could show are ever here.
  */
 export async function nearestHomesTo(
   filters: SearchFilters,
   g: Gazetteer,
 ): Promise<Array<{ home: HomeOnGaff; metres: number }>> {
-  return (await nearestAround(filters, g)).nearest;
-}
-
-/** The nearest homes, and the middle of where the search looked, which they are measured from. */
-async function nearestAround(
-  filters: SearchFilters,
-  g: Gazetteer,
-): Promise<{ centre: Point | null; nearest: Array<{ home: HomeOnGaff; metres: number }> }> {
-  // UX-SR-29: with several places, the nearest homes are measured from the first one named.
+  // With several places, the nearest homes are measured from the first one named.
   const [where] = filters.where ? searchPlaces(filters.where, g, filters.within) : [];
   const centre = searchCentre(filters, where ?? null);
-  if (!centre) return { centre, nearest: [] };
+  const nearby = nearbyTo(filters, where ?? null);
+  if (!centre || !nearby) return [];
   const { where: _where, within: _within, box: _box, shapes: _shapes, ...rest } = filters;
   const { fits } = await searchOnGaff(rest, g, { fitsOnly: true });
-  return { centre, nearest: nearestHomes(centre, fits) };
-}
-
-/** What a page of search shows: the homes that fit, those close, and, with none that fit, those nearby. */
-export interface HomesForPage extends SearchResults<HomeOnGaff> {
-  /** UX-SR-15: with no home that fits where the search looks, the nearest that fit the rest. */
-  nearest: Array<{ home: HomeOnGaff; metres: number }>;
-  /** UX-SR-60: the search widened to the map area that holds them, or null with none. */
-  wider: SearchFilters | null;
-}
-
-/**
- * Q85: a page's homes, found once for the list and the map together (`SearchView`): the list
- * shows them, and the map offers "Show homes nearby" for the same answer.
- */
-export async function homesForPage(
-  filters: SearchFilters,
-  g: Gazetteer,
-  order: SearchOrder = 'newest',
-): Promise<HomesForPage> {
-  const found = await findHomes(filters, g, order);
-  if (found.fits.length > 0) return { ...found, nearest: [], wider: null };
-  const { centre, nearest } = await nearestAround(filters, g);
-  const box = centre ? nearbyArea(centre, nearest) : null;
-  return { ...found, nearest, wider: box ? widenedTo(filters, box) : null };
+  return nearestHomes(centre, fits, nearby);
 }

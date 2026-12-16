@@ -84,7 +84,7 @@ export const organisations = pgTable(
      */
     phone: text(),
     /**
-     * Q86, Q87: an agency's or a landlord team's logo, as renters see it beside its homes: the
+     * Q86, Q89: an agency's or a landlord team's logo, as renters see it beside its homes: the
      * key of one small picture in the photo store, made again from what was sent
      * (src/server/organisations/logo-pipeline.ts). A private landlord has none. Null: no logo.
      */

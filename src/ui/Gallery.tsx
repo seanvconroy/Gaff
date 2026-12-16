@@ -50,7 +50,7 @@ export function Gallery({
   photos: readonly GalleryPhoto[];
   /** What the photos are of: the home's address. */
   label: string;
-  /** Q87: Share and Save, over the photos' top right corner, as a card's heart is. */
+  /** Q89: Share and Save, over the photos' top right corner, as a card's heart is. */
   actions?: ReactNode;
 }) {
   const count = photos.length;

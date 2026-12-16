@@ -134,7 +134,8 @@ describe('Q75: a duplex is an apartment', () => {
     const before = await apartments();
     expect(before.fits).not.toContain(first.ref);
     expect(before.fits).not.toContain(second.ref);
-    expect(before.close).toEqual(expect.arrayContaining([first.ref, second.ref, house.ref]));
+    // Q88: another type of home is no close match, so none of the three is shown at all.
+    expect(before.close).toEqual([]);
 
     await runMigration();
 
@@ -181,11 +182,12 @@ describe('Q75: a duplex is an apartment', () => {
     expect(answersOf(made.drafts[2]!)).toEqual({ bedrooms: '1' });
     expect(Number(after.left.rows[0]!.n)).toBe(0);
 
-    // After: both are apartments to a search, and the house is still only close.
+    // After: both are apartments to a search, and the house is still no apartment (Q88: and
+    // so no close match either).
     const found = await apartments();
     expect(found.fits).toEqual(expect.arrayContaining([first.ref, second.ref]));
     expect(found.fits).not.toContain(house.ref);
-    expect(found.close).toContain(house.ref);
+    expect(found.close).not.toContain(house.ref);
 
     // The migration opened nothing: with no organisation set there is still nothing to read.
     expect(await db().select().from(lettings)).toEqual([]);

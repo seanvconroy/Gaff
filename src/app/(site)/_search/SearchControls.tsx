@@ -28,7 +28,15 @@ import {
   useRef,
   useState,
 } from 'react';
-import { bedWords, chipsOf, featureWords, rentWords, searchCopy } from '@/copy/search';
+import {
+  bedWords,
+  chipsOf,
+  featureWords,
+  plusWords,
+  rentWords,
+  searchCopy,
+  withinWords,
+} from '@/copy/search';
 import {
   berBands,
   type FilterKey,
@@ -53,6 +61,7 @@ import {
   searchTypes,
   whereKeys,
   wholeSearch,
+  WITHIN_KM,
 } from '@/domain/search/filters';
 import { Button } from '@/ui/Button';
 import { Chips } from '@/ui/Chips';
@@ -69,6 +78,10 @@ import styles from './search.module.css';
 /**
  * UX-SR-3, UX-SR-17 to UX-SR-19, Q75: the chips that say what a search asks, and the controls
  * behind them. Where a search looks isn't here: it is in the search bar (`SearchField`).
+ *
+ * Q88: how far round the place to look is here, as its own chip, "Distance", first on the bar
+ * while the search has a place that can take one: "This area only", or a distance past it, as
+ * Rightmove and Zoopla ask it. It is in the Filters sheet too, first.
  *
  * The bar: "Filters", which opens every filter in one sheet, in the order people decide; then
  * Price and Bedrooms, which are always there (Q84); then a chip for whatever else is in use.
@@ -88,6 +101,7 @@ import styles from './search.module.css';
 
 /** What a sheet shows: every filter, or the few asked together that a chip opens. */
 const panels = {
+  within: ['within'],
   rent: ['minRent', 'maxRent'],
   beds: ['beds'],
   baths: ['baths'],
@@ -132,6 +146,29 @@ const mustIcons: Record<Must, LucideIcon> = {
   tour: Video,
 };
 
+/** Q88: what a distance means to the search's place, for the Distance chip and its choices. */
+export interface DistanceOf {
+  /** Past a town or neighbourhood's own edge, or how far "near" a road or landmark reaches. */
+  reach: 'area' | 'near';
+  /** Near a road or landmark: how far "near" reaches when the renter hasn't said. */
+  usualKm?: number;
+}
+
+/** The distances offered past a town or neighbourhood. */
+const PLUS_KM = [1, 2, 5, 10] as const;
+
+/** The distance's choices, for this place, with the one the search holds among them. */
+function distanceOptions(distance: DistanceOf, within: number | undefined) {
+  if (distance.reach === 'near') {
+    return WITHIN_KM.map((km) => ({ value: String(km), label: withinWords(km) }));
+  }
+  const offered = [...new Set([...PLUS_KM, ...(within ? [within] : [])])].sort((a, b) => a - b);
+  return [
+    { value: '', label: searchCopy.places.only },
+    ...offered.map((km) => ({ value: String(km), label: plusWords(km) })),
+  ];
+}
+
 const withoutKeys = (filters: SearchFilters, keys: readonly FilterKey[]): SearchFilters => {
   const rest = { ...filters };
   for (const key of keys) delete rest[key];
@@ -151,6 +188,7 @@ export function SearchControls({
   priceChart = false,
   save,
   nearby = null,
+  distance = null,
 }: {
   filters: SearchFilters;
   /** What the search's address carries beside its filters: the order, and `rent=1`. */
@@ -163,6 +201,8 @@ export function SearchControls({
   save?: ReactNode;
   /** UX-SR-28: the box near the renter that a search naming no place shows its homes in. */
   nearby?: BBox | null;
+  /** Q88: what a distance means to the search's place. Null: no place, or one that takes none. */
+  distance?: DistanceOf | null;
 }) {
   const router = useRouter();
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -194,6 +234,21 @@ export function SearchControls({
     now,
   ).map((chip) => ({ key: panelOf(chip.key), label: chip.label, applied: true }));
   const chips: FilterChip[] = [
+    // Q88: the distance round the place, while there is a place that can take one.
+    ...(distance
+      ? [
+          {
+            key: 'within',
+            label:
+              filters.within === undefined
+                ? searchCopy.labels.within
+                : distance.reach === 'near'
+                  ? withinWords(filters.within)
+                  : plusWords(filters.within),
+            applied: filters.within !== undefined,
+          },
+        ]
+      : []),
     ...pinned.map((each) => {
       const applied = inUse(panels[each]);
       return {
@@ -251,6 +306,7 @@ export function SearchControls({
           anchor={panel === 'all' ? undefined : from}
           filters={filters}
           nearby={nearby}
+          distance={distance}
           today={today}
           priceChart={priceChart}
           onClose={close}
@@ -271,6 +327,7 @@ interface Counted {
 
 const titles: Record<Panel, string> = {
   all: searchCopy.filters,
+  within: searchCopy.labels.within,
   rent: searchCopy.groups.rent,
   beds: searchCopy.groups.beds,
   baths: searchCopy.groups.baths,
@@ -294,6 +351,7 @@ function FilterSheet({
   anchor,
   filters,
   nearby,
+  distance,
   today,
   priceChart,
   onClose,
@@ -304,6 +362,7 @@ function FilterSheet({
   anchor?: RefObject<HTMLElement | null>;
   filters: SearchFilters;
   nearby: BBox | null;
+  distance: DistanceOf | null;
   today: string;
   priceChart: boolean;
   onClose: () => void;
@@ -364,6 +423,7 @@ function FilterSheet({
         panel={panel}
         base={filters}
         nearby={nearby}
+        distance={distance}
         today={today}
         priceChart={priceChart}
         onChange={(next) => setDraft(next ? queryOf(next, nearby) : null)}
@@ -387,6 +447,7 @@ function FilterForm({
   panel,
   base,
   nearby,
+  distance,
   today,
   priceChart,
   onChange,
@@ -398,6 +459,8 @@ function FilterForm({
   base: SearchFilters;
   /** The box the homes are shown in when the search names no place: the chart counts there too. */
   nearby: BBox | null;
+  /** Q88: what a distance means to the search's place, or null where there is none to ask. */
+  distance: DistanceOf | null;
   today: string;
   priceChart: boolean;
   /** The search the controls hold now. Null: a value in them is wrong. */
@@ -471,6 +534,15 @@ function FilterForm({
         ? filterKeys.filter((key) => !(whereKeys as readonly FilterKey[]).includes(key))
         : panels[panel],
     );
+    // Q88: the distance round the place is asked here. What "near" reaches anyway isn't the
+    // renter's to carry, and a distance is only ever one the search may hold.
+    if (distance && shows('within')) {
+      const km = Number(text('km') ?? '');
+      delete rest.within;
+      if ((WITHIN_KM as readonly number[]).includes(km) && km !== distance.usualKm) {
+        rest.within = km;
+      }
+    }
     if (all) return wholeSearch({ ...rest, ...shown });
     const mine: Record<string, unknown> = {};
     for (const key of panels[panel]) if (shown[key] !== undefined) mine[key] = shown[key];
@@ -512,6 +584,24 @@ function FilterForm({
       onChange={changed}
       noValidate
     >
+      {distance && shows('within') ? (
+        <Section heading={all ? words.within : null}>
+          <Chips
+            name="km"
+            legend={words.within}
+            hideLegend
+            wrap
+            options={distanceOptions(distance, base.within)}
+            defaultValue={
+              base.within !== undefined
+                ? String(base.within)
+                : distance.usualKm !== undefined
+                  ? String(distance.usualKm)
+                  : ''
+            }
+          />
+        </Section>
+      ) : null}
       {shows('rent') ? (
         <Section heading={all ? searchCopy.groups.rent : null}>
           <PriceFilter

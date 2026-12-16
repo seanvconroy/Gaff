@@ -16,7 +16,7 @@ describe('M119: the pages that show Google’s map', () => {
     '/to-rent',
     '/to-rent/cork',
     '/to-rent/dublin/ranelagh',
-    // Q87: a home's page and a development's show where it is.
+    // Q89: a home's page and a development's show where it is.
     '/homes/3f9a1c2b7d4e',
     '/developments/3f9a1c2b7d4e',
     `/lettings/${letting}/setup/pin`,
@@ -75,7 +75,7 @@ describe('M119: the pages that show Google’s map', () => {
     expect(crossesMapBoundary('/to-rent/dublin/ranelagh', home)).toBe(true);
     expect(crossesMapBoundary(home, '/enquiries')).toBe(false);
     expect(crossesMapBoundary(address, '/lettings')).toBe(false);
-    // Q87: Search to a home's page swaps in place; asking to view from it is a new document.
+    // Q89: Search to a home's page swaps in place; asking to view from it is a new document.
     expect(crossesMapBoundary(search, homePage)).toBe(false);
     expect(crossesMapBoundary(homePage, '/developments/3f9a1c2b7d4e')).toBe(false);
     expect(crossesMapBoundary(homePage, ask)).toBe(true);

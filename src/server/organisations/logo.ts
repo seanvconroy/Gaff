@@ -12,7 +12,7 @@ import { requirePermission } from '@/server/team/permissions';
 import { type LogoProblem, prepareLogo } from './logo-pipeline';
 
 /**
- * Q86, Q87: the logo renters see beside an agency's homes. One picture, made again from what
+ * Q86, Q89: the logo renters see beside an agency's homes. One picture, made again from what
  * was sent (`prepareLogo`) and kept in the photo store under a key that names nobody; the old
  * one is removed. Only an admin sets it, and never a private landlord. The event says only that
  * a logo was given or removed.

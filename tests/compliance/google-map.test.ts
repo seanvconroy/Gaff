@@ -122,7 +122,7 @@ describe('M119: Google’s hosts only where its map is', () => {
     const mapPages = [
       join('src', 'app', '(site)', 'page.tsx'),
       join('src', 'app', '(site)', '_search'),
-      // Q87: "Where it is", on a home's page and a development's.
+      // Q89: "Where it is", on a home's page and a development's.
       join('src', 'app', '(site)', 'homes', '[ref]', 'page.tsx'),
       join('src', 'app', '(site)', 'developments', '[ref]', 'page.tsx'),
       join('src', 'app', '(task)', 'lettings', '_flow', 'PinStep.tsx'),

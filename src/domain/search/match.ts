@@ -36,6 +36,12 @@ import { inShapes } from './shapes';
  * with that point, newest first. "Where" isn't a point a home can be close on: a home somewhere
  * else isn't close to what was asked. Nor is "Listed": a home listed earlier isn't new.
  *
+ * Q87, Q88: close means close (`farOff`). A home is a close match on its one miss only when the
+ * miss is small (its rent within a tenth of what was asked, one room fewer, free within thirty
+ * days of the day asked) or the home simply doesn't say. A home at €2,600 isn't close to a
+ * search for up to €900, nor a home that says "no pets" to one that asks for pets: neither is
+ * shown. So a close match needs no word of explanation on its card, and has none.
+ *
  * UX-SR-23: a home fits a fact asked for only when its lister said it has it. One that doesn't
  * say is never hidden for that alone: it misses on that point, and says so.
  */
@@ -112,6 +118,71 @@ export type Miss =
   | { point: 'keywords'; missing: string[] };
 
 export type MissPoint = Miss['point'];
+
+/** Q87: how far past the rent asked a home may be and still be close: a tenth, as a share of ten. */
+export const CLOSE_RENT_TENTHS = 1;
+/** Q87: how many rooms fewer than asked a home may have and still be close. */
+export const CLOSE_ROOMS_FEWER = 1;
+/** Q88: how many days past the day asked a home's own day may be and still be close. */
+export const CLOSE_DAYS = 30;
+
+/** A day this many days after (or, with a minus, before) another: "2027-01-15". */
+export function daysFrom(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Q87, Q88: a miss that leaves the home no close match. A close match is shown with no word of
+ * what it misses (Q88), so it has to be one in fact. A home is close on its one miss only when:
+ *
+ * - the miss has a size, and is small: the rent within a tenth of what was asked, one bedroom
+ *   or bathroom fewer, or free within thirty days of the day asked; or
+ * - the home simply doesn't say (UX-SR-23): it may well have what was asked.
+ *
+ * A home whose lister has said otherwise is far off, however good it is: no pets, no parking,
+ * another type of home, another furnishing, a lower energy rating, a lease that doesn't suit.
+ * `today` is today in Ireland, for "Now" and "Within a month".
+ */
+export function farOff(miss: Miss, today: string): boolean {
+  switch (miss.point) {
+    case 'maxRent':
+      return miss.rentCents * 10 > miss.asked * 100 * (10 + CLOSE_RENT_TENTHS);
+    case 'minRent':
+      return miss.rentCents * 10 < miss.asked * 100 * (10 - CLOSE_RENT_TENTHS);
+    case 'beds':
+      return miss.bedrooms < miss.asked - CLOSE_ROOMS_FEWER;
+    case 'baths':
+      return miss.bathrooms !== null && miss.bathrooms < miss.asked - CLOSE_ROOMS_FEWER;
+    case 'moveIn':
+      return miss.availableFrom > daysFrom(miss.asked, CLOSE_DAYS);
+    case 'moveWhen':
+      return (
+        miss.availableFrom > daysFrom(miss.asked === 'now' ? today : aMonthFrom(today), CLOSE_DAYS)
+      );
+    case 'moveInBy':
+      return miss.moveInBy < daysFrom(miss.asked, -CLOSE_DAYS);
+    // Free before the renter can come, with a lister who hasn't said how long they'd wait.
+    case 'moveFrom':
+      return false;
+    case 'lease':
+      return Boolean(miss.minStayMonths);
+    case 'furnishing':
+      return miss.furnished !== null;
+    case 'parking':
+      return miss.parking !== null;
+    case 'ber':
+      return miss.berRating !== null;
+    case 'pets':
+    case 'type':
+      return true;
+    // The description doesn't say the word, which isn't the home saying no.
+    case 'keywords':
+      return false;
+    default:
+      // A fact asked for: far off only when the lister said the home hasn't it.
+      return miss.said;
+  }
+}
 
 /** What a home says of a fact: it has it, it hasn't, or it doesn't say. */
 export type Said = 'yes' | 'no' | 'not_said';
@@ -293,7 +364,7 @@ export function listedSince(days: number, now: Date): Date {
 export interface SearchResults<H extends SearchableHome> {
   /** Homes that fit everything asked, newest first. */
   fits: H[];
-  /** Homes that miss on one point, newest first, each with the point. */
+  /** Homes that miss on one point, and not by far (`farOff`), newest first, each with the point. */
   close: Array<{ home: H; miss: Miss }>;
 }
 
@@ -316,6 +387,7 @@ export function searchHomes<H extends SearchableHome>(
   if (filters.where && places.length === 0) return { fits: [], close: [] };
   const fits: H[] = [];
   const close: Array<{ home: H; miss: Miss }> = [];
+  const today = irishToday(now);
   for (const home of [...homes].sort(newestFirst)) {
     if (places.length > 0 && !places.some((place) => placeHasHome(place, home))) continue;
     // M57: a map area holds the homes whose pin is in it. A home without one can't be in it.
@@ -326,7 +398,9 @@ export function searchHomes<H extends SearchableHome>(
     if (filters.listed !== undefined && !listedWithin(home.liveAt, filters.listed, now)) continue;
     const misses = missesOf(home, filters, now);
     if (misses.length === 0) fits.push(home);
-    else if (misses.length === 1) close.push({ home, miss: misses[0]! });
+    else if (misses.length === 1 && !farOff(misses[0]!, today)) {
+      close.push({ home, miss: misses[0]! });
+    }
   }
   return { fits, close };
 }

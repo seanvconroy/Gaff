@@ -46,7 +46,7 @@ export async function seedFloorPlan(framing: Framing): Promise<Buffer> {
   return readFile(join(SEED_PHOTO_DIR, `floor-plan-${framing}.jpg`));
 }
 
-/** Q87: a made-up agency's made-up logo. */
+/** Q89: a made-up agency's made-up logo. */
 export async function seedLogo(name: string): Promise<Buffer> {
   return readFile(join('data/seed-logos', `${name}.png`));
 }

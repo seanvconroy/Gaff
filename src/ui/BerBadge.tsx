@@ -3,7 +3,7 @@ import styles from './BerBadge.module.css';
 
 /**
  * A home's energy rating as the badge renters know from every Irish advert (section 8, "BER
- * badge"; UX-LS-8, Q87): "BER" on ink, then the rating on its band's own colour, green for A to
+ * badge"; UX-LS-8, Q89): "BER" on ink, then the rating on its band's own colour, green for A to
  * red for G, pointed like the scale's arrows. The colour never stands alone: the rating is
  * always written on it. `to` makes it a range, for a development's homes: "A2–A3", on the
  * colour of the better one.

@@ -57,7 +57,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 /**
- * M75 (BA-15), Q87: a development's page, open to anyone. It is a home's page with one block
+ * M75 (BA-15), Q89: a development's page, open to anyone. It is a home's page with one block
  * changed: the same photos, head, map and lister, and where a home has its letting details, a
  * development has "Choose a home": its types, a card each, with the homes available in each,
  * every one opening its own page, where it is enquired about. Made from the homes that have

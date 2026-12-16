@@ -289,33 +289,32 @@ const reopened = (filters: SearchFilters): SearchFilters =>
     Object.fromEntries(new URL(searchHref(filters), 'https://gaff.ie').searchParams),
   );
 
-describe('UX-SR-29: several places, and a distance round them', () => {
-  it('UX-SR-29: up to five places in one address, each once, in the order named', () => {
-    const filters = filtersFromParams({ where: 'rathgar,donnybrook,rathgar' });
-    expect(filters).toEqual({ where: ['rathgar', 'donnybrook'] });
-    expect(searchHref(filters)).toBe('/?where=rathgar%2Cdonnybrook');
+describe('Q87: one place, and a distance round it', () => {
+  it('Q87: a search looks in one place', () => {
+    expect(MAX_PLACES).toBe(1);
+    const filters = filtersFromParams({ where: 'rathgar' });
+    expect(filters).toEqual({ where: ['rathgar'] });
+    expect(searchHref(filters)).toBe('/?where=rathgar');
     expect(reopened(filters)).toEqual(filters);
-    const many = filtersFromParams({ where: 'a,b,c,d,e,f,g' });
-    expect(many.where).toHaveLength(MAX_PLACES);
-    expect(many.where).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
 
-  it('UX-SR-29: a place that isn’t one doesn’t lose the others', () => {
-    expect(filtersFromParams({ where: 'rathgar,../narnia,,donnybrook' })).toEqual({
-      where: ['rathgar', 'donnybrook'],
+  it('Q87: an address that names several, as one could until 16 December 2026, is read as its first', () => {
+    expect(filtersFromParams({ where: 'rathgar,donnybrook,rathgar' })).toEqual({
+      where: ['rathgar'],
+    });
+    // A place that isn't one is passed over for the first that is.
+    expect(filtersFromParams({ where: '../narnia,,donnybrook' })).toEqual({
+      where: ['donnybrook'],
     });
     expect(filtersFromParams({ where: '../narnia' })).toEqual({});
   });
 
-  it('UX-SR-29: one place on its own, as an older search holds it, is a list of one', () => {
+  it('Q87: a search kept with one place on its own, or with several, is a list of one', () => {
     expect(searchFiltersSchema.parse({ where: 'ranelagh' })).toEqual({ where: ['ranelagh'] });
-    expect(searchFiltersSchema.parse({ where: ['ranelagh', 'ranelagh'] })).toEqual({
+    expect(searchFiltersSchema.parse({ where: ['ranelagh', 'rathgar', 'milltown'] })).toEqual({
       where: ['ranelagh'],
     });
     expect(searchFiltersSchema.safeParse({ where: [] }).success).toBe(false);
-    expect(searchFiltersSchema.safeParse({ where: ['a', 'b', 'c', 'd', 'e', 'f'] }).success).toBe(
-      false,
-    );
   });
 
   it('UX-SR-29: the distances offered run to 10 km, and a distance needs a place', () => {
@@ -327,27 +326,17 @@ describe('UX-SR-29: several places, and a distance round them', () => {
     expect(filtersFromParams({ km: '10' })).toEqual({});
   });
 
-  it('Q75: a distance goes with one place; with several, each is searched as it is', () => {
+  it('Q87: the distance goes with the place', () => {
     expect(wholeSearch({ where: ['rathgar'], within: 2, listed: 7 })).toEqual({
       where: ['rathgar'],
       within: 2,
       listed: 7,
     });
-    expect(wholeSearch({ where: ['rathgar', 'donnybrook'], within: 2, listed: 7 })).toEqual({
-      where: ['rathgar', 'donnybrook'],
-      listed: 7,
-    });
-    // From an address, and when it is written to one.
-    expect(filtersFromParams({ where: 'rathgar,donnybrook', km: '2' })).toEqual({
-      where: ['rathgar', 'donnybrook'],
-    });
-    expect(searchHref({ where: ['rathgar', 'donnybrook'], within: 2 })).toBe(
-      '/?where=rathgar%2Cdonnybrook',
-    );
-    // A second place said twice is still one place, so its distance stands.
-    expect(filtersFromParams({ where: 'rathgar,rathgar', km: '2' })).toEqual({
-      where: ['rathgar'],
-      within: 2,
+    expect(searchHref({ where: ['rathgar'], within: 2 })).toBe('/?where=rathgar&km=2');
+    // A map area has no place to measure from.
+    const area = { minLat: 53.3, minLng: -6.3, maxLat: 53.34, maxLng: -6.22 };
+    expect(wholeSearch({ where: ['rathgar'], within: 2, box: area })).toEqual({
+      box: area,
     });
   });
 });

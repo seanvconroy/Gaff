@@ -1,5 +1,3 @@
-import { describeStay, NO_PETS_DETAIL } from '@/domain/criteria/criteria';
-import { furnishing } from '@/domain/lettings/new-letting';
 import {
   type BerBand,
   type FilterKey,
@@ -12,11 +10,9 @@ import {
   type SearchOrder,
   type SearchType,
 } from '@/domain/search/filters';
-import type { FactPoint, Miss } from '@/domain/search/match';
 import { contextWords } from '@/domain/places/context';
 import { normalise } from '@/domain/places/normalise';
 import {
-  formatDate,
   formatDayAndMonth,
   formatEuro,
   formatRent,
@@ -59,8 +55,6 @@ export const searchCopy = {
     clear: 'Clear the search box',
     chosen: 'Where',
     remove: (place: string) => `Remove ${place}`,
-    /** The chip that stands for the places the box has no room for: "2 more places". */
-    morePlaces: (count: number) => (count === 1 ? '1 more place' : `${count} more places`),
   },
   filters: 'Filters',
   /** UX-SR-17: said after the number on "Filters", for a screen reader: "3 in use". */
@@ -86,11 +80,6 @@ export const searchCopy = {
       'Try searching a wider area. Save this search to get an email when a home is listed here.',
     clear: 'Clear filters',
   },
-  /**
-   * UX-SR-60: under "Homes nearby" and on the map: widens the search to the map area that holds
-   * them.
-   */
-  showNearby: 'Show homes nearby',
   /** UX-SR-2: no home is live on Gaff at all. */
   noHomes: {
     title: 'No homes listed right now',
@@ -173,8 +162,11 @@ export const searchCopy = {
   showLess: 'Show less',
   /** Q75: the places a search names, in the search bar itself. */
   places: {
-    /** What the box says once a place is in it: short, to fit beside the chips on a phone. */
-    add: 'Add',
+    /**
+     * Q87: what the box says once a place is in it: another place typed here takes its place.
+     * Short, to fit beside the chip on a phone.
+     */
+    change: 'Change',
     remove: (place: string) => `Remove ${place}`,
     distance: 'Distance',
     /** The distance's first choice, round a town or neighbourhood. */
@@ -289,13 +281,6 @@ export function drawnAreaName(count: number, near: string | null): string {
   return near ? `${areas} near ${near}` : areas;
 }
 
-/** UX-SR-15: "600 m away", "1.4 km away", "12 km away". */
-export function awayWords(metres: number): string {
-  if (metres < 950) return `${Math.max(50, Math.round(metres / 50) * 50)} m away`;
-  const km = metres / 1000;
-  return `${km < 10 ? Number(km.toFixed(1)) : Math.round(km)} km away`;
-}
-
 /** M121: "4 homes". */
 export function homesCount(n: number): string {
   if (n === 0) return 'No homes';
@@ -375,15 +360,6 @@ export function keywordWords(filters: Pick<SearchFilters, 'keywords'>): string {
   const asked = filters.keywords ?? [];
   return asked.length === 1 ? `‘${asked[0]}’` : `${asked.length} keywords`;
 }
-
-/** "‘garage’", "‘garage’ or ‘short term’". */
-const quotedEither = (words: readonly string[]) =>
-  words.length <= 1
-    ? `‘${words[0] ?? ''}’`
-    : `${words
-        .slice(0, -1)
-        .map((word) => `‘${word}’`)
-        .join(', ')} or ‘${words[words.length - 1]}’`;
 
 /** Q75: the features asked for, on their one chip: the feature's own name, or how many. */
 export function featureWords(filters: SearchFilters): string {
@@ -617,94 +593,6 @@ export function cardWords(
     /** The home in one line, to name its heart and its photos. */
     line: cardLine(home),
   };
-}
-
-function stayOffered(months: number): string {
-  const stay = describeStay(months);
-  return `${stay.charAt(0).toUpperCase()}${stay.slice(1)} or longer`;
-}
-
-const aType: Record<string, string> = {
-  apartment: 'An apartment',
-  house: 'A house',
-  studio: 'A studio',
-};
-
-/** UX-SR-23: each fact as a thing a home has ("a dishwasher"), and as a thing it hasn't. */
-const factWords: Record<FactPoint, { has: string; hasnt: string; it: string }> = {
-  outdoor: { has: 'outdoor space', hasnt: 'No outdoor space', it: 'it' },
-  garden: { has: 'a garden of its own', hasnt: 'No garden of its own', it: 'one' },
-  washer: { has: 'a washing machine', hasnt: 'No washing machine', it: 'one' },
-  dishwasher: { has: 'a dishwasher', hasnt: 'No dishwasher', it: 'one' },
-  dryer: { has: 'a dryer', hasnt: 'No dryer', it: 'one' },
-  ensuite: { has: 'an en-suite', hasnt: 'No en-suite', it: 'one' },
-  access: { has: '', hasnt: 'Upstairs, with no lift', it: '' },
-  fibre: { has: 'fibre broadband', hasnt: 'No fibre broadband', it: 'it' },
-  tour: { has: 'a video tour', hasnt: 'No video tour', it: 'one' },
-};
-
-/** UX-SR-23: "Doesn’t say whether it has outdoor space. You asked for it." */
-function factMissWords(point: FactPoint, said: boolean): string {
-  const words = factWords[point];
-  if (point === 'access') {
-    return said
-      ? `${words.hasnt}. You asked for the ground floor or a lift.`
-      : 'Doesn’t say whether it’s on the ground floor or has a lift. You asked for one of them.';
-  }
-  return said
-    ? `${words.hasnt}. You asked for ${words.it}.`
-    : `Doesn’t say whether it has ${words.has}. You asked for ${words.it}.`;
-}
-
-const berAsked: Record<BerBand, string> = { A: 'A', B: 'B or better', C: 'C or better' };
-
-/**
- * UX-SR-7: the one point a close home misses, in words: what the home offers, then what was
- * asked. "Up to 2 people. You asked for 3."
- */
-export function missWords(miss: Miss, now = new Date()): string {
-  switch (miss.point) {
-    case 'minRent':
-      return `${formatRent(miss.rentCents)}. You asked for at least ${formatEuro(miss.asked * 100)}.`;
-    case 'maxRent':
-      return `${formatRent(miss.rentCents)}. You asked for up to ${formatEuro(miss.asked * 100)}.`;
-    case 'beds': {
-      const has = miss.bedrooms === 0 ? 'A studio' : plural(miss.bedrooms, 'bedroom', 'bedrooms');
-      return `${has}. You asked for ${miss.asked} or more.`;
-    }
-    case 'baths':
-      return `${miss.bathrooms === null ? 'Doesn’t say how many bathrooms' : plural(miss.bathrooms, 'bathroom', 'bathrooms')}. You asked for ${miss.asked} or more.`;
-    case 'moveIn':
-      return `Available from ${formatDate(miss.availableFrom, now)}. You asked for ${formatDate(miss.asked, now)} at the latest.`;
-    case 'moveFrom':
-      return `${miss.availableFrom <= irishToday(now) ? 'Available now' : `Available from ${formatDate(miss.availableFrom, now)}`}. You asked to move in from ${formatDate(miss.asked, now)}.`;
-    case 'moveInBy':
-      return `Move in by ${formatDate(miss.moveInBy, now)}. You asked for ${formatDate(miss.asked, now)}.`;
-    case 'moveWhen':
-      return `Available from ${formatDate(miss.availableFrom, now)}. You asked for ${miss.asked === 'now' ? 'now' : 'within a month'}.`;
-    case 'lease': {
-      const offered =
-        miss.minStayMonths === null
-          ? 'Doesn’t say its shortest lease'
-          : stayOffered(miss.minStayMonths);
-      const asked = searchCopy.leases[miss.asked];
-      return `${offered}. You asked for ${miss.least ? 'at least' : 'up to'} ${asked}.`;
-    }
-    case 'pets':
-      return `${NO_PETS_DETAIL}. You asked for pets considered.`;
-    case 'furnishing':
-      return `${miss.furnished ? (furnishing[miss.furnished as keyof typeof furnishing] ?? 'Furnishing not given') : 'Furnishing not given'}. You asked for ${either(miss.asked.map((each) => searchCopy.furnishings[each])).toLowerCase()}.`;
-    case 'parking':
-      return `${miss.parking === 'none' ? 'No parking' : 'Parking not given'}. You asked for parking.`;
-    case 'type':
-      return `${aType[miss.propertyType] ?? 'Another kind of home'}. You asked for ${either(miss.asked.map((type) => (aType[type] ?? '').toLowerCase()))}.`;
-    case 'keywords':
-      return `Doesn’t mention ${quotedEither(miss.missing)}. You asked for ${miss.missing.length === 1 ? 'it' : 'them'}.`;
-    case 'ber':
-      return `${miss.berRating === 'exempt' ? 'Exempt from a BER' : miss.berRating ? `BER ${miss.berRating}` : 'BER not given'}. You asked for ${berAsked[miss.asked]}.`;
-    default:
-      return factMissWords(miss.point, miss.said);
-  }
 }
 
 /** The heart's name for a screen reader: "Save 2-bed apartment · Ranelagh, Dublin 6". */

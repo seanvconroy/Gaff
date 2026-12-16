@@ -3,6 +3,7 @@ import { fixtureGazetteer } from '@/domain/places/fixture';
 import { countOf } from './count';
 import {
   berFits,
+  farOff,
   keywordsMissing,
   missesOf,
   moveWindow,
@@ -53,6 +54,110 @@ describe('UX-SR-7: homes that fit first, then "Close to what you asked"', () => 
     const { fits, close } = searchHomes([small], { beds: 3 }, g);
     expect(fits).toEqual([]);
     expect(close).toEqual([{ home: small, miss: { point: 'beds', bedrooms: 2, asked: 3 } }]);
+  });
+
+  it('Q87: close means close: a rent within a tenth of what was asked, and no further', () => {
+    const justOver = aHome({ rentCents: 990_00 });
+    const wellOver = aHome({ rentCents: 991_00 });
+    const farOver = aHome({ rentCents: 2_600_00 });
+    const found = searchHomes([justOver, wellOver, farOver], { maxRent: 900 }, g);
+    // €990 is a tenth over €900: close. €991 and €2,600 aren't, and aren't shown.
+    expect(found.fits).toEqual([]);
+    expect(found.close.map((each) => each.home.id)).toEqual([justOver.id]);
+    // The same under the least asked: €1,350 is a tenth under €1,500.
+    const under = aHome({ rentCents: 1_350_00 });
+    const wellUnder = aHome({ rentCents: 1_349_00 });
+    expect(
+      searchHomes([under, wellUnder], { minRent: 1500 }, g).close.map((each) => each.home.id),
+    ).toEqual([under.id]);
+  });
+
+  it('Q87: one room fewer is close, two fewer isn’t; a home that doesn’t say is never far off', () => {
+    const two = aHome({ bedrooms: 2 });
+    const one = aHome({ bedrooms: 1 });
+    expect(searchHomes([two, one], { beds: 3 }, g).close.map((each) => each.home.id)).toEqual([
+      two.id,
+    ]);
+    const oneBath = aHome({ bathrooms: 1 });
+    const notSaid = aHome({ bathrooms: null });
+    const baths = searchHomes([oneBath, notSaid, aHome({ bathrooms: 2 })], { baths: 3 }, g);
+    // One bathroom is two fewer than three. The home that doesn't say may have them (UX-SR-23).
+    expect(baths.close.map((each) => each.home.id).sort()).toEqual(
+      [notSaid.id, baths.close.find((each) => each.home.bathrooms === 2)!.home.id].sort(),
+    );
+    expect(baths.close.map((each) => each.home.id)).not.toContain(oneBath.id);
+  });
+
+  it('Q87: a miss with a size is far off past its measure', () => {
+    const today = '2026-12-16';
+    expect(farOff({ point: 'maxRent', rentCents: 2_200_00, asked: 2000 }, today)).toBe(false);
+    expect(farOff({ point: 'maxRent', rentCents: 2_201_00, asked: 2000 }, today)).toBe(true);
+    expect(farOff({ point: 'beds', bedrooms: 0, asked: 1 }, today)).toBe(false);
+    expect(farOff({ point: 'beds', bedrooms: 0, asked: 2 }, today)).toBe(true);
+    expect(farOff({ point: 'baths', bathrooms: null, asked: 4 }, today)).toBe(false);
+  });
+
+  it('Q88: free within thirty days of the day asked is close, and later isn’t', () => {
+    const today = '2026-12-16';
+    const late = (availableFrom: string) =>
+      farOff({ point: 'moveIn', availableFrom, asked: '2027-01-15' }, today);
+    expect(late('2027-02-14')).toBe(false);
+    expect(late('2027-02-15')).toBe(true);
+    // "Now" is today, and "Within a month" a month from it.
+    expect(farOff({ point: 'moveWhen', availableFrom: '2027-01-15', asked: 'now' }, today)).toBe(
+      false,
+    );
+    expect(farOff({ point: 'moveWhen', availableFrom: '2027-01-16', asked: 'now' }, today)).toBe(
+      true,
+    );
+    expect(farOff({ point: 'moveWhen', availableFrom: '2027-02-16', asked: 'month' }, today)).toBe(
+      true,
+    );
+    // The lister wants someone in before the renter can come: by days, or by months.
+    expect(farOff({ point: 'moveInBy', moveInBy: '2027-01-01', asked: '2027-01-15' }, today)).toBe(
+      false,
+    );
+    expect(farOff({ point: 'moveInBy', moveInBy: '2026-11-01', asked: '2027-01-15' }, today)).toBe(
+      true,
+    );
+    // Free early, with nothing said of how long the lister would wait: it may well suit.
+    expect(
+      farOff({ point: 'moveFrom', availableFrom: '2026-12-01', asked: '2027-03-01' }, today),
+    ).toBe(false);
+  });
+
+  it('Q88: a home that says it hasn’t what was asked is far off; one that doesn’t say is close', () => {
+    const today = '2026-12-16';
+    // Said by the lister: no close match, so nothing needs explaining on a card.
+    expect(farOff({ point: 'pets' }, today)).toBe(true);
+    expect(farOff({ point: 'type', propertyType: 'apartment', asked: ['house'] }, today)).toBe(
+      true,
+    );
+    expect(farOff({ point: 'parking', parking: 'none' }, today)).toBe(true);
+    expect(
+      farOff({ point: 'furnishing', furnished: 'unfurnished', asked: ['furnished'] }, today),
+    ).toBe(true);
+    expect(farOff({ point: 'ber', berRating: 'D1', asked: 'B' }, today)).toBe(true);
+    expect(farOff({ point: 'lease', minStayMonths: 24, asked: 12 }, today)).toBe(true);
+    expect(farOff({ point: 'dishwasher', said: true }, today)).toBe(true);
+    // Not said: the home may well have it (UX-SR-23).
+    expect(farOff({ point: 'parking', parking: null }, today)).toBe(false);
+    expect(farOff({ point: 'furnishing', furnished: null, asked: ['furnished'] }, today)).toBe(
+      false,
+    );
+    expect(farOff({ point: 'ber', berRating: null, asked: 'B' }, today)).toBe(false);
+    expect(farOff({ point: 'lease', minStayMonths: null, asked: 12, least: true }, today)).toBe(
+      false,
+    );
+    expect(farOff({ point: 'dishwasher', said: false }, today)).toBe(false);
+    expect(farOff({ point: 'keywords', missing: ['garage'] }, today)).toBe(false);
+    // In a search: a home that says no pets isn't shown to one that asks for pets.
+    const noPets = aHome({ criteria: { noPets: true } });
+    const silent = aHome({ parking: null });
+    expect(searchHomes([noPets], { pets: true }, g)).toEqual({ fits: [], close: [] });
+    expect(searchHomes([silent], { parking: true }, g).close.map((each) => each.home.id)).toEqual([
+      silent.id,
+    ]);
   });
 
   it('UX-SR-7: a home that misses on two points isn’t shown', () => {
@@ -264,18 +369,15 @@ describe('UX-SR-23: a home fits a fact asked for only when its lister said so', 
     expect(saysOf(says({}), 'access')).toBe('not_said');
   });
 
-  it('UX-SR-23: a home that doesn’t say is close, and says it doesn’t say', () => {
+  it('UX-SR-23, Q88: a home that doesn’t say is close; one that says it has none isn’t shown', () => {
     const silent = says({});
     const without = says({ outdoorSpace: 'none' });
     const balcony = says({ outdoorSpace: 'balcony' });
     const { fits, close } = searchHomes([silent, without, balcony], { outdoor: true }, g);
     expect(fits).toEqual([balcony]);
-    expect(close).toEqual(
-      expect.arrayContaining([
-        { home: silent, miss: { point: 'outdoor', said: false } },
-        { home: without, miss: { point: 'outdoor', said: true } },
-      ]),
-    );
+    expect(close).toEqual([{ home: silent, miss: { point: 'outdoor', said: false } }]);
+    // Both still miss the point: what differs is whether the lister said so.
+    expect(missesOf(without, { outdoor: true })).toEqual([{ point: 'outdoor', said: true }]);
   });
 
   it('UX-SR-23: parking keeps its own words for none and not given', () => {
@@ -385,13 +487,15 @@ describe('UX-SR-19: how many homes a search would show', () => {
   it('Q75: the lease, either way, is counted under one point', () => {
     const year = aHome({ criteria: { minStayMonths: 12, noPets: false } });
     const none = aHome({ criteria: { noPets: false } });
+    // Q88: a lease the lister said, and that doesn't suit, is no close match; a home that
+    // doesn't say its shortest lease is.
     expect(countOf(searchHomes([year, none], { maxLease: 6 }, g))).toEqual({
       fits: 1,
-      close: { lease: 1 },
+      close: {},
     });
     expect(countOf(searchHomes([year, none], { minLease: 24 }, g))).toEqual({
       fits: 0,
-      close: { lease: 2 },
+      close: { lease: 1 },
     });
   });
 });
@@ -425,7 +529,7 @@ describe('UX-SR-29: several places, and a distance round them', () => {
   });
 
   it('UX-SR-29: what a home misses is asked the same, whichever place it is in', () => {
-    const dear = aHome({ rentCents: 2_600_00, area: 'Donnybrook, Dublin 4' });
+    const dear = aHome({ rentCents: 2_150_00, area: 'Donnybrook, Dublin 4' });
     const { fits, close } = searchHomes(
       [ranelagh, dear, cork],
       { where: ['ranelagh', 'donnybrook'], maxRent: 2000 },
@@ -433,7 +537,7 @@ describe('UX-SR-29: several places, and a distance round them', () => {
     );
     expect(fits).toEqual([ranelagh]);
     expect(close).toEqual([
-      { home: dear, miss: { point: 'maxRent', rentCents: 2_600_00, asked: 2000 } },
+      { home: dear, miss: { point: 'maxRent', rentCents: 2_150_00, asked: 2000 } },
     ]);
   });
 
@@ -735,7 +839,9 @@ describe('UX-SR-32: lease length and pets considered', () => {
       g,
     );
     expect(fits).toHaveLength(2);
-    expect(close.map((c) => c.miss.point)).toEqual(['lease', 'lease']);
+    // Q88: each said a lease outside the range, so neither is a close match.
+    expect(close).toEqual([]);
+    expect(searchHomes([unsaid], range, g).close.map((c) => c.miss.point)).toEqual(['lease']);
   });
 
   it('UX-SR-32: "pets considered" is the letting’s own answer, and nothing about the renter', () => {
@@ -750,7 +856,8 @@ describe('UX-SR-32: lease length and pets considered', () => {
       g,
     );
     expect(fits).toHaveLength(1);
-    expect(close.map((c) => c.miss)).toEqual([{ point: 'pets' }]);
+    // Q88: the lister said no pets, so the home is no close match, and isn't shown.
+    expect(close).toEqual([]);
   });
 
   it('UX-SR-32: "Listed" reaches back 14 and 30 days', () => {

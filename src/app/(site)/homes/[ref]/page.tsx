@@ -162,7 +162,7 @@ export default async function HomePage({ params, searchParams }: Params) {
   // UX-MT-10: a signed-in renter's own kept answers, beside what the home is for. Read only for
   // them, through their own profile; nothing of it reaches whoever lets the home (UX-MT-14).
   const beside = person ? await keptBeside(person.userId, page.home.home.criteria) : [];
-  // Q87: the map of where it is, and for the stand-in map the streets it draws.
+  // Q89: the map of where it is, and for the stand-in map the streets it draws.
   const settings = mapSettings();
   const map =
     settings && page.where
@@ -239,7 +239,7 @@ async function keptBeside(
   return answersBesideDetails(criteria, offered);
 }
 
-/** Q87: where the home is, for the page's map. */
+/** Q89: where the home is, for the page's map. */
 type HomeWhere = NonNullable<Extract<PublicHomePage, { state: 'live' }>['where']>;
 
 function LiveHome({
@@ -256,7 +256,7 @@ function LiveHome({
   /** UX-MT-10: a signed-in renter's kept answers beside the letting details. */
   beside: readonly string[];
   home: PublicHome;
-  /** Q87: the map, where the home has a pin and this copy of Gaff has a map. */
+  /** Q89: the map, where the home has a pin and this copy of Gaff has a map. */
   map: { settings: MapSettings; where: HomeWhere; streets: readonly MapStreet[] } | null;
   /** BA-15: its development, for "More homes in …". Null: a home on its own. */
   development: PublicDevelopment | null;
@@ -315,7 +315,7 @@ function LiveHome({
       />
       <div className={styles.columns}>
         <div className={styles.content}>
-          {/* Q87: a home card's lines in a card's order: where, what, and when. The rent is in
+          {/* Q89: a home card's lines in a card's order: where, what, and when. The rent is in
               the action card, beside this on a desktop and at the foot of a phone's screen. */}
           <header className={styles.head}>
             <h1 id="home-title" className={styles.title}>
@@ -441,7 +441,7 @@ function LiveHome({
           </section>
 
           {unit && development && others.length > 0 ? (
-            // BA-15, Q87: the rest of its development, as one card that opens it.
+            // BA-15, Q89: the rest of its development, as one card that opens it.
             <section className={styles.block} aria-labelledby="more-homes">
               <h2 id="more-homes" className={styles.heading}>
                 {copy.moreHomes(unit.developmentName)}

@@ -10,7 +10,7 @@ import styles from './HomeMap.module.css';
 import { useMapScheme } from './useMapScheme';
 
 /**
- * Where a home is, on its page (section 8, "Home map"; Q87): one map, with the home's pin at its
+ * Where a home is, on its page (section 8, "Home map"; Q89): one map, with the home's pin at its
  * door, or, for a home shown approximately (a private landlord's, M38), an area about it and
  * the words "Approximate location". Google's map where it's set up, asked for only once the map
  * is near the screen; otherwise the stand-in, which draws the streets round the home from Gaff's

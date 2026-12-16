@@ -16,6 +16,10 @@ import type { BBox, Point } from '@/domain/places/geo';
 import type { SearchCount } from '@/domain/search/count';
 import { berBands, musts, type SearchFilters, type SearchOrder } from '@/domain/search/filters';
 import {
+  CLOSE_DAYS,
+  CLOSE_RENT_TENTHS,
+  CLOSE_ROOMS_FEWER,
+  daysFrom,
   type FactPoint,
   listedSince,
   type Miss,
@@ -276,26 +280,53 @@ const factMisses: Record<FactPoint, SQL> = {
   tour: sql`not h.tour`,
 };
 
+/** Q88: `saysOf(home, fact) === 'no'`: the lister said the home hasn't it (`farOff`). */
+const factSaysNo: Record<FactPoint, SQL> = {
+  outdoor: sql`h.outdoor = 'none'`,
+  garden: sql`h.outdoor <> 'garden'`,
+  washer: sql`not (h.appliances @> '["washing_machine"]'::jsonb)`,
+  dishwasher: sql`not (h.appliances @> '["dishwasher"]'::jsonb)`,
+  dryer: sql`not (h.appliances @> '["dryer"]'::jsonb)`,
+  // An en-suite is said or it isn't: a home never says it has none.
+  ensuite: sql`false`,
+  // Upstairs, with the lister having said there is no lift.
+  access: sql`h.floor <> 0 and h.lift = false`,
+  fibre: sql`h.broadband <> 'fibre'`,
+  tour: sql`not h.tour`,
+};
+
 /**
  * `missesOf`, as SQL: each point a home misses on, as its code, in the domain's order. A home
- * that misses none fits; one that misses one is "close to what you asked".
+ * that misses none fits; one that misses one, and not by far, is a close match.
  */
 function missesCondition(filters: SearchFilters, now: Date): SQL {
   const points: SQL[] = [];
   const crit = (key: keyof Criteria) => sql`(h.criteria ->> ${key})`;
+  // Q87, Q88 (`farOff`): a miss that leaves the home no close match counts twice, so the home
+  // is never one that misses on one point. 'far' comes after the point it is about, and is
+  // never read as one. Each is null, and so nothing, where the home doesn't say.
   if (filters.minRent !== undefined) {
     points.push(sql`case when h.rent_cents < ${filters.minRent * 100} then 'minRent' end`);
+    points.push(
+      sql`case when h.rent_cents * 10 < ${filters.minRent * 100 * (10 - CLOSE_RENT_TENTHS)} then 'far' end`,
+    );
   }
   if (filters.maxRent !== undefined) {
     points.push(sql`case when h.rent_cents > ${filters.maxRent * 100} then 'maxRent' end`);
+    points.push(
+      sql`case when h.rent_cents * 10 > ${filters.maxRent * 100 * (10 + CLOSE_RENT_TENTHS)} then 'far' end`,
+    );
   }
   if (filters.beds !== undefined) {
     points.push(sql`case when h.bedrooms < ${filters.beds} then 'beds' end`);
+    points.push(sql`case when h.bedrooms < ${filters.beds - CLOSE_ROOMS_FEWER} then 'far' end`);
   }
   if (filters.baths !== undefined) {
     points.push(
       sql`case when h.bathrooms is null or h.bathrooms < ${filters.baths} then 'baths' end`,
     );
+    // A home that doesn't say its bathrooms is never far off for that.
+    points.push(sql`case when h.bathrooms < ${filters.baths - CLOSE_ROOMS_FEWER} then 'far' end`);
   }
   // UX-SR-31: one point for when the home is free, in the domain's order (`moveWindow`).
   const today = irishToday(now);
@@ -316,6 +347,15 @@ function missesCondition(filters: SearchFilters, now: Date): SQL {
     points.push(sql`case when ${late} then ${sql.raw(dated ? `'moveIn'` : `'moveWhen'`)}
       when ${early} and ${by} is null then 'moveFrom'
       when ${by} collate "C" < ${moving.from ?? today} collate "C" then 'moveInBy' end`);
+    // Q88 (`farOff`): free more than thirty days past the latest day asked, or wanted more
+    // than thirty days before the renter can come. Free early with nothing said is never far.
+    const lateByFar =
+      moving.to !== null
+        ? sql`h.available_from collate "C" > ${daysFrom(moving.to, CLOSE_DAYS)} collate "C"`
+        : sql`false`;
+    points.push(sql`case when ${late} then (case when ${lateByFar} then 'far' end)
+      when ${early} and ${by} is null then null
+      when ${by} collate "C" < ${daysFrom(moving.from ?? today, -CLOSE_DAYS)} collate "C" then 'far' end`);
   }
   // Q75: the lease, as a range over the shortest one the lister gives.
   if (filters.maxLease !== undefined || filters.minLease !== undefined) {
@@ -327,29 +367,46 @@ function missesCondition(filters: SearchFilters, now: Date): SQL {
         ? sql`coalesce(${lease}, 0) < ${filters.minLease}`
         : sql`false`;
     points.push(sql`case when coalesce(${long}, false) or ${short} then 'lease' end`);
+    // Q88: far off where the lister said a lease that doesn't suit; not where none is said.
+    points.push(
+      sql`case when coalesce(${long}, false) or (${short} and coalesce(${lease}, 0) > 0) then 'far' end`,
+    );
   }
   // Assistance dogs are never pets (rule 3): "Pets considered" asks only about pets.
   if (filters.pets === true) {
     points.push(sql`case when (h.criteria -> 'noPets') = 'true'::jsonb then 'pets' end`);
+    // Q88: the lister said no pets, so the home is no close match.
+    points.push(sql`case when (h.criteria -> 'noPets') = 'true'::jsonb then 'far' end`);
   }
   if (filters.type !== undefined) {
     points.push(
       sql`case when h.property_type <> all (${list(filters.type)}::text[]) then 'type' end`,
+    );
+    // Q88: another type of home is no close match.
+    points.push(
+      sql`case when h.property_type <> all (${list(filters.type)}::text[]) then 'far' end`,
     );
   }
   if (filters.furnishing !== undefined) {
     points.push(
       sql`case when h.furnished is null or h.furnished <> all (${list(filters.furnishing)}::text[]) then 'furnishing' end`,
     );
+    // Q88: far off where the lister said another furnishing; not where none is said.
+    points.push(
+      sql`case when h.furnished <> all (${list(filters.furnishing)}::text[]) then 'far' end`,
+    );
   }
   if (filters.parking) {
     points.push(
       sql`case when h.parking is null or h.parking not in ('space', 'street') then 'parking' end`,
     );
+    points.push(sql`case when h.parking not in ('space', 'street') then 'far' end`);
   }
   for (const must of musts) {
     if (must === 'parking' || must === 'pets' || !filters[must]) continue;
     points.push(sql`case when ${factMisses[must]} then ${sql.raw(`'${must}'`)} end`);
+    // Q88: far off where the lister said the home hasn't it; not where the home doesn't say.
+    points.push(sql`case when ${factSaysNo[must]} then 'far' end`);
   }
   // Q84: `keywordsMissing`: each keyword as whole words of the description or the address.
   if (filters.keywords !== undefined) {
@@ -362,6 +419,7 @@ function missesCondition(filters: SearchFilters, now: Date): SQL {
     points.push(
       sql`case when h.ber_rating is null or left(h.ber_rating, 1) not in (${quoted(bands)}) then 'ber' end`,
     );
+    points.push(sql`case when left(h.ber_rating, 1) not in (${quoted(bands)}) then 'far' end`);
   }
   if (points.length === 0) return sql`array[]::text[]`;
   return sql`array_remove(array[${sql.join(points, sql`, `)}]::text[], null)`;

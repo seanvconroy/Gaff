@@ -3,7 +3,7 @@ import { MAX_PHOTO_INPUT_PIXELS, sniffPhotoType } from '@/domain/lettings/photo-
 import { LOGO_BOX, MIN_LOGO_PIXELS } from '@/domain/organisations/logo';
 
 /**
- * Q87: a logo is made again from its pixels, as a home's photo is (ADR-0023): its real type is
+ * Q89: a logo is made again from its pixels, as a home's photo is (ADR-0023): its real type is
  * read from its bytes, it is turned the right way up, its empty edges are cut away, it is laid
  * on white (so a dark logo on a clear ground reads in the dark theme too) and kept as one small
  * PNG that fits the box a card and a page draw it in. No metadata survives.

@@ -203,9 +203,7 @@ const closeList = (page: Page) => page.getByRole('list', { name: 'Close matches'
 const rents = (page: Page) => fits(page).getByRole('heading');
 const box = (page: Page) => page.getByRole('combobox', { name: 'What are you looking for?' });
 /** The places in the search box: the first list of them (open, the list under it has them too). */
-const inBox = (page: Page) => page.getByRole('search').getByRole('list', { name: 'Where' }).first();
 /** Every chosen place in full, at the head of the open list. */
-const inList = (page: Page) => page.getByRole('search').getByRole('list', { name: 'Where' }).last();
 /** A stepper, by what it asks: its value, and its two buttons. */
 const stepper = (within: Locator, name: string, buttons = name) => {
   const group = within.getByRole('group', { name, exact: true });
@@ -222,24 +220,27 @@ for (const [width, viewport] of widths) {
   }) => {
     await page.setViewportSize(viewport);
     await page.goto(HERE);
-    // Q75, Q84: Price and Bedrooms are on the row before they are set, and nothing else is.
-    // Where the search looks isn't a filter: it is in the search box, and isn't counted.
+    // Q75, Q84, Q88: Distance (the search has a town), Price and Bedrooms are on the row before
+    // they are set, and nothing else is. Where the search looks is the words in the search box,
+    // and isn't counted.
     await expect(bar(page).getByRole('button')).toHaveText([
       'Filters',
       'Save search',
+      'Distance',
       'Price',
       'Bedrooms',
     ]);
     await expect(bar(page).getByText('Dungarvan')).toHaveCount(0);
-    await expect(inBox(page).getByRole('button', { name: `Remove ${DUNGARVAN}` })).toBeVisible();
+    await expect(box(page)).toHaveValue(DUNGARVAN);
     await expectNoSidewaysScroll(page);
 
     await bar(page).getByRole('button', { name: 'Filters' }).click();
     const sheet = page.getByRole('dialog', { name: 'Filters' });
     // UX-SR-42, Q78: one part for each thing asked, in the order a renter decides: does it fit
-    // me, can I get it in time, what is it like. No "Where" among them, and no line of help
-    // under any heading.
+    // me, can I get it in time, what is it like. Q88: first, how far round the place to look.
+    // No "Where" among them, and no line of help under any heading.
     await expect(sheet.getByRole('heading', { level: 3 })).toHaveText([
+      'Distance',
       'Price',
       'Rooms',
       'Type of home',
@@ -288,16 +289,16 @@ for (const [width, viewport] of widths) {
     await expect(bar(page).getByRole('button')).toHaveText([
       'Filters1 in use',
       'Save search',
+      'Distance',
       'Price',
       'Bedrooms',
       'Dishwasher',
     ]);
-    // UX-SR-23: one home says it has none; one doesn't say, and says so. Neither is hidden.
-    await expect(closeList(page).getByRole('listitem')).toHaveCount(2);
-    await expect(closeList(page).getByText('No dishwasher. You asked for one.')).toBeVisible();
-    await expect(
-      closeList(page).getByText('Doesn’t say whether it has a dishwasher. You asked for one.'),
-    ).toBeVisible();
+    // UX-SR-23, Q88: the home that doesn't say is a close match, with no word of why; the
+    // one whose lister said it has none isn't shown.
+    await expect(closeList(page).getByRole('heading')).toHaveText(['€1,300 a month']);
+    await expect(page.getByRole('heading', { name: '€1,800 a month' })).toHaveCount(0);
+    await expect(page.getByRole('main')).not.toContainText(/You asked|Doesn’t say/);
     await expectNoSidewaysScroll(page);
     await settled(page);
     await screenshot(page, `ux-sr-filters-doesnt-say-${width}`);
@@ -354,14 +355,16 @@ test('UX-SR-39, Q75: when no home fits the button says "Show closest homes" and 
   await expectAccessible(page);
   await sheet.getByRole('button', { name: 'Show closest homes' }).click();
   await expect(page).toHaveURL(`${HERE}&dryer=yes&ber=B`);
-  // Three homes each miss on one of the two; the fourth misses both, and isn't shown.
-  await expect(closeList(page).getByRole('listitem')).toHaveCount(3);
+  // Q88: none is a close match. Three miss one of the two, each because its lister said so
+  // (a rating below B; a list of appliances with no dryer in it); the fourth misses both.
+  await expect(closeList(page)).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'No exact matches' })).toBeVisible();
 
   // "Clear" on the whole sheet clears every filter, and the place stays in the search box.
   await bar(page).getByRole('button', { name: 'Filters' }).click();
   await sheet.getByRole('button', { name: 'Clear', exact: true }).click();
   await expect(page).toHaveURL(HERE);
-  await expect(inBox(page).getByRole('button', { name: `Remove ${DUNGARVAN}` })).toBeVisible();
+  await expect(box(page)).toHaveValue(DUNGARVAN);
   await expect(rents(page)).toHaveCount(4);
 });
 
@@ -513,7 +516,8 @@ for (const [width, viewport] of widths) {
     await expect(page).toHaveURL(`${HERE}&beds=2`);
     await expect(bar(page).getByRole('button', { name: '2+ bedrooms' })).toBeVisible();
     await expect(rents(page)).toHaveText(['€1,500 a month', '€1,800 a month', '€2,200 a month']);
-    await expect(closeList(page).getByText('1 bedroom. You asked for 2 or more.')).toBeVisible();
+    // One bedroom fewer is a close match, and its card says so by saying what it is.
+    await expect(closeList(page).getByRole('heading')).toHaveText(['€1,300 a month']);
     // Bathrooms are asked the same way, from the sheet, and the run ends at "3+".
     await bar(page).getByRole('button', { name: 'Filters' }).click();
     const sheet = page.getByRole('dialog', { name: 'Filters' });
@@ -560,16 +564,15 @@ test('UX-SR-37, Q75: moving in is two optional dates, the earliest and the lates
   await sheet.getByRole('button', { name: 'Show 1 home' }).click();
   await expect(page).toHaveURL(`${HERE}&earliest=${from}&latest=${to}`);
   await expect(rents(page)).toHaveText(['€2,200 a month']);
-  // The three free now are close, each saying so.
-  await expect(
-    closeList(page).getByText(/^Available now\. You asked to move in from /),
-  ).toHaveCount(3);
+  // The three free now are close: free early, with nothing said of how long they'd wait.
+  await expect(closeList(page).getByRole('listitem')).toHaveCount(3);
   await expect(bar(page).getByRole('button', { name: /^Move in \d/ })).toBeVisible();
   // Either date on its own. Up to a day: the homes free by then, the ones free now among them.
   await page.goto(`${HERE}&latest=${isoDateInDays(20)}`);
   await expect(rents(page)).toHaveText(['€1,500 a month', '€1,800 a month', '€1,300 a month']);
   await expect(bar(page).getByRole('button', { name: /^Move in by / })).toBeVisible();
-  await expect(closeList(page).getByText(/ at the latest\.$/)).toBeVisible();
+  // Free twenty-five days after the latest day asked: within thirty, so a close match (Q88).
+  await expect(closeList(page).getByRole('heading')).toHaveText(['€2,200 a month']);
   await page.goto(`${HERE}&earliest=${from}`);
   await expect(rents(page)).toHaveText(['€2,200 a month']);
   await expect(bar(page).getByRole('button', { name: /^Move in from / })).toBeVisible();
@@ -607,63 +610,78 @@ test('UX-SR-37: beside its chip, a date’s calendar opens inside the sheet, and
 });
 
 for (const [width, viewport] of widths) {
-  test(`UX-SR-35, Q75: places are in the search box; a distance goes with one place alone (${width})`, async ({
+  test(`UX-SR-66, Q88: the place is the words in the search box, and the distance round it is its own control (${width})`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
     await page.goto(HERE);
-    // The place is a chip in the box, and the box asks for another.
-    const dungarvan = inBox(page).getByRole('button', { name: `Remove ${DUNGARVAN}` });
-    await expect(dungarvan).toHaveText('Dungarvan');
-    await expect(box(page)).toHaveAttribute('placeholder', 'Add');
-    // With one place, the open list starts with the distance round it: one press each.
-    await box(page).click();
-    const distance = page.getByRole('search').getByRole('group', { name: 'Distance' });
-    await expect(distance.getByRole('radio')).toHaveCount(5);
+    // A location search like any other: the place is the box's words. No chip in it, and
+    // nothing that says "Add" or "Change".
+    await expect(box(page)).toHaveValue(DUNGARVAN);
+    await expect(page.getByRole('search').getByRole('button', { name: /^Remove / })).toHaveCount(0);
+    await expect(box(page)).toHaveAttribute('placeholder', 'Area, road or what you’re looking for');
+    // Left as it is, Search does nothing: the page is already this search.
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await expect(page).toHaveURL(HERE);
+
+    // How far round the place to look is its own control on the bar, as Rightmove and Zoopla
+    // have it, with the count on its button like any other filter.
+    await bar(page).getByRole('button', { name: 'Distance' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Distance' });
+    const distance = sheet.getByRole('group', { name: 'Distance' });
+    await expect(distance.locator('label')).toHaveText([
+      'This area only',
+      '+ 1 km',
+      '+ 2 km',
+      '+ 5 km',
+      '+ 10 km',
+    ]);
     await expect(distance.getByRole('radio', { name: 'This area only' })).toBeChecked();
     await settled(page);
     await screenshot(page, `ux-sr-filters-distance-${width}`);
     await expectAccessible(page);
     await distance.getByRole('radio', { name: '+ 5 km' }).check();
+    await sheet.getByRole('button', { name: 'Show 4 homes' }).click();
     await expect(page).toHaveURL(`${HERE}&km=5`);
-    await expect(dungarvan).toHaveText('Dungarvan + 5 km');
+    // The chip says the distance; the box says the place, and only the place.
+    await expect(bar(page).getByRole('button', { name: '+ 5 km' })).toBeVisible();
+    await expect(box(page)).toHaveValue(DUNGARVAN);
     await expect(rents(page)).toHaveCount(4);
+    // "Clear", on the chip's own choices, is this area only again.
+    await bar(page).getByRole('button', { name: '+ 5 km' }).click();
+    await sheet.getByRole('button', { name: 'Clear', exact: true }).click();
+    await expect(page).toHaveURL(HERE);
 
-    // Picking a second place adds it, and leaves the rest of the search as it was. With two
-    // places there is no distance, so the one asked for goes.
+    // Picking another place searches there, and leaves the rest of the search as it was,
+    // its distance too.
     await page.goto(`${HERE}&km=5&beds=2`);
     await box(page).fill('Lismore');
     await page.getByRole('option', { name: 'Lismore Co. Waterford', exact: true }).click();
-    await expect(page).toHaveURL('/?where=dungarvan%2Clismore&beds=2');
-    await expect(dungarvan).toHaveText('Dungarvan');
-    await expect(box(page)).toHaveValue('');
-    await expect(rents(page)).toHaveCount(3);
-    if (width === '390') {
-      // A phone's box has room for one place: the rest are "+1", which opens the list.
-      await expect(inBox(page).getByRole('button')).toHaveText(['Dungarvan', '+1']);
-      await inBox(page).getByRole('button', { name: '1 more place' }).click();
-    } else {
-      await expect(inBox(page).getByRole('button')).toHaveText(['Dungarvan', 'Lismore']);
-      await box(page).click();
-    }
-    // Open, the list starts with every place in full, and offers no distance.
-    await expect(inList(page).getByRole('listitem')).toHaveText([
-      DUNGARVAN,
-      'Lismore, Co. Waterford',
-    ]);
-    await expect(distance).toHaveCount(0);
+    await expect(page).toHaveURL('/?where=lismore&km=5&beds=2');
+    await expect(box(page)).toHaveValue('Lismore, Co. Waterford');
+    await expect(bar(page).getByRole('button', { name: '+ 5 km' })).toBeVisible();
     await settled(page);
-    await screenshot(page, `ux-sr-filters-places-${width}`);
+    await screenshot(page, `q88-location-${width}`);
     await expectAccessible(page);
-    // Each place is taken out on its own; the other stays, with the rest of the search.
-    await inList(page).getByRole('button', { name: 'Remove Lismore, Co. Waterford' }).click();
-    await expect(page).toHaveURL(`${HERE}&beds=2`);
-    await expect(inBox(page).getByRole('button')).toHaveText(['Dungarvan']);
-    await dungarvan.click();
+    // So does a place typed and searched.
+    await box(page).fill('Dungarvan');
+    await box(page).press('Enter');
+    await expect(page).toHaveURL(`${HERE}&km=5&beds=2`);
+    // An address that names two places, as one could until Q87, opens on the first.
+    await page.goto('/?where=dungarvan%2Clismore&beds=2');
+    await expect(box(page)).toHaveValue(DUNGARVAN);
+    // The box's own clear button empties it; searched empty, the search looks everywhere, and
+    // has no distance to ask.
+    await page.getByRole('button', { name: 'Clear the search box' }).click();
+    await expect(box(page)).toHaveValue('');
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(page).toHaveURL('/?beds=2');
-    await expect(page.getByRole('search').getByRole('list', { name: 'Where' })).toHaveCount(0);
-    // Q81: empty again, the box says what it takes, and shows its examples.
-    await expect(box(page)).toHaveAttribute('placeholder', 'Area, road or what you’re looking for');
+    await expect(bar(page).getByRole('button', { name: 'Distance' })).toHaveCount(0);
+    // The Filters sheet asks the distance too, first.
+    await page.goto(HERE);
+    await bar(page).getByRole('button', { name: 'Filters' }).click();
+    const filters = page.getByRole('dialog', { name: 'Filters' });
+    await expect(filters.getByRole('group').first()).toHaveAccessibleName('Distance');
     await expectNoSidewaysScroll(page);
   });
 }
@@ -703,19 +721,13 @@ test('UX-SR-38, Q75: the lease is a range, Min and Max, over the shortest lease 
   await page.goto(`${HERE}&maxlease=12`);
   await expect(bar(page).getByRole('button', { name: 'Lease up to 1 year' })).toBeVisible();
   await expect(rents(page)).toHaveText(['€1,500 a month', '€1,800 a month', '€1,300 a month']);
-  await expect(
-    closeList(page).getByText('2 years or longer. You asked for up to 1 year.'),
-  ).toBeVisible();
-  // From a year: a home that doesn't say is close, and says so (UX-SR-23).
+  // Q88: the home whose lister asks for two years is no close match.
+  await expect(closeList(page)).toHaveCount(0);
+  // From a year: a home that doesn't say is close (UX-SR-23); one that says six months isn't.
   await page.goto(`${HERE}&minlease=12`);
   await expect(bar(page).getByRole('button', { name: 'Lease from 1 year' })).toBeVisible();
   await expect(rents(page)).toHaveText(['€1,800 a month', '€2,200 a month']);
-  await expect(
-    closeList(page).getByText('6 months or longer. You asked for at least 1 year.'),
-  ).toBeVisible();
-  await expect(
-    closeList(page).getByText('Doesn’t say its shortest lease. You asked for at least 1 year.'),
-  ).toBeVisible();
+  await expect(closeList(page).getByRole('heading')).toHaveText(['€1,300 a month']);
 });
 
 test('Q84: keywords are typed under Features, looked for in what a lister wrote, and a home that doesn’t say one is close', async ({
@@ -744,10 +756,8 @@ test('Q84: keywords are typed under Features, looked for in what a lister wrote,
   await sheet.getByRole('button', { name: 'Show 1 home' }).click();
   await expect(page).toHaveURL(`${HERE}&kw=short+term`);
   await expect(rents(page)).toHaveText(['€1,800 a month']);
-  // The others are close, each saying what it doesn't mention.
-  await expect(
-    closeList(page).getByText('Doesn’t mention ‘short term’. You asked for it.'),
-  ).toHaveCount(3);
+  // The others don't mention it, which isn't a home saying no: they are close.
+  await expect(closeList(page).getByRole('listitem')).toHaveCount(3);
   await expectNoSidewaysScroll(page);
   await expectAccessible(page);
   // Its own chip opens the box and its keywords, and "Clear" takes them off.
@@ -760,9 +770,7 @@ test('Q84: keywords are typed under Features, looked for in what a lister wrote,
   await page.goto(`${HERE}&kw=garage,balcon`);
   await expect(bar(page).getByRole('button', { name: '2 keywords' })).toBeVisible();
   await expect(fits(page)).toHaveCount(0);
-  await expect(
-    closeList(page).getByText('Doesn’t mention ‘balcon’. You asked for it.'),
-  ).toBeVisible();
+  await expect(closeList(page).getByRole('listitem').first()).toBeVisible();
 });
 
 test('UX-SR-38, UX-SR-32, Q75: the kinds of home and of furnishing, "Listed", and an address from before', async ({
@@ -802,6 +810,7 @@ test('UX-SR-38, UX-SR-32, Q75: the kinds of home and of furnishing, "Listed", an
   await expect(bar(page).getByRole('button')).toHaveText([
     'Filters4 in use',
     'Save search',
+    'Distance',
     'Price',
     '2+ bedrooms',
     'Apartment',
@@ -817,14 +826,10 @@ test('UX-SR-16, UX-SR-23: "Ground floor or a lift", and "Listed", from a search�
   await page.setViewportSize(phone);
   await page.goto(`${HERE}&access=yes`);
   await expect(rents(page)).toHaveText(['€1,500 a month']);
-  await expect(
-    closeList(page).getByText('Upstairs, with no lift. You asked for the ground floor or a lift.'),
-  ).toBeVisible();
-  await expect(
-    closeList(page).getByText(
-      'Doesn’t say whether it’s on the ground floor or has a lift. You asked for one of them.',
-    ),
-  ).toHaveCount(2);
+  // Q88: the two that don't say are close; the one upstairs with no lift, as its lister said,
+  // isn't shown.
+  await expect(closeList(page).getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('heading', { name: '€2,200 a month' })).toHaveCount(0);
   // "Listed": the two homes listed in the last three days, and an older one is never close.
   await page.goto(`${HERE}&new=3`);
   await expect(rents(page)).toHaveText(['€1,500 a month', '€1,800 a month']);
@@ -841,7 +846,7 @@ test('UX-SR-25, UX-SR-22: the search box reads the filters, and the order, in a 
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page).toHaveURL('/?where=dungarvan&beds=2&dishwasher=yes&ber=B&sort=rent');
   await expect(bar(page).getByRole('button', { name: 'BER B or better' })).toBeVisible();
-  await expect(inBox(page).getByRole('button', { name: `Remove ${DUNGARVAN}` })).toBeVisible();
+  await expect(box(page)).toHaveValue(DUNGARVAN);
   await expect(rents(page)).toHaveText(['€1,500 a month', '€2,200 a month']);
   await expect(page.getByRole('button', { name: 'Order: Lowest price first' })).toBeVisible();
 });

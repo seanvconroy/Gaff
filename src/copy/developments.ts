@@ -119,15 +119,15 @@ export const developmentCopy = {
 
   // The public side (M75).
   public: {
-    /** Q87: in the head of the development's page: "8 homes available". */
+    /** Q89: in the head of the development's page: "8 homes available". */
     homesAvailable: (n: number) => `${plural(n, 'home', 'homes')} available`,
-    /** Q87: the development's own block, where a home has its letting details. */
+    /** Q89: the development's own block, where a home has its letting details. */
     choose: 'Choose a home',
-    /** Q87: under a type's name on its card: "From €2,300 a month · 3 available". */
+    /** Q89: under a type's name on its card: "From €2,300 a month · 3 available". */
     typeFrom: (fromCents: number, available: number) =>
       `From ${formatRent(fromCents)} · ${available}\u00a0available`,
     floorArea: (sqm: number) => `${sqm} m²`,
-    /** Q87: its action card: the lowest rent, and the way to the homes. */
+    /** Q89: its action card: the lowest rent, and the way to the homes. */
     from: (rent: string) => `From ${rent}`,
     seeHomes: 'See homes',
     about: 'About the development',

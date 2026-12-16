@@ -1179,9 +1179,52 @@ Sean, on 16 December 2026: "I want to make sure our component UI/UX for when we 
 
 **Open:**
 
-- **An agency's logo.** Stored since Q87, and set for the test copy's agencies by the seed; where an agency adds its own is still open. Before Q87: Gaff stores none, so no card on the site shows one yet. The card draws one when it is given one; two test logos Sean sent (a square and a wordmark) are on `/dev/ui` alone, and not in Search, where the test copy's agencies are made up. To come back to when the agent workflow is reviewed: where an agency adds its logo, how it is checked and kept (the photo pipeline, ADR-0023), and how a dark logo on a clear ground reads in the dark theme.
+- **An agency's logo.** Stored since Q89, and set for the test copy's agencies by the seed; where an agency adds its own is still open. Before Q89: Gaff stores none, so no card on the site shows one yet. The card draws one when it is given one; two test logos Sean sent (a square and a wordmark) are on `/dev/ui` alone, and not in Search, where the test copy's agencies are made up. To come back to when the agent workflow is reviewed: where an agency adds its logo, how it is checked and kept (the photo pipeline, ADR-0023), and how a dark logo on a clear ground reads in the dark theme.
 
-### Q87. A home's page, made world-class (**Decided**, built)
+### Q87. Search, simpler: no "Show homes nearby", close means close, and one place (**Decided**)
+
+Sean, on 16 December 2026, on Q85 as built: "I don't like the 'Show homes nearby' [...] On the list, it doesn't make sense to me, as we're already showing homes nearby. And on the map, it just really zooms out very far [...] so it's not actually nearby." "It feels a bit stupid that a close match can be far off on price. Someone searching for a €900 flat is not going to want to see a €2,600 one, so we can allow some buffer, but it should actually be a close match." And on places: "we're trying to achieve too much with the search UI/UX itself [...] not actually going ahead with the multiple-location search [...] Zoopla and Rightmove [...] just allow one search, so does Airbnb. [They] allow the radius [...] we should probably just replicate that, keep it simple."
+
+**Decided, and built:**
+
+- **"Show homes nearby" is gone**, from under the list and from the map, with everything behind it (UX-SR-60). Nothing replaces it. "Homes nearby" itself stays: up to six homes that fit everything but where, within 30 km, nearest first, each saying how far.
+- **Close means close** (UX-SR-61). A home that misses one thing is a close match only when the miss is small: its rent within a tenth of what was asked, and one bedroom or bathroom fewer at most. A home that doesn't say whether it has what was asked is still close. Anything further off isn't shown.
+- **A search looks in one place** (UX-SR-62), with the distance round it. Picking another place takes the first one's place. This reverses the several places of Q74 and Q75 (UX-SR-29).
+
+**Calls made in the build. Sean's to overrule:**
+
+- **The buffer is a tenth.** €2,000 asked shows homes up to €2,200 as close; €900 shows up to €990. Rooms: one fewer.
+- **When a move-in date is missed, the home is still close however far off the date is.** Only the rent and the rooms are measured so far.
+- **Close matches still come before homes nearby**, the reverse of Airbnb. Sean asked what that means, and was given an example; with close now meaning close, both are good answers, and the order is one line to change.
+- **Changing the place keeps the distance**, as Rightmove keeps a radius. A place that can't take one is searched without it.
+- **Of two places in a sentence, the one that says most is searched** ("Ranelagh and Cork" is Ranelagh).
+- **A search is still kept as a list of places, of one.** Nothing kept before needed rewriting, and an address or saved search with several is read as its first. The matching underneath can still be handed several; no screen can ask it to.
+- **With a place in the box, the box says "Change"**, where it said "Add".
+
+### Q88. Search after Sean's third look: nearby that is near, close matches with no explaining, and a plain location search (**Decided**)
+
+Sean, on 16 December 2026, on Q87 as built: "30 km is not nearby [...] If I'm looking in Rathmines [...] nearby to me means Dublin 4, Dublin 6, certainly not Bray." "When I have a close match, I hate the way it says in writing [...] 'you asked for up to 1,400'. We shouldn't need to explain that. Our algorithm and matching system should be very good under the hood such that when we suggest something is nearby or a close match, it truly is." "Clearing filters should clear all filters, including location." And of the place as a chip with "Change" beside it: "tech debt from previously accepting multiple locations [...] We literally just need a location search [...] and then a separate but related component where users can set a specified radius."
+
+**Decided, and built:**
+
+- **Nearby is within two kilometres of the edge of where the search looks** (UX-SR-63). It was thirty from the middle.
+- **A close match has no line of explanation, and a home nearby no distance** (UX-SR-64). The headings say what they are.
+- **So the matching is stricter.** A home is close on its one miss only by a little (rent within a tenth, one room fewer, free within thirty days) or because it doesn't say. A home whose lister said otherwise (no pets, no parking, another type, another furnishing, a lower rating, a lease that doesn't suit) is never shown as close. Without this, a home that says "no pets" would sit under "Close matches" for a renter who asked for pets, with nothing to say why.
+- **"Clear filters" clears the place too** (UX-SR-65).
+- **The search box is a location search** (UX-SR-66): the place is the words in the box, and the distance round it is its own chip on the filter bar, "Distance".
+
+**Calls made in the build. Sean's to overrule:**
+
+- **Two kilometres, where Sean said "closer to max 1 km".** His own example decides it: from Rathmines, Ballsbridge (Dublin 4) is two and a half kilometres from the middle, and one kilometre past the edge doesn't reach it.
+- **The distance is gone from a nearby home's card** as well as the miss from a close one's: "we don't have to call out what exactly it is" covers both, and within two kilometres the area on the card says enough.
+- **A lease is close only where the home doesn't say one.** A lease the lister said and that doesn't suit is no close match, by the same rule as everything else a lister says.
+- **With fewer homes shown as close, more searches end on the empty state.** That is the honest answer, and "Save search" is what it offers.
+- **Typing over the place replaces it.** "2 bed" typed in a box that said "Dublin" searches 2 beds everywhere: what the box says is what is searched. A place typed alone, or picked, keeps the filters and the distance.
+- **The distance chip is first on the bar**, before Filters' own chips, as Rightmove orders location, radius, price. It is there only while the place can take one (not a county, an Eircode area or a map area).
+- **"Clear filters" is offered for a search of a place alone too**, now that it clears the place.
+- **The Filters sheet's own "Clear" still leaves the place and its distance.** It clears what the sheet asks.
+
+### Q89. A home's page, made world-class (**Decided**, built)
 
 Sean, on 16 December 2026: "Next, I want to optimise our listings page UI/UX", with Airbnb as the bar and Rightmove, Zoopla, Daft and Zillow for what is particular to renting and to Ireland. Keep it simple, with no schools or transport, and get the information hierarchy right: photos, how much, what it is, where it is, then features, description and letting details. Make it work for agencies above all, as well as private landlords, and for developments as well as single homes, with seed data to test both. Show who lists the home and let a renter call them, but make the primary action an enquiry through Gaff. Put the BER near the top as a visual, as Daft does. "I hate the Zillow page." The plan was put to him first and the pages as screenshots, at both widths, before their tests and docs (Q75), and he approved both.
 

@@ -1,5 +1,5 @@
 /**
- * UX-LS-8, Q87: the band of the energy rating scale a home's BER is in, for its badge's colour:
+ * UX-LS-8, Q89: the band of the energy rating scale a home's BER is in, for its badge's colour:
  * "C2" is in band C. A home that needs no BER is `exempt`. Null: not a rating.
  */
 export const berBandLetters = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const;

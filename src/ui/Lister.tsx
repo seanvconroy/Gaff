@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import styles from './Lister.module.css';
 
 /**
- * Who lets a home (section 8, "Lister"; UX-LS-7, Q87): an agency's logo in a white tile, its
+ * Who lets a home (section 8, "Lister"; UX-LS-7, Q89): an agency's logo in a white tile, its
  * name, its licence, and its number to call; a private landlord's first name and what `mark`
  * says of them ("Identity verified"). A person has no picture (rule 3): where there is no logo,
  * there is no tile.

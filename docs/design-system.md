@@ -56,7 +56,7 @@ Tokens are named by what they are for, not by their hue, so a colour can change 
 - **Renters who miss a check** are shown in `warning` with a plain reason, never `danger`. Missing a check is not an error, and a person still decides. `danger` is for things that went wrong, such as a send that failed, for a field to fix, and for the destructive button.
 - **AI:** `ai` and `ai-bg` mark anything Gaff's assistant wrote or suggested. They are the brand colour and its tint: the assistant's work carries Gaff's colour.
 - **Navigation** has no tokens of its own. It is white and uses the ordinary ones.
-- **The BER badge** (Q87, UX-LS-12): `ber-a` to `ber-g` are the energy rating scale's own colours, green for A to red for G, and `ber-ink` is the rating written on them. They are the same in both themes, as the scale is the same on every certificate, and each pair passes 4.5:1. They are for the badge alone, and its rating is always written on the colour.
+- **The BER badge** (Q89, UX-LS-12): `ber-a` to `ber-g` are the energy rating scale's own colours, green for A to red for G, and `ber-ink` is the rating written on them. They are the same in both themes, as the scale is the same on every certificate, and each pair passes 4.5:1. They are for the badge alone, and its rating is always written on the colour.
 - **A lister's logo** sits on `logo-bg`, white in both themes: a logo is drawn for a white page, and every one is laid on white as it is kept (UX-LS-16).
 - **Overlay:** `overlay` is the scrim behind sheets and dialogs.
 

@@ -5,17 +5,17 @@
  * (rule 3). The letting details are Gaff's own fixed words, from `src/domain/criteria`.
  */
 export const homePageCopy = {
-  /** Q87: the page's one primary action. It opens the home's questions (UX-AV). */
+  /** Q89: the page's one primary action. It opens the home's questions (UX-AV). */
   enquire: 'Enquire',
   /** "Call 01 234 5678": the number is on the button, and a phone rings it. */
   call: (number: string) => `Call ${number}`,
-  /** Q87: Share and Save, over the photos. */
+  /** Q89: Share and Save, over the photos. */
   share: (address: string) => `Share ${address}`,
   linkCopied: 'Link copied',
   features: 'Features',
   showAllFeatures: (count: number) => `Show all ${count}`,
   lettingDetails: 'Letting details',
-  /** Q87: the map of where the home is. */
+  /** Q89: the map of where the home is. */
   where: 'Where it is',
   map: {
     label: (address: string) => `Map showing where ${address} is`,
@@ -25,7 +25,7 @@ export const homePageCopy = {
     zoomOut: 'Zoom out',
     failed: 'We couldn’t load the map. Try again in a moment.',
   },
-  /** BA-15, Q87: under the address of a home in a development, and over its other homes. */
+  /** BA-15, Q89: under the address of a home in a development, and over its other homes. */
   moreHomes: (development: string) => `More homes in ${development}`,
   /** UX-MT-10: a signed-in renter's kept answers, beside the letting details. */
   yourAnswers: 'From the answers on your profile:',

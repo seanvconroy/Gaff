@@ -14,7 +14,7 @@ export interface TypeHome {
 
 /**
  * One kind of home in a development, and its homes to choose from (section 8, "Type card";
- * BA-15, Q87): a photo, the type's name, what the homes are in a home card's own words ("2 bed ·
+ * BA-15, Q89): a photo, the type's name, what the homes are in a home card's own words ("2 bed ·
  * 2 bath · Apartment · 72 m²"), the lowest rent and how many are available; then a row a home,
  * each opening that home's own page. It is one object, so it has a box. A photo's place is
  * above the words on a phone and beside them on a desktop.

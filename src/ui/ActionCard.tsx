@@ -4,13 +4,13 @@ import { buttonProps } from './Button';
 import styles from './ActionCard.module.css';
 
 /**
- * The one action on a home's page (section 8, "Action card"; UX-LS-3, Q87): the rent, with the
+ * The one action on a home's page (section 8, "Action card"; UX-LS-3, Q89): the rent, with the
  * lister's logo at the end of its row as on a home's card; the one primary button, "Enquire";
  * "Call" with the lister's number, where they gave one; and who lets the home, in a quiet line.
  * Two layouts either side of 900px (UX-DS-27): a bar fixed to the foot of a phone's screen
  * (above the tab bar, when there is one), the rent on the left and the buttons on the right,
  * and a card held to the right of the content on a desktop. Nothing else: no line of comfort
- * (Q87 took "Free. You'll hear back either way." out).
+ * (Q89 took "Free. You'll hear back either way." out).
  */
 export function ActionCard({
   price,

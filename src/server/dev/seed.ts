@@ -237,7 +237,7 @@ async function topUpPhotos(
 }
 
 /**
- * Q43, Q87: an agency's office number and its logo, as its admin would give them. One a tester
+ * Q43, Q89: an agency's office number and its logo, as its admin would give them. One a tester
  * gave stays.
  */
 async function seedListerDetails(member: Member, lister: SeedLister): Promise<void> {

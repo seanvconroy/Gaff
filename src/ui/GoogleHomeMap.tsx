@@ -12,7 +12,7 @@ import { AREA_METRES, HomePin, type HomeMapProps } from './HomeMap';
 import styles from './HomeMap.module.css';
 
 /**
- * Q87: a home's page map on Google's (the Maps JavaScript API only; ADR-0021): the home's pin,
+ * Q89: a home's page map on Google's (the Maps JavaScript API only; ADR-0021): the home's pin,
  * or an area about a home shown approximately. Nothing is looked up: the point is the lister's
  * own. Google's buttons are off; Zoom in and Zoom out are Gaff's.
  */

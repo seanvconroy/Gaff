@@ -208,21 +208,28 @@ jobs:
   # or was rightly left out because the branch changes only documents. The jobs themselves can't
   # be required: one that is left out reports under another name (the journeys' parts lose
   # their numbers), so a branch of documents would wait for ever.
-  # A pull request from a branch of this repository is checked by that branch's push, so its
-  # own run gives this job another name: a check that did nothing can't stand in for this one.
+  # A pull request from a branch of this repository is checked by that branch's push. Its own
+  # run does nothing, so here it takes another name: a run that checked nothing can't stand in
+  # for "all checks". (It runs and says so, and isn't left out: a job that is left out shows
+  # this line's expression as its name.)
   gate:
-    name: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository) && 'all checks' || 'all checks (on the push)' }}
+    name: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository) && 'all checks' || 'all checks (see the push)' }}
     needs: [changes, static, integration, e2e]
-    if: always() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository)
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Did everything pass?
         env:
+          CHECKED_HERE: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository }}
           CHANGES: ${{ needs.changes.result }}
           CODE: ${{ needs.changes.outputs.code }}
           JOBS: ${{ needs.static.result }} ${{ needs.integration.result }} ${{ needs.e2e.result }}
         run: |
+          if [ "$CHECKED_HERE" != true ]; then
+            echo "This branch is checked by its push: see \"all checks\" there."
+            exit 0
+          fi
           echo "what changed: $CHANGES (code: $CODE); the rest: $JOBS"
           [ "$CHANGES" = success ] || exit 1
           # Documents only: the rest were left out, and that is a pass.

@@ -857,3 +857,20 @@ What still stays specific, because it's a product rule and a promise: renters ne
 - **Google's map and consent** (Q58) and **Google's `g_state` cookie** (Q64) are still the solicitor's: the cookies page says other companies may use their own cookies when you sign in with them or use the map, and that no banner is needed, which is the question.
 - **None of this is legal advice.** It is a careful first draft that says what the product does. A solicitor reads all five before a real renter does.
 
+### Q74. The empty search box shows example searches, in turn (**Decided**, built)
+
+Sean, on 16 December 2026, with Rightmove's search beside Gaff's: a renter can type "a two-bed flat in Ranelagh with a balcony for under €2,000 a month" and see that search made, but nothing tells them so. "Area, road or Eircode" (Q68) says only the half of it. A separate "AI search" and a chat were looked at and turned down: Gaff's reader is plain code, not a model (ADR-0032), so the label would be untrue, and one box that takes both is simpler than a mode to choose.
+
+**Decision (Sean, 16 December 2026), built the same day.** The empty box shows a search someone might type, and the examples take turns, as Rightmove's do.
+
+- **Four examples** (`searchCopy.examples`), each a search Gaff reads in full, about a home and never about who is looking (rule 3). A test holds both.
+- **Each leaves and the next rises into its place**, on the motion tokens. They go round **once** and rest on the first: nothing loops (the design system's rule). They stop while the box is in use, and don't move at all under reduced motion.
+- **Fewer words on a phone.** The box at phone width holds about twenty characters, so each example has a short form ("2-bed in Ranelagh") for below 900px and a long one ("2-bed in Ranelagh with a balcony under €2,000") above. This is the one place the same thing is said in different words at the two widths. A journey fails if any example is cut short, down to 360px.
+- **A screen reader hears the placeholder**, "Area, road or what you’re looking for". The examples are drawn over the box and hidden from it.
+
+**How the build read it. Sean's to overrule:**
+
+- **Once round, then still**, where Rightmove's keep going. To go round for longer, raise the count in `SearchBar` (`turns`); to never stop would need the motion rule changed.
+- **The first example is the one Sean gave**, Ranelagh with a balcony under €2,000, and it is where they rest.
+- **Not built:** example searches to tap when the box opens, and what Gaff understood shown as chips while typing. Both were offered and left for now.
+

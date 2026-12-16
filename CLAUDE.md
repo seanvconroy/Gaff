@@ -149,6 +149,11 @@ A TypeScript modular monolith: one Next.js app on Vercel (Dublin) and one Postgr
   - Then push, and write the docs and the pull request while CI runs. A change is done when CI is green on its last commit. Say so only then, and never merge before it.
   - Don't wait with a fixed `sleep`. Run a long command in the background and carry on; for CI, subscribe to the pull request, or look once when it's due.
   - Run the whole suite on the machine only when asked to, or when there's nowhere to push.
+- **The fast lane, for a small change (Q79):** one that a revert undoes and that adds nothing: hiding or showing something, wording, a style fix, a docs change. It is not for a new screen or control, a rule, the database, sign-in, money or personal data.
+  - Make the smallest edit that does what was asked. No new setting, switch, component or test file unless it was asked for.
+  - Before pushing: `pnpm typecheck`, `pnpm lint`, and the one journey file the change touches, if it touches one. Not `pnpm check`: CI runs the rest.
+  - One line in `docs/status.md`. No decision entry unless a decision was made.
+  - Merge when CI is green on its last commit, without asking again, then say it is live. A change the founder asked for in so many words needs no plan first; a screenshot goes with the report.
 - **New dependencies:** prefer none. Any service that touches personal data needs approval (rule 10).
 
 ## Commands

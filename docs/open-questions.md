@@ -972,3 +972,13 @@ Sean, on 16 December 2026, on seeing Q77 live on the test copy, where nine homes
 **Kept from Q77:** a price in a box is shown with its comma ("1,925").
 
 **To decide when it comes back.** With the setting on, a search over a thin area would still draw a few thin bars. Turning it on is the time to add a least number of homes for a chart to show, and to settle Q77's two calls (the brand colour, and the line stopping short of the few dearest homes).
+
+### Q79. A small change takes the fast lane (**Decided**)
+
+Sean, on 16 December 2026, when hiding the price chart (Q78) took over twenty minutes: "This should not be a more-than-10-minute task to just hide a component."
+
+**Why it took that long.** More was built than was asked: a setting where one line would have hidden it, tests moved where two assertions would have gone, six documents. Then the full local check, four minutes, twice, the second time for a sign-in test that fails by chance. And the process as written costs about twelve minutes for any change: the check, its journeys, CI and the deploy.
+
+**Decision (Sean, 16 December 2026).** A small change, one a revert undoes and that adds nothing, takes the fast lane in `CLAUDE.md`: the smallest edit, typecheck and lint and its one journey file, one line in the status, and a merge when CI is green without asking again. Everything else goes as before (Q75, Q76).
+
+**What is given up.** A small change is no longer run against the database tests or the build before it is pushed; CI finds those five minutes later.

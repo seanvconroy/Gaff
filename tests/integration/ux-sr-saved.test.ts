@@ -16,22 +16,22 @@ import { addPhoto } from '@/server/lettings/photos';
 import { addViewingSession } from '@/server/lettings/viewing-sessions';
 import { viewingSessionSchema } from '@/domain/viewings/viewing-session';
 import { irishToday } from '@/lib/format';
-import { sendSearchAlerts, sweepEmailSearches } from '@/server/saved/alerts';
+import { sendSearchAlerts } from '@/server/saved/alerts';
 import { sendSavedSearchEmail } from '@/server/saved/emails';
 import { removeSavedHome, saveHome, savedHomeRefs, savedHomesOf } from '@/server/saved/homes';
 import {
-  confirmSearch,
+  changeSavedSearch,
   keepsSearch,
+  linkFindsSearch,
+  openKeptSearch,
   removeSavedSearch,
-  saveSearchByEmail,
   saveSearchFor,
   savedSearchesOf,
-  setFrequencyByToken,
-  setSearchAlerts,
   setSearchFrequency,
   stopAlerts,
 } from '@/server/saved/searches';
-import { ALERT_GROUP_SECONDS, nextDailySend } from '@/domain/saved/saved';
+import { ALERT_GROUP_SECONDS, MAX_HOMES_PER_ALERT, nextDailySend } from '@/domain/saved/saved';
+import { setOnGaff } from '@/server/lettings/go-live';
 import { changeAskingRent } from '@/server/lettings/rent-check';
 import { daysFromToday } from '../fixtures/lettings';
 import { aPng } from '../fixtures/photos';
@@ -108,11 +108,7 @@ const mailTo = (address: string) =>
     // In the order they were sent: without one, the database may give them either way.
     .orderBy(devOutbox.createdAt);
 
-const tokenIn = (text: string, path: 'confirm' | 'stop') => {
-  const pattern =
-    path === 'confirm' ? /\/alerts\/([A-Za-z0-9_-]{43})\n/ : /\/alerts\/([A-Za-z0-9_-]{43})\/stop/;
-  return pattern.exec(text)?.[1] ?? '';
-};
+const tokenIn = (text: string) => /\/alerts\/([A-Za-z0-9_-]{43})\/stop/.exec(text)?.[1] ?? '';
 
 describe('UX-AC-5, UX-MT-14: saved homes and searches are the person’s own', () => {
   it.each(['saved_homes', 'saved_searches'])(
@@ -146,7 +142,6 @@ describe('UX-AC-5, UX-MT-14: saved homes and searches are the person’s own', (
     const renter = await createTestPerson();
     expect(await saveHome(renter.id, ref)).toBe(true);
     expect((await saveSearchFor(renter.id, WESTPORT)).ok).toBe(true);
-    await saveSearchByEmail('someone.else@example.ie', { where: ['westport'] });
     for (const organisationId of [
       lister.organisationId,
       (await createTestMember()).organisationId,
@@ -171,7 +166,7 @@ describe('UX-AC-5, UX-MT-14: saved homes and searches are the person’s own', (
     ).toMatch(/row-level security/);
   });
 
-  it('UX-AC-5: one person’s path reads their own, and nobody else’s; a search held by an email alone is nobody’s', async () => {
+  it('UX-AC-5: one person’s path reads their own, and nobody else’s', async () => {
     const lister = await createTestMember();
     const { ref } = await aHomeOnGaff(lister);
     const first = await createTestPerson();
@@ -180,17 +175,11 @@ describe('UX-AC-5, UX-MT-14: saved homes and searches are the person’s own', (
     await saveHome(second.id, ref);
     await saveSearchFor(first.id, WESTPORT);
     await saveSearchFor(second.id, WESTPORT);
-    await saveSearchByEmail('nobody.in.particular@example.ie', WESTPORT);
     const seen = await withPerson(first.id, async (tx) => ({
       homes: await tx.select({ userId: savedHomes.userId }).from(savedHomes),
-      searches: await tx
-        .select({ userId: savedSearches.userId, email: savedSearches.email })
-        .from(savedSearches),
+      searches: await tx.select({ userId: savedSearches.userId }).from(savedSearches),
     }));
-    expect(seen).toEqual({
-      homes: [{ userId: first.id }],
-      searches: [{ userId: first.id, email: null }],
-    });
+    expect(seen).toEqual({ homes: [{ userId: first.id }], searches: [{ userId: first.id }] });
   });
 
   it('UX-MT-14: the lister’s record says nothing about a home being saved', async () => {
@@ -322,30 +311,31 @@ describe('Saved: the heart', () => {
   });
 });
 
-describe('UX-SR-10: saving a search', () => {
-  it('UX-MT-13: signed in, the chips are kept on the profile, never the sentence', async () => {
+describe('UX-SR-10, Q83: saving a search', () => {
+  it('UX-MT-13: the chips are kept on the profile, never the sentence; the same search twice is one', async () => {
     const renter = await createTestPerson();
-    const result = await saveSearchFor(renter.id, {
-      ...WESTPORT,
-      words: '2-bed in Westport for me and my partner, I’m a nurse',
-      stepFree: true,
+    expect(await saveSearchFor(renter.id, { ...WESTPORT, q: 'two bed, I’m a nurse' })).toEqual({
+      ok: true,
+      kind: 'saved',
     });
-    expect(result).toEqual({ ok: true, kind: 'saved' });
-    expect(await saveSearchFor(renter.id, { maxRent: 2000, beds: 2, where: ['westport'] })).toEqual(
-      {
-        ok: true,
-        kind: 'already',
-      },
-    );
-    const { searches, alerts } = await savedSearchesOf(renter.id);
-    expect(alerts).toBe(true);
+    expect(await saveSearchFor(renter.id, WESTPORT)).toEqual({ ok: true, kind: 'already' });
+    const searches = await savedSearchesOf(renter.id);
     expect(searches.map((s) => s.filters)).toEqual([WESTPORT]);
+    expect(searches[0]!.frequency).toBe('instant');
     expect(await keepsSearch(renter.id, WESTPORT)).toBe(true);
-    const [row] = await withSystem((tx) =>
+    const [row] = await withPerson(renter.id, (tx) =>
       tx.select().from(savedSearches).where(eq(savedSearches.userId, renter.id)),
     );
-    expect(JSON.stringify(row)).not.toMatch(/nurse|partner|stepFree/);
-    expect(row!.email).toBeNull();
+    expect(JSON.stringify(row)).not.toContain('nurse');
+    const record = await withPerson(renter.id, (tx) =>
+      tx.select().from(profileEvents).where(eq(profileEvents.userId, renter.id)),
+    );
+    expect(record.map((event) => event.type)).toContain('profile.search_saved');
+    // Saving a search makes them a renter.
+    const [profile] = await withPerson(renter.id, (tx) =>
+      tx.select().from(renterProfiles).where(eq(renterProfiles.userId, renter.id)),
+    );
+    expect(profile).toBeDefined();
   });
 
   it('UX-SR-10: a search with no chips is not kept', async () => {
@@ -353,60 +343,19 @@ describe('UX-SR-10: saving a search', () => {
     expect(await saveSearchFor(renter.id, {})).toEqual({ ok: false, reason: 'nothing_to_keep' });
   });
 
-  it('UX-SR-10: signed out, an email and nothing more; nothing is sent until it is confirmed', async () => {
-    const email = `aoife.${Date.now()}@example.ie`;
-    expect(await saveSearchByEmail('not an email', WESTPORT)).toEqual({
-      ok: false,
-      reason: 'email',
-    });
-    expect(await saveSearchByEmail(email.toUpperCase(), WESTPORT)).toEqual({
-      ok: true,
-      kind: 'check_email',
-    });
-    await sendQueuedEmails();
-    const [confirm] = await mailTo(email);
-    expect(confirm!.subject).toBe('Confirm your search on Gaff');
-    expect(confirm!.text).toContain('Westport, Co. Mayo · Up to €2,000 a month · 2+ bedrooms');
-    // The job's payload held an ID only; the token and the address are read when it's sent.
-    const [row] = await withSystem((tx) =>
-      tx.select().from(savedSearches).where(eq(savedSearches.email, email)),
-    );
-    expect(row!.confirmedAt).toBeNull();
-    expect(row!.userId).toBeNull();
-    const token = tokenIn(confirm!.text, 'confirm');
-    expect(row!.tokenHash).not.toContain(token);
-    expect(row!.tokenSealed).not.toContain(token);
-
-    // Unconfirmed, a new home that fits tells nobody.
-    const lister = await createTestMember();
-    await aHomeOnGaff(lister);
-    await sendSearchAlerts('instant');
-    await sendQueuedEmails();
-    expect(await mailTo(email)).toHaveLength(1);
-
-    expect(await confirmSearch(token)).toEqual({ state: 'confirmed', filters: WESTPORT });
-    expect(await confirmSearch('x'.repeat(43))).toEqual({ state: 'not_found' });
-  });
-
-  it('UX-SR-10: an unconfirmed search is dropped after a day, and a confirmed one after two years', async () => {
-    const email = `ciara.${Date.now()}@example.ie`;
-    await saveSearchByEmail(email, WESTPORT);
-    await saveSearchByEmail(email, { where: ['westport'] });
-    await sendQueuedEmails();
-    const [mail] = await mailTo(email);
-    await confirmSearch(tokenIn(mail!.text, 'confirm'));
-    const rows = () =>
-      withSystem((tx) => tx.select().from(savedSearches).where(eq(savedSearches.email, email)));
-    expect(await rows()).toHaveLength(2);
-    await sweepEmailSearches(new Date(Date.now() + 2 * DAY));
-    expect(await rows()).toHaveLength(1);
-    await sweepEmailSearches(new Date(Date.now() + 2 * 366 * DAY));
-    expect(await rows()).toHaveLength(0);
+  it('Q83: a saved search always has a person: there is no saving with an email address alone', async () => {
+    expect(
+      await databaseError(
+        db().execute(sql`
+          insert into saved_searches (filters, search_key, token_hash, token_sealed)
+          values ('{}'::jsonb, 'where=westport', 'x', 'x')`),
+      ),
+    ).not.toBeNull();
   });
 });
 
 describe('UX-SR-10, UX-MT-16: the alert', () => {
-  it('UX-SR-10: a new home that fits goes out once, in one email, with "Stop these"; running the job again sends nothing', async () => {
+  it('UX-SR-10: a new home that fits goes out once, in one email; running the job again sends nothing', async () => {
     const renter = await createTestPerson();
     await saveSearchFor(renter.id, WESTPORT);
     const lister = await createTestMember();
@@ -422,20 +371,113 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
     await sendQueuedEmails();
     const mail = await mailTo(renter.email);
     expect(mail).toHaveLength(1);
-    expect(mail[0]!.subject).toBe(
-      'A new home fits your search: 21 Bridge Street, Westport, Co. Mayo',
-    );
+    expect(mail[0]!.subject).toBe('New: 2-bed apartment in Westport, €1,850 a month');
+    expect(mail[0]!.text).toContain('21 Bridge Street, Westport, Co. Mayo');
     expect(mail[0]!.text).toContain(`/homes/${ref}`);
     expect(mail[0]!.text).not.toContain('23 Bridge Street');
+    // Q83: "Manage alerts" is Saved; "Unsubscribe" needs no sign-in.
+    expect(mail[0]!.text).toContain('Manage alerts: http://localhost:3000/saved');
     expect(mail[0]!.text).toMatch(
-      /Stop these: http:\/\/localhost:3000\/alerts\/[A-Za-z0-9_-]{43}\/stop/,
+      /Unsubscribe: http:\/\/localhost:3000\/alerts\/[A-Za-z0-9_-]{43}\/stop/,
     );
-    expect(mail[0]!.html).toContain('Stop these');
 
     // The next day, each home once: the same home isn't told again.
     await sendSearchAlerts('instant', new Date(Date.now() + DAY));
     await sendQueuedEmails();
     expect(await mailTo(renter.email)).toHaveLength(1);
+  });
+
+  it('M86, Q83: daily is one email at 8am Irish time with every home listed since, each home once', async () => {
+    const renter = await createTestPerson();
+    await saveSearchFor(renter.id, WESTPORT, { frequency: 'daily' });
+    await saveSearchFor(renter.id, { where: ['westport'] }, { frequency: 'daily' });
+    const lister = await createTestMember();
+    await aHomeOnGaff(lister, { addressLine1: '31 Bridge Street' });
+    await aHomeOnGaff(lister, { addressLine1: '32 Bridge Street' });
+    // As soon as they're listed, the instant run tells a daily search nothing.
+    await sendSearchAlerts('instant');
+    await sendQueuedEmails();
+    expect(await mailTo(renter.email)).toHaveLength(0);
+    const morning = nextDailySend(new Date());
+    // Before 8 in Ireland, the daily run waits.
+    await sendSearchAlerts('daily', new Date(morning.getTime() - 60_000));
+    await sendSearchAlerts('daily', morning);
+    await aHomeOnGaff(lister, { addressLine1: '33 Bridge Street' });
+    await sendSearchAlerts('daily', new Date(morning.getTime() + 60 * 60_000));
+    await sendQueuedEmails();
+    const today = await mailTo(renter.email);
+    expect(today).toHaveLength(1);
+    expect(today[0]!.subject).toBe('2 new homes fit your search');
+    // Two searches found the first home: it is in the one email once.
+    expect(today[0]!.text.match(/31 Bridge Street/g)).toHaveLength(1);
+    expect(today[0]!.text).toContain('32 Bridge Street');
+    await sendSearchAlerts('daily', new Date(morning.getTime() + DAY));
+    await sendQueuedEmails();
+    const both = await mailTo(renter.email);
+    expect(both).toHaveLength(2);
+    expect(both[1]!.text).toContain('33 Bridge Street');
+    expect(both[1]!.text).not.toContain('31 Bridge Street');
+  });
+
+  it('M86, M87: instantly: two homes listed together are one email, and never twice for one home', async () => {
+    const renter = await createTestPerson();
+    await saveSearchFor(renter.id, WESTPORT);
+    const lister = await createTestMember();
+    await clearJobs('instant_search_alerts');
+    const before = Date.now();
+    await aHomeOnGaff(lister, { addressLine1: '71 Bridge Street' });
+    await aHomeOnGaff(lister, { addressLine1: '73 Bridge Street' });
+    // Going live queued one run, a couple of minutes on, so both homes are in it.
+    const runs = await queuedJobRuns('instant_search_alerts');
+    expect(runs).toHaveLength(1);
+    expect(runs[0]!.getTime() - before).toBeGreaterThanOrEqual(ALERT_GROUP_SECONDS * 1000 - 1000);
+    expect(runs[0]!.getTime() - before).toBeLessThan(5 * 60_000);
+    await sendSearchAlerts('instant');
+    await sendQueuedEmails();
+    const [mail, ...more] = await mailTo(renter.email);
+    expect(more).toHaveLength(0);
+    expect(mail!.subject).toBe('2 new homes fit your search');
+    expect(mail!.text).toContain('71 Bridge Street');
+    expect(mail!.text).toContain('73 Bridge Street');
+    await sendSearchAlerts('instant');
+    await sendQueuedEmails();
+    expect(await mailTo(renter.email)).toHaveLength(1);
+  });
+
+  it('Q83: a rent that comes down to within a search is a new match, once, and says nothing of what it was', async () => {
+    const lister = await createTestMember();
+    const home = await aHomeOnGaff(lister, { addressLine1: '81 Bridge Street' });
+    await changeAskingRent(lister, home.lettingId, 250_000);
+    const renter = await createTestPerson();
+    await saveSearchFor(renter.id, WESTPORT);
+    await sendSearchAlerts('instant');
+    await sendQueuedEmails();
+    expect(await mailTo(renter.email)).toHaveLength(0);
+    await clearJobs('instant_search_alerts');
+    await changeAskingRent(lister, home.lettingId, 195_000);
+    expect(await queuedJobRuns('instant_search_alerts')).toHaveLength(1);
+    await sendSearchAlerts('instant');
+    await sendQueuedEmails();
+    const [mail] = await mailTo(renter.email);
+    expect(mail!.subject).toBe('New: 2-bed apartment in Westport, €1,950 a month');
+    expect(`${mail!.text}${mail!.html}`).not.toMatch(/2,500|rent down|down from/i);
+    // Down again: still each home once.
+    await changeAskingRent(lister, home.lettingId, 190_000);
+    await sendSearchAlerts('instant');
+    await sendQueuedEmails();
+    expect(await mailTo(renter.email)).toHaveLength(1);
+  });
+
+  it('Q83: a home that already fitted a search sends nothing when its rent comes down', async () => {
+    const lister = await createTestMember();
+    const home = await aHomeOnGaff(lister, { addressLine1: '83 Bridge Street' });
+    const renter = await createTestPerson();
+    await saveSearchFor(renter.id, WESTPORT);
+    await changeAskingRent(lister, home.lettingId, 170_000);
+    await sendSearchAlerts('instant');
+    await sendSearchAlerts('daily', nextDailySend(new Date()));
+    await sendQueuedEmails();
+    expect(await mailTo(renter.email)).toHaveLength(0);
   });
 
   it('Q74, Q75: a search kept before 16 December 2026 still reads, and still alerts, as the nearest search there is now', async () => {
@@ -479,7 +521,7 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
       furnishing: ['furnished'],
       maxLease: 12,
     };
-    const { searches } = await savedSearchesOf(renter.id);
+    const searches = await savedSearchesOf(renter.id);
     expect(searches.map((search) => search.filters)).toEqual([today]);
 
     // The alert matches by the same reading. The fixture's home is an apartment with two
@@ -503,9 +545,8 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
     await sendQueuedEmails();
     const mail = await mailTo(renter.email);
     expect(mail).toHaveLength(1);
-    expect(mail[0]!.subject).toBe(
-      'A new home fits your search: 31 Mill Street, Westport, Co. Mayo',
-    );
+    expect(mail[0]!.subject).toBe('New: 2-bed apartment in Westport, €1,850 a month');
+    expect(mail[0]!.text).toContain('31 Mill Street, Westport, Co. Mayo');
     expect(mail[0]!.text).toContain(`/homes/${ref}`);
     expect(mail[0]!.text).not.toMatch(/3[35789] Mill Street/);
     // The email's link back is the search in today's address, and it is said in today's words.
@@ -517,192 +558,13 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
     // A stay kept as months (as searches saved on 15 December held it) reads the same way;
     // one of "longer" asked nothing of a home, and is gone.
     await keep({ where: ['westport'], stay: 12, maxBeds: 3 });
-    expect((await savedSearchesOf(renter.id)).searches.map((search) => search.filters)).toEqual([
+    expect((await savedSearchesOf(renter.id)).map((search) => search.filters)).toEqual([
       { where: ['westport'], maxLease: 12 },
     ]);
     await keep({ where: ['westport'], stay: 'longer', type: ['duplex', 'house'] });
-    expect((await savedSearchesOf(renter.id)).searches.map((search) => search.filters)).toEqual([
+    expect((await savedSearchesOf(renter.id)).map((search) => search.filters)).toEqual([
       { where: ['westport'], type: ['apartment', 'house'] },
     ]);
-  });
-
-  it('UX-SR-29: a saved search of two places tells of a new home in either, and is named by both', async () => {
-    const renter = await createTestPerson();
-    expect(
-      await saveSearchFor(renter.id, { where: ['westport', 'clifden', 'narnia'], maxRent: 2000 }),
-    ).toEqual({ ok: true, kind: 'saved' });
-    // Only the places the index knows are kept.
-    const { searches } = await savedSearchesOf(renter.id);
-    expect(searches.map((search) => search.filters)).toEqual([
-      { where: ['westport', 'clifden'], maxRent: 2000 },
-    ]);
-    const lister = await createTestMember();
-    await aHomeOnGaff(lister, { addressLine1: '41 Mill Street' });
-    await aHomeOnGaff(lister, {
-      addressLine1: '5 Sky Road',
-      area: 'Clifden',
-      county: 'Galway',
-    });
-    await aHomeOnGaff(lister, { addressLine1: '7 Shop Street', area: 'Tuam', county: 'Galway' });
-    await sendSearchAlerts('instant');
-    await sendQueuedEmails();
-    const mail = await mailTo(renter.email);
-    expect(mail).toHaveLength(1);
-    expect(mail[0]!.text).toContain('41 Mill Street');
-    expect(mail[0]!.text).toContain('5 Sky Road');
-    expect(mail[0]!.text).not.toContain('7 Shop Street');
-    expect(mail[0]!.text).toContain('Westport and Clifden · Up to €2,000 a month');
-    expect(mail[0]!.text).toContain('/?where=westport%2Cclifden&max=2000');
-  });
-
-  it('M86: the daily choice: one email at 8am Irish time, whatever comes up, each home once', async () => {
-    const renter = await createTestPerson();
-    await saveSearchFor(renter.id, WESTPORT);
-    await saveSearchFor(renter.id, { where: ['westport'] });
-    for (const search of (await savedSearchesOf(renter.id)).searches) {
-      await setSearchFrequency(renter.id, search.id, 'daily');
-    }
-    expect((await savedSearchesOf(renter.id)).searches.map((s) => s.frequency)).toEqual([
-      'daily',
-      'daily',
-    ]);
-    const lister = await createTestMember();
-    await aHomeOnGaff(lister, { addressLine1: '31 Bridge Street' });
-    // As soon as it's listed, the instant run tells a daily search nothing.
-    await sendSearchAlerts('instant');
-    await sendQueuedEmails();
-    expect(await mailTo(renter.email)).toHaveLength(0);
-    const morning = nextDailySend(new Date());
-    // Before 8 in Ireland, the daily run waits.
-    await sendSearchAlerts('daily', new Date(morning.getTime() - 60_000));
-    await sendSearchAlerts('daily', morning);
-    await aHomeOnGaff(lister, { addressLine1: '33 Bridge Street' });
-    await sendSearchAlerts('daily', new Date(morning.getTime() + 60 * 60_000));
-    await sendQueuedEmails();
-    const today = await mailTo(renter.email);
-    expect(today).toHaveLength(1);
-    // Two searches found the first home: it is in the one email once.
-    expect(today[0]!.text.match(/31 Bridge Street/g)).toHaveLength(1);
-    expect(today[0]!.text).toContain('We’ll email you again at 8am on a day another home fits.');
-    expect(today[0]!.text).toMatch(
-      /As soon as one is listed instead: http:\/\/localhost:3000\/alerts\/[A-Za-z0-9_-]{43}\/instant/,
-    );
-    await sendSearchAlerts('daily', new Date(morning.getTime() + DAY));
-    await sendQueuedEmails();
-    const both = await mailTo(renter.email);
-    expect(both).toHaveLength(2);
-    expect(both[1]!.text).toContain('33 Bridge Street');
-    expect(both[1]!.text).not.toContain('31 Bridge Street');
-  });
-
-  it('M86, M87: as soon as homes are listed: two homes together are one email, and never twice for one home', async () => {
-    const renter = await createTestPerson();
-    await saveSearchFor(renter.id, WESTPORT);
-    const lister = await createTestMember();
-    await clearJobs('instant_search_alerts');
-    const before = Date.now();
-    await aHomeOnGaff(lister, { addressLine1: '71 Bridge Street' });
-    await aHomeOnGaff(lister, { addressLine1: '73 Bridge Street' });
-    // Going live queued one run, a couple of minutes on, so both homes are in it.
-    const runs = await queuedJobRuns('instant_search_alerts');
-    expect(runs).toHaveLength(1);
-    expect(runs[0]!.getTime() - before).toBeGreaterThanOrEqual(ALERT_GROUP_SECONDS * 1000 - 1000);
-    expect(runs[0]!.getTime() - before).toBeLessThan(5 * 60_000);
-    await sendSearchAlerts('instant');
-    await sendQueuedEmails();
-    const [mail, ...more] = await mailTo(renter.email);
-    expect(more).toHaveLength(0);
-    expect(mail!.subject).toBe('2 new homes fit your search');
-    expect(mail!.text).toContain('71 Bridge Street');
-    expect(mail!.text).toContain('73 Bridge Street');
-    expect(mail!.text).toContain('We’ll email you again as soon as another home fits.');
-    expect(mail!.text).toMatch(
-      /Once a day instead: http:\/\/localhost:3000\/alerts\/[A-Za-z0-9_-]{43}\/daily/,
-    );
-    await sendSearchAlerts('instant');
-    await sendQueuedEmails();
-    expect(await mailTo(renter.email)).toHaveLength(1);
-  });
-
-  it('M86: a home whose rent came down into a search is told, once, within minutes', async () => {
-    const lister = await createTestMember();
-    const home = await aHomeOnGaff(lister, { addressLine1: '81 Bridge Street' });
-    await changeAskingRent(lister, home.lettingId, 250_000);
-    const renter = await createTestPerson();
-    await saveSearchFor(renter.id, WESTPORT);
-    await sendSearchAlerts('instant');
-    await sendQueuedEmails();
-    expect(await mailTo(renter.email)).toHaveLength(0);
-    await clearJobs('instant_search_alerts');
-    await changeAskingRent(lister, home.lettingId, 195_000);
-    expect(await queuedJobRuns('instant_search_alerts')).toHaveLength(1);
-    await sendSearchAlerts('instant');
-    await sendQueuedEmails();
-    const [mail] = await mailTo(renter.email);
-    expect(mail!.subject).toBe('A new home fits your search: 81 Bridge Street, Westport, Co. Mayo');
-    // Down again: still each home once.
-    await changeAskingRent(lister, home.lettingId, 190_000);
-    await sendSearchAlerts('instant');
-    await sendQueuedEmails();
-    expect(await mailTo(renter.email)).toHaveLength(1);
-  });
-
-  it('M86: the switch at the foot of an alert changes every search of theirs, with no sign-in', async () => {
-    const email = `niamh.${Date.now()}@example.ie`;
-    await saveSearchByEmail(email, WESTPORT);
-    await sendQueuedEmails();
-    const token = tokenIn((await mailTo(email))[0]!.text, 'confirm');
-    expect(await setFrequencyByToken(token, 'daily')).toEqual({ state: 'not_found' });
-    await confirmSearch(token);
-    expect(await setFrequencyByToken(token, 'weekly')).toEqual({ state: 'not_found' });
-    expect(await setFrequencyByToken(token, 'daily')).toEqual({ state: 'changed', to: 'daily' });
-    const [row] = await withSystem((tx) =>
-      tx.select().from(savedSearches).where(eq(savedSearches.email, email)),
-    );
-    expect(row!.frequency).toBe('daily');
-  });
-
-  it('UX-SR-10: "Stop these" from an email deletes a search held by an email alone, at once', async () => {
-    const email = `orla.${Date.now()}@example.ie`;
-    await saveSearchByEmail(email, WESTPORT);
-    await sendQueuedEmails();
-    await confirmSearch(tokenIn((await mailTo(email))[0]!.text, 'confirm'));
-    const lister = await createTestMember();
-    await aHomeOnGaff(lister, { addressLine1: '41 Bridge Street' });
-    await sendSearchAlerts('instant');
-    await sendQueuedEmails();
-    const alert = (await mailTo(email)).find((m) => m.subject.startsWith('A new home'))!;
-    expect(await stopAlerts(tokenIn(alert.text, 'stop'))).toEqual({
-      state: 'stopped',
-      held: 'email',
-    });
-    expect(
-      await withSystem((tx) =>
-        tx.select().from(savedSearches).where(eq(savedSearches.email, email)),
-      ),
-    ).toEqual([]);
-    expect(await stopAlerts(tokenIn(alert.text, 'stop'))).toEqual({ state: 'not_found' });
-  });
-
-  it('UX-SR-10: "Stop these" on a profile switches alerts off; Profile switches them back on', async () => {
-    const renter = await createTestPerson();
-    await saveSearchFor(renter.id, WESTPORT);
-    const lister = await createTestMember();
-    await aHomeOnGaff(lister, { addressLine1: '51 Bridge Street' });
-    await sendSearchAlerts('instant');
-    await sendQueuedEmails();
-    const [alert] = await mailTo(renter.email);
-    expect(await stopAlerts(tokenIn(alert!.text, 'stop'))).toEqual({
-      state: 'stopped',
-      held: 'profile',
-    });
-    expect((await savedSearchesOf(renter.id)).alerts).toBe(false);
-    await aHomeOnGaff(lister, { addressLine1: '53 Bridge Street' });
-    await sendSearchAlerts('instant', new Date(Date.now() + DAY));
-    await sendQueuedEmails();
-    expect(await mailTo(renter.email)).toHaveLength(1);
-    await setSearchAlerts(renter.id, true);
-    expect((await savedSearchesOf(renter.id)).alerts).toBe(true);
   });
 
   it('UX-MT-16: nothing about who was told reaches any organisation', async () => {
@@ -718,16 +580,300 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
   });
 });
 
+describe('UX-SR-43, Q83: "Unsubscribe", with no sign-in', () => {
+  /** A renter with two searches, and the token in the alert one of them sent. */
+  async function anAlert() {
+    const renter = await createTestPerson();
+    await saveSearchFor(renter.id, WESTPORT);
+    await saveSearchFor(renter.id, { where: ['westport'] }, { frequency: 'weekly' });
+    const lister = await createTestMember();
+    await aHomeOnGaff(lister, { addressLine1: '101 Bridge Street' });
+    await sendSearchAlerts('instant');
+    await sendQueuedEmails();
+    const [alert] = await mailTo(renter.email);
+    return { renter, lister, alert: alert!, token: tokenIn(alert!.text) };
+  }
+
+  it('UX-SR-43: opening the link reads and stops nothing; the button sets every search of theirs to never', async () => {
+    const { renter, lister, token } = await anAlert();
+    // A mail filter opening the link, any number of times.
+    for (let opened = 0; opened < 3; opened += 1) expect(await linkFindsSearch(token)).toBe(true);
+    expect((await savedSearchesOf(renter.id)).map((s) => s.frequency)).toEqual([
+      'instant',
+      'weekly',
+    ]);
+    // The button.
+    expect(await stopAlerts(token)).toEqual({ stopped: 2 });
+    expect(await stopAlerts(token)).toEqual({ stopped: 0 });
+    // The searches stay on Saved, and send nothing.
+    expect((await savedSearchesOf(renter.id)).map((s) => s.frequency)).toEqual(['off', 'off']);
+    await aHomeOnGaff(lister, { addressLine1: '103 Bridge Street' });
+    await sendSearchAlerts('instant', new Date(Date.now() + DAY));
+    await sendQueuedEmails();
+    expect(await mailTo(renter.email)).toHaveLength(1);
+    // Switched back on, on Saved.
+    const [search] = await savedSearchesOf(renter.id);
+    await setSearchFrequency(renter.id, search!.id, 'instant');
+    await sendSearchAlerts('instant');
+    await sendQueuedEmails();
+    expect(await mailTo(renter.email)).toHaveLength(2);
+    const record = await withPerson(renter.id, (tx) =>
+      tx.select().from(profileEvents).where(eq(profileEvents.userId, renter.id)),
+    );
+    expect(record.map((event) => event.type)).toContain('profile.search_alerts_stopped');
+  });
+
+  it('UX-SR-43: a token that finds nothing stops nothing', async () => {
+    expect(await linkFindsSearch('x'.repeat(43))).toBe(false);
+    expect(await linkFindsSearch('not a token')).toBe(false);
+    expect(await stopAlerts('x'.repeat(43))).toEqual({ stopped: 0 });
+  });
+
+  it('UX-SR-43: every alert carries the mail app’s own one-click unsubscribe', async () => {
+    const { alert, token } = await anAlert();
+    expect(alert.headers).toEqual({
+      'List-Unsubscribe': `<http://localhost:3000/api/alerts/${token}/stop>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    });
+  });
+});
+
+describe('UX-SR-44: a home is told however it came to be public', () => {
+  it('UX-SR-44: the homes that fit as a search is saved are known to it, and never sent as news', async () => {
+    const lister = await createTestMember();
+    const shown = await aHomeOnGaff(lister, { addressLine1: '111 Bridge Street' });
+    const renter = await createTestPerson();
+    await saveSearchFor(renter.id, WESTPORT);
+    const [row] = await withPerson(renter.id, (tx) =>
+      tx.select().from(savedSearches).where(eq(savedSearches.userId, renter.id)),
+    );
+    expect(row!.knownHomeRefs).toContain(shown.ref);
+    await sendSearchAlerts('instant');
+    await sendQueuedEmails();
+    expect(await mailTo(renter.email)).toHaveLength(0);
+  });
+
+  it('UX-SR-44: a home switched on to gaff.ie after a search was saved queues a run, and is told', async () => {
+    const lister = await createTestMember();
+    const home = await aHomeOnGaff(lister, { addressLine1: '113 Bridge Street' });
+    await setOnGaff(lister, home.lettingId, false);
+    // Saved while the home is live, and not public.
+    const renter = await createTestPerson();
+    await saveSearchFor(renter.id, WESTPORT);
+    await clearJobs('instant_search_alerts');
+    await setOnGaff(lister, home.lettingId, true);
+    expect(await queuedJobRuns('instant_search_alerts')).toHaveLength(1);
+    await sendSearchAlerts('instant');
+    await sendQueuedEmails();
+    const mail = await mailTo(renter.email);
+    expect(mail).toHaveLength(1);
+    expect(mail[0]!.text).toContain('113 Bridge Street');
+    // Off and on again: each home once.
+    await setOnGaff(lister, home.lettingId, false);
+    await setOnGaff(lister, home.lettingId, true);
+    await sendSearchAlerts('instant');
+    await sendQueuedEmails();
+    expect(await mailTo(renter.email)).toHaveLength(1);
+  });
+});
+
+describe('UX-SR-46: how often a search emails', () => {
+  /** The next Monday at 8am in Ireland, from now. */
+  function nextMondayMorning(): Date {
+    let at = nextDailySend(new Date());
+    while (new Date(`${irishToday(at)}T12:00:00Z`).getUTCDay() !== 1) {
+      at = nextDailySend(new Date(at.getTime() + 60_000));
+    }
+    return at;
+  }
+
+  it('UX-SR-46: chosen as it is saved; weekly goes on a Monday at 8am, and on no other day', async () => {
+    const renter = await createTestPerson();
+    await saveSearchFor(renter.id, WESTPORT, { frequency: 'weekly' });
+    expect((await savedSearchesOf(renter.id))[0]!.frequency).toBe('weekly');
+    const lister = await createTestMember();
+    await aHomeOnGaff(lister, { addressLine1: '131 Bridge Street' });
+    const monday = nextMondayMorning();
+    await sendSearchAlerts('instant');
+    await sendSearchAlerts('daily', monday);
+    // The day before, at 8am: not a Monday.
+    await sendSearchAlerts('weekly', new Date(monday.getTime() - DAY));
+    // Monday, before 8.
+    await sendSearchAlerts('weekly', new Date(monday.getTime() - 60_000));
+    await sendQueuedEmails();
+    expect(await mailTo(renter.email)).toHaveLength(0);
+    await sendSearchAlerts('weekly', monday);
+    await sendSearchAlerts('weekly', new Date(monday.getTime() + 60 * 60_000));
+    await sendQueuedEmails();
+    expect(await mailTo(renter.email)).toHaveLength(1);
+  });
+
+  it('UX-SR-46: "Never" keeps a search on Saved and sends nothing, whenever the job runs', async () => {
+    const renter = await createTestPerson();
+    await saveSearchFor(renter.id, WESTPORT, { frequency: 'off' });
+    const lister = await createTestMember();
+    await aHomeOnGaff(lister, { addressLine1: '133 Bridge Street' });
+    const monday = nextMondayMorning();
+    await sendSearchAlerts('instant');
+    await sendSearchAlerts('daily', monday);
+    await sendSearchAlerts('weekly', monday);
+    await sendQueuedEmails();
+    expect(await mailTo(renter.email)).toHaveLength(0);
+    // UX-SR-49: Saved still says a home is new.
+    expect((await savedSearchesOf(renter.id))[0]).toMatchObject({ frequency: 'off', newHomes: 1 });
+    // Changed on Saved, it is told then. Someone else can't change it.
+    const [search] = await savedSearchesOf(renter.id);
+    await setSearchFrequency((await createTestPerson()).id, search!.id, 'instant');
+    expect((await savedSearchesOf(renter.id))[0]!.frequency).toBe('off');
+    await setSearchFrequency(renter.id, search!.id, 'instant');
+    await sendSearchAlerts('instant');
+    await sendQueuedEmails();
+    expect(await mailTo(renter.email)).toHaveLength(1);
+  });
+});
+
+describe('UX-SR-47, UX-SR-48: the alert as it is sent', () => {
+  it('UX-SR-47: each home is a card: its photo, linked to its page, its rent, what and where it is, and when it’s free', async () => {
+    const renter = await createTestPerson();
+    await saveSearchFor(renter.id, WESTPORT);
+    const lister = await createTestMember();
+    const { ref } = await aHomeOnGaff(lister, { addressLine1: '141 Bridge Street' });
+    await sendSearchAlerts('instant');
+    await sendQueuedEmails();
+    const [mail] = await mailTo(renter.email);
+    const html = mail!.html!;
+    expect(html.match(/data-email="home"/g)).toHaveLength(1);
+    expect(html).toMatch(
+      new RegExp(
+        `<a href="http://localhost:3000/homes/${ref}"><img src="http://localhost:3000/media/homes/[^"]+/preview\\.jpg" width="560" alt="2-bed apartment, 141 Bridge Street, Westport, Co\\. Mayo"`,
+      ),
+    );
+    for (const said of ['€1,850 a month', '2-bed apartment', '141 Bridge Street, Westport']) {
+      expect(html).toContain(said);
+      expect(mail!.text).toContain(said);
+    }
+    expect(html.match(/data-email="button"/g)).toHaveLength(1);
+  });
+
+  it('UX-SR-48: a long list is one email: ten homes shown, the rest counted, and none sent later', async () => {
+    const renter = await createTestPerson();
+    await saveSearchFor(renter.id, WESTPORT);
+    const lister = await createTestMember();
+    const count = MAX_HOMES_PER_ALERT + 2;
+    for (let i = 0; i < count; i += 1) {
+      await aHomeOnGaff(lister, { addressLine1: `${200 + i} Bridge Street` });
+    }
+    // Every home found is told in the one run.
+    await sendSearchAlerts('instant');
+    const [row] = await withPerson(renter.id, (tx) =>
+      tx.select().from(savedSearches).where(eq(savedSearches.userId, renter.id)),
+    );
+    expect(row!.toldHomeRefs).toHaveLength(count);
+    await sendSearchAlerts('instant');
+    await sendSearchAlerts('instant', new Date(Date.now() + DAY));
+    await sendQueuedEmails();
+    const mail = await mailTo(renter.email);
+    expect(mail).toHaveLength(1);
+    expect(mail[0]!.subject).toBe(`${count} new homes fit your search`);
+    expect(mail[0]!.html!.match(/data-email="home"/g)).toHaveLength(MAX_HOMES_PER_ALERT);
+    expect(mail[0]!.text).toContain(`And 2 more. See all ${count} homes:`);
+    expect(mail[0]!.html).toContain(`See all ${count} homes`);
+  });
+});
+
+describe('UX-SR-49: Saved says what is new in each search', () => {
+  it('UX-SR-49: homes listed since they last opened a search are counted; opening it clears the count', async () => {
+    const renter = await createTestPerson();
+    const lister = await createTestMember();
+    await aHomeOnGaff(lister, { addressLine1: '151 Bridge Street' });
+    await saveSearchFor(renter.id, WESTPORT);
+    expect((await savedSearchesOf(renter.id))[0]!.newHomes).toBe(0);
+    await aHomeOnGaff(lister, { addressLine1: '153 Bridge Street' });
+    // Too dear: close, so not counted.
+    const dear = await aHomeOnGaff(lister, { addressLine1: '155 Bridge Street' });
+    await withSystem((tx) =>
+      tx.update(lettings).set({ monthlyRentCents: 240_000 }).where(eq(lettings.id, dear.lettingId)),
+    );
+    expect((await savedSearchesOf(renter.id))[0]!.newHomes).toBe(1);
+
+    // They open the search: it is theirs, and what was listed since they saved it is new.
+    const savedAt = (await savedSearchesOf(renter.id))[0]!.savedAt;
+    const opened = await openKeptSearch(renter.id, WESTPORT);
+    expect(opened!.seenBefore.getTime()).toBeLessThanOrEqual(savedAt.getTime() + 1000);
+    expect((await savedSearchesOf(renter.id))[0]!.newHomes).toBe(0);
+    // Opened again within the same look (a change of order): the same homes are still new.
+    const fiveOn = new Date(Date.now() + 5 * 60_000);
+    const again = await openKeptSearch(renter.id, WESTPORT, fiveOn);
+    expect(again).toEqual(opened);
+    // A later look is new against the last time it was opened.
+    const later = await openKeptSearch(renter.id, WESTPORT, new Date(Date.now() + DAY));
+    expect(later!.seenBefore).toEqual(fiveOn);
+    // A search that isn't theirs is nobody's.
+    expect(await openKeptSearch(renter.id, { where: ['westport'], beds: 4 })).toBeNull();
+  });
+});
+
+describe('UX-SR-50: a saved search can be changed', () => {
+  it('UX-SR-50: it takes the new filters and stays the same search: its emails, what it told, and no old news', async () => {
+    const renter = await createTestPerson();
+    const lister = await createTestMember();
+    await saveSearchFor(renter.id, WESTPORT, { frequency: 'daily' });
+    const [before] = await savedSearchesOf(renter.id);
+    // A three-bed home that doesn't fit yet.
+    const big = await aHomeOnGaff(lister, { addressLine1: '161 Bridge Street', bedrooms: '3' });
+    await withSystem((tx) =>
+      tx.update(lettings).set({ monthlyRentCents: 220_000 }).where(eq(lettings.id, big.lettingId)),
+    );
+    const wider = { where: ['westport'], beds: 2, maxRent: 2500 };
+    expect(await changeSavedSearch(renter.id, before!.id, wider)).toEqual({ ok: true });
+    const [after] = await savedSearchesOf(renter.id);
+    expect(after).toMatchObject({ id: before!.id, frequency: 'daily', newHomes: 0 });
+    expect(after!.filters).toMatchObject({ maxRent: 2500 });
+    expect(await keepsSearch(renter.id, WESTPORT)).toBe(false);
+    expect(await keepsSearch(renter.id, wider)).toBe(true);
+    // The home fits now, and they saw it as they changed the search: it isn't news.
+    const morning = nextDailySend(new Date());
+    await sendSearchAlerts('daily', morning);
+    await sendQueuedEmails();
+    expect(await mailTo(renter.email)).toHaveLength(0);
+    const record = await withPerson(renter.id, (tx) =>
+      tx.select().from(profileEvents).where(eq(profileEvents.userId, renter.id)),
+    );
+    expect(record.map((event) => event.type)).toContain('profile.search_changed');
+  });
+
+  it('UX-SR-50: it never becomes a copy of another of theirs, takes nothing empty, and is theirs alone', async () => {
+    const renter = await createTestPerson();
+    await saveSearchFor(renter.id, WESTPORT);
+    await saveSearchFor(renter.id, { where: ['westport'] });
+    const [first] = await savedSearchesOf(renter.id);
+    expect(await changeSavedSearch(renter.id, first!.id, { where: ['westport'] })).toEqual({
+      ok: false,
+      reason: 'already',
+    });
+    expect(await changeSavedSearch(renter.id, first!.id, {})).toEqual({
+      ok: false,
+      reason: 'nothing_to_keep',
+    });
+    const other = await createTestPerson();
+    expect(await changeSavedSearch(other.id, first!.id, { where: ['westport'], beds: 1 })).toEqual({
+      ok: false,
+      reason: 'not_found',
+    });
+    expect(await savedSearchesOf(renter.id)).toHaveLength(2);
+  });
+});
+
 describe('Profile: removing searches, and rule 9', () => {
   it('UX-SR-10: a search is removed from Profile at once', async () => {
     const renter = await createTestPerson();
     await saveSearchFor(renter.id, WESTPORT);
-    const [search] = (await savedSearchesOf(renter.id)).searches;
+    const [search] = await savedSearchesOf(renter.id);
     // Someone else can't remove it.
     await removeSavedSearch((await createTestPerson()).id, search!.id);
-    expect((await savedSearchesOf(renter.id)).searches).toHaveLength(1);
+    expect(await savedSearchesOf(renter.id)).toHaveLength(1);
     await removeSavedSearch(renter.id, search!.id);
-    expect((await savedSearchesOf(renter.id)).searches).toEqual([]);
+    expect(await savedSearchesOf(renter.id)).toEqual([]);
   });
 
   it('UX-PF-6: deleting the profile deletes saved homes and searches at once', async () => {

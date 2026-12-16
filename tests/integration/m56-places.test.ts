@@ -345,7 +345,7 @@ describe('UX-SR-12, M56: a search’s place, looked up', () => {
     const person = await createTestPerson();
     const saved = await saveSearchFor(person.id, { where: ['nowhere-at-all'], beds: 2 });
     expect(saved).toEqual({ ok: true, kind: 'saved' });
-    const { searches } = await savedSearchesOf(person.id);
+    const searches = await savedSearchesOf(person.id);
     expect(searches.map((s) => s.filters)).toEqual([{ beds: 2 }]);
   });
 });

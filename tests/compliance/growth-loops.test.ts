@@ -143,9 +143,13 @@ describe('UX-GR-9: no loop uses a renter’s, owner’s or referee’s contact d
     }
   });
 
-  it('sends saved-search alerts only to a search whose address was confirmed', () => {
-    const alerts = code.find((file) => file.path === 'src/server/saved/alerts.ts');
-    const saved = alerts ?? code.find((file) => file.path === 'src/server/saved/searches.ts');
-    expect(saved?.text).toMatch(/confirmedAt/);
+  it('Q83: sends saved-search alerts only to the signed-in address of the person who saved the search', () => {
+    const emails = code.find((file) => file.path === 'src/server/saved/emails.ts');
+    // The address is the account's own, which a sign-in has shown to be theirs.
+    expect(emails?.text).toMatch(/to: users\.email/);
+    expect(emails?.text).toMatch(/innerJoin\(users, eq\(users\.id, savedSearches\.userId\)\)/);
+    // Nothing saves a search for an address typed in by someone signed out.
+    const searches = code.find((file) => file.path === 'src/server/saved/searches.ts');
+    expect(searches?.text).not.toMatch(/saveSearchByEmail|savedSearches\.email/);
   });
 });

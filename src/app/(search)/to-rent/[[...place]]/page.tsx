@@ -17,7 +17,7 @@ import { env } from '@/lib/env';
 import { mapSettings } from '@/lib/map';
 import { currentPerson } from '@/server/context/current-person';
 import { savedHomeRefs } from '@/server/saved/homes';
-import { keepsSearch } from '@/server/saved/searches';
+import { openKeptSearch } from '@/server/saved/searches';
 import { placePageFor } from '@/server/search/place-pages';
 import { ActionList, ActionRow } from '@/ui/ActionList';
 import type { Saver } from '../../../(site)/_search/Results';
@@ -81,7 +81,7 @@ export default async function PlacePage(props: Props) {
     ? {
         signedIn: true,
         savedRefs: await savedHomeRefs(person.userId),
-        keepsSearch: await keepsSearch(person.userId, page.filters),
+        kept: await openKeptSearch(person.userId, page.filters),
       }
     : { signedIn: false };
   // M132: no map for robots, so Google's script never loads and no map load is billed for them.

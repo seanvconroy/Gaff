@@ -561,6 +561,29 @@ export async function searchIn(
 }
 
 /**
+ * UX-SR-44, UX-SR-49: the homes that fit a search, by public reference, and nothing else of
+ * them: what a saved search knows as it is saved, and what Saved counts as new. `listedAfter`
+ * keeps only the homes that went live since.
+ */
+export async function fitRefsIn(
+  tx: Tx,
+  filters: SearchFilters,
+  g: Gazetteer,
+  options: { now?: Date; listedAfter?: Date } = {},
+): Promise<string[]> {
+  const found = matched(filters, g, options.now ?? new Date());
+  if (!found) return [];
+  const after = options.listedAfter
+    ? sql`and coalesce(m.live_at, to_timestamp(0)) > ${options.listedAfter.toISOString()}::timestamptz`
+    : sql``;
+  const result = await tx.execute<{ ref: string }>(sql`
+    select m.ref from (${found}) m
+    where cardinality(m.misses) = 0 ${after}
+    order by m.ref collate "C" asc`);
+  return result.rows.map((row) => row.ref);
+}
+
+/**
  * UX-SR-19, UX-SR-20: how many homes fit a search, and how many miss on each one point (the
  * homes that would fit without it), in one query that reads no home's details. `countOf`
  * (src/domain/search/count.ts) is the same count over the in-memory answer.

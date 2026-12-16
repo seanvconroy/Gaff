@@ -8,9 +8,9 @@
   color: var(--color-ink-muted);
 }
 
-/* M86: a saved search's date, how it emails, and the switch, one under another. */
+/* M86, UX-SR-46: how often a saved search emails, and when it was saved, one under another. */
 .searchValue {
   display: grid;
   justify-items: start;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }

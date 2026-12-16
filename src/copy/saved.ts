@@ -28,8 +28,9 @@ export const savedCopy = {
     removed: 'Removed from Saved',
     failed: 'That didn’t save. Try again in a moment.',
   },
-  /** UX-SR-9, UX-SR-10: "Tell me when one comes up". */
+  /** UX-SR-9, UX-SR-10, UX-SR-46: saving a search. */
   alert: {
+    /** UX-SR-9: the empty state's one action. It opens the same sheet. */
     action: 'Tell me when one comes up',
     /** UX-SR-10: beside Filters, on every search: keep it, and hear about new homes. */
     chip: 'Save search',
@@ -39,41 +40,39 @@ export const savedCopy = {
     chipKept: 'Saved',
     /** What the saved chip opens. */
     chipKeptLabel: 'Search saved. Open your saved searches',
-    sheetTitle: 'Tell me when one comes up',
-    emailLabel: 'Your email',
-    save: 'Save this search',
+    sheetTitle: 'Save search',
+    howOften: 'Email alerts',
+    save: 'Save search',
     saving: 'Saving',
     cancel: 'Cancel',
-    emailProblem: 'Enter your email address, like name@example.ie.',
-    tooMany: 'This address has too many searches waiting. Confirm one from your email first.',
-    tooManySaved: 'You have 20 searches saved. Remove one on Profile to save this one.',
+    tooManySaved: 'You have 20 searches saved. Remove one on Saved to save this one.',
     failed: 'That didn’t save. Try again in a moment.',
-    sheetLead: 'We’ll email you as soon as a new home fits. You can choose once a day instead.',
-    checkTitle: 'Check your email',
-    check: (email: string) =>
-      `We’ve sent a link to ${email}. Open it to confirm, and we’ll email you when a new home fits.`,
-    done: 'Done',
-    saved: 'Saved. We’ll email you when a new home fits.',
-    already: 'You’re already told about this search.',
+    saved: 'Search saved',
+    already: 'You already have this search saved.',
     kept: 'You’ll hear when one comes up',
+    /** UX-SR-50: a saved search was opened and changed. */
+    replaces: (words: string) => `You opened your saved search “${words}” and changed it.`,
+    update: 'Update saved search',
+    asNew: 'Save as a new search',
+    updated: 'Search updated',
   },
-  confirmed: {
-    title: 'You’ll hear when one comes up',
-    text: 'We’ll email you as soon as a new home fits, and tell you about each home once.',
-    stop: 'Every email has “Once a day instead” and “Stop these”, each one tap.',
-    action: 'See homes now',
+  /** UX-SR-46, Q83: how often a search emails, as every place that asks says it. */
+  howOften: {
+    instant: 'Instantly',
+    daily: 'Daily',
+    weekly: 'Weekly',
+    off: 'Never',
   },
-  expired: {
-    title: 'This link has expired',
-    text: 'A search that isn’t confirmed within a day is dropped. Search again, and press “Tell me when one comes up”.',
-    action: 'Search homes',
+  /** UX-SR-43: the page "Unsubscribe" opens. Its button stops the emails. */
+  stop: {
+    title: 'Unsubscribe from these emails?',
+    text: 'Your searches stay on Saved.',
+    action: 'Unsubscribe',
+    manage: 'Manage alerts',
   },
   stopped: {
-    title: 'These emails have stopped',
-    email:
-      'We’ve deleted your saved searches, so we won’t email you about new homes again. You can save a search again at any time.',
-    profile:
-      'We won’t email you about new homes. Your searches stay on your profile, where you can switch these emails back on.',
+    title: 'You’re unsubscribed',
+    text: 'We won’t email you about new homes. You can switch alerts back on in Saved.',
     action: 'Search homes',
   },
   page: {
@@ -81,138 +80,116 @@ export const savedCopy = {
     homes: 'Homes',
     noHomes: 'Homes you save appear here. Tap the heart on any home.',
     searches: 'Searches',
-    noSearches: 'Searches you save appear here. Search, then press “Tell me when one comes up”.',
+    noSearches: 'Searches you save appear here. Search, then press “Save search”.',
     seeHomes: 'See homes',
     remove: 'Remove',
     let: 'This home has been let',
     gone: 'No longer on Gaff',
     search: 'Search homes',
-    alertsOn: 'We’ll email you when a new home fits one of your searches, each home once.',
-    alertsOff: 'Emails about new homes are off. You can switch them on in Profile.',
     removedSearch: 'Search removed',
-    savedOn: (date: string) => `Saved ${date}`,
     /** M85: what changed on a saved home since it was saved. */
     rentDown: (to: string, from: string) => `Rent down to ${to}, from ${from}`,
     newViewings: 'New viewing times added',
-    /** M86: how each search tells them, and the switch. */
-    howOften: 'Emails',
-    instant: 'As soon as one is listed',
-    daily: 'Once a day, at 8am',
-    toDaily: 'Once a day instead',
-    toInstant: 'As soon as listed instead',
-    changedTo: {
-      instant: 'You’ll hear as soon as one is listed',
-      daily: 'You’ll hear once a day, at 8am',
-    },
-  },
-  /** M86: the switch at the foot of an alert, once pressed. */
-  frequencyChanged: {
-    instant: {
-      title: 'You’ll hear as soon as one is listed',
-      text: 'We’ll email you within minutes of a new home that fits, each home once. You can change this on Saved.',
-    },
-    daily: {
-      title: 'You’ll hear once a day',
-      text: 'We’ll email you at 8am on any day a new home fits, each home once. You can change this on Saved.',
-    },
-    action: 'Search homes',
+    /** UX-SR-49: homes that fit, listed since they last opened the search. */
+    newHomes: (count: number) => `${count} new`,
+    /** UX-SR-46: the name of each search's choice of how often. */
+    howOften: 'Email alerts',
+    changed: 'Alerts updated',
   },
   profile: {
     title: 'What you’re looking for',
     lead: 'Your saved searches. Search opens on any of them.',
-    none: 'Nothing yet. Search, then press “Tell me when one comes up”.',
-    alertsLabel: 'Email me when a new home fits',
-    alertsHint:
-      'As soon as one is listed, or once a day: you choose for each search on Saved. Each home once.',
-    alertsOn: 'Emails about new homes are on',
-    alertsOff: 'Emails about new homes are off',
+    none: 'Nothing yet. Search, then press “Save search”.',
   },
 } as const;
 
-/**
- * UX-SR-10: the one email a signed-out person gets before anything else: confirm the address is
- * theirs. Until they do, the search sends nothing. NEW WORDING for the solicitor.
- */
-export function confirmSearchEmail(input: { search: string; confirmUrl: string }): AccountEmail {
-  return {
-    subject: 'Confirm your search on Gaff',
-    button: 'Confirm my search',
-    text: [
-      'Hello,',
-      '',
-      `You asked Gaff to tell you when a home comes up: ${input.search}.`,
-      '',
-      input.confirmUrl,
-      '',
-      'Once you confirm, we’ll email you as soon as a new home fits. If you didn’t ask for this, there’s nothing to do: the search is dropped tomorrow.',
-      '',
-      'Gaff',
-    ].join('\n'),
-  };
-}
-
 /** One home in an alert: public facts only, as its card says them. */
 export interface AlertHome {
-  /** "4 Harbour Road, Greystones" */
+  /** "4 Harbour Road, Greystones, Co. Wicklow" */
   address: string;
+  /** "2-bed apartment" */
+  kind: string;
+  /** "Greystones" */
+  area: string;
   /** "€1,900 a month" */
   rent: string;
+  /** "Free now", or "Free from Tuesday 1 December". */
+  free: string;
   url: string;
+  /** Its first photo, as a JPEG a mail app can show. Null: the card has words alone. */
+  photo: string | null;
+}
+
+/** The alert as it is written, and its parts for the laid-out email (`layOutAlertEmail`). */
+export interface SearchAlertEmail extends AccountEmail {
+  /** What it says first: how many homes, and the search they fit. */
+  lead: string;
+  homes: readonly AlertHome[];
+  /** Where the one button leads: the search, on Gaff. */
+  buttonUrl: string;
+  /** What happens next. */
+  next: string;
+  /** The quiet links at the foot: manage, and unsubscribe. */
+  links: ReadonlyArray<{ label: string; url: string }>;
 }
 
 /**
- * UX-SR-10, M86: the alert. New homes that fit what the renter asked, each with its page; the
- * search itself; the switch between "as soon as one is listed" and "once a day"; and "Stop
- * these", which works in one tap with no sign-in. NEW WORDING for the solicitor (the timing
- * words changed with Q51).
+ * UX-SR-10, UX-SR-47, UX-SR-48, Q83: the alert. The homes that newly fit what the renter asked,
+ * each with its rent, what it is, where, when it's free and its page. It shows ten homes at most
+ * and says how many there are in all. Then one button to the search, "Manage alerts" (Saved,
+ * signed in) and "Unsubscribe" (no sign-in). NEW WORDING for the solicitor.
  */
 export function searchAlertEmail(input: {
   homes: readonly AlertHome[];
+  /** How many more homes fit than are shown. */
+  more?: number;
   /** Each search that found a home, in words. */
   searches: readonly string[];
   /** The first search's results on Gaff. */
   searchUrl: string;
-  stopUrl: string;
-  /** How these searches hear now. */
-  frequency: 'instant' | 'daily';
-  /** The other choice, in one tap. */
-  switchUrl: string;
-}): AccountEmail {
-  const one = input.homes.length === 1;
+  /** Saved, where each search's alerts are set and a search is removed. */
+  manageUrl: string;
+  unsubscribeUrl: string;
+}): SearchAlertEmail {
+  const total = input.homes.length + (input.more ?? 0);
+  const one = total === 1;
+  const first = input.homes[0]!;
   const what =
-    input.searches.length === 1
-      ? `what you asked for: ${input.searches[0]}`
-      : 'what you asked for in your searches';
-  const again =
-    input.frequency === 'instant'
-      ? 'We’ll email you again as soon as another home fits.'
-      : 'We’ll email you again at 8am on a day another home fits.';
+    input.searches.length === 1 ? `your search: ${input.searches[0]}` : 'your saved searches';
+  const lead = one ? `A new home fits ${what}.` : `${total} new homes fit ${what}.`;
+  const subject = one
+    ? `New: ${first.kind} in ${first.area}, ${first.rent}`
+    : `${total} new homes fit your search`;
+  const button = input.more ? `See all ${total} homes` : one ? 'See this search' : 'See all homes';
+  const next = 'We’ll email you when another home fits.';
+  const links = [
+    { label: 'Manage alerts', url: input.manageUrl },
+    { label: 'Unsubscribe', url: input.unsubscribeUrl },
+  ];
   return {
-    subject: one
-      ? `A new home fits your search: ${input.homes[0]!.address}`
-      : `${input.homes.length} new homes fit your search`,
-    button: 'See homes that fit',
+    subject,
+    button,
+    lead,
+    homes: input.homes,
+    buttonUrl: input.searchUrl,
+    next,
+    links,
     text: [
       'Hello,',
       '',
-      one
-        ? `A new home on Gaff fits ${what}.`
-        : `${input.homes.length} new homes on Gaff fit ${what}.`,
+      lead,
       '',
-      ...input.homes.map((home) => `${home.address}, ${home.rent}: ${home.url}`),
-      '',
+      ...input.homes.flatMap((home) => [
+        `${home.rent} · ${home.kind} · ${home.address} · ${home.free}`,
+        home.url,
+        '',
+      ]),
+      ...(input.more ? [`And ${input.more} more. ${button}:`] : []),
       input.searchUrl,
       '',
-      one
-        ? `You can ask to view it on its page, and you’ll hear back either way. ${again}`
-        : `You can ask to view any of them on its page, and you’ll hear back either way. ${again}`,
+      next,
       '',
-      input.frequency === 'instant'
-        ? `Once a day instead: ${input.switchUrl}`
-        : `As soon as one is listed instead: ${input.switchUrl}`,
-      '',
-      `Stop these: ${input.stopUrl}`,
-      '',
+      ...links.flatMap((link) => [`${link.label}: ${link.url}`, '']),
       'Gaff',
     ].join('\n'),
   };

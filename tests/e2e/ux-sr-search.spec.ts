@@ -388,11 +388,9 @@ for (const [width, viewport] of widths) {
     await settled(page);
     await screenshot(page, `ux-sr-empty-${width}`);
     await expectAccessible(page);
-    // UX-SR-10 (WP-23): signed out, it asks for an email address and nothing more.
+    // Q83: signed out, saving a search asks for a sign-in first.
     await page.getByRole('button', { name: 'Tell me when one comes up' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Tell me when one comes up' });
-    await expect(sheet.getByRole('textbox')).toHaveCount(1);
-    await expect(sheet.getByLabel('Your email')).toBeVisible();
+    await expect(page).toHaveURL(/\/sign-in\?next=%2Fsaved%2Fsearch/);
   });
 }
 

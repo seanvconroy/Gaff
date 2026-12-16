@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from 'react';
 import { mapWords } from '@/copy/map';
+import { searchWords } from '@/copy/saved';
 import { mapAreaOf, startBox } from '@/domain/map/camera';
 import type { BBox } from '@/domain/places/geo';
 import {
@@ -109,6 +110,12 @@ export function SearchView({
   const saveQuery = new URLSearchParams(
     filtersToParams(nearby ? { ...filters, box: nearby } : filters),
   ).toString();
+  // And what it says it is saving: the search in words, as its chips say it.
+  const saveWords = searchWords(
+    nearby ? { ...filters, box: nearby } : filters,
+    new Date(),
+    placeName,
+  );
   const area = mapAreaOf(places, filters.box, filters.shapes, nearby);
   // The map's pins are the search's homes wherever the map looks, so moving it asks for nothing
   // more. They are on their way with the page, so the map never has to ask for its first ones.
@@ -131,6 +138,7 @@ export function SearchView({
         filters={filters}
         g={g}
         saver={saver}
+        words={saveWords}
         order={order}
         near={near}
         keep={keep}
@@ -163,8 +171,10 @@ export function SearchView({
           <SaveSearchChip
             key={saveQuery}
             query={saveQuery}
+            words={saveWords}
             signedIn={saver.signedIn}
-            kept={saver.signedIn && saver.keepsSearch}
+            keptId={saver.signedIn ? (saver.kept?.id ?? null) : null}
+            back={searchHref(nearby ? { ...filters, box: nearby } : filters, { order })}
           />
         ) : undefined
       }

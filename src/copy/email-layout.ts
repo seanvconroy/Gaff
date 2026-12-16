@@ -290,6 +290,66 @@ export function layOutGaffEmail(input: {
 }
 
 /**
+ * UX-SR-47: a saved search's alert, in the same frame as every other email from Gaff: the
+ * wordmark, what it's about, then each home as a card (its photo, its rent, what and where it
+ * is, when it's free), one button to the search, what happens next, and two quiet links under a
+ * hairline: manage, and unsubscribe. It says nothing the plain text doesn't. A photo is a link to
+ * the home and is named by the home, so it is never a picture alone.
+ */
+export function layOutAlertEmail(input: {
+  subject: string;
+  /** The alert as it was written: the plain-text alternative. */
+  text: string;
+  lead: string;
+  homes: ReadonlyArray<{
+    url: string;
+    photo: string | null;
+    /** "€1,900 a month" */
+    rent: string;
+    /** "2-bed apartment" */
+    kind: string;
+    /** "4 Harbour Road, Greystones, Co. Wicklow" */
+    address: string;
+    free: string;
+  }>;
+  button: string;
+  buttonUrl: string;
+  next: string;
+  links: ReadonlyArray<{ label: string; url: string }>;
+  appUrl: string;
+}): { html: string; text: string } {
+  const muted = `margin:0 0 4px;font-family:${s.font};font-size:${s.size};line-height:${s.line};color:${s.inkMuted};`;
+  const card = (home: (typeof input.homes)[number]) =>
+    [
+      `<table role="presentation" data-email="home" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 24px;">`,
+      home.photo
+        ? `<tr><td style="padding:0 0 12px;"><a href="${escape(home.url)}"><img src="${escape(home.photo)}" width="${s.width}" alt="${escape(`${home.kind}, ${home.address}`)}" style="display:block;width:100%;max-width:${s.width}px;height:auto;border:0;border-radius:${s.radius};"></a></td></tr>`
+        : '',
+      '<tr><td>',
+      `<p style="margin:0 0 4px;font-family:${s.font};font-size:18px;line-height:24px;font-weight:600;color:${s.ink};"><a href="${escape(home.url)}" style="color:${s.ink};text-decoration:none;">${escape(home.rent)}</a></p>`,
+      `<p style="margin:0 0 4px;${text}">${escape(home.kind)} · ${escape(home.address)}</p>`,
+      `<p style="${muted}">${escape(home.free)}</p>`,
+      '</td></tr>',
+      '</table>',
+    ]
+      .filter(Boolean)
+      .join('');
+  const html = page(input.subject, [
+    gaffHeader(input.appUrl),
+    `<tr><td data-email="words" style="padding:24px 0 8px;">`,
+    `<p style="margin:0 0 24px;${text}">${escape(input.lead)}</p>`,
+    ...input.homes.map(card),
+    button(input.buttonUrl, input.button),
+    `<p style="${paragraph}">${escape(input.next)}</p>`,
+    '</td></tr>',
+    `<tr><td data-email="footer" style="padding:16px 0 0;border-top:1px solid ${s.border};">`,
+    ...input.links.map((each) => `<p style="${muted}">${link(each.url, each.label)}</p>`),
+    '</td></tr>',
+  ]);
+  return { html, text: input.text };
+}
+
+/**
  * An email that carries a code (UX-SI-2, UX-SI-10, UX-SI-12), in the same frame as every other:
  * Gaff's wordmark, what the code is for, one line on using it, the code in large type, and the
  * one button where the email has one (UX-SI-3). Under a hairline, what to do if it wasn't asked

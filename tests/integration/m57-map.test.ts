@@ -203,7 +203,7 @@ describe('UX-SR-13, UX-SR-15: drawn areas, and the nearest homes', () => {
     const search = { shapes: [round(spot)], beds: 2 };
     expect(await saveSearchFor(renter.id, search)).toEqual({ ok: true, kind: 'saved' });
     expect(await saveSearchFor(renter.id, search)).toEqual({ ok: true, kind: 'already' });
-    const { searches } = await savedSearchesOf(renter.id);
+    const searches = await savedSearchesOf(renter.id);
     expect(searches).toHaveLength(1);
     expect(searches[0]!.filters).toEqual(search);
     const names = await placeNames([searches[0]!.filters]);

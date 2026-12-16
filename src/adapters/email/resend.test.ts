@@ -131,6 +131,18 @@ describe('ADR-0014: sending with Resend', () => {
     });
   });
 
+  it('UX-SR-43: sends the headers a mail app reads, such as its own unsubscribe button', async () => {
+    const fetchMock = vi.fn(async () => Response.json({ id: 'em_125' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const headers = {
+      'List-Unsubscribe': '<https://gaff.test/api/alerts/abc/stop>',
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    };
+    await resendSender({ apiKey: 're_test' }).send({ ...email, headers });
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toMatchObject({ headers });
+  });
+
   it('UX-PP-10: sends the laid-out email beside its plain text when there is one', async () => {
     const fetchMock = vi.fn(async () => Response.json({ id: 'em_124' }));
     vi.stubGlobal('fetch', fetchMock);

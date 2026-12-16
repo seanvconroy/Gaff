@@ -1200,3 +1200,27 @@ Sean, on 16 December 2026, on Q85 as built: "I don't like the 'Show homes nearby
 - **Of two places in a sentence, the one that says most is searched** ("Ranelagh and Cork" is Ranelagh).
 - **A search is still kept as a list of places, of one.** Nothing kept before needed rewriting, and an address or saved search with several is read as its first. The matching underneath can still be handed several; no screen can ask it to.
 - **With a place in the box, the box says "Change"**, where it said "Add".
+
+### Q88. Search after Sean's third look: nearby that is near, close matches with no explaining, and a plain location search (**Decided**)
+
+Sean, on 16 December 2026, on Q87 as built: "30 km is not nearby [...] If I'm looking in Rathmines [...] nearby to me means Dublin 4, Dublin 6, certainly not Bray." "When I have a close match, I hate the way it says in writing [...] 'you asked for up to 1,400'. We shouldn't need to explain that. Our algorithm and matching system should be very good under the hood such that when we suggest something is nearby or a close match, it truly is." "Clearing filters should clear all filters, including location." And of the place as a chip with "Change" beside it: "tech debt from previously accepting multiple locations [...] We literally just need a location search [...] and then a separate but related component where users can set a specified radius."
+
+**Decided, and built:**
+
+- **Nearby is within two kilometres of the edge of where the search looks** (UX-SR-63). It was thirty from the middle.
+- **A close match has no line of explanation, and a home nearby no distance** (UX-SR-64). The headings say what they are.
+- **So the matching is stricter.** A home is close on its one miss only by a little (rent within a tenth, one room fewer, free within thirty days) or because it doesn't say. A home whose lister said otherwise (no pets, no parking, another type, another furnishing, a lower rating, a lease that doesn't suit) is never shown as close. Without this, a home that says "no pets" would sit under "Close matches" for a renter who asked for pets, with nothing to say why.
+- **"Clear filters" clears the place too** (UX-SR-65).
+- **The search box is a location search** (UX-SR-66): the place is the words in the box, and the distance round it is its own chip on the filter bar, "Distance".
+
+**Calls made in the build. Sean's to overrule:**
+
+- **Two kilometres, where Sean said "closer to max 1 km".** His own example decides it: from Rathmines, Ballsbridge (Dublin 4) is two and a half kilometres from the middle, and one kilometre past the edge doesn't reach it.
+- **The distance is gone from a nearby home's card** as well as the miss from a close one's: "we don't have to call out what exactly it is" covers both, and within two kilometres the area on the card says enough.
+- **A lease is close only where the home doesn't say one.** A lease the lister said and that doesn't suit is no close match, by the same rule as everything else a lister says.
+- **With fewer homes shown as close, more searches end on the empty state.** That is the honest answer, and "Save search" is what it offers.
+- **Typing over the place replaces it.** "2 bed" typed in a box that said "Dublin" searches 2 beds everywhere: what the box says is what is searched. A place typed alone, or picked, keeps the filters and the distance.
+- **The distance chip is first on the bar**, before Filters' own chips, as Rightmove orders location, radius, price. It is there only while the place can take one (not a county, an Eircode area or a map area).
+- **"Clear filters" is offered for a search of a place alone too**, now that it clears the place.
+- **The Filters sheet's own "Clear" still leaves the place and its distance.** It clears what the sheet asks.
+

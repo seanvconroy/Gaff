@@ -1,23 +1,21 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { chipsOf, plusWords, searchCopy, withinWords } from '@/copy/search';
+import { chipsOf, searchCopy } from '@/copy/search';
 import { gazetteer } from '@/domain/places/gazetteer';
 import {
   filterKeys,
+  filtersToParams,
   type SearchFilters,
   searchHref,
   type SearchKeep,
   wholeSearch,
-  WITHIN_KM,
 } from '@/domain/search/filters';
 import { typingPlace } from '@/domain/search/named';
 import { parseSearch } from '@/domain/search/parse';
-import type { PlaceReach } from '@/domain/search/places';
 import { irishToday } from '@/lib/format';
-import { Chips } from '@/ui/Chips';
 import type { PlaceOption } from '@/ui/PlaceSearch';
-import { type ChosenInBar, SearchBar } from '@/ui/SearchBar';
+import { SearchBar } from '@/ui/SearchBar';
 import { searchWords } from './actions';
 import { findPlaces } from './places-client';
 import { rememberPlace } from './recent';
@@ -29,21 +27,12 @@ import { rememberPlace } from './recent';
  * Only the part that could be a place is ever sent for suggestions; the sentence itself goes
  * once, to `searchWords`, when the renter searches (UX-SR-11).
  *
- * Q75: where a search looks is here and nowhere else. Q87: it looks in one place, as Rightmove,
- * Zoopla and Airbnb have it. The place is a chip in the box; picking another from the list takes
- * its place, and pressing the chip takes it out, each leaving the rest of the search as it was.
- * The distance round the place is offered at the head of the list: "This area only", "+ 1 km".
+ * Q88: it is a location search like any other. The place a search looks in is the words in the
+ * box ("Rathmines, Dublin 6"), to read, type over or clear; a map area says "Map area". Picking
+ * a place from the list, or typing one, searches there and keeps the rest of the search. How far
+ * round the place to look is its own control beside the filters (`SearchControls`), as Rightmove
+ * and Zoopla have it.
  */
-
-/** A place the search names, and what a distance means to it. */
-export interface ChosenPlace {
-  slug: string;
-  /** "Ranelagh, Dublin 6". */
-  label: string;
-  reach: PlaceReach;
-  /** For a place searched near: how far "near" reaches when no distance is chosen. */
-  nearKm?: number;
-}
 
 /** Asked from the search bar: a word that finds no place is never counted as a miss. */
 const fromBar = (query: string) => findPlaces(query, 'bar');
@@ -64,122 +53,49 @@ function reads(typed: string): string[] {
   ];
 }
 
-/** The distances offered past a town or neighbourhood. */
-const PLUS_KM = [1, 2, 5, 10] as const;
-
 export function SearchField({
   labelledBy,
   primary,
   filters,
   keep,
-  places,
-  placeName,
+  place,
 }: {
   labelledBy: string;
   primary: boolean;
   filters: SearchFilters;
   /** What the search's address carries beside its filters: the order, and `rent=1`. */
   keep: SearchKeep;
-  /** Each place the search names. */
-  places: readonly ChosenPlace[];
-  /** What drawn areas are called: "Drawn area near Rathgar". */
-  placeName: string;
+  /**
+   * Where the search looks, in words: its place ("Rathmines, Dublin 6"), "Map area", or what
+   * its drawn areas are called. Empty: it looks everywhere.
+   */
+  place: string;
 }) {
   const router = useRouter();
-  const go = (next: SearchFilters) => router.push(searchHref(wholeSearch(next), keep));
-  const [one] = places.length === 1 ? places : [];
-  const near = one?.reach === 'near';
-  const within = filters.within;
-
-  // What the box holds: drawn areas, a map area, or the places, the one with its distance.
-  const short = (label: string) => label.split(',')[0]!;
-  const chosen: ChosenInBar[] = filters.shapes
-    ? [
-        {
-          id: 'shapes',
-          label: placeName || searchCopy.labels.shapes,
-          name: placeName || searchCopy.labels.shapes,
-        },
-      ]
-    : filters.box
-      ? [{ id: 'box', label: searchCopy.labels.box, name: searchCopy.labels.box }]
-      : places.map((place) => {
-          // What the chip says: the place, by its shortest name, and the distance round it.
-          const first = short(place.label);
-          const label =
-            place === one && within !== undefined
-              ? near
-                ? `${first}, ${withinWords(within).toLowerCase()}`
-                : `${first} ${plusWords(within)}`
-              : first;
-          // Its button's name holds those words whole, then the rest of where the place is
-          // ("Lismore + 5 km, Co. Waterford"), so what is seen is what is heard (WCAG 2.5.3).
-          return { id: place.slug, label, name: `${label}${place.label.slice(first.length)}` };
-        });
-
-  /** The chip is pressed: the search looks everywhere, and has nowhere to measure from. */
-  const remove = () => {
-    const { box: _box, shapes: _shapes, where: _where, within: _within, ...rest } = filters;
-    go(rest);
-  };
-
-  /**
-   * Q87: the place picked is where the search looks now, in place of wherever it looked. The
-   * distance asked for goes with it, as Rightmove keeps a radius when the place changes; a place
-   * that can't take one is searched without it (`resolveSearch`).
-   */
+  /** The place picked is where the search looks now; the rest of it, its distance too, stands. */
   const choose = (option: PlaceOption) => {
     const { box: _box, shapes: _shapes, where: _where, ...rest } = filters;
-    go({ ...rest, where: [option.id] });
+    router.push(searchHref(wholeSearch({ ...rest, where: [option.id] }), keep));
   };
-
-  // The distance round the one place. How far "near" reaches by default is known for a place
-  // the page was opened with.
-  const usual = near ? one?.nearKm : undefined;
-  const offered = near ? [...WITHIN_KM] : [...new Set([...PLUS_KM, ...(within ? [within] : [])])];
-  const distance =
-    one && one.reach !== 'none' && (!near || usual !== undefined) ? (
-      <Chips
-        name="km"
-        legend={searchCopy.places.distance}
-        wrap
-        options={[
-          ...(near ? [] : [{ value: '', label: searchCopy.places.only }]),
-          ...offered
-            .sort((a, b) => a - b)
-            .map((km) => ({ value: String(km), label: near ? withinWords(km) : plusWords(km) })),
-        ]}
-        defaultValue={within !== undefined ? String(within) : near ? String(usual) : ''}
-        onChange={(event) => {
-          const km = Number(event.target.value);
-          const { within: _within, ...rest } = filters;
-          // The distance "near" reaches anyway isn't the renter's to carry.
-          go(km && km !== usual ? { ...rest, within: km } : rest);
-        }}
-      />
-    ) : undefined;
-
   return (
     <SearchBar
       labelledBy={labelledBy}
-      placeholder={chosen.length > 0 ? searchCopy.places.change : searchCopy.placeholder}
+      placeholder={searchCopy.placeholder}
       examples={searchCopy.examples}
       submitLabel={searchCopy.search}
       action={searchWords}
       primary={primary}
       hidden={{
         ...(keep.rent ? { rent: '1' } : {}),
-        // The places in the box stand, unless the words name others.
-        ...(filters.where ? { places: filters.where.join(',') } : {}),
+        // The search as it stands, as its own address writes it: a place typed alone keeps it.
+        current: new URLSearchParams(filtersToParams(filters)).toString(),
       }}
       suggest={fromBar}
       placeIn={typingPlace}
       reads={reads}
       onPick={rememberPlace}
-      chosen={chosen}
-      onRemove={remove}
+      initial={place}
       onPlace={choose}
-      aside={distance}
       words={searchCopy.bar}
     />
   );

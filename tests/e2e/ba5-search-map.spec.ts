@@ -253,10 +253,10 @@ test('M57, M117, M125, M127, Q60: beside the list at 1280px, a pin and its card 
   await zoomInTo(page, /^2 homes here, from €1,650 a month/);
   await zoomInTo(page, /^€1,400 a month/);
   await page.waitForURL(/[?&]area=/);
-  // Q75: where a search looks is in the search box, a map area included.
-  await expect(
-    page.getByRole('search').getByRole('button', { name: 'Remove Map area' }),
-  ).toHaveText('Map area');
+  // Q75, Q88: where a search looks is the words in the search box, a map area included.
+  await expect(page.getByRole('combobox', { name: 'What are you looking for?' })).toHaveValue(
+    'Map area',
+  );
   await expect(fits(page).getByRole('link', { name: '€1,550 a month' })).toHaveCount(0);
   await expect(fits(page).getByRole('link', { name: '€1,400 a month' })).toBeVisible();
   // Q72: the two homes at one point are one pin: the lower of their rents, and a plus.
@@ -616,7 +616,8 @@ test('UX-SR-6: on a phone a card’s photos are swiped, with buttons that do the
 });
 
 /** Q75: where a search looks, a map area and drawn areas included, is said in the search box. */
-const chips = (page: Page) => page.getByRole('search');
+/** Q88: where a search looks is the words in the search box: a place, "Map area", drawn areas. */
+const whereBox = (page: Page) => page.getByRole('combobox', { name: 'What are you looking for?' });
 const drawn = (page: Page) => new URL(page.url()).searchParams.get('draw');
 const corners = (page: Page) => page.getByRole('button', { name: /^Corner \d+ of \d+/ });
 
@@ -676,7 +677,7 @@ test('UX-SR-13: an area is drawn on the map by tapping its corners, searched at 
 
   // It is the search at once: its chip, the homes inside it in the list, and its address.
   await page.waitForURL(/[?&]draw=/);
-  await expect(chips(page)).toContainText('Drawn area near Kenmare');
+  await expect(whereBox(page)).toHaveValue('Drawn area near Kenmare');
   await expect(page).not.toHaveURL(/[?&](area|where)=/);
   await expect(fits(page).getByRole('link', { name: '€1,400 a month' })).toBeVisible();
   await expect(fits(page).getByRole('listitem')).toHaveCount(1);
@@ -740,7 +741,7 @@ test('UX-SR-13: an area is drawn on the map by tapping its corners, searched at 
     await page.mouse.move(at.x + Math.cos(turn) * 50, at.y + Math.sin(turn) * 40);
   }
   await page.mouse.up();
-  await expect(chips(page)).toContainText('2 drawn areas near Kenmare');
+  await expect(whereBox(page)).toHaveValue('2 drawn areas near Kenmare');
   await expect(fits(page).getByRole('listitem')).toHaveCount(3);
   await expectAccessible(page);
   await screenshot(page, 'ux-sr-13-two-areas-1280');
@@ -748,16 +749,17 @@ test('UX-SR-13: an area is drawn on the map by tapping its corners, searched at 
   // The address is the search: opened afresh, it draws both areas and finds the same homes.
   const shared = await context.newPage();
   await shared.goto(page.url());
-  await expect(chips(shared)).toContainText('2 drawn areas near Kenmare');
+  await expect(whereBox(shared)).toHaveValue('2 drawn areas near Kenmare');
   await expect(fits(shared).getByRole('listitem')).toHaveCount(3);
   await expect(shared.getByRole('button', { name: 'Edit' })).toBeVisible();
   await shared.close();
 
   // The area in hand is removed; then the last one is cleared, and the search is the view.
   await page.getByRole('button', { name: 'Remove this area' }).click();
-  await expect(chips(page)).toContainText('Drawn area near Kenmare');
-  await expect(chips(page)).not.toContainText('2 drawn areas');
-  await page.getByRole('button', { name: 'Clear' }).click();
+  await expect(whereBox(page)).toHaveValue('Drawn area near Kenmare');
+  await expect(whereBox(page)).not.toHaveValue('2 drawn areas');
+  // The map's own "Clear": the search box has one too, for its words.
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
   await page.waitForURL(/[?&]area=/);
   await expect(page).not.toHaveURL(/[?&]draw=/);
   await expect(page.getByRole('button', { name: 'Draw', exact: true })).toBeVisible();
@@ -806,7 +808,7 @@ test('UX-SR-13: on a phone, an area is traced with a finger, too small a slip is
   }
   await page.mouse.up();
   await page.waitForURL(/[?&]draw=/);
-  await expect(chips(page)).toContainText('Drawn area near Kenmare');
+  await expect(whereBox(page)).toHaveValue('Drawn area near Kenmare');
   await expect(corners(page).first()).toBeVisible();
   await expectNoSidewaysScroll(page);
   await expectAccessible(page);
@@ -840,7 +842,8 @@ test('UX-SR-15: with no home where the renter searched, the nearest homes that f
   await expect(page.getByRole('heading', { name: 'No exact matches' })).toBeVisible();
   const nearest = page.getByRole('list', { name: 'Homes nearby' });
   await expect(nearest.getByRole('listitem').first()).toContainText('€1,400 a month');
-  await expect(nearest.getByRole('listitem').first()).toContainText(/\d+ m away|km away/);
+  // Q88: nearby is within two kilometres of the area's edge, so a card needn't say how far.
+  await expect(nearest).not.toContainText(/ away/);
   // The home without a pin can't be measured, so it isn't offered as near.
   await expect(nearest.getByRole('link', { name: '€1,550 a month' })).toHaveCount(0);
   await settled(page);
@@ -941,24 +944,25 @@ test('M113, M137, Q75: near a street, the homes whose pin is within the distance
     await expect(found.getByRole('link', { name: '€1,500 a month' })).toHaveCount(0);
     await expect(found.getByRole('link', { name: '€1,550 a month' })).toHaveCount(0);
 
-    // Q75: the street is a chip in the search box, and with one place the open list starts
-    // with the distance: how far "near" reaches, starting at what "near" is there.
-    const street = page
-      .getByRole('search')
-      .getByRole('button', { name: /^Remove Near Main Street/ });
-    await expect(street).toHaveText('Near Main Street');
-    await page.getByRole('combobox', { name: 'What are you looking for?' }).click();
-    const distance = page.getByRole('search').getByRole('group', { name: 'Distance' });
+    // Q88: the street is the words in the search box, and how far "near" reaches is its own
+    // control on the bar, starting at what "near" is there.
+    await expect(page.getByRole('combobox', { name: 'What are you looking for?' })).toHaveValue(
+      /^Near Main Street/,
+    );
+    await page.getByRole('button', { name: 'Distance', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Distance' });
+    const distance = sheet.getByRole('group', { name: 'Distance' });
     await expect(distance.getByRole('radio')).toHaveCount(6);
     await expect(distance.getByRole('radio', { name: 'Within 3 km' })).toBeChecked();
     await expectAccessible(page);
     await screenshot(page, `ba5-within-${viewport.width}`);
-    // One press, and the search is made again.
+    // Chosen, the button counts the homes, and pressed, the search is made again.
     await distance.getByRole('radio', { name: 'Within 5 km' }).check();
+    await sheet.getByRole('button', { name: 'Show 4 homes' }).click();
     await page.waitForURL(/km=5/);
     await expect(fits(page).getByRole('listitem')).toHaveCount(4);
-    // The distance is said with the place, on its one chip.
-    await expect(street).toHaveText('Near Main Street, within 5 km');
+    // The distance is said on its own chip.
+    await expect(page.getByRole('button', { name: 'Within 5 km', exact: true })).toBeVisible();
     if (viewport === desktop) {
       // The street is drawn on the map, with its credit (M137).
       await expect(map(page)).toBeVisible();
@@ -991,7 +995,7 @@ test('UX-SR-28 (Q69): with no place asked for, Search opens on the homes near th
   await expect(fits(page).getByRole('link', { name: '€1,400 a month' })).toBeVisible();
   // It is where the map starts, not a search: nothing in the address, and no chip for it.
   await expect(page).toHaveURL('/');
-  await expect(chips(page)).not.toContainText('Map area');
+  await expect(whereBox(page)).not.toHaveValue('Map area');
   await expect(page.getByRole('button', { name: 'Save search' })).toHaveCount(0);
   // UX-SR-19: a filter's button counts the homes its press shows, those near the renter, and
   // not every home in Ireland.
@@ -1012,7 +1016,7 @@ test('UX-SR-28 (Q69): with no place asked for, Search opens on the homes near th
   // Moving the map makes it a search of the renter's own: the map area, in the address.
   await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
   await page.waitForURL(/[?&]area=/);
-  await expect(chips(page)).toContainText('Map area');
+  await expect(whereBox(page)).toHaveValue('Map area');
   await near.close();
 
   // Abroad, or where nothing is known: every home, on all of Ireland, as before.

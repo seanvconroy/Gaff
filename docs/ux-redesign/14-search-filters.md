@@ -361,6 +361,18 @@ Sean, on the fifth pass built: simpler.
 
 **UX-SR-62 (changes UX-SR-29 and UX-SR-35).** A search looks in one place, as Rightmove, Zoopla and Airbnb have it, with the distance round it for the places next door ("This area only", "+ 1 km" to "+ 10 km"). The place is a chip in the box; picking another takes its place and keeps the rest of the search, its distance too; pressing the chip takes it out. A sentence that joins two places ("Rathgar or Donnybrook") is read as the one that says most. An address or a saved search that names several, as one could on 15 and 16 December 2026, is read as its first. `[P4, P13]`
 
+## The seventh pass (16 December 2026, Q88)
+
+Sean, on the sixth pass built: nearby wasn't near, a close match shouldn't need explaining, "Clear filters" left the place, and the place in the box was a leftover from several places.
+
+**UX-SR-63 (changes UX-SR-15).** Nearby means nearby. "Homes nearby" are the homes that fit everything asked, within two kilometres of the edge of where the search looks: past a place's own reach (and any distance the renter added), or past the sides of a map area or drawn areas. For Rathmines that is Ranelagh, Rathgar, Donnybrook and Ballsbridge, and never Bray. It was thirty kilometres from the middle. Up to six, nearest first. Where nothing is that near, nothing is offered. `[P9, P14]`
+
+**UX-SR-64 (changes UX-SR-7, UX-SR-23 and UX-SR-61).** A close match needs no explaining, so it has none. A card under "Close matches" or "Homes nearby" says what any card says: no "€1,450 a month. You asked for up to €1,400.", no "900 m away". For that to be honest, a home is a close match on its one miss only when the miss is small (its rent within a tenth of what was asked; one bedroom or bathroom fewer; free within thirty days of the day asked) or the home simply doesn't say. A home whose lister said otherwise is never shown: no pets, no parking, another type of home, another furnishing, a lower energy rating, a lease that doesn't suit, a feature it says it hasn't. `[P10, Q71]`
+
+**UX-SR-65 (changes UX-SR-59).** "Clear filters", in the empty state, clears everything the search asks, the place too. It is offered whenever nothing fits and nothing is close or near, a search of a place alone included.
+
+**UX-SR-66 (replaces UX-SR-35 and UX-SR-62's screen).** The search box is a location search like any other. The place a search looks in is the words in the box ("Rathmines, Dublin 6"; a map area says "Map area"), to read, type over or clear with the box's own clear button; there is no chip in it, and it never says "Change". Left as it is, the list offers what it offers an empty box, and Search does nothing. A place picked from the list, or typed alone, changes where the search looks and keeps the rest of it, its distance too; the box cleared and searched looks everywhere; words that ask more than a place are a search of their own. How far round the place to look is its own control: a chip on the filter bar, "Distance", first while the search has a place that can take one, opening "This area only" and "+ 1 km" to "+ 10 km" (round a road or landmark, "Within 500 m" to "Within 10 km") with the count on its button like any other; it is first in the Filters sheet too. Set, the chip says "+ 2 km". `[P4, P13]`
+
 ## What Gaff won't have, and why
 
 | What | Who has it | Why not |
@@ -435,6 +447,10 @@ The first stage, on 12 December 2026, by the rules a build session follows: the 
 | UX-SR-59, no exact matches | `Results` in `_search`; `searchCopy.empty`; `whereAlone` in `src/domain/search/filters.ts`; `TellMeWhen` in `_search/Saving.tsx` |
 | UX-SR-61, close means close | `farOff`, `CLOSE_RENT_TENTHS` and `CLOSE_ROOMS_FEWER` (`src/domain/search/match.ts`); the `'far'` point in `missesCondition` (`src/server/search/query.ts`) |
 | UX-SR-62, one place | `MAX_PLACES` and the `where` schema (`src/domain/search/filters.ts`); `placeInSentence` (`places.ts`); `searchFromWords` (`src/server/search/search.ts`); `choose` in `_search/SearchField.tsx`; `src/ui/SearchBar` |
+| UX-SR-63, nearby | `nearbyTo`, `NEARBY_METRES` and `nearestHomes` (`src/domain/search/nearest.ts`); `nearestHomesTo` (`src/server/search/homes.ts`) |
+| UX-SR-64, close needs no words | `farOff`, `CLOSE_DAYS` and `daysFrom` (`src/domain/search/match.ts`); the `'far'` points and `factSaysNo` in `missesCondition` (`src/server/search/query.ts`); `Results` in `_search` |
+| UX-SR-65, clear filters | `Results` in `_search` |
+| UX-SR-66, the location field and the distance | `initial` on `src/ui/SearchBar`; `_search/SearchField.tsx`; `current` in `searchFromWords` (`src/server/search/search.ts`); the `within` panel and `DistanceOf` in `_search/SearchControls.tsx` |
 
 The third pass took these out again: the "Where" panel and its "Distance" list, the lists of rents and rooms, the most bedrooms and bathrooms, "Now" and "Within a month" as controls, the one-press chips (`FilterChips`' `toggle`), and the offer of a filter to drop (`dropOffers`, UX-SR-20). Its tests are named `Q75`.
 

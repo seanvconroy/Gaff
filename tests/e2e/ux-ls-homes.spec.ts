@@ -97,7 +97,11 @@ async function signedOut(browser: Browser, viewport: { width: number; height: nu
 /** UX-LS-11: every image on the page has loaded: none is broken. */
 async function expectNoBrokenImages(page: Page): Promise<void> {
   const broken = await page.evaluate(async () => {
-    const images = [...document.images];
+    // Only images that are drawn: a lazy one that isn't (the gallery's sixth photo on a
+    // desktop, say) is never fetched, so waiting for it would never end. The rest are asked
+    // for now, wherever they are on the page.
+    const images = [...document.images].filter((image) => image.getClientRects().length > 0);
+    for (const image of images) image.loading = 'eager';
     await Promise.all(images.map((image) => image.decode().catch(() => null)));
     return images.filter((image) => image.naturalWidth === 0).map((image) => image.src);
   });

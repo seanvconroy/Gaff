@@ -554,7 +554,9 @@ test('UX-SR-37, Q75: moving in is two optional dates, the earliest and the lates
   await expect(page).toHaveURL(`${HERE}&earliest=${from}&latest=${to}`);
   await expect(rents(page)).toHaveText(['€2,200 a month']);
   // The three free now are close, each saying so.
-  await expect(closeList(page).getByText(/^Free now\. You asked to move in from /)).toHaveCount(3);
+  await expect(
+    closeList(page).getByText(/^Available now\. You asked to move in from /),
+  ).toHaveCount(3);
   await expect(bar(page).getByRole('button', { name: /^Move in \d/ })).toBeVisible();
   // Either date on its own. Up to a day: the homes free by then, the ones free now among them.
   await page.goto(`${HERE}&latest=${isoDateInDays(20)}`);
@@ -841,8 +843,21 @@ test('UX-SR-27: a home listed today says "New today" on its photo', async ({ pag
   await page.setViewportSize(phone);
   await page.goto(HERE);
   const cards = fits(page).getByRole('listitem');
-  await expect(cards.filter({ hasText: '€1,500 a month' }).getByText('New today')).toBeVisible();
+  const tag = cards.filter({ hasText: '€1,500 a month' }).getByText('New today');
+  await expect(tag).toBeVisible();
   await expect(fits(page).getByText('New today')).toHaveCount(1);
+  // Nothing lies over it: it is in front of the home's photos, which lie over the card's link.
+  await tag.scrollIntoViewIfNeeded();
+  expect(
+    await tag.evaluate((el: HTMLElement) => {
+      // A press goes through the tag to the photos, so it is asked as if it took presses.
+      el.style.pointerEvents = 'auto';
+      const box = el.getBoundingClientRect();
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      el.style.pointerEvents = '';
+      return top === el;
+    }),
+  ).toBe(true);
   await settled(page);
   await screenshot(page, 'ux-sr-new-today-390');
   await expectAccessible(page);

@@ -88,7 +88,7 @@ export async function mapPins(
 /**
  * M117: what a pin's card shows: the home's first photos to look through (the cover first, as
  * its card in the list has them), the rent, what the home is, where, and when it's available
- * (Q85). Who lists it is on its card in the list and on its page.
+ * (Q85).
  */
 export interface MapCard {
   id: string;

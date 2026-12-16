@@ -573,17 +573,10 @@ export function cardListed(liveAt: Date, now = new Date()): string {
 }
 
 /**
- * UX-SR-6, Q85: who lists a home, as its card names them: an agency or a landlord's team by its
- * name; a private landlord, who is one person, in these words and never by name.
- */
-export function listerWords(name: string | null): string {
-  return name ?? 'Private landlord';
-}
-
-/**
  * UX-SR-6, Q85: a home's card in words, the same wherever it is shown: the list, the map, Saved,
- * an alert. One line a question, in the order a renter decides: how much, what, where, when,
- * and who lists it.
+ * an alert. One line a question, in the order a renter decides: how much, what, where, when it's
+ * available, and when it was listed. Nothing names who lists it: an agency's logo does that,
+ * where it has one.
  */
 export function cardWords(
   home: {
@@ -595,8 +588,6 @@ export function cardWords(
     county: string;
     availableFrom: string;
     liveAt: Date;
-    /** Null: a private landlord. */
-    listerName: string | null;
   },
   now = new Date(),
 ) {
@@ -605,7 +596,6 @@ export function cardWords(
     facts: cardFacts(home),
     where: cardWhere(home),
     available: availableFrom(home.availableFrom, irishToday(now)),
-    lister: listerWords(home.listerName),
     listed: cardListed(home.liveAt, now),
     /** The home in one line, to name its heart and its photos. */
     line: cardLine(home),

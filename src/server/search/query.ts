@@ -150,7 +150,6 @@ function publicRows() {
       ${lettings.criteria} as criteria,
       ${lettings.description} as description,
       ${lettings.liveAt} as live_at,
-      case when ${organisations.kind} <> 'private_landlord' then trim(${organisations.name}) end as lister_name,
       ${developments.publicRef} as development_ref,
       ${developments.name} as development_name,
       ${unitTypes.publicRef} as type_ref,
@@ -388,8 +387,6 @@ interface Row extends Record<string, unknown> {
   criteria: Criteria | null;
   description: string | null;
   live_at: Date | string | null;
-  /** Q85: the agency or landlord's team that lists it. Null: a private landlord, never named here. */
-  lister_name: string | null;
   /** BA-15 (M75): the development and type it is one of; null for a home on its own. */
   development_ref: string | null;
   development_name: string | null;
@@ -461,7 +458,6 @@ function homeOf(row: Row, photos: HomeOnGaff['photos'] = []): HomeOnGaff {
     criteria: row.criteria,
     description: row.description,
     liveAt: liveAtOf(row.live_at),
-    listerName: row.lister_name,
     // The address is beside it on the card, so the picture adds no words.
     cover: photos[0] ? { src: photos[0].src, alt: '' } : null,
     photos,

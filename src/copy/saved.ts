@@ -117,8 +117,6 @@ export interface AlertHome {
   where: string;
   /** "Available now", or "Available from 1 December". */
   free: string;
-  /** Who lists it: "Halcyon Lettings", or "Private landlord". */
-  lister: string;
   url: string;
   /** Its first photo, as a JPEG a mail app can show. Null: the card has words alone. */
   photo: string | null;
@@ -139,8 +137,8 @@ export interface SearchAlertEmail extends AccountEmail {
 
 /**
  * UX-SR-10, UX-SR-47, UX-SR-48, Q83: the alert. The homes that newly fit what the renter asked,
- * each as its card says it (Q85): its rent, what it is, where, when it's available, who lists it,
- * and its page. It shows ten homes at most
+ * each as its card says it (Q85): its rent, what it is, where, when it's available, and its
+ * page. It shows ten homes at most
  * and says how many there are in all. Then one button to the search, "Manage alerts" (Saved,
  * signed in) and "Unsubscribe" (no sign-in). NEW WORDING for the solicitor.
  */
@@ -185,8 +183,7 @@ export function searchAlertEmail(input: {
       lead,
       '',
       ...input.homes.flatMap((home) => [
-        `${home.rent} · ${home.facts} · ${home.where}`,
-        `${home.free} · ${home.lister}`,
+        `${home.rent} · ${home.facts} · ${home.where} · ${home.free}`,
         home.url,
         '',
       ]),

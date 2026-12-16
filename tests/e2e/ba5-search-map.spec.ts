@@ -267,7 +267,10 @@ test('M57, M117, M125, M127, Q60: beside the list at 1280px, a pin and its card 
   await mainStreet.click();
   const card = page.getByRole('article', { name: 'Chosen home: €1,400 a month' });
   await expect(card).toBeVisible();
-  await expect(card).toContainText('2-bed apartment · Kenmare, Co. Kerry');
+  // Q85: what a card in the list says: what the home is, where, and when it's available.
+  await expect(card).toContainText(/2 bed · (\d bath · )?Apartment/);
+  await expect(card).toContainText('Kenmare, Co. Kerry');
+  await expect(card).toContainText(/Available (now|from \d+ \w+)/);
   // M117: the card is beside its pin, whole inside the map, and doesn't cover the pin.
   const onMap = (await map(page).boundingBox())!;
   const cardBox = (await card.boundingBox())!;

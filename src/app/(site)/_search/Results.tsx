@@ -10,7 +10,6 @@ import {
   cardWords,
   fitHeading,
   homesHeading,
-  listerWords,
   rentParts,
   missWords,
   saveLabel,
@@ -242,8 +241,8 @@ export async function Results({
 
 /**
  * UX-SR-6, Q85: the home's photos (the cover first, the rest to look through in place), the
- * heart, and a line a question: the rent, what it is, where, when it's available, and who
- * lists it and when.
+ * heart, and a line a question: the rent, what it is, where, when it's available, and when it
+ * was listed.
  */
 function Card({
   home,
@@ -283,7 +282,7 @@ function Card({
       when={words.available}
       details={note ? [note] : undefined}
       // "New today" on the photo says when it was listed: the last line doesn't say it again.
-      lister={{ name: words.lister, listed: listedToday ? undefined : words.listed }}
+      listed={listedToday ? undefined : words.listed}
       // UX-SR-27: listed today, in Ireland. UX-SR-49: or since they last looked at this search.
       tag={
         listedToday
@@ -313,7 +312,7 @@ function Card({
 /**
  * BA-15 (M75): one card for a development's alike homes of one type: the lowest rent, what the
  * homes are, the development and where it is, the first date one is available, "4 homes like
- * this" and who lists them. It opens the type on
+ * this" and when the newest was listed. It opens the type on
  * the development's page, where each home has its own page. Saving is done per home, there.
  */
 function AlikeCard({
@@ -348,7 +347,7 @@ function AlikeCard({
       line={`${alike.developmentName} · ${cardWhere(first)}`}
       when={availableFrom(soonest, today)}
       details={[developmentCopy.search.alike(homes.length), ...(note ? [note] : [])]}
-      lister={{ name: listerWords(first.listerName), listed: cardListed(newest) }}
+      listed={cardListed(newest)}
       photo={first.cover}
       photos={first.photos}
       photosOf={`${cardLine(first)} · ${alike.developmentName}`}

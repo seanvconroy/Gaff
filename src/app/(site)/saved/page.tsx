@@ -2,7 +2,7 @@ import { Heart } from 'lucide-react';
 import type { Metadata } from 'next';
 import { savedCopy } from '@/copy/saved';
 import { cardWords, saveLabel } from '@/copy/search';
-import { cardListerName, homeHref } from '@/domain/homes/home-page';
+import { homeHref } from '@/domain/homes/home-page';
 import { formatRent } from '@/lib/format';
 import { requirePerson } from '@/server/context/current-person';
 import { type SavedHome, savedHomesOf } from '@/server/saved/homes';
@@ -107,7 +107,6 @@ function SavedCard({ home }: { home: SavedHome }) {
       ...facts,
       rentCents: facts.monthlyRentCents,
       liveAt: home.home.liveAt,
-      listerName: cardListerName(home.home.lister),
     });
     const line = words.line;
     return (
@@ -119,7 +118,7 @@ function SavedCard({ home }: { home: SavedHome }) {
         line={words.where}
         when={words.available}
         details={changeWords(home)}
-        lister={{ name: words.lister, listed: words.listed }}
+        listed={words.listed}
         photo={home.home.photos[0] ? { src: home.home.photos[0].small, alt: '' } : null}
         action={
           <SaveHome homeRef={home.ref} label={saveLabel(line)} saved signedIn back="/saved" />

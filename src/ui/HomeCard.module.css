@@ -92,7 +92,7 @@
 }
 
 /*
- * Q85: a lister's logo stands for them, at the end of the rent's row and the row under it, where
+ * Q85: an agency's logo stands for it, at the end of the rent's row and the row under it, where
  * a card's eye goes first: beside the words, never a line among them. It is drawn within one
  * box, so a square and a wordmark both sit neatly, at the right and in the middle of the two
  * rows.
@@ -120,29 +120,6 @@
   height: auto;
   max-height: var(--space-10);
   object-fit: contain;
-}
-
-/*
- * The last line, about the listing: who lists the home, where no logo says so, then when it was
- * listed. A long name is cut short with an ellipsis; the date keeps its place.
- */
-.lister {
-  display: flex;
-  min-width: 0;
-  color: var(--color-ink-muted);
-}
-
-.listerName {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The space before its dot is kept, so the dot sits evenly between the name and the date. */
-.listed {
-  flex: none;
-  white-space: pre;
 }
 
 /* The heart: over the photo's top corner, above the link that covers the card and the photos. */

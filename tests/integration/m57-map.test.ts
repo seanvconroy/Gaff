@@ -128,7 +128,16 @@ describe('M57, M125: the pins are the homes that fit and have a pin', () => {
     // The pin's card has what the list's card has.
     const card = (await mapCard(listed.id))!;
     expect(card.photos).toEqual(listed.photos);
-    expect(Object.keys(card).sort()).toEqual(['free', 'href', 'id', 'line', 'photos', 'title']);
+    expect(Object.keys(card).sort()).toEqual([
+      'facts',
+      'free',
+      'href',
+      'id',
+      'line',
+      'per',
+      'photos',
+      'title',
+    ]);
     // The floor plan is on the home's page alone.
     const [page] = await publicHomes({ ref: listed.id, limit: 1 });
     expect(page!.floorPlans).toHaveLength(1);

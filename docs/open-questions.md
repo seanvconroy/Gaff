@@ -1105,3 +1105,29 @@ Sean, on 16 December 2026, as final feedback on the search filters. The plan was
 - "Under a year", a renter's answer to "How long would you like to stay?", is kept as 9 months and read as 9 where it was kept as 6. It stays the longest stay it can mean, so it is never counted against someone who might meet a lister's 9 months.
 - A sentence in the search box that says "3 months" or "9 months" is read as that length; before, anything under a year was 6.
 - A keyword is plain text matching in the database, with no model. "Pets" still finds "no pets": the Pets considered chip is the way to ask that.
+
+### Q85. What a home's card says (**Decided**; an agency's logo is open)
+
+Sean, on 16 December 2026: "I want to make sure our component UI/UX for when we display a listing is world-class", modelled on Airbnb, with Zoopla, Rightmove, Zillow and Daft for what is particular to renting and to Ireland. As a renter he wants to know how much, where (the area, not the address), what it is, and when it was posted and is available. The plan was put to him first and the card as screenshots, twice, before its tests and docs (Q75).
+
+**Decisions (Sean, 16 December 2026).**
+
+- **One line a question**, in the order a renter decides: the rent, what the home is with its bathrooms, where, when it's available, when it was listed (UX-SR-6).
+- **"Available", not "Free".** "Free now doesn't really read very well." It is "Available now" and "Available from 1 December" wherever a renter reads it, the notes on a close home included.
+- **No year in a card's dates**, and no weekday.
+- **Nothing in words about who lists a home.** A first build named the lister in the last line ("Liffey Quay · Listed 3 days ago", "Private landlord"). Sean: "No need to call out private landlord. Less is often better", and an agency's name under a place's read as a second place. An agency gets its logo on the card and nothing more: "an added bonus for agencies that we give them a bit of branding", which also lowers the barrier to moving from Daft.
+- **The energy rating stays on the home's page**, not on its card.
+- **The area alone says where**, Sean leaving it to judgement. The map is beside the list and shows where each home is, and a road would wrap on a narrow card.
+
+**Calls made in the build. Sean's to overrule.**
+
+- The logo sits at the end of the rent's row, as Airbnb places its rating, within one box so a square and a wordmark both sit neatly. A first build put it in the last line beside the name, which Sean called "completely out of place".
+- A home listed today says so once: "New today" on its photo, and no "Listed today" under it.
+- An alert's card has every line but "Listed", which would be out of date when the email is read. It no longer shows the home's address, to match the card.
+- A pin's card on the map stops at when the home is available: it is a small preview of a card in the list beside it.
+- The letting side still says "free from" where a lister adds a development's homes.
+- "New today" was hidden behind the photos of any card with two or more, since Q63. It is now in front of them, and a journey checks nothing lies over it.
+
+**Open:**
+
+- **An agency's logo.** Gaff stores none, so no card on the site shows one yet. The card draws one when it is given one; two test logos Sean sent (a square and a wordmark) are on `/dev/ui` alone, and not in Search, where the test copy's agencies are made up. To come back to when the agent workflow is reviewed: where an agency adds its logo, how it is checked and kept (the photo pipeline, ADR-0023), and how a dark logo on a clear ground reads in the dark theme.

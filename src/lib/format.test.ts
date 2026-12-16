@@ -6,6 +6,7 @@ import {
   formatEuro,
   formatMinutes,
   formatRent,
+  formatDayAndMonth,
   formatShortDate,
   formatTime,
   formatTimeRange,
@@ -30,6 +31,9 @@ describe('Irish formats (design system voice)', () => {
   it('adds the year only when it is not this year', () => {
     expect(formatDate('2027-01-04', now)).toBe('Monday 4 January 2027');
     expect(formatShortDate('2026-12-14', now)).toBe('14 December');
+    // Q85: a day on a home's card never says its year.
+    expect(formatDayAndMonth('2027-01-06')).toBe('6 January');
+    expect(formatDayAndMonth(new Date('2026-12-31T23:30:00Z'))).toBe('31 December');
   });
 
   it('UX-LG-1: a date read long after always has its year', () => {

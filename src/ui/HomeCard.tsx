@@ -44,10 +44,10 @@ export function HomeGrid({
  * In search (UX-SR-6, Q85) each line answers one question, in the order a renter decides: the
  * title is the rent, its figure weighed over "a month" (`titleNote`); `facts` say what the home
  * is ("2 bed · 1 bath · Apartment"); the line says where ("Ranelagh, Dublin 6"); `when` says
- * when it can be moved into; `details` say, for a close home, what differs; and `lister` is who
- * lists it: their logo beside the rent, where they have one, and otherwise their name in the
- * quiet last line, which says when the home was listed. `action` is the heart, over the photo's
- * corner. With `photos`, the cover is the first of the home's photos,
+ * when it can be moved into; `details` say, for a close home, what differs; and `listed` is the
+ * quiet last line, when the home was listed. An agency's `logo` stands for it beside the rent,
+ * and nothing else on a card says who lists it. `action` is the heart, over the photo's corner.
+ * With `photos`, the cover is the first of the home's photos,
  * which can be looked through in place (`CardPhotos`).
  */
 export function HomeCard({
@@ -58,7 +58,8 @@ export function HomeCard({
   line,
   when,
   details,
-  lister,
+  listed,
+  logo,
   photo,
   photos,
   photosOf,
@@ -82,12 +83,13 @@ export function HomeCard({
   when?: string;
   /** Further short lines in ink, each a sentence or a phrase: what differs, what has changed. */
   details?: readonly ReactNode[];
+  /** Q85: when the home was listed, the quiet last line: "Listed 3 days ago". */
+  listed?: string;
   /**
-   * Q85: who lists the home and when it was listed. With a logo, the logo stands for the lister,
-   * at the end of the rent's row, and the last line is the date alone. Without one, the last
-   * line is their name and the date; a long name is cut short, the date never is.
+   * Q85: the logo of the agency that lists the home, at the end of the rent's row. `name` is
+   * the agency's, which names the picture. Nothing is drawn for a lister without one.
    */
-  lister?: { name: string; logo?: string | null; listed?: string };
+  logo?: { src: string; name: string } | null;
   /** The cover photo. `alt` is empty when the photo only repeats the address beside it. */
   photo?: { src: string; alt: string } | null;
   /**
@@ -123,8 +125,8 @@ export function HomeCard({
     line ? `${id}-line` : '',
     when ? `${id}-when` : '',
     ...(details ?? []).map((_, i) => `${id}-${i}`),
-    lister?.logo ? `${id}-logo` : '',
-    lister && (lister.listed || !lister.logo) ? `${id}-lister` : '',
+    logo ? `${id}-logo` : '',
+    listed ? `${id}-listed` : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -153,16 +155,16 @@ export function HomeCard({
           <House size={24} strokeWidth={1.75} aria-hidden="true" />
         )}
       </div>
-      <div className={styles.text} data-logo={lister?.logo ? '' : undefined}>
-        {lister?.logo ? (
-          // A lister's own logo, already small where it is kept. It stands for them on the card,
-          // so it is named by them.
+      <div className={styles.text} data-logo={logo ? '' : undefined}>
+        {logo ? (
+          // An agency's own logo, already small where it is kept. It stands for the agency on
+          // the card, so it is named by it.
           // eslint-disable-next-line @next/next/no-img-element
           <img
             id={`${id}-logo`}
             className={styles.logo}
-            src={lister.logo}
-            alt={lister.name}
+            src={logo.src}
+            alt={logo.name}
             loading="lazy"
           />
         ) : null}
@@ -204,14 +206,9 @@ export function HomeCard({
             {detail}
           </p>
         ))}
-        {lister && (lister.listed || !lister.logo) ? (
-          <p id={`${id}-lister`} className={styles.lister}>
-            {lister.logo ? null : <span className={styles.listerName}>{lister.name}</span>}
-            {lister.listed ? (
-              <span className={styles.listed}>
-                {lister.logo ? lister.listed : ` · ${lister.listed}`}
-              </span>
-            ) : null}
+        {listed ? (
+          <p id={`${id}-listed`} className={styles.line}>
+            {listed}
           </p>
         ) : null}
         {needsYou ? (

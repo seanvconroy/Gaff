@@ -6,7 +6,6 @@ import { searchAlertEmail, searchWords } from '@/copy/saved';
 import { cardWords } from '@/copy/search';
 import { withSystem } from '@/db/client';
 import { savedSearches, users } from '@/db/schema';
-import { cardListerName } from '@/domain/homes/home-page';
 import { filtersToKeep } from '@/domain/saved/saved';
 import { searchHref } from '@/domain/search/filters';
 import { openJson } from '@/lib/crypto';
@@ -99,7 +98,6 @@ export async function sendSavedSearchEmail(payload: unknown): Promise<void> {
       ...home,
       rentCents: home.monthlyRentCents,
       liveAt: page.home.liveAt,
-      listerName: cardListerName(page.home.lister),
     });
     return [
       {
@@ -109,7 +107,6 @@ export async function sendSavedSearchEmail(payload: unknown): Promise<void> {
         facts: words.facts,
         where: words.where,
         free: words.available,
-        lister: words.lister,
         url: `${app}${page.home.href}`,
         photo: photos[0] ? `${app}${photos[0].preview}` : null,
       },

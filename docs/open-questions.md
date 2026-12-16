@@ -1155,7 +1155,33 @@ Sean, on 16 December 2026, after testing search signed out as a renter would: th
 - **A close match can be far off what was asked**: a home at €2,600 is "close" to a search for up to €900, because it misses one thing only. Ordering close matches by how near they miss, and showing homes that miss two things, are the next steps if wanted.
 - **A place's own page** (`/to-rent/…`) with no homes says so twice: its own line, then "No homes here right now". The page's line was there before; it is left for the place pages' own pass.
 
-### Q86. Search, simpler: no "Show homes nearby", close means close, and one place (**Decided**)
+### Q86. What a home's card says (**Decided**; an agency's logo is open)
+
+Sean, on 16 December 2026: "I want to make sure our component UI/UX for when we display a listing is world-class", modelled on Airbnb, with Zoopla, Rightmove, Zillow and Daft for what is particular to renting and to Ireland. As a renter he wants to know how much, where (the area, not the address), what it is, and when it was posted and is available. The plan was put to him first and the card as screenshots, twice, before its tests and docs (Q75).
+
+**Decisions (Sean, 16 December 2026).**
+
+- **One line a question**, in the order a renter decides: the rent, what the home is with its bathrooms, where, when it's available, when it was listed (UX-SR-6).
+- **"Available", not "Free".** "Free now doesn't really read very well." It is "Available now" and "Available from 1 December" wherever a renter reads it, the notes on a close home included.
+- **No year in a card's dates**, and no weekday.
+- **Nothing in words about who lists a home.** A first build named the lister in the last line ("Liffey Quay · Listed 3 days ago", "Private landlord"). Sean: "No need to call out private landlord. Less is often better", and an agency's name under a place's read as a second place. An agency gets its logo on the card and nothing more: "an added bonus for agencies that we give them a bit of branding", which also lowers the barrier to moving from Daft.
+- **The energy rating stays on the home's page**, not on its card.
+- **The area alone says where**, Sean leaving it to judgement. The map is beside the list and shows where each home is, and a road would wrap on a narrow card.
+
+**Calls made in the build. Sean's to overrule.**
+
+- The logo sits at the end of the rent's row, as Airbnb places its rating, within one box so a square and a wordmark both sit neatly. A first build put it in the last line beside the name, which Sean called "completely out of place".
+- A home listed today says so once: "New today" on its photo, and no "Listed today" under it.
+- An alert's card has every line but "Listed", which would be out of date when the email is read. It no longer shows the home's address, to match the card.
+- A pin's card on the map stops at when the home is available: it is a small preview of a card in the list beside it.
+- The letting side still says "free from" where a lister adds a development's homes.
+- "New today" was hidden behind the photos of any card with two or more, since Q63. It is now in front of them, and a journey checks nothing lies over it.
+
+**Open:**
+
+- **An agency's logo.** Gaff stores none, so no card on the site shows one yet. The card draws one when it is given one; two test logos Sean sent (a square and a wordmark) are on `/dev/ui` alone, and not in Search, where the test copy's agencies are made up. To come back to when the agent workflow is reviewed: where an agency adds its logo, how it is checked and kept (the photo pipeline, ADR-0023), and how a dark logo on a clear ground reads in the dark theme.
+
+### Q87. Search, simpler: no "Show homes nearby", close means close, and one place (**Decided**)
 
 Sean, on 16 December 2026, on Q85 as built: "I don't like the 'Show homes nearby' [...] On the list, it doesn't make sense to me, as we're already showing homes nearby. And on the map, it just really zooms out very far [...] so it's not actually nearby." "It feels a bit stupid that a close match can be far off on price. Someone searching for a €900 flat is not going to want to see a €2,600 one, so we can allow some buffer, but it should actually be a close match." And on places: "we're trying to achieve too much with the search UI/UX itself [...] not actually going ahead with the multiple-location search [...] Zoopla and Rightmove [...] just allow one search, so does Airbnb. [They] allow the radius [...] we should probably just replicate that, keep it simple."
 
@@ -1174,4 +1200,3 @@ Sean, on 16 December 2026, on Q85 as built: "I don't like the 'Show homes nearby
 - **Of two places in a sentence, the one that says most is searched** ("Ranelagh and Cork" is Ranelagh).
 - **A search is still kept as a list of places, of one.** Nothing kept before needed rewriting, and an address or saved search with several is read as its first. The matching underneath can still be handed several; no screen can ask it to.
 - **With a place in the box, the box says "Change"**, where it said "Add".
-

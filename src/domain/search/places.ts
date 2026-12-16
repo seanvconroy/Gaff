@@ -392,7 +392,7 @@ function needsCue(place: Place, name: string): boolean {
  * also names, then a curated place, then the bigger place and county, then the first said. A name
  * inside a longer one ("Dublin" in "Dublin 6W") is the longer one.
  *
- * Q86: a search looks in one place, so a sentence that names two ("Rathgar or Donnybrook") is
+ * Q87: a search looks in one place, so a sentence that names two ("Rathgar or Donnybrook") is
  * read as the one that says most, by the same order.
  */
 export function placeInSentence(sentence: string, g: Gazetteer): Place | null {

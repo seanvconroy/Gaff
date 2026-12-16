@@ -84,7 +84,7 @@ export interface ChosenInBar {
  * knows nothing about who finds places or how a sentence is read. What is typed goes only to
  * `action`, never into the page's address.
  *
- * Q75, Q86: where a search looks is in the box itself (`chosen`): one chip (a place, a map area
+ * Q75, Q87: where a search looks is in the box itself (`chosen`): one chip (a place, a map area
  * or drawn areas), pressed to take it out, with the box after it. With `onPlace`, picking a
  * place from the list hands it over and leaves the rest of the search alone, where without it a
  * pick starts a search of that place. `aside` is shown at the head of the open list: what goes

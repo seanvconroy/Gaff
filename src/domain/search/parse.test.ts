@@ -327,9 +327,9 @@ describe('UX-SR-25: the box reads the new filters in a sentence', () => {
   });
 });
 
-describe('Q86: a sentence names one place', () => {
-  it('Q86: of two places a sentence joins, the one that says most is searched', () => {
-    // A search looks in one place (Q86): the rest of the sentence still counts.
+describe('Q87: a sentence names one place', () => {
+  it('Q87: of two places a sentence joins, the one that says most is searched', () => {
+    // A search looks in one place (Q87): the rest of the sentence still counts.
     expect(parse('2 bed in Rathgar and Donnybrook').where).toHaveLength(1);
     expect(parse('2 bed in Rathgar and Donnybrook').beds).toBe(2);
     expect(parse('Rathgar, Ranelagh or Milltown under €2,000').where).toHaveLength(1);
@@ -343,7 +343,7 @@ describe('Q86: a sentence names one place', () => {
     expect(parse('2 bed in Ranelagh, Dublin')).toEqual({ where: ['ranelagh'], beds: 2 });
   });
 
-  it('Q86: the result is a search the schema takes', () => {
+  it('Q87: the result is a search the schema takes', () => {
     const { filters } = parseSearch(
       'Rathgar, Ranelagh, Rathmines, Milltown, Donnybrook and Terenure',
       TODAY,

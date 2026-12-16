@@ -56,7 +56,7 @@ describe('UX-SR-7: homes that fit first, then "Close to what you asked"', () => 
     expect(close).toEqual([{ home: small, miss: { point: 'beds', bedrooms: 2, asked: 3 } }]);
   });
 
-  it('Q86: close means close: a rent within a tenth of what was asked, and no further', () => {
+  it('Q87: close means close: a rent within a tenth of what was asked, and no further', () => {
     const justOver = aHome({ rentCents: 990_00 });
     const wellOver = aHome({ rentCents: 991_00 });
     const farOver = aHome({ rentCents: 2_600_00 });
@@ -72,7 +72,7 @@ describe('UX-SR-7: homes that fit first, then "Close to what you asked"', () => 
     ).toEqual([under.id]);
   });
 
-  it('Q86: one room fewer is close, two fewer isn’t; a home that doesn’t say is never far off', () => {
+  it('Q87: one room fewer is close, two fewer isn’t; a home that doesn’t say is never far off', () => {
     const two = aHome({ bedrooms: 2 });
     const one = aHome({ bedrooms: 1 });
     expect(searchHomes([two, one], { beds: 3 }, g).close.map((each) => each.home.id)).toEqual([
@@ -88,7 +88,7 @@ describe('UX-SR-7: homes that fit first, then "Close to what you asked"', () => 
     expect(baths.close.map((each) => each.home.id)).not.toContain(oneBath.id);
   });
 
-  it('Q86: only a miss with a size can be far off', () => {
+  it('Q87: only a miss with a size can be far off', () => {
     expect(farOff({ point: 'maxRent', rentCents: 2_200_00, asked: 2000 })).toBe(false);
     expect(farOff({ point: 'maxRent', rentCents: 2_201_00, asked: 2000 })).toBe(true);
     expect(farOff({ point: 'beds', bedrooms: 0, asked: 1 })).toBe(false);

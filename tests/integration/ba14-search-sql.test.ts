@@ -540,7 +540,7 @@ describe('M58, M59, M61: search answered by the database', () => {
     searches.push({ where: ['nowhere-at-all', 'nor-here'] });
     searches.push({});
     for (const filters of searches) {
-      // Every search here is one a search's address could hold. Q86: but for those of several
+      // Every search here is one a search's address could hold. Q87: but for those of several
       // places, which an address no longer holds: the two answers are still handed them, and
       // held to agree on whatever they are handed.
       if ((filters.where?.length ?? 0) > 1) {

@@ -220,14 +220,21 @@ for (const [width, viewport] of widths) {
     const homes = page.getByRole('list', { name: /^(\d+|Over 1,000) homes?$/ });
     await expect(homes).toBeVisible();
     await expect(homes.getByRole('listitem').filter({ hasText: 'Greystones' })).toHaveCount(3);
+    // UX-SR-6, Q86: a card is a line a question: the rent, what the home is, where, when it's
+    // available and when it was listed. Nothing names who lists it, or its address.
     const card = homes
       .getByRole('listitem')
-      .filter({ hasText: '2-bed apartment · Greystones, Co. Wicklow' });
+      .filter({ hasText: /2 bed · (\d bath · )?Apartment/ })
+      .filter({ hasText: 'Greystones, Co. Wicklow' });
     await expect(card.getByRole('link', { name: '€1,900 a month' })).toHaveAttribute(
       'href',
       /^\/homes\/[0-9a-f]{12}$/,
     );
-    await expect(card.getByText('Free now')).toBeVisible();
+    await expect(card.getByText('Available now')).toBeVisible();
+    await expect(
+      card.getByText(/^(New today|Listed (yesterday|\d+ days ago|\d+ \w+))$/),
+    ).toHaveCount(1);
+    await expect(card.getByText(/landlord|Lettings/i)).toHaveCount(0);
     await expect(page.getByText('Letting a home? Gaff runs it for you.')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Map and place data' })).toHaveCount(0);
     // One primary button: Search.
@@ -261,7 +268,7 @@ for (const [width, viewport] of widths) {
     // Homes that fit, newest first.
     await expect(page.getByRole('heading', { name: '2 homes fit what you asked' })).toBeVisible();
     await expect(fits(page).getByRole('heading')).toHaveText(['€1,950 a month', '€1,900 a month']);
-    // Q86: close means close. The home at €2,600 is nearly a third over €2,000: it isn't shown.
+    // Q87: close means close. The home at €2,600 is nearly a third over €2,000: it isn't shown.
     await expect(closeList(page)).toHaveCount(0);
     await expect(page.getByRole('link', { name: '€2,600 a month' })).toHaveCount(0);
     // The sentence is gone: not on the page, not in the address, not in the database.
@@ -297,7 +304,7 @@ test('UX-SR-3: a chip opens its own control, and changing it changes the search'
   await expect(page).toHaveURL('/?where=greystones&max=2000&beds=3');
   await expect(understood(page).getByRole('button', { name: '3+ bedrooms' })).toBeVisible();
   // Nothing fits now. The two homes within the rent have one bedroom fewer: close. The one
-  // with 3 bedrooms is €2,600, nearly a third over what was asked: Q86, close means close, so
+  // with 3 bedrooms is €2,600, nearly a third over what was asked: Q87, close means close, so
   // it isn't shown.
   await expect(page.getByRole('heading', { name: 'No exact matches' })).toBeVisible();
   await expect(closeList(page).getByText('2 bedrooms. You asked for 3 or more.')).toHaveCount(2);
@@ -396,7 +403,7 @@ for (const [width, viewport] of widths) {
     // As Airbnb has it: the homes there are instead, under a plain heading. Nothing boxed, no
     // icon, and no line about what to try, which is for when there is nothing to show.
     await expect(page.getByRole('heading', { name: 'No exact matches' })).toBeVisible();
-    // Q86: close means close. €1,900 and €1,950 are within a tenth of €1,850; €2,600 isn't,
+    // Q87: close means close. €1,900 and €1,950 are within a tenth of €1,850; €2,600 isn't,
     // and isn't shown.
     await expect(closeList(page).getByRole('listitem')).toHaveCount(2);
     await expect(closeList(page).getByRole('listitem').first()).toContainText(

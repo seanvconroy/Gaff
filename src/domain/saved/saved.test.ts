@@ -122,7 +122,7 @@ describe('UX-MT-12, UX-MT-13: a saved search keeps the chips, never the sentence
     );
   });
 
-  it('UX-SR-29 to UX-SR-32, Q75, Q86: each value is kept as search holds it', () => {
+  it('UX-SR-29 to UX-SR-32, Q75, Q87: each value is kept as search holds it', () => {
     const search = {
       where: ['rathgar'],
       minRent: 1800,
@@ -150,7 +150,7 @@ describe('UX-MT-12, UX-MT-13: a saved search keeps the chips, never the sentence
       where: ['rathgar'],
       within: 2,
     });
-    // Q86: a search looks in one place. One kept with several, as it could be until 16 December
+    // Q87: a search looks in one place. One kept with several, as it could be until 16 December
     // 2026, is its first.
     expect(filtersToKeep({ where: ['rathgar', 'donnybrook'] })).toEqual({ where: ['rathgar'] });
   });
@@ -195,7 +195,7 @@ describe('UX-MT-12, UX-MT-13: a saved search keeps the chips, never the sentence
         type: ['duplex', 'house'],
       }),
     ).toEqual({
-      // Q86: its first place, with the distance it was kept with.
+      // Q87: its first place, with the distance it was kept with.
       where: ['rathgar'],
       within: 2,
       beds: 2,

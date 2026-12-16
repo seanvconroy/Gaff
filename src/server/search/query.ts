@@ -281,7 +281,7 @@ const factMisses: Record<FactPoint, SQL> = {
 function missesCondition(filters: SearchFilters, now: Date): SQL {
   const points: SQL[] = [];
   const crit = (key: keyof Criteria) => sql`(h.criteria ->> ${key})`;
-  // Q86 (`farOff`): a miss too big to be close counts twice, so the home is never one that
+  // Q87 (`farOff`): a miss too big to be close counts twice, so the home is never one that
   // misses on one point. 'far' comes after the point it is about, and is never read as one.
   if (filters.minRent !== undefined) {
     points.push(sql`case when h.rent_cents < ${filters.minRent * 100} then 'minRent' end`);

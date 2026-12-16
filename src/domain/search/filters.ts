@@ -60,7 +60,7 @@ export function keywordsOf(typed: string): string[] {
 }
 
 /**
- * Q86: a search looks in one place, as Rightmove, Zoopla and Airbnb have it, with a distance
+ * Q87: a search looks in one place, as Rightmove, Zoopla and Airbnb have it, with a distance
  * round it for the places next door. It could name five until 16 December 2026 (UX-SR-29). A
  * search is still kept as a list of places, of one, so nothing kept before needs rewriting: an
  * address or a saved search that names several is read as its first.
@@ -196,7 +196,7 @@ const placeSlugSchema = z
 export const searchFiltersSchema = z
   .object({
     /**
-     * Q86: the search's place, by its slug in Gaff's own place index (places.ts, ADR-0018), as a
+     * Q87: the search's place, by its slug in Gaff's own place index (places.ts, ADR-0018), as a
      * list of one (`MAX_PLACES`). Its shape is checked here; whether the index knows it is
      * checked where the index is, on the server, and a place it doesn't know is left out of the
      * search (src/server/places).
@@ -204,7 +204,7 @@ export const searchFiltersSchema = z
     where: z
       .preprocess(
         // One place on its own, as an older search holds it, is a list of one; several, as a
-        // search could name until Q86, are read as the first.
+        // search could name until Q87, are read as the first.
         (value) =>
           typeof value === 'string'
             ? [value]

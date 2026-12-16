@@ -92,7 +92,7 @@ export async function searchFromWords(
   const g: Gazetteer = await loadGazetteer(place ? [place] : []);
   const read = parseSearch(words, irishToday(now), g);
   const { order, didYouMean } = read;
-  // Q86: a search looks in one place. The place in the box stands while the words name none
+  // Q87: a search looks in one place. The place in the box stands while the words name none
   // ("2 bed under 2000"); a place the words name, or one picked, takes its place.
   const boxed = (inBox ?? '').split(',').filter(Boolean);
   const joined = (named: readonly string[]): string[] =>

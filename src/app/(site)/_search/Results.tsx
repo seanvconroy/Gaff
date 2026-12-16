@@ -1,11 +1,16 @@
 import { SearchX } from 'lucide-react';
 import { after } from 'next/server';
 import {
+  availableFrom,
   awayWords,
+  cardFacts,
+  cardListed,
   cardLine,
+  cardWhere,
+  cardWords,
   fitHeading,
-  freeFrom,
   homesHeading,
+  rentParts,
   missWords,
   saveLabel,
   searchCopy,
@@ -26,7 +31,7 @@ import { ordersFor } from '@/domain/search/order';
 import { homePageHref } from '@/domain/search/links';
 import { developmentCopy } from '@/copy/developments';
 import { type Alike, developmentHref, groupAlike } from '@/domain/developments/development';
-import { formatRent, irishToday } from '@/lib/format';
+import { irishToday } from '@/lib/format';
 import { findHomes, type HomeOnGaff, nearestHomesTo } from '@/server/search/homes';
 import { coldMark, coldSay } from '@/server/ops/cold';
 import { countSearch } from '@/server/search/search';
@@ -265,8 +270,9 @@ export async function Results({
 }
 
 /**
- * UX-SR-6: the home's photos (the cover first, the rest to look through in place), the rent,
- * one line, the date it's free, and the heart.
+ * UX-SR-6, Q86: the home's photos (the cover first, the rest to look through in place), the
+ * heart, and a line a question: the rent, what it is, where, when it's available, and when it
+ * was listed.
  */
 function Card({
   home,
@@ -293,16 +299,23 @@ function Card({
   /** UX-SR-49: when they last looked at this saved search. Null: it isn't one of theirs. */
   newSince: Date | null;
 }) {
-  const line = cardLine(home);
+  const words = cardWords(home);
+  const line = words.line;
+  const listedToday = irishToday(home.liveAt) === today;
   return (
     <HomeCard
       href={homePageHref(home.id, filters)}
-      title={formatRent(home.rentCents)}
-      line={line}
-      details={[freeFrom(home.availableFrom, today), ...(note ? [note] : [])]}
+      title={words.rent.figure}
+      titleNote={words.rent.per}
+      facts={words.facts}
+      line={words.where}
+      when={words.available}
+      details={note ? [note] : undefined}
+      // "New today" on the photo says when it was listed: the last line doesn't say it again.
+      listed={listedToday ? undefined : words.listed}
       // UX-SR-27: listed today, in Ireland. UX-SR-49: or since they last looked at this search.
       tag={
-        irishToday(home.liveAt) === today
+        listedToday
           ? searchCopy.newToday
           : newSince && home.liveAt > newSince
             ? searchCopy.newSince
@@ -327,8 +340,9 @@ function Card({
 }
 
 /**
- * BA-15 (M75): one card for a development's alike homes of one type: the lowest rent, the type
- * and the development, "4 homes like this" and the first date one is free. It opens the type on
+ * BA-15 (M75): one card for a development's alike homes of one type: the lowest rent, what the
+ * homes are, the development and where it is, the first date one is available, "4 homes like
+ * this" and when the newest was listed. It opens the type on
  * the development's page, where each home has its own page. Saving is done per home, there.
  */
 function AlikeCard({
@@ -350,16 +364,20 @@ function AlikeCard({
   const from = Math.min(...homes.map((home) => home.rentCents));
   const soonest = homes.map((home) => home.availableFrom).sort()[0]!;
   const pinned = homes.find((home) => home.point);
+  const newest = homes.reduce(
+    (latest, home) => (home.liveAt > latest ? home.liveAt : latest),
+    first.liveAt,
+  );
   return (
     <HomeCard
       href={developmentHref(alike.developmentRef, first.alikeKey ?? undefined)}
-      title={developmentCopy.search.from(from)}
-      line={`${cardLine(first)} · ${alike.developmentName}`}
-      details={[
-        developmentCopy.search.alike(homes.length),
-        freeFrom(soonest, today),
-        ...(note ? [note] : []),
-      ]}
+      title={developmentCopy.search.fromFigure(from)}
+      titleNote={rentParts(from).per}
+      facts={cardFacts(first)}
+      line={`${alike.developmentName} · ${cardWhere(first)}`}
+      when={availableFrom(soonest, today)}
+      details={[developmentCopy.search.alike(homes.length), ...(note ? [note] : [])]}
+      listed={cardListed(newest)}
       photo={first.cover}
       photos={first.photos}
       photosOf={`${cardLine(first)} · ${alike.developmentName}`}

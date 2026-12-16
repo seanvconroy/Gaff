@@ -1,4 +1,4 @@
-import { formatDate, formatRent } from '@/lib/format';
+import { formatDate, formatEuro, formatRent } from '@/lib/format';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -141,6 +141,8 @@ export const developmentCopy = {
   /** Search: one card for a development's alike homes. */
   search: {
     from: (cents: number) => `From ${formatRent(cents)}`,
+    /** A card weighs the figure over "a month" (`rentParts`): "From €1,850". */
+    fromFigure: (cents: number) => `From ${formatEuro(cents)}`,
     alike: (n: number) => `${n} homes like this`,
     line: (type: string, development: string) => `${type} at ${development}`,
   },

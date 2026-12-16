@@ -29,7 +29,7 @@ import { rememberPlace } from './recent';
  * Only the part that could be a place is ever sent for suggestions; the sentence itself goes
  * once, to `searchWords`, when the renter searches (UX-SR-11).
  *
- * Q75: where a search looks is here and nowhere else. Q86: it looks in one place, as Rightmove,
+ * Q75: where a search looks is here and nowhere else. Q87: it looks in one place, as Rightmove,
  * Zoopla and Airbnb have it. The place is a chip in the box; picking another from the list takes
  * its place, and pressing the chip takes it out, each leaving the rest of the search as it was.
  * The distance round the place is offered at the head of the list: "This area only", "+ 1 km".
@@ -124,7 +124,7 @@ export function SearchField({
   };
 
   /**
-   * Q86: the place picked is where the search looks now, in place of wherever it looked. The
+   * Q87: the place picked is where the search looks now, in place of wherever it looked. The
    * distance asked for goes with it, as Rightmove keeps a radius when the place changes; a place
    * that can't take one is searched without it (`resolveSearch`).
    */

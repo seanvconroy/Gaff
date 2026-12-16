@@ -10,20 +10,22 @@ const SEARCH = 'Greystones, Co. Wicklow · 2 bedrooms · Up to €2,000 a month'
 
 const homes = [
   {
-    address: '4 Harbour Road, Greystones, Co. Wicklow',
     kind: '2-bed apartment',
     area: 'Greystones',
     rent: '€1,900 a month',
-    free: 'Free now',
+    facts: '2 bed · 1 bath · Apartment',
+    where: 'Greystones, Co. Wicklow',
+    free: 'Available now',
     url: `${APP}/homes/0a1b2c3d4e5f`,
     photo: `${APP}/media/homes/a/b/preview.jpg`,
   },
   {
-    address: '9 Burnaby Park, Greystones, Co. Wicklow',
     kind: '3-bed house',
     area: 'Greystones',
     rent: '€1,950 a month',
-    free: 'Free from Tuesday 1 December',
+    facts: '3 bed · 2 bath · House',
+    where: 'Greystones, Co. Wicklow',
+    free: 'Available from 1 December',
     url: `${APP}/homes/1a1b2c3d4e5f`,
     photo: null,
   },
@@ -99,7 +101,7 @@ describe('UX-SR-10, UX-SR-47, Q83: the saved-search alert says exactly this', ()
         '',
         'A new home fits your search: Greystones, Co. Wicklow · 2 bedrooms · Up to €2,000 a month.',
         '',
-        '€1,900 a month · 2-bed apartment · 4 Harbour Road, Greystones, Co. Wicklow · Free now',
+        '€1,900 a month · 2 bed · 1 bath · Apartment · Greystones, Co. Wicklow · Available now',
         `${APP}/homes/0a1b2c3d4e5f`,
         '',
         `${APP}/?where=greystones&beds=2&max=2000`,
@@ -143,14 +145,21 @@ describe('UX-SR-10, UX-SR-47, Q83: the saved-search alert says exactly this', ()
       expect(html).toContain('>Unsubscribe</a>');
       // A photo is a link to the home, named by the home: never a picture alone.
       expect(html).toContain(
-        `<a href="${APP}/homes/0a1b2c3d4e5f"><img src="${APP}/media/homes/a/b/preview.jpg" width="560" alt="2-bed apartment, 4 Harbour Road, Greystones, Co. Wicklow"`,
+        `<a href="${APP}/homes/0a1b2c3d4e5f"><img src="${APP}/media/homes/a/b/preview.jpg" width="560" alt="2 bed · 1 bath · Apartment, Greystones, Co. Wicklow"`,
       );
-      // Everything the cards say is in the plain text too.
+      // Q86: each card says what a card in search says, and all of it is in the plain text too.
       for (const home of homes.slice(0, count)) {
-        for (const said of [home.rent, home.kind, home.address, home.free]) {
+        for (const said of [home.facts, home.where, home.free]) {
           expect(html).toContain(said);
           expect(text).toContain(said);
         }
+        // The rent's figure is weighed over "a month", so the two are apart in the HTML.
+        const [figure] = home.rent.split(' ');
+        expect(html).toContain(`${figure}<span`);
+        expect(html).toContain(' a month</span>');
+        expect(text).toContain(home.rent);
+        // Nothing on a card names who lists the home, or the home's own address.
+        expect(html).not.toMatch(/Harbour Road|Burnaby Park|landlord/i);
       }
       // Q83: nothing about what a rent was.
       expect(html).not.toMatch(/rent down|down from/i);

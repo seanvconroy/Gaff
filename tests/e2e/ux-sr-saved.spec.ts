@@ -306,11 +306,16 @@ test('Q83, UX-SR-10, UX-SR-43, UX-SR-47: signed out, saving a search takes a sig
   const alert = alerts[0]!;
   expect(alert.text).toContain(`/homes/${ref}`);
   expect(alert.text).not.toContain('16 James Street');
-  // UX-SR-47: the home is a card: its photo, which opens its page, and what it is.
+  // UX-SR-47, Q86: the home is a card, as search shows it: its photo, which opens its page,
+  // what it is, where and when it's available. Never its address, or who lists it.
   expect(alert.html).toMatch(
     new RegExp(`<a href="[^"]+/homes/${ref}"><img src="[^"]+/media/homes/[^"]+"`),
   );
-  expect(alert.html).toContain('2-bed apartment · 14 James Street, Westport, Co. Mayo');
+  expect(alert.html).toMatch(/2 bed · (\d bath · )?Apartment/);
+  expect(alert.html).toContain('Westport, Co. Mayo');
+  expect(alert.html).toMatch(/Available (now|from \d+ \w+)</);
+  expect(alert.html).not.toContain('14 James Street');
+  expect(alert.text).not.toContain('14 James Street');
   await emailAsPage(browser, alert.html, 'email-alert');
 
   // The alert's home opens on Gaff.

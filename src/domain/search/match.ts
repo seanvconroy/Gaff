@@ -36,7 +36,7 @@ import { inShapes } from './shapes';
  * with that point, newest first. "Where" isn't a point a home can be close on: a home somewhere
  * else isn't close to what was asked. Nor is "Listed": a home listed earlier isn't new.
  *
- * Q86: close means close. Where a miss has a size, the home is close only when the miss is
+ * Q87: close means close. Where a miss has a size, the home is close only when the miss is
  * small (`farOff`): its rent within a tenth of what was asked, and one room fewer at most. A home
  * at €2,600 isn't close to a search for up to €900, and isn't shown for it.
  *
@@ -117,13 +117,13 @@ export type Miss =
 
 export type MissPoint = Miss['point'];
 
-/** Q86: how far past the rent asked a home may be and still be close: a tenth, as a share of ten. */
+/** Q87: how far past the rent asked a home may be and still be close: a tenth, as a share of ten. */
 export const CLOSE_RENT_TENTHS = 1;
-/** Q86: how many rooms fewer than asked a home may have and still be close. */
+/** Q87: how many rooms fewer than asked a home may have and still be close. */
 export const CLOSE_ROOMS_FEWER = 1;
 
 /**
- * Q86: a miss too big for the home to be close to what was asked. Only a miss with a size can
+ * Q87: a miss too big for the home to be close to what was asked. Only a miss with a size can
  * be: the rent (more than a tenth over the most asked, or under the least), and the bedrooms
  * and bathrooms (more than one fewer). A home that doesn't say its bathrooms is never far off
  * for that: it may have them (UX-SR-23). Every other point a home has or hasn't.

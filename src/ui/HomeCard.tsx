@@ -41,16 +41,25 @@ export function HomeGrid({
  * described by the lines under it. `needsYou` adds a small dot with its words, so it isn't told
  * by colour alone.
  *
- * In search (UX-SR-6) the title is the rent, the line says the home ("2-bed apartment ·
- * Ranelagh, Dublin 6"), `details` say when it's free and, for a close home, what differs, and
- * `action` is the heart, over the photo's corner. With `photos`, the cover is the first of the
- * home's photos, which can be looked through in place (`CardPhotos`).
+ * In search (UX-SR-6, Q86) each line answers one question, in the order a renter decides: the
+ * title is the rent, its figure weighed over "a month" (`titleNote`); `facts` say what the home
+ * is ("2 bed · 1 bath · Apartment"); the line says where ("Ranelagh, Dublin 6"); `when` says
+ * when it can be moved into; `details` say, for a close home, what differs; and `listed` is the
+ * quiet last line, when the home was listed. An agency's `logo` stands for it beside the rent,
+ * and nothing else on a card says who lists it. `action` is the heart, over the photo's corner.
+ * With `photos`, the cover is the first of the home's photos,
+ * which can be looked through in place (`CardPhotos`).
  */
 export function HomeCard({
   href,
   title,
+  titleNote,
+  facts,
   line,
+  when,
   details,
+  listed,
+  logo,
   photo,
   photos,
   photosOf,
@@ -62,12 +71,25 @@ export function HomeCard({
   first = false,
 }: {
   href: string;
-  /** The home's address, or in search its rent. */
+  /** The home's address, or in search its rent's figure: "€1,850". */
   title: string;
-  /** One status line in words: "Viewings · 8 of 14 booked". */
+  /** What follows the title in the same line, at an ordinary weight: "a month". */
+  titleNote?: string;
+  /** What the home is, in ink under the title: "2 bed · 1 bath · Apartment". */
+  facts?: string;
+  /** One quiet line in words: "Viewings · 8 of 14 booked", or in search where the home is. */
   line?: ReactNode;
-  /** Further short lines, each a sentence or a phrase: "Free from Tuesday 1 December". */
+  /** A second quiet line: "Available from 1 December". */
+  when?: string;
+  /** Further short lines in ink, each a sentence or a phrase: what differs, what has changed. */
   details?: readonly ReactNode[];
+  /** Q86: when the home was listed, the quiet last line: "Listed 3 days ago". */
+  listed?: string;
+  /**
+   * Q86: the logo of the agency that lists the home, at the end of the rent's row. `name` is
+   * the agency's, which names the picture. Nothing is drawn for a lister without one.
+   */
+  logo?: { src: string; name: string } | null;
   /** The cover photo. `alt` is empty when the photo only repeats the address beside it. */
   photo?: { src: string; alt: string } | null;
   /**
@@ -99,8 +121,12 @@ export function HomeCard({
   const id = useId();
   const described = [
     tag ? `${id}-tag` : '',
+    facts ? `${id}-facts` : '',
     line ? `${id}-line` : '',
+    when ? `${id}-when` : '',
     ...(details ?? []).map((_, i) => `${id}-${i}`),
+    logo ? `${id}-logo` : '',
+    listed ? `${id}-listed` : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -129,7 +155,19 @@ export function HomeCard({
           <House size={24} strokeWidth={1.75} aria-hidden="true" />
         )}
       </div>
-      <div className={styles.text}>
+      <div className={styles.text} data-logo={logo ? '' : undefined}>
+        {logo ? (
+          // An agency's own logo, already small where it is kept. It stands for the agency on
+          // the card, so it is named by it.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            id={`${id}-logo`}
+            className={styles.logo}
+            src={logo.src}
+            alt={logo.name}
+            loading="lazy"
+          />
+        ) : null}
         <Heading className={styles.heading}>
           <Link
             href={href}
@@ -139,6 +177,7 @@ export function HomeCard({
             prefetch={false}
           >
             {title}
+            {titleNote ? <span className={styles.titleNote}> {titleNote}</span> : null}
             {/*
               The link's reach over the whole card. It is an element, not `::after`, so that
               whatever measures the link can see it reaches past its words: axe took the line of
@@ -147,9 +186,19 @@ export function HomeCard({
             <span className={styles.reach} aria-hidden="true" />
           </Link>
         </Heading>
+        {facts ? (
+          <p id={`${id}-facts`} className={`${styles.detail} ${styles.facts}`}>
+            {facts}
+          </p>
+        ) : null}
         {line ? (
           <p id={`${id}-line`} className={styles.line}>
             {line}
+          </p>
+        ) : null}
+        {when ? (
+          <p id={`${id}-when`} className={styles.line}>
+            {when}
           </p>
         ) : null}
         {(details ?? []).map((detail, i) => (
@@ -157,6 +206,11 @@ export function HomeCard({
             {detail}
           </p>
         ))}
+        {listed ? (
+          <p id={`${id}-listed`} className={styles.line}>
+            {listed}
+          </p>
+        ) : null}
         {needsYou ? (
           <p className={styles.needs}>
             <span className={styles.dot} aria-hidden="true" />

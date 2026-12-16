@@ -143,7 +143,7 @@ for (const [width, viewport] of widths) {
     const fits = page.getByRole('list', { name: '3 homes', exact: true });
     await expect(fits.getByRole('listitem')).toHaveCount(3);
     // UX-LS-10: the let home has left search at once.
-    await expect(fits.getByText('Free from').first()).toBeVisible();
+    await expect(fits.getByText(/^Available (now|from \d+ \w+)$/).first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save search' })).toBeVisible();
     // The places around it, and its county.
     const near = page.getByRole('list', { name: 'Places near Tramore' });

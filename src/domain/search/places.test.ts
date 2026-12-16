@@ -245,7 +245,7 @@ describe('M113: near a street or landmark', () => {
   });
 });
 
-describe('UX-SR-29, Q86: the places a search holds, and the one a sentence names', () => {
+describe('UX-SR-29, Q87: the places a search holds, and the one a sentence names', () => {
   it('UX-SR-29: the places a search names, each once, in the order it names them', () => {
     const found = searchPlaces(['rathgar', 'donnybrook', 'rathgar'], g);
     expect(found.map((place) => place.slug)).toEqual(['rathgar', 'donnybrook']);
@@ -267,7 +267,7 @@ describe('UX-SR-29, Q86: the places a search holds, and the one a sentence names
     );
   });
 
-  it('Q86: a sentence names one place: the one that says most', () => {
+  it('Q87: a sentence names one place: the one that says most', () => {
     const slug = (sentence: string) => placeInSentence(sentence, g)?.slug ?? null;
     // A place with the place it is in is the more exact one.
     expect(slug('Ranelagh, Dublin 6')).toBe('ranelagh');

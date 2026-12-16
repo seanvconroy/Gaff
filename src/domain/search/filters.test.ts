@@ -289,8 +289,8 @@ const reopened = (filters: SearchFilters): SearchFilters =>
     Object.fromEntries(new URL(searchHref(filters), 'https://gaff.ie').searchParams),
   );
 
-describe('Q86: one place, and a distance round it', () => {
-  it('Q86: a search looks in one place', () => {
+describe('Q87: one place, and a distance round it', () => {
+  it('Q87: a search looks in one place', () => {
     expect(MAX_PLACES).toBe(1);
     const filters = filtersFromParams({ where: 'rathgar' });
     expect(filters).toEqual({ where: ['rathgar'] });
@@ -298,7 +298,7 @@ describe('Q86: one place, and a distance round it', () => {
     expect(reopened(filters)).toEqual(filters);
   });
 
-  it('Q86: an address that names several, as one could until 16 December 2026, is read as its first', () => {
+  it('Q87: an address that names several, as one could until 16 December 2026, is read as its first', () => {
     expect(filtersFromParams({ where: 'rathgar,donnybrook,rathgar' })).toEqual({
       where: ['rathgar'],
     });
@@ -309,7 +309,7 @@ describe('Q86: one place, and a distance round it', () => {
     expect(filtersFromParams({ where: '../narnia' })).toEqual({});
   });
 
-  it('Q86: a search kept with one place on its own, or with several, is a list of one', () => {
+  it('Q87: a search kept with one place on its own, or with several, is a list of one', () => {
     expect(searchFiltersSchema.parse({ where: 'ranelagh' })).toEqual({ where: ['ranelagh'] });
     expect(searchFiltersSchema.parse({ where: ['ranelagh', 'rathgar', 'milltown'] })).toEqual({
       where: ['ranelagh'],
@@ -326,7 +326,7 @@ describe('Q86: one place, and a distance round it', () => {
     expect(filtersFromParams({ km: '10' })).toEqual({});
   });
 
-  it('Q86: the distance goes with the place', () => {
+  it('Q87: the distance goes with the place', () => {
     expect(wholeSearch({ where: ['rathgar'], within: 2, listed: 7 })).toEqual({
       where: ['rathgar'],
       within: 2,

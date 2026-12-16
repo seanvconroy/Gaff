@@ -128,7 +128,16 @@ describe('M57, M125: the pins are the homes that fit and have a pin', () => {
     // The pin's card has what the list's card has.
     const card = (await mapCard(listed.id))!;
     expect(card.photos).toEqual(listed.photos);
-    expect(Object.keys(card).sort()).toEqual(['free', 'href', 'id', 'line', 'photos', 'title']);
+    expect(Object.keys(card).sort()).toEqual([
+      'facts',
+      'free',
+      'href',
+      'id',
+      'line',
+      'per',
+      'photos',
+      'title',
+    ]);
     // The floor plan is on the home's page alone.
     const [page] = await publicHomes({ ref: listed.id, limit: 1 });
     expect(page!.floorPlans).toHaveLength(1);
@@ -172,7 +181,7 @@ describe('UX-SR-13, UX-SR-15: drawn areas, and the nearest homes', () => {
     expect(close).toEqual([]);
     const pins = await mapPins({ shapes: [round(spot)] }, view);
     expect(pins.points).toHaveLength(1);
-    // With another filter, a home in the area that misses it, and not by far (Q86), is close to
+    // With another filter, a home in the area that misses it, and not by far (Q87), is close to
     // what was asked.
     const asked = await resolveSearch({
       shapes: [round(spot)],

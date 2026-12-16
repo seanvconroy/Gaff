@@ -199,7 +199,7 @@ describe('UX-SR-29: several places, and a distance round them', () => {
     expect(km.ids).not.toContain(unpinned.ref);
     expect(km.resolved.filters).toEqual({ where: ['rush'], within: 1 });
     expect((await found(5)).ids).toContain(outside.ref);
-    // Q86: a search looks in one place. An address that names two, as one could until 16
+    // Q87: a search looks in one place. An address that names two, as one could until 16
     // December 2026, is read as its first, with its distance.
     expect(filtersFromParams({ where: 'rush,dalkey', km: '1' })).toEqual({
       where: ['rush'],
@@ -212,7 +212,7 @@ describe('UX-SR-29: several places, and a distance round them', () => {
     });
   });
 
-  it('Q86: the place in the search box stands until the words name another, which takes its place', async () => {
+  it('Q87: the place in the search box stands until the words name another, which takes its place', async () => {
     // Words that name no place: the box's place stands, with what the words ask.
     expect(await searchFromWords({ words: '2 bed under €2,000', places: 'dalkey' })).toEqual({
       href: '/?where=dalkey&max=2000&beds=2',
@@ -240,7 +240,7 @@ describe('UX-SR-29: several places, and a distance round them', () => {
     );
   });
 
-  it('Q86: a sentence that joins two places is a search of one of them', async () => {
+  it('Q87: a sentence that joins two places is a search of one of them', async () => {
     const { href, understood } = await searchFromWords({
       words: '2 bed in Dalkey or Kinsale under €2,000',
     });

@@ -231,7 +231,7 @@ function useSaveSearch({ query, words, signedIn, keptId, back }: SearchToSave) {
   };
 }
 
-/** UX-SR-9: "Tell me when one comes up", the empty state's one action. */
+/** UX-SR-9 (Q85): "Save search", the empty state's primary action: the same sheet as the chip's. */
 export function TellMeWhen({
   primary,
   label = c.alert.action,
@@ -242,7 +242,9 @@ export function TellMeWhen({
   if (save.done) {
     return (
       <>
-        <p className={styles.kept}>{c.alert.kept}</p>
+        <p className={styles.kept}>
+          {c.alert.kept} <Link href="/saved">{c.stop.manage}</Link>
+        </p>
         {save.sheet}
       </>
     );

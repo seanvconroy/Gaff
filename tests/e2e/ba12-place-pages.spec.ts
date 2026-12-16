@@ -192,9 +192,7 @@ test('M62, M58: other spellings go to the one address, and a filter makes the se
   // A place Gaff doesn't know.
   const missing = await page.goto('/to-rent/waterford/nowhere-at-all');
   expect(missing?.status()).toBe(404);
-  await expect(
-    page.getByRole('heading', { name: 'Gaff doesn’t know that place yet' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'We couldn’t find that place' })).toBeVisible();
   await expectAccessible(page);
 });
 
@@ -209,10 +207,11 @@ for (const [width, viewport] of widths) {
       page.getByRole('heading', { level: 1, name: 'Homes to rent in County Leitrim' }),
     ).toBeVisible();
     await expect(page.getByText('No homes free in Co. Leitrim on Gaff just now.')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'No exact matches' })).toBeVisible();
+    // UX-SR-59: a place's page asks nothing of a home, so no home is there, said so.
+    await expect(page.getByRole('heading', { name: 'No homes here right now' })).toBeVisible();
     // UX-SR-9: the one primary action saves the search.
     await expect(page.locator('[data-button="primary"]')).toHaveCount(1);
-    await expect(page.getByRole('button', { name: 'Tell me when one comes up' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('button', { name: 'Save search' })).toBeVisible();
     const wider = page.getByRole('list', { name: 'Places nearby with homes' });
     await expect(wider.getByRole('link').first()).toHaveAttribute('href', /^\/to-rent\//);
     await expect(wider.getByRole('link', { name: /· \d+ homes?$/ }).first()).toBeVisible();

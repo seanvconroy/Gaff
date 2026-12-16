@@ -88,7 +88,7 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
   // UX-SR-28: a search that names no place opens on the homes near the renter. A robot is
   // nowhere, and the list it reads is every home.
   const nearby = saysWhere(filters) || robot ? null : await nearbyForRequest();
-  // WP-23: the hearts and "Tell me when one comes up" know what this person already keeps.
+  // WP-23: the hearts and "Save search" know what this person already keeps.
   const saver: Saver = person
     ? {
         signedIn: true,

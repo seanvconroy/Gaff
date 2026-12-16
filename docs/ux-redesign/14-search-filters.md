@@ -343,6 +343,16 @@ Sean tested search signed out, as a renter would, and left the calls to the buil
 
 **UX-SR-58 (changes M121).** Before anything is typed, the search box offers, in this order and each place once: "Recent searches" (this tab's own); "Near you", the county the renter's connection is in (ADR-0035); and "Popular", Dublin and the four other cities in the order of their size. A place is offered only while it has a home on Gaff, so a suggestion never opens on nothing. The list is the same in kind with ten homes or ten thousand. `[P13, rule 3]`
 
+**UX-SR-59 (changes UX-SR-9, UX-SR-7 and UX-SR-15).** When no home fits, as Airbnb has it, in three states:
+
+- **Some are close or near.** "No exact matches" is a plain heading: no box, no icon, no line about what to try. Under it "Close matches" (homes where the search looks that miss one thing, each saying which) and then "Homes nearby" (homes that fit everything but where, nearest first, each saying how far). The search is saved from its chip, as on every search.
+- **None is close or near.** The empty state: "No exact matches", then "Try changing or removing some filters, or searching a wider area. Save this search to get an email when a home matches." Its primary action is "Save search", the chip's own name and sheet, and beside it "Clear filters", which leaves where the search looks.
+- **The search only says where.** It has no filter to miss, so the heading is "No homes here right now", and the empty state says "Try searching a wider area. Save this search to get an email when a home is listed here." with no "Clear filters".
+
+Once the search is saved, the button's place says "Search saved." and "Manage alerts", which opens Saved. `[P9, P13]`
+
+**UX-SR-60.** "Show homes nearby", under "Homes nearby" and on the map (among its own controls, at both widths): the same search over the map area that holds the nearest homes that fit, round the middle of where the search looked, at least 1.5 km each way. It is an ordinary map area, so the homes are then the ones that fit, and the map's pins are on show. The map offers it only while no home fits where it looks. `[P9, P14]`
+
 ## What Gaff won't have, and why
 
 | What | Who has it | Why not |
@@ -414,6 +424,8 @@ The first stage, on 12 December 2026, by the rules a build session follows: the 
 | UX-SR-56, the messages | `src/copy/search.ts` (`noPlaces`, `unclear`, `empty`, `noHomes`); `src/copy/search.test.ts` |
 | UX-SR-57, a price is settled | `priceTyped` and `settlePrices` (`src/domain/search/prices.ts`); `PriceFilter` in `_search` |
 | UX-SR-58, before typing | `POPULAR_SLUGS`, `popularPlaces` and `countyNear` (`src/domain/places/popular.ts`); `popularWhere` and `nearWhere` (`src/server/search/where.ts`); `/api/places/near`; `findPlaces` in `_search/places-client.ts` |
+| UX-SR-59, no exact matches | `Results` in `_search`; `searchCopy.empty`; `whereAlone` in `src/domain/search/filters.ts`; `TellMeWhen` in `_search/Saving.tsx` |
+| UX-SR-60, show homes nearby | `nearbyArea` and `widenedTo` (`src/domain/search/nearest.ts`); `homesForPage` (`src/server/search/homes.ts`); `SearchView`; `ResultsMap`; `nearby` on `src/ui/SearchMap` |
 
 The third pass took these out again: the "Where" panel and its "Distance" list, the lists of rents and rooms, the most bedrooms and bathrooms, "Now" and "Within a month" as controls, the one-press chips (`FilterChips`' `toggle`), and the offer of a filter to drop (`dropOffers`, UX-SR-20). Its tests are named `Q75`.
 

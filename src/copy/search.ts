@@ -66,11 +66,24 @@ export const searchCopy = {
   close: 'Close matches',
   /** UX-SR-15: homes that fit everything asked but where: the nearest, each with how far. */
   nearest: 'Homes nearby',
-  /** UX-SR-9 (Q85): nothing fits. With close matches or homes nearby, the title alone. */
+  /**
+   * UX-SR-9, UX-SR-59 (Q85): nothing fits. With close matches or homes nearby the title stands
+   * alone over them; with neither, the text says what to try and what saving the search does.
+   * A search that only says where has no filters to change, and says so in its own words.
+   */
   empty: {
     title: 'No exact matches',
-    text: 'Try changing or removing some filters, or searching a wider area.',
+    text: 'Try changing or removing some filters, or searching a wider area. Save this search to get an email when a home matches.',
+    titleHere: 'No homes here right now',
+    textHere:
+      'Try searching a wider area. Save this search to get an email when a home is listed here.',
+    clear: 'Clear filters',
   },
+  /**
+   * UX-SR-60: under "Homes nearby" and on the map: widens the search to the map area that holds
+   * them.
+   */
+  showNearby: 'Show homes nearby',
   /** UX-SR-2: no home is live on Gaff at all. */
   noHomes: {
     title: 'No homes listed right now',

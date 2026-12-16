@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, useTransition } from 'react';
+import { searchCopy } from '@/copy/search';
 import type { MapArea } from '@/domain/map/camera';
 import type { MapEvent } from '@/domain/map/counts';
 import type { BBox } from '@/domain/places/geo';
@@ -24,6 +25,10 @@ import { type MapCardData, type MapPins, SearchMap } from '@/ui/SearchMap';
  * in place of the place (Q60, UX-SR-13). While the list catches up with the map it is dimmed
  * (`ListAndMap`). A card in the list and its pin light each other up. Each use of the map is
  * counted as a fixed code.
+ *
+ * UX-SR-60 (Q85): when no home fits where the search looks and some that fit are near, the map
+ * offers "Show homes nearby", as Airbnb's does: the same search over the map area that holds
+ * them, so the map is never a blank with nowhere to go.
  */
 
 /** M133: one use of the map, through the page's own beacon. No cookies; never the search. */
@@ -46,6 +51,7 @@ export function ResultsMap({
   area,
   pinsQuery,
   firstPins,
+  nearbyHref,
   filters,
   keep,
 }: {
@@ -58,6 +64,11 @@ export function ResultsMap({
   pinsQuery: string;
   /** Those pins, sent with the page; null when there are too many for a page to carry. */
   firstPins: Promise<MapPins | null> | null;
+  /**
+   * UX-SR-60: with no home that fits where the search looks, the address of the same search
+   * over the map area that holds the nearest that do. Null (once it has come): there is none.
+   */
+  nearbyHref: Promise<string | null> | null;
   filters: SearchFilters;
   /** What the search's address carries beside its filters: the order, and `rent=1`. */
   keep: SearchKeep;
@@ -67,6 +78,21 @@ export function ResultsMap({
   const { expanded, toggleExpanded, setPending } = useListAndMap();
   const [pending, startMove] = useTransition();
   useEffect(() => setPending(pending), [pending, setPending]);
+  /** UX-SR-60: where "Show homes nearby" leads, for the search it was worked out for. */
+  const [nearby, setNearby] = useState<{ of: typeof nearbyHref; href: string } | null>(null);
+  useEffect(() => {
+    let current = true;
+    nearbyHref?.then(
+      (href) => {
+        if (current && href) setNearby({ of: nearbyHref, href });
+      },
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [nearbyHref]);
+  const showNearby = nearby && nearby.of === nearbyHref ? nearby.href : null;
 
   const loadPins = useCallback(
     async (view: BBox | null, signal: AbortSignal): Promise<MapPins | null> => {
@@ -152,6 +178,14 @@ export function ResultsMap({
       openKind={openKind}
       expanded={expanded}
       onExpand={toggleExpanded}
+      nearby={
+        showNearby
+          ? {
+              label: searchCopy.showNearby,
+              onPress: () => startMove(() => openPage(router, showNearby)),
+            }
+          : null
+      }
     />
   );
 }

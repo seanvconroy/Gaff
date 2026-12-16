@@ -388,21 +388,63 @@ test('UX-SR-36, Q75: a price said in a sentence is in its box, to change by typi
 });
 
 for (const [width, viewport] of widths) {
-  test(`UX-SR-9: when nothing matches, "Tell me when one comes up" (${width})`, async ({
+  test(`UX-SR-59, Q85: no exact matches, with close ones: a heading over them, and no empty state (${width})`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
     await page.goto('/?where=greystones&max=900');
+    // As Airbnb has it: the homes there are instead, under a plain heading. Nothing boxed, no
+    // icon, and no line about what to try, which is for when there is nothing to show.
+    await expect(page.getByRole('heading', { name: 'No exact matches' })).toBeVisible();
+    await expect(closeList(page).getByRole('listitem')).toHaveCount(3);
+    await expect(closeList(page).getByRole('listitem').first()).toContainText(
+      'You asked for up to €900.',
+    );
+    await expect(page.getByText(/Try changing or removing/)).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Clear filters' })).toHaveCount(0);
+    // The search is saved from its chip, as on every search: there is no second button for it.
+    await expect(page.getByRole('button', { name: 'Save search' })).toHaveCount(1);
+    await settled(page);
+    await screenshot(page, `q85-no-exact-close-${width}`);
+    await expectAccessible(page);
+    // Q83: signed out, saving a search asks for a sign-in first.
+    await page.getByRole('button', { name: 'Save search' }).click();
+    await expect(page).toHaveURL(/\/sign-in\?next=%2Fsaved%2Fsearch/);
+  });
+
+  test(`UX-SR-9, UX-SR-59, Q85: nothing fits and nothing is close or near: what to try, "Save search" and "Clear filters" (${width})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    // A town no journey lists a home in or near.
+    await page.goto('/?where=carndonagh&max=900');
     await expect(page.getByRole('heading', { name: 'No exact matches' })).toBeVisible();
     await expect(
-      page.getByText('Try changing or removing some filters, or searching a wider area.'),
+      page.getByText(
+        'Try changing or removing some filters, or searching a wider area. Save this search to get an email when a home matches.',
+      ),
     ).toBeVisible();
+    // Q85: nothing here says "Gaff", "new" or "yet".
+    await expect(page.getByRole('main')).not.toContainText(/Gaff is new|every week|yet/);
+    const main = page.getByRole('main');
     await expect(page.locator('[data-button="primary"]')).toHaveCount(1);
+    await expect(main.getByRole('button', { name: 'Save search' })).toBeVisible();
     await settled(page);
     await screenshot(page, `ux-sr-empty-${width}`);
     await expectAccessible(page);
+    // "Clear filters" leaves where the search looks. With no filter to miss, no home is there.
+    await main.getByRole('link', { name: 'Clear filters' }).click();
+    await expect(page).toHaveURL('/?where=carndonagh');
+    await expect(page.getByRole('heading', { name: 'No homes here right now' })).toBeVisible();
+    await expect(
+      page.getByText(
+        'Try searching a wider area. Save this search to get an email when a home is listed here.',
+      ),
+    ).toBeVisible();
+    await expect(main.getByRole('link', { name: 'Clear filters' })).toHaveCount(0);
+    await expectAccessible(page);
     // Q83: signed out, saving a search asks for a sign-in first.
-    await page.getByRole('button', { name: 'Tell me when one comes up' }).click();
+    await main.getByRole('button', { name: 'Save search' }).click();
     await expect(page).toHaveURL(/\/sign-in\?next=%2Fsaved%2Fsearch/);
   });
 }

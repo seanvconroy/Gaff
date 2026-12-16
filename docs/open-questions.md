@@ -1138,3 +1138,20 @@ Sean, on 16 December 2026, after testing search signed out as a renter would: th
 
 - **The popular list is fixed, not counted.** By count, with a thousand homes it would be six Dublin neighbourhoods. The areas inside the renter's own county, ranked by homes once there are enough, is the next step if it is wanted.
 
+**Part 4, built: "No exact matches", as Airbnb has it (UX-SR-59, UX-SR-60).**
+
+- **The fault.** The parts were there (homes that miss one thing; the nearest homes that fit the rest), but a boxed empty state with an icon sat above them, so a screen with good homes on it read as a dead end. And the map drew only exact fits, so it was a blank beside a list of homes.
+- **Some are close or near:** "No exact matches" is a plain heading over "Close matches" and "Homes nearby". Nothing else.
+- **None is:** the empty state says what to try and what saving does, with "Save search" and "Clear filters".
+- **A search that only says where** says "No homes here right now": there is no filter to miss.
+- **"Show homes nearby"**, under the nearby homes and on the map, widens the search to the map area that holds them.
+- **One name for saving.** The empty state's button was "Tell me when one comes up", over a sheet called "Save search". It is "Save search" now, and the line above it says what saving does. Saved, its place says "Search saved." and "Manage alerts".
+
+**Calls made in the build. Sean's to overrule:**
+
+- **Close matches come before homes nearby**, the reverse of Airbnb. A close match is often a home that simply doesn't say whether it has what was asked (UX-SR-23), in the place the renter chose.
+- **With close or nearby homes there is no second "Save search" in the list.** The chip is on every search; two buttons for one thing was the alternative.
+- **"Show homes nearby" is among the map's own controls**, top left, at both widths. Airbnb's is at the foot of the map, where Gaff's phone map has "List".
+- **A close match can be far off what was asked**: a home at €2,600 is "close" to a search for up to €900, because it misses one thing only. Ordering close matches by how near they miss, and showing homes that miss two things, are the next steps if wanted.
+- **A place's own page** (`/to-rent/…`) with no homes says so twice: its own line, then "No homes here right now". The page's line was there before; it is left for the place pages' own pass.
+

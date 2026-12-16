@@ -239,7 +239,8 @@ test('Q83, UX-SR-10, UX-SR-43, UX-SR-47: signed out, saving a search takes a sig
   // Nothing in Westport yet: the empty state.
   await page.goto('/?where=westport&beds=2&max=1800');
   await expect(page.getByRole('heading', { name: 'No exact matches' })).toBeVisible();
-  await page.getByRole('button', { name: 'Tell me when one comes up' }).click();
+  // Q85: the empty state's button has the chip's name: one thing, called one thing.
+  await page.getByRole('main').getByRole('button', { name: 'Save search' }).click();
   // Q83: a sign-in, and nothing else is asked first.
   await expect(page.getByRole('heading', { name: /Sign in/ }).first()).toBeVisible();
   const email = uniqueEmail('ciara');
@@ -460,9 +461,14 @@ test('UX-SR-49, UX-SR-50: Saved says what is new in a search; opened and changed
   await page.setViewportSize(phone);
   await signUpRenter(page);
   await page.goto('/?where=tralee&beds=1&max=1600');
-  await page.getByRole('button', { name: 'Tell me when one comes up' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Save search' }).click();
   await saveFromSheet(page);
-  await expect(page.getByText('You’ll hear when one comes up')).toBeVisible();
+  // Q85: in the button's place, that it is saved and the way to its alerts.
+  await expect(page.getByRole('main').getByText('Search saved.')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Manage alerts' })).toHaveAttribute(
+    'href',
+    '/saved',
+  );
   // Saved has it, with nothing new: the search has finished being saved before a home is listed.
   await page.goto('/saved');
   await expect(page.getByLabel('Email alerts')).toHaveValue('instant');
@@ -519,10 +525,7 @@ test('UX-SR-49, UX-SR-50: Saved says what is new in a search; opened and changed
 
   // A search somewhere else is a new search: nothing offers to change this one.
   await page.goto('/?where=dingle&beds=2');
-  await page
-    .getByRole('button', { name: /Save search|Tell me when one comes up/ })
-    .first()
-    .click();
+  await page.getByRole('button', { name: 'Save search' }).first().click();
   await expect(sheet.getByRole('radio')).toHaveCount(4);
   await expect(sheet.getByRole('button', { name: 'Update saved search' })).toHaveCount(0);
 });
@@ -534,12 +537,11 @@ test('UX-SR-43: a mail app’s own unsubscribe is one post, and opening its addr
   await page.setViewportSize(phone);
   const renter = await signUpRenter(page);
   await page.goto('/?where=listowel&beds=1');
-  await page
-    .getByRole('button', { name: /Save search|Tell me when one comes up/ })
-    .first()
-    .click();
+  await page.getByRole('button', { name: 'Save search' }).first().click();
   await saveFromSheet(page);
-  await expect(page.getByText('You’ll hear when one comes up')).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Search saved. Open your saved searches' }),
+  ).toBeVisible();
   await aHomeGoesLive({
     address: '2 Church Street',
     area: 'Listowel',

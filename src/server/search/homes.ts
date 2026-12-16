@@ -2,7 +2,8 @@ import type { Tx } from '@/db/client';
 import { CARD_PHOTOS } from '@/domain/lettings/photo-files';
 import type { SearchFilters, SearchOrder } from '@/domain/search/filters';
 import type { SearchCount } from '@/domain/search/count';
-import { nearestHomes, searchCentre } from '@/domain/search/nearest';
+import type { Point } from '@/domain/places/geo';
+import { nearbyArea, nearestHomes, searchCentre, widenedTo } from '@/domain/search/nearest';
 import { type Gazetteer, searchPlaces } from '@/domain/search/places';
 import { type SearchableHome, type SearchResults, searchFactsOf } from '@/domain/search/match';
 import {
@@ -115,11 +116,43 @@ export async function nearestHomesTo(
   filters: SearchFilters,
   g: Gazetteer,
 ): Promise<Array<{ home: HomeOnGaff; metres: number }>> {
+  return (await nearestAround(filters, g)).nearest;
+}
+
+/** The nearest homes, and the middle of where the search looked, which they are measured from. */
+async function nearestAround(
+  filters: SearchFilters,
+  g: Gazetteer,
+): Promise<{ centre: Point | null; nearest: Array<{ home: HomeOnGaff; metres: number }> }> {
   // UX-SR-29: with several places, the nearest homes are measured from the first one named.
   const [where] = filters.where ? searchPlaces(filters.where, g, filters.within) : [];
   const centre = searchCentre(filters, where ?? null);
-  if (!centre) return [];
+  if (!centre) return { centre, nearest: [] };
   const { where: _where, within: _within, box: _box, shapes: _shapes, ...rest } = filters;
   const { fits } = await searchOnGaff(rest, g, { fitsOnly: true });
-  return nearestHomes(centre, fits);
+  return { centre, nearest: nearestHomes(centre, fits) };
+}
+
+/** What a page of search shows: the homes that fit, those close, and, with none that fit, those nearby. */
+export interface HomesForPage extends SearchResults<HomeOnGaff> {
+  /** UX-SR-15: with no home that fits where the search looks, the nearest that fit the rest. */
+  nearest: Array<{ home: HomeOnGaff; metres: number }>;
+  /** UX-SR-60: the search widened to the map area that holds them, or null with none. */
+  wider: SearchFilters | null;
+}
+
+/**
+ * Q85: a page's homes, found once for the list and the map together (`SearchView`): the list
+ * shows them, and the map offers "Show homes nearby" for the same answer.
+ */
+export async function homesForPage(
+  filters: SearchFilters,
+  g: Gazetteer,
+  order: SearchOrder = 'newest',
+): Promise<HomesForPage> {
+  const found = await findHomes(filters, g, order);
+  if (found.fits.length > 0) return { ...found, nearest: [], wider: null };
+  const { centre, nearest } = await nearestAround(filters, g);
+  const box = centre ? nearbyArea(centre, nearest) : null;
+  return { ...found, nearest, wider: box ? widenedTo(filters, box) : null };
 }

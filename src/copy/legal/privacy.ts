@@ -109,7 +109,7 @@ export const privacyDocument: LegalDocument = {
       title: 'Where your details come from',
       blocks: [
         p(
-          'Mostly from you. Some come from others: from Google or Apple if you sign in with them, from a colleague who invites you to their team, from the company that runs an identity check you choose to do, and from public registers, such as the register of licensed property services providers.',
+          'Mostly from you. Some come from others: from Google or Apple if you sign in with them (your name and email address), from a colleague who invites you to their team, from the company that runs an identity check you choose to do, and from public registers, such as the register of licensed property services providers.',
         ),
       ],
     },

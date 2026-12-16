@@ -92,25 +92,45 @@
 }
 
 /*
- * Q85: the last line, about the listing: the lister's logo and name, then when it was listed. A
- * long name is cut short with an ellipsis; the date keeps its place. A logo is a little
- * taller than the line and as wide as it is drawn, within a limit: a square and a wordmark
- * both read.
+ * Q85: a lister's logo stands for them, at the end of the rent's row and the row under it, where
+ * a card's eye goes first: beside the words, never a line among them. It is drawn within one
+ * box, so a square and a wordmark both sit neatly, at the right and in the middle of the two
+ * rows.
+ */
+.text[data-logo] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+}
+
+.text[data-logo] > * {
+  grid-column: 1 / -1;
+}
+
+.text[data-logo] > .heading,
+.text[data-logo] > .facts {
+  grid-column: 1;
+}
+
+.text[data-logo] > .logo {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  justify-self: end;
+  width: auto;
+  max-width: var(--size-choice-card);
+  height: auto;
+  max-height: var(--space-10);
+  object-fit: contain;
+}
+
+/*
+ * The last line, about the listing: who lists the home, where no logo says so, then when it was
+ * listed. A long name is cut short with an ellipsis; the date keeps its place.
  */
 .lister {
   display: flex;
-  align-items: center;
   min-width: 0;
   color: var(--color-ink-muted);
-}
-
-.logo {
-  flex: none;
-  width: auto;
-  max-width: var(--size-footer);
-  height: var(--space-8);
-  margin-right: var(--space-2);
-  object-fit: contain;
 }
 
 .listerName {

@@ -1062,7 +1062,7 @@ export default function ComponentsPage() {
               titleNote="a month"
               facts="Studio · 1 bath"
               line="Bray, Co. Wicklow"
-              when="Available from 12 January 2027"
+              when="Available from 12 January"
               lister={{ name: 'Private landlord', listed: 'Listed yesterday' }}
               photo={{ src: samplePhoto, alt: '' }}
             />

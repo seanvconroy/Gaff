@@ -15,7 +15,14 @@ import {
 import type { FactPoint, Miss } from '@/domain/search/match';
 import { contextWords } from '@/domain/places/context';
 import { normalise } from '@/domain/places/normalise';
-import { formatDate, formatEuro, formatRent, formatShortDate, irishToday } from '@/lib/format';
+import {
+  formatDate,
+  formatDayAndMonth,
+  formatEuro,
+  formatRent,
+  formatShortDate,
+  irishToday,
+} from '@/lib/format';
 
 /**
  * The words of the public site's first screen and of search (UX-SR-1 to UX-SR-9). Plain, warm
@@ -548,8 +555,8 @@ export function rentParts(cents: number): { figure: string; per: string } {
 }
 
 /** UX-SR-6, Q85: when a home can be moved into: "Available now", "Available from 1 December". */
-export function availableFrom(from: string, today: string, now = new Date()): string {
-  return from <= today ? 'Available now' : `Available from ${formatShortDate(from, now)}`;
+export function availableFrom(from: string, today: string): string {
+  return from <= today ? 'Available now' : `Available from ${formatDayAndMonth(from)}`;
 }
 
 /**
@@ -562,7 +569,7 @@ export function cardListed(liveAt: Date, now = new Date()): string {
   if (days <= 0) return 'Listed today';
   if (days === 1) return 'Listed yesterday';
   if (days < 7) return `Listed ${days} days ago`;
-  return `Listed ${formatShortDate(liveAt, now)}`;
+  return `Listed ${formatDayAndMonth(liveAt)}`;
 }
 
 /**
@@ -597,7 +604,7 @@ export function cardWords(
     rent: rentParts(home.rentCents),
     facts: cardFacts(home),
     where: cardWhere(home),
-    available: availableFrom(home.availableFrom, irishToday(now), now),
+    available: availableFrom(home.availableFrom, irishToday(now)),
     lister: listerWords(home.listerName),
     listed: cardListed(home.liveAt, now),
     /** The home in one line, to name its heart and its photos. */

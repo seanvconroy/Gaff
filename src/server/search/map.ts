@@ -128,7 +128,7 @@ export async function mapCard(ref: string, now = new Date()): Promise<MapCard | 
         per: rentParts(0).per,
         facts: `${developmentCopy.search.alike(alike.length)} · ${cardFacts(home.home)}`,
         line: `${unit.developmentName} · ${cardWhere(home.home)}`,
-        free: availableFrom(soonest, irishToday(now), now),
+        free: availableFrom(soonest, irishToday(now)),
         photos: cardPhotosOf(home),
       };
     }
@@ -140,7 +140,7 @@ export async function mapCard(ref: string, now = new Date()): Promise<MapCard | 
     per: rentParts(0).per,
     facts: cardFacts(home.home),
     line: cardWhere(home.home),
-    free: availableFrom(home.home.availableFrom, irishToday(now), now),
+    free: availableFrom(home.home.availableFrom, irishToday(now)),
     photos: cardPhotosOf(home),
   };
 }

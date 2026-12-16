@@ -19,7 +19,7 @@ import styles from './search.module.css';
  * and nothing else. Without one (no home fits the rest, or it hasn't come) there are the two
  * boxes alone, which is all the control needs.
  *
- * Q78: the chart is shown only where the copy turns it on (`SEARCH_PRICE_CHART`). Off, this is
+ * Q79: the chart is shown only where the copy turns it on (`SEARCH_PRICE_CHART`). Off, this is
  * the two boxes and nothing is asked of Gaff: with few homes the chart is a handful of thin
  * bars, and no help in choosing.
  */
@@ -43,7 +43,7 @@ export function PriceFilter({
   /** The price the search holds, in whole euro. */
   min: number | undefined;
   max: number | undefined;
-  /** Whether the chart is shown over the boxes (Q78). */
+  /** Whether the chart is shown over the boxes (Q79). */
   chart: boolean;
   /** The rest of the search as its address writes it: what the chart is counted over. */
   others: string;

@@ -473,7 +473,7 @@ describe('UX-SR-30 to UX-SR-32, Q75: the rooms, move-in dates, and the terms of 
 });
 
 describe('UX-SR-41, Q77: the chart of rents a price is chosen on', () => {
-  it('UX-SR-41, Q78: the chart counts the homes that fit everything else asked, whatever their rent, says nothing else, and is off unless turned on', async () => {
+  it('UX-SR-41, Q79: the chart counts the homes that fit everything else asked, whatever their rent, says nothing else, and is off unless turned on', async () => {
     const member = await createTestMember();
     // Three homes in Balbriggan, which no other test uses: two with two bedrooms, one with one.
     const home = async (addressLine1: string, rentCents: number, bedrooms: string) => {
@@ -522,7 +522,7 @@ describe('UX-SR-41, Q77: the chart of rents a price is chosen on', () => {
       expect(response.status).toBe(200);
       return (await response.json()) as Record<string, unknown>;
     };
-    // Q78: the chart is off unless a copy turns it on, and then nothing is counted for it.
+    // Q79: the chart is off unless a copy turns it on, and then nothing is counted for it.
     expect(await chart('where=balbriggan&beds=2')).toEqual({ chart: null });
     vi.stubEnv('SEARCH_PRICE_CHART', 'on');
     resetEnvForTests();

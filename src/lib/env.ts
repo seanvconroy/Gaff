@@ -178,7 +178,7 @@ const schema = z
      */
     SEARCH_NEARBY: z.enum(['on', 'off']).default('on'),
     /**
-     * UX-SR-41 (Q78): the chart of rents with a handle at each end, over the price's Min and Max
+     * UX-SR-41 (Q79): the chart of rents with a handle at each end, over the price's Min and Max
      * boxes. Off unless set: with few homes on Gaff it is a handful of thin bars and no help in
      * choosing. "on" brings it back, when there are homes enough for it to say something.
      */

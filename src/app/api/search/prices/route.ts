@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
  * anyone; the search is counted and let go (UX-SR-11). The same answer for everyone, so the CDN
  * may keep it for a moment.
  *
- * Q78: where the chart is off (`SEARCH_PRICE_CHART`), there is none to give and nothing is
+ * Q79: where the chart is off (`SEARCH_PRICE_CHART`), there is none to give and nothing is
  * counted.
  */
 export async function GET(request: NextRequest) {

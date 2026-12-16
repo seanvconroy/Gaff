@@ -67,7 +67,7 @@ describe('UX-SR-10, M86: the saved-search emails say exactly this', () => {
         'Rathgar and Donnybrook',
       ),
     ).toBe(
-      'Rathgar and Donnybrook · €1,800 to €2,400 a month · 2+ bedrooms · 1+ bathrooms · Move in 15 to 30 January 2027 · Apartment or studio · Furnished or part furnished · Lease 6 months to 1 year',
+      'Rathgar and Donnybrook · €1,800 to €2,400 a month · 2+ bedrooms · 1+ bathrooms · Apartment or studio · Furnished or part furnished · Move in 15 to 30 January 2027 · Lease 6 months to 1 year',
     );
   });
 
@@ -78,7 +78,7 @@ describe('UX-SR-10, M86: the saved-search emails say exactly this', () => {
         NOW,
         'Rathgar, Dublin 6',
       ),
-    ).toBe('Rathgar, Dublin 6 · Within 2 km · Pets considered · Parking · Lease up to 2 years');
+    ).toBe('Rathgar, Dublin 6 · Within 2 km · Lease up to 2 years · Pets considered · Parking');
   });
 
   it('UX-SR-10: the one email that confirms the address', () => {

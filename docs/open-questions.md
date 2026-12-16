@@ -847,3 +847,36 @@ Sean, on 15 December 2026: "our terms and privacy pages are very basic and amate
 - **Google's map and consent** (Q58) and **Google's `g_state` cookie** (Q64) are still the solicitor's: the cookies page describes both, and says neither needs a banner, which is the question.
 - **None of this is legal advice.** It is a careful first draft that says what the product does. A solicitor reads all five before a real renter does.
 
+### Q76. A change is checked once: its own journeys on the machine, every journey in CI (**Decided**, with one call to confirm)
+
+Sean, on 16 December 2026: "Why is every change I'm asking for taking >30 minutes? This is clearly not sustainable and a problem we need to solve for as a priority." (Q74 and Q75 are taken on another branch.)
+
+**What was measured.** Three sessions of 14 and 15 December, from their own records to the second (the map going to the place searched, the map's pins, the legal pages), and each command timed again on a fresh machine on 16 December.
+
+| Where the time went | How long | How often |
+| --- | --- | --- |
+| Every journey, on the session's own machine | 14 to 15.5 minutes | Once for each change, whatever its size |
+| Writing the code, its tests and the docs, with no command running | 10 to 21 minutes | Each change of any size |
+| Waiting for CI | About 5 minutes a time | Up to four times for one change: the branch, the merge, a follow-up, the default branch |
+| `pnpm check` | 2 to 4 minutes | Once or twice |
+| One journey file, while building | 25 to 150 seconds | Up to eight times |
+| Waiting longer than the thing waited for (`sleep 400`) | A few minutes | One session of the three |
+| Setting the machine up | About a minute | Once a session |
+
+**Why.** `CLAUDE.md` said to run `pnpm check` and `pnpm test:e2e` before saying something was done. That was written for a handful of journeys. There are now 237, in 52 files, and they take fifteen minutes on one machine. CI runs the same 237 in eight parts, in five minutes, for every push. So each change ran every journey twice, and waited for the slower run. The legal pages, which are words on a page, paid the same fifteen minutes as a change to the map.
+
+**Decided.**
+
+- **Before pushing:** `pnpm check`, and the journey files for the screens the change touches.
+- **CI runs every journey**, as it already did. A change is done when CI is green on its last commit. Nobody says "done" before that, and nothing merges before it.
+- **The wait is used.** The docs and the pull request are written while CI runs. A session doesn't sit in a fixed `sleep`.
+- The whole suite still runs on one machine when asked for, or where there is nowhere to push.
+
+**What it should come to.** Ten to fifteen minutes off each change. The four changes measured took 34, 38, 42 and 54 minutes to the end of their journeys; without the second run they come to about 25, 28, 34 and 40, counting CI's five minutes. These are sums from the records, not yet measured. What is left is the work: finding the fault, writing the code and its tests, and the checks.
+
+**What is given up.** A journey broken by a change to something else is found about five minutes after the push, not before it.
+
+**What isn't changed.** Tests first, the axe check on every page, the compliance tests, and the docs kept with each change (one to two minutes of each change measured).
+
+**To confirm (Sean).** GitHub doesn't yet hold a merge until CI is green: on 15 December one pull request was merged while its run was still going (it passed). Requiring CI's jobs on `claude/gaff-mvp`, and allowing auto-merge, would hold it, and would let a session ask for the merge and stop, with no waiting at all. Only the repository's owner can set that.
+

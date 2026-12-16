@@ -686,17 +686,22 @@ describe('rule 8: the record of a profile holds IDs, codes, yes/no values and da
       }
     }
     const everything = JSON.stringify(record);
+    // The IDs are taken out first. They are random, and one holds "087" about once in 200.
+    const words = everything.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, '');
     for (const personal of [
       renter.name,
       'Aoife',
       renter.email,
+      // The mobile as typed ("087 123 4567") and as kept ("+353871234567").
       '087',
+      '871234567',
+      '3,333',
       '3333',
       '333300',
       '520000',
       '2030-01-01',
     ]) {
-      expect(everything).not.toContain(personal);
+      expect(words).not.toContain(personal);
     }
     expect(everything).toContain(applicationId);
   });

@@ -112,17 +112,17 @@ Added on 15 December 2026 (Q73). First drafts for the solicitor, built so that t
 
 **UX-LG-2.** Who runs Gaff, and how to reach them, is typed once (`src/copy/legal/company.ts`) and read by every page. A detail that hasn't been given is never invented: the page says it will be there before Gaff opens to everyone.
 
-**UX-LG-3.** The terms of use (`/terms`) are one page for both sides. They say what Gaff is and isn't (rules 4 and 5), that an AI assistant says so and a person decides (rules 1 and 6), what a lister may not do (rule 3, every ground by name), the rules for listings and how they're checked, reported, decided and appealed (Q53), how search results are ordered and that nobody can pay to be higher (Q67), and what the screens no longer say (Q46). Their numbers are the code's own.
+**UX-LG-3.** The terms of use (`/terms`) are one page for both sides, in general terms (Q73, 16 December 2026). They say what Gaff is and isn't (rules 4 and 5), that an AI assistant says so and a person decides (rules 1 and 6), what a lister may not do (rule 3, every ground by name), that listings are checked, reported, decided and appealed (Q53), the main things that order search results and that nobody can pay to be higher (Q67), and what the screens no longer say (Q46). They don't describe the product's workings or its limits.
 
-**UX-LG-4.** The companies that handle personal details for Gaff are one list (`src/copy/legal/providers.ts`), read by the privacy notice and the data processing terms. A test holds it to the approved vendors (rule 10), and each one that is outside the EEA names what makes the transfer lawful.
+**UX-LG-4.** The companies that handle personal details for Gaff are one list (`src/copy/legal/providers.ts`), Gaff's own record. The privacy notice and the data processing terms name them by kind and give the list on request. A test holds the list to the approved vendors (rule 10), the pages to name every kind on it, and each one outside the EEA to name what makes the transfer lawful.
 
-**UX-LG-5.** The privacy notice (`/privacy`) is for what Gaff itself answers for: accounts, profiles, saved homes and searches, verified identities, listers' accounts and reports. It opens by saying who is responsible for what, and has a table of what is kept, why, on what legal basis and for how long. Its periods are the retention job's (rule 9).
+**UX-LG-5.** The privacy notice (`/privacy`) is for what Gaff itself answers for: accounts, profiles, saved homes and searches, verified identities, listers' accounts and reports. It opens by saying who is responsible for what, says the kinds of details kept, has a table of why and on what legal basis, and gives the rules for how long details are kept rather than each period (Article 13(2)(a)).
 
-**UX-LG-6.** The cookies page (`/cookies`) lists every cookie Gaff sets. All are needed for signing in or for a private link, so there is no cookie banner. A test fails if the code sets a cookie the page doesn't list. A cookie that isn't strictly needed can't be added without asking first.
+**UX-LG-6.** The cookies page (`/cookies`) says what Gaff's cookies are for: signing in, security and private links. All are strictly needed, so there is no cookie banner. Every cookie the code sets is in Gaff's own record (`gaffCookies`), each for one of the needs the page names, and a test fails otherwise. A cookie that isn't strictly needed can't be added without asking first.
 
-**UX-LG-7.** The data processing terms (`/terms/data-processing`) are the contract GDPR Article 28 requires between a lister and Gaff, point by point, and name Gaff's sub-processors.
+**UX-LG-7.** The data processing terms (`/terms/data-processing`) are the contract GDPR Article 28 requires between a lister and Gaff, point by point, and name Gaff's sub-processors by kind, with the list on request and notice of a change.
 
-**UX-LG-8.** Each lister's notice to renters (`/privacy/<their address>`) covers every stage of a letting: what is asked for and when (rule 2), where it came from, who sees it, and when it's deleted.
+**UX-LG-8.** Each lister's notice to renters (`/privacy/<their address>`) covers every stage of a letting, briefly: what is asked for and when (rule 2), where it came from, who sees it, and when it's deleted.
 
 **UX-LG-9.** The legal pages are linked from the sign-in screen (Terms and Privacy, Q64), from each other, from Help, and from the foot of a home's public page. Nowhere else: not on Search (Q60), and not in a banner.
 

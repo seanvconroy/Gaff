@@ -143,7 +143,12 @@ A TypeScript modular monolith: one Next.js app on Vercel (Dublin) and one Postgr
   - Times stored in UTC and shown in Europe/Dublin.
   - Validate every input with Zod.
   - Personal data never goes into events, logs or URLs (except private-link tokens, which are hashed in the database).
-- **Commits:** small, one requirement at a time. Put the requirement ID in the message (`feat(R2): …`). Run `pnpm check` and `pnpm test:e2e` before saying something is done. Update `docs/status.md`.
+- **Commits:** small, one requirement at a time. Put the requirement ID in the message (`feat(R2): …`). Update `docs/status.md`.
+- **Checking a change (Q76):** every journey runs for every change, once, in CI. The whole suite takes fifteen minutes on one machine and five in CI's eight parts, so it isn't run on the machine that made the change.
+  - Before pushing: `pnpm check`, and the journey files for the screens the change touches (`pnpm test:e2e tests/e2e/<file>.spec.ts`, after `pnpm check`'s build). A change to something every screen shares (the shell, `src/ui`, the tokens, the journeys' own support) is still checked this way: CI runs the rest.
+  - Then push, and write the docs and the pull request while CI runs. A change is done when CI is green on its last commit. Say so only then, and never merge before it.
+  - Don't wait with a fixed `sleep`. Run a long command in the background and carry on; for CI, subscribe to the pull request, or look once when it's due.
+  - Run the whole suite on the machine only when asked to, or when there's nowhere to push.
 - **New dependencies:** prefer none. Any service that touches personal data needs approval (rule 10).
 
 ## Commands
@@ -160,13 +165,14 @@ pnpm dev               # http://localhost:3000; sign-in links appear at /dev/out
 pnpm worker            # background jobs
 ```
 
-| Command                            | What it does                                                                                           |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `pnpm check`                       | Tokens up to date, typecheck, lint (ESLint, Stylelint, Prettier), unit tests, integration tests, build |
-| `pnpm test`                        | Unit and compliance tests                                                                              |
-| `pnpm test:int`                    | Integration tests against `gaff_test` (recreated each run)                                             |
-| `pnpm build && pnpm test:e2e`      | Playwright journeys with axe, three at a time (`E2E_WORKERS=1` for one); screenshots in `screenshots/` |
-| `E2E_JOBS=vercel pnpm test:e2e`    | The same journeys with jobs run as on Vercel: no worker, runs after requests and a frequent tick       |
-| `pnpm tokens`                      | Regenerate `src/styles/tokens.css` and `tokens.ts` after changing `docs/design-tokens.json`            |
-| `pnpm db:generate --name=<change>` | New migration from schema changes                                                                      |
-| `pnpm format`                      | Prettier and Stylelint fixes                                                                           |
+| Command                            | What it does                                                                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm check`                       | Tokens up to date, typecheck, lint (ESLint, Stylelint, Prettier), unit tests, integration tests, build                               |
+| `pnpm test`                        | Unit and compliance tests                                                                                                            |
+| `pnpm test:int`                    | Integration tests against `gaff_test` (recreated each run)                                                                           |
+| `pnpm test:e2e tests/e2e/<file>`   | That file's journeys, against the last `pnpm build`: what to run before pushing (Q76)                                                |
+| `pnpm build && pnpm test:e2e`      | Every journey with axe, three at a time (`E2E_WORKERS=1` for one), in fifteen minutes: CI's job (Q76). Screenshots in `screenshots/` |
+| `E2E_JOBS=vercel pnpm test:e2e`    | The same journeys with jobs run as on Vercel: no worker, runs after requests and a frequent tick                                     |
+| `pnpm tokens`                      | Regenerate `src/styles/tokens.css` and `tokens.ts` after changing `docs/design-tokens.json`                                          |
+| `pnpm db:generate --name=<change>` | New migration from schema changes                                                                                                    |
+| `pnpm format`                      | Prettier and Stylelint fixes                                                                                                         |

@@ -389,10 +389,10 @@ function FilterForm({
 }: {
   id: string;
   panel: Panel;
-  /** The box the homes are shown in, where the search names no place: the chart counts there too. */
-  nearby: BBox | null;
   /** The search the controls start from. */
   base: SearchFilters;
+  /** The box the homes are shown in when the search names no place: the chart counts there too. */
+  nearby: BBox | null;
   today: string;
   priceChart: boolean;
   /** The search the controls hold now. Null: a value in them is wrong. */

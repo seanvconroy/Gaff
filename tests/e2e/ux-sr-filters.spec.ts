@@ -565,6 +565,28 @@ test('UX-SR-37, Q75: moving in is two optional dates, the earliest and the lates
   await expect(bar(page).getByRole('button', { name: 'Move in now' })).toBeVisible();
 });
 
+test('UX-SR-37: beside its chip, a date’s calendar opens inside the sheet, and Escape closes the calendar alone', async ({
+  page,
+}) => {
+  await page.setViewportSize(desktop);
+  await page.goto(HERE);
+  await bar(page).getByRole('button', { name: 'Move in' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Move in' });
+  await sheet.getByRole('button', { name: /^Latest/ }).click();
+  const calendar = page.getByRole('dialog', { name: 'Choose a date' });
+  await expect(calendar).toBeVisible();
+  // The calendar is no wider than the sheet it was opened from, and inside it on both sides.
+  const [outer, inner] = [await sheet.boundingBox(), await calendar.boundingBox()];
+  expect(inner!.x).toBeGreaterThanOrEqual(outer!.x);
+  expect(inner!.x + inner!.width).toBeLessThanOrEqual(outer!.x + outer!.width);
+  // Escape closes the calendar, and the sheet it was opened from stays.
+  await page.keyboard.press('Escape');
+  await expect(calendar).toBeHidden();
+  await expect(sheet.getByRole('button', { name: /^Latest/ })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+});
+
 for (const [width, viewport] of widths) {
   test(`UX-SR-35, Q75: places are in the search box; a distance goes with one place alone (${width})`, async ({
     page,

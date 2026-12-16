@@ -353,6 +353,7 @@ function FilterSheet({
         panel={panel}
         base={filters}
         today={today}
+        nearby={nearby}
         onChange={(next) => setDraft(next ? queryOf(next, nearby) : null)}
         onShow={onShow}
       />
@@ -374,11 +375,14 @@ function FilterForm({
   panel,
   base,
   today,
+  nearby,
   onChange,
   onShow,
 }: {
   id: string;
   panel: Panel;
+  /** The box the homes are shown in, where the search names no place: the chart counts there too. */
+  nearby: BBox | null;
   /** The search the controls start from. */
   base: SearchFilters;
   today: string;
@@ -393,7 +397,7 @@ function FilterForm({
    */
   const held = useRef<Record<string, string>>({});
   const [others, setOthers] = useState(() =>
-    queryOf({ ...base, minRent: undefined, maxRent: undefined }),
+    queryOf({ ...base, minRent: undefined, maxRent: undefined }, nearby),
   );
   const [earliest, setEarliest] = useState(base.moveFrom ?? '');
   const [errors, setErrors] = useState<{ min?: string; max?: string; dates?: string }>({});
@@ -468,7 +472,7 @@ function FilterForm({
     const now = read();
     onChange(now);
     // What the price chart is counted over: the search as it stands, less its price.
-    if (now) setOthers(queryOf({ ...now, minRent: undefined, maxRent: undefined }));
+    if (now) setOthers(queryOf({ ...now, minRent: undefined, maxRent: undefined }, nearby));
   };
   /** A stepper or a calendar has a new value. */
   const hold = (name: string, value: string) => {

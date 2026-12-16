@@ -143,6 +143,7 @@ export function SearchControls({
   filters,
   keep,
   today,
+  priceChart = false,
   save,
   nearby = null,
 }: {
@@ -151,6 +152,8 @@ export function SearchControls({
   keep: SearchKeep;
   /** Today in Ireland: the earliest move-in date. */
   today: string;
+  /** UX-SR-41 (Q79): the chart of rents over the price's boxes. Off unless the copy turns it on. */
+  priceChart?: boolean;
   /** "Save search", beside Filters (UX-SR-10). */
   save?: ReactNode;
   /** UX-SR-28: the box near the renter that a search naming no place shows its homes in. */
@@ -245,6 +248,7 @@ export function SearchControls({
           filters={filters}
           nearby={nearby}
           today={today}
+          priceChart={priceChart}
           onClose={close}
           onShow={go}
           onClear={clear}
@@ -286,6 +290,7 @@ function FilterSheet({
   filters,
   nearby,
   today,
+  priceChart,
   onClose,
   onShow,
   onClear,
@@ -295,6 +300,7 @@ function FilterSheet({
   filters: SearchFilters;
   nearby: BBox | null;
   today: string;
+  priceChart: boolean;
   onClose: () => void;
   onShow: (filters: SearchFilters) => void;
   onClear: () => void;
@@ -354,6 +360,7 @@ function FilterSheet({
         base={filters}
         nearby={nearby}
         today={today}
+        priceChart={priceChart}
         onChange={(next) => setDraft(next ? queryOf(next, nearby) : null)}
         onShow={onShow}
       />
@@ -376,16 +383,18 @@ function FilterForm({
   base,
   nearby,
   today,
+  priceChart,
   onChange,
   onShow,
 }: {
   id: string;
   panel: Panel;
+  /** The box the homes are shown in, where the search names no place: the chart counts there too. */
+  nearby: BBox | null;
   /** The search the controls start from. */
   base: SearchFilters;
-  /** The box the homes are shown in when the search names no place: the chart counts there too. */
-  nearby: BBox | null;
   today: string;
+  priceChart: boolean;
   /** The search the controls hold now. Null: a value in them is wrong. */
   onChange: (filters: SearchFilters | null) => void;
   onShow: (filters: SearchFilters) => void;
@@ -507,6 +516,7 @@ function FilterForm({
           <PriceFilter
             min={base.minRent}
             max={base.maxRent}
+            chart={priceChart}
             others={others}
             errors={errors}
             onPrice={(min, max) => {

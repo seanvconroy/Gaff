@@ -25,7 +25,7 @@ export const searchCopy = {
   title: 'Search',
   question: 'What are you looking for?',
   /**
-   * UX-SR-14, Q79: the empty box shows what can be typed, by example. They take turns, and rest
+   * UX-SR-14, Q81: the empty box shows what can be typed, by example. They take turns, and rest
    * on the first. Each is a search Gaff reads in full (a test holds that), about a home and never
    * about a person (rule 3). `short` is the same kind of search in fewer words, for the box at
    * phone width: it must be read whole on a phone 360px wide (Q68).

@@ -4,7 +4,7 @@
  * a place's name has the bar's full width on a phone. Inside the list there are no lines: space
  * sets one group apart from the next (Q68). One layout serves both widths, but for how many
  * chosen places the box shows (one below 900px, two above it) and for the example in the empty
- * box, which is said in fewer words below it (Q79).
+ * box, which is said in fewer words below it (Q81).
  */
 .form {
   position: relative;
@@ -36,7 +36,7 @@
 }
 
 /*
- * The examples stand where the placeholder would (Q79), so the placeholder itself isn't drawn. It
+ * The examples stand where the placeholder would (Q81), so the placeholder itself isn't drawn. It
  * is still there for a screen reader, and `:placeholder-shown` still says the box is empty.
  */
 .field .byExample::placeholder {

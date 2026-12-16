@@ -603,7 +603,7 @@ for (const [width, viewport] of widths) {
 }
 
 for (const [width, viewport] of widths) {
-  test(`Q79: the empty search box shows example searches in turn, once round, and stops for typing (${width})`, async ({
+  test(`Q81: the empty search box shows example searches in turn, once round, and stops for typing (${width})`, async ({
     page,
   }) => {
     test.slow();
@@ -655,10 +655,10 @@ for (const [width, viewport] of widths) {
     await page.waitForTimeout(4_500);
     await expect(shown(examples[0]!)).toBeVisible();
     await expectAccessible(page);
-    await screenshot(page, `q79-search-example-${width}`);
+    await screenshot(page, `q81-search-example-${width}`);
   });
 
-  test(`Q79: for someone who has asked for less motion, the example stays still (${width})`, async ({
+  test(`Q81: for someone who has asked for less motion, the example stays still (${width})`, async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -678,7 +678,7 @@ for (const [width, viewport] of widths) {
   }) => {
     await page.setViewportSize(viewport);
     await page.goto('/');
-    // Q79: the empty box shows a search someone might type; opened, it offers places to start
+    // Q81: the empty box shows a search someone might type; opened, it offers places to start
     // from, and no paragraph about how to search (Q68).
     await expect(box(page)).toHaveAttribute('placeholder', 'Area, road or what you’re looking for');
     await expect(

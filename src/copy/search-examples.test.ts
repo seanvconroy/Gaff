@@ -6,7 +6,7 @@ import { searchCopy } from './search';
 const g = fixtureGazetteer();
 const read = (words: string) => parseSearch(words, '2026-12-16', g).filters;
 
-describe('Q79: the example searches in the empty search box', () => {
+describe('Q81: the example searches in the empty search box', () => {
   it.each(searchCopy.examples)('“$long” is a search Gaff reads, with a place', ({ long }) => {
     const filters = read(long);
     expect(filters.where).toBeDefined();

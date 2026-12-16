@@ -75,7 +75,7 @@ export interface ChosenInBar {
  *   understood, so a renter can see that a sentence works;
  * - Enter, or Search, sends the words as they are.
  *
- * The empty box shows what can be typed by example (Q79): `examples` take turns in it, each rising
+ * The empty box shows what can be typed by example (Q81): `examples` take turns in it, each rising
  * into the last one's place. They go round once and come to rest on the first, so nothing loops;
  * they stop while the box is in use, and don't move at all for someone who has asked for less
  * motion. They are drawn over the box and hidden from a screen reader, which hears `placeholder`.

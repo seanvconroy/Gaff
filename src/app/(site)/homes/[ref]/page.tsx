@@ -21,6 +21,7 @@ import { cache, type ReactNode } from 'react';
 import { answersBesideDetails } from '@/copy/fit';
 import { developmentCopy } from '@/copy/developments';
 import { homePageCopy as copy } from '@/copy/home-page';
+import { legalCopy, legalLinks } from '@/copy/legal';
 import { developmentHref } from '@/domain/developments/development';
 import { questionsFor } from '@/domain/criteria/criteria';
 import { answersToOffer } from '@/domain/profile/offer-back';
@@ -423,12 +424,25 @@ function LiveHome({
 
           {similar}
 
-          <p className={styles.report}>
+          {/* UX-LG-9: the foot of a home's page is where someone who isn't signed in finds
+              Gaff's terms, its privacy notice and its cookies page. */}
+          <div className={styles.report}>
             <Link href={reportHref(ref)} className={styles.reportLink}>
               <Flag size={20} strokeWidth={1.75} aria-hidden="true" />
               {copy.report}
             </Link>
-          </p>
+            <nav aria-label={legalCopy.footer}>
+              <ul className={styles.legal}>
+                {legalLinks.map((item) => (
+                  <li key={item.href}>
+                    <Link href={item.href} className={styles.reportLink}>
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </div>
         </div>
 
         {closed ? null : (

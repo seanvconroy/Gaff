@@ -2,6 +2,34 @@
 
 Everything that has to be true before a real renter's details enter Gaff. The code side is tracked in [status.md](status.md). This list covers what code can't do on its own: accounts, legal sign-off and operations.
 
+## Legal pages: finalise before launch (Q73)
+
+**Come back to this.** The terms, the privacy notice, the cookies page, the data processing terms and each lister's notice went live on the test copy on 15 December 2026 as first drafts. They are not fit for the public until every line here is ticked. The words are in `src/copy/legal/`, and the calls made while drafting are under Q73 in [open-questions.md](open-questions.md).
+
+**From the founders**
+
+- [ ] Who runs Gaff: fill in `src/copy/legal/company.ts` with the registered company name, its number, its registered office, a VAT number if there is one, and the email addresses for help, privacy and legal notices. Until then the pages say the details "will be on this page before Gaff opens to everyone". `missingCompanyDetails()` lists what's left
+- [ ] Set up those email addresses so they reach a person, and say who answers a privacy request within the month the notice promises
+- [ ] Decide the figures the draft chose: the cap on liability to a business (€500, or what it paid in 12 months); 30 days' notice of changes; telling a lister of a breach within 48 hours; six months to ask for a listing decision to be looked at again
+- [ ] Sign the agreements with the companies the notice names but Gaff hasn't signed with yet: Autoaddress and Stripe Identity (rule 10). Take either out of `src/copy/legal/providers.ts` if it isn't going to be used
+- [ ] Paste in Daft's terms and its privacy and cookie policy, which couldn't be fetched, to compare against
+
+**From the solicitor: reads all five before a real renter does**
+
+- [ ] Terms of use, `/terms`, for both sides (they carry what the screens no longer say, Q46). In particular: the liability cap, the indemnity, and whether "using Gaff means you agree" is enough for renters
+- [ ] Gaff's privacy notice, `/privacy`: Gaff as controller for accounts, profiles, saved searches and verified identities (Q25, Q35). In particular: each legal basis in its table, and "legitimate interests" for a private landlord's identity check
+- [ ] Each lister's notice to renters, `/privacy/<their address>` (GDPR Articles 13 and 14), now covering every stage
+- [ ] Cookies, `/cookies`: that every cookie listed is exempt from consent, so no banner is needed, including Google's `g_state` on the sign-in screen (Q64) and the map (Q58)
+- [ ] Data processing terms, `/terms/data-processing` (GDPR Article 28): the audit clause, and whether Gaff is a processor at every stage or a joint controller for some
+- [ ] Whether a lister's agreement at their first go-live needs the version they agreed to kept with it. Today it rests on the go-live event's date and each page's history
+
+**From the build, once the above is settled**
+
+- [ ] Make true, or reword, the three periods the notice states and no job enforces: host logs (30 days at most), backups (a few weeks), messages to Gaff's team (two years). Check the first two against Vercel's and Supabase's settings
+- [ ] Put the solicitor's wording into `src/copy/legal/`, with a new `updated` date on each page that changed
+- [ ] Email everyone with an account before the final terms take effect, as the terms promise for a change
+- [ ] Read all five on gaff.ie itself, signed out, on a phone
+
 ## Founders
 
 - [ ] Register gaff.ie and point it at Gaff (for the site, the inbound addresses and sending) (Q29)
@@ -48,8 +76,7 @@ Everything that has to be true before a real renter's details enter Gaff. The co
 - [ ] The new email wordings from the redesign, each pinned by a test so it can't change unnoticed: the email that sends an owner their link (`src/copy/templates/owner.test.ts`); a saved search's confirmation and its alert (`src/copy/saved.test.ts`); and the two emails to a lister about a listing taken off gaff.ie and put back (`src/copy/trust-emails.test.ts`)
 - [ ] Reports of a listing: deleted six months after Gaff's team answers them, and the reporter, who gives no contact details, is never told the outcome
 - [ ] "Stop taking enquiries" (UX-LP-5) needs a new fixed message to everyone who enquired; it isn't built until the wording is agreed
-- [ ] Privacy notice for renters (GDPR Article 14), now also covering Gaff as controller for profiles, saved searches and verified identities (Q25, Q35), and naming Google and Apple
-- [ ] Terms of use for both sides: operators and renters (they carry what the screens no longer say, Q46)
+- [ ] The legal pages (Q73): see "Legal pages" at the top of this list
 - [ ] Where a person agrees to the terms (Q64): the sign-in screen no longer says "By continuing, you agree"; it links "Terms" and "Privacy" at its foot. The solicitor confirms that is enough at sign-up, and where a lister's agreement is taken instead (their first go-live is recommended)
 - [ ] Google's prompt on the sign-in screen (Q64): Google's script runs there, so Google sees that a browser opened it; and the script may keep a cookie of its own (`g_state`) to remember the prompt was closed. The solicitor confirms the privacy notice's words for it, and whether the cookie needs consent
 - [ ] Google's map (Q58): the privacy notice names Google Maps and what it's told (the site's address, never a page's or what was searched), which the draft notice doesn't yet; and whether the map needs consent before it loads beside the list on a larger screen.

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { addLettingCopy } from '@/copy/add-letting';
+import { dataProcessingLink, legalCopy, termsDocument } from '@/copy/legal';
 import { berRatings } from '@/domain/lettings/new-letting';
 import { phoneFieldSchema } from '@/domain/organisations/phone';
 import type { FormState } from '@/lib/forms';
@@ -16,6 +17,7 @@ import { progressOf, StepForm, type StepFrame } from './StepForm';
 
 const copy = addLettingCopy;
 const g = copy.goLive;
+const terms = legalCopy.goLive;
 
 type Action = (state: FormState, data: FormData) => Promise<FormState>;
 
@@ -40,6 +42,7 @@ export function GoLiveStep({
   needsPhoto,
   photosHref,
   askPhone,
+  showTerms,
 }: {
   frame: StepFrame;
   action: Action;
@@ -53,6 +56,8 @@ export function GoLiveStep({
   photosHref: string;
   /** Q43: a number renters can call, asked once, at the lister's first go-live. */
   askPhone: boolean;
+  /** UX-LG-11 (Q64): a lister's first go-live is where they agree to the terms. */
+  showTerms: boolean;
 }) {
   return (
     <StepForm
@@ -115,6 +120,21 @@ export function GoLiveStep({
               defaultValue={values?.phone ?? ''}
               error={errors.phone}
             />
+          ) : null}
+          {showTerms ? (
+            <p className={styles.muted}>
+              {terms.before}
+              <a href={termsDocument.path} target="_blank" rel="noopener">
+                {terms.terms}
+                <span className="visually-hidden"> (opens in a new tab)</span>
+              </a>
+              {terms.between}
+              <a href={dataProcessingLink.href} target="_blank" rel="noopener">
+                {terms.dataProcessing}
+                <span className="visually-hidden"> (opens in a new tab)</span>
+              </a>
+              {terms.after}
+            </p>
           ) : null}
         </>
       )}

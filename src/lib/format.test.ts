@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatDate,
+  formatDateWithYear,
   formatDateTime,
   formatEuro,
   formatMinutes,
@@ -29,6 +30,12 @@ describe('Irish formats (design system voice)', () => {
   it('adds the year only when it is not this year', () => {
     expect(formatDate('2027-01-04', now)).toBe('Monday 4 January 2027');
     expect(formatShortDate('2026-12-14', now)).toBe('14 December');
+  });
+
+  it('UX-LG-1: a date read long after always has its year', () => {
+    expect(formatDateWithYear('2026-12-15')).toBe('15 December 2026');
+    expect(formatDateWithYear(new Date('2026-12-31T23:30:00Z'))).toBe('31 December 2026');
+    expect(formatDateWithYear(new Date('2026-06-30T23:30:00Z'))).toBe('1 July 2026');
   });
 
   it('writes times as "6pm" and "9:12am"', () => {

@@ -122,8 +122,23 @@
 }
 
 .report {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  align-items: center;
+  justify-content: space-between;
   padding-top: var(--space-6);
   border-top: 1px solid var(--color-border);
+}
+
+/* Terms, Privacy and Cookies, as quiet as the report link beside them. */
+.legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .reportLink {

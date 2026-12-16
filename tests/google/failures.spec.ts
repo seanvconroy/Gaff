@@ -54,6 +54,7 @@ test('M136: this is the map’s build: only the map’s pages let Google in, and
     '/lettings',
     '/lettings/00000000-0000-4000-8000-000000000000/setup/address',
     '/homes/000000000000',
+    '/homes/000000000000/ask',
     '/map-and-place-data',
   ]) {
     const page = await headersOf(path);

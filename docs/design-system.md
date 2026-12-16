@@ -56,6 +56,8 @@ Tokens are named by what they are for, not by their hue, so a colour can change 
 - **Renters who miss a check** are shown in `warning` with a plain reason, never `danger`. Missing a check is not an error, and a person still decides. `danger` is for things that went wrong, such as a send that failed, for a field to fix, and for the destructive button.
 - **AI:** `ai` and `ai-bg` mark anything Gaff's assistant wrote or suggested. They are the brand colour and its tint: the assistant's work carries Gaff's colour.
 - **Navigation** has no tokens of its own. It is white and uses the ordinary ones.
+- **The BER badge** (Q87, UX-LS-12): `ber-a` to `ber-g` are the energy rating scale's own colours, green for A to red for G, and `ber-ink` is the rating written on them. They are the same in both themes, as the scale is the same on every certificate, and each pair passes 4.5:1. They are for the badge alone, and its rating is always written on the colour.
+- **A lister's logo** sits on `logo-bg`, white in both themes: a logo is drawn for a white page, and every one is laid on white as it is kept (UX-LS-16).
 - **Overlay:** `overlay` is the scrim behind sheets and dialogs.
 
 The hue names went with A4: `navy` is now `primary` (or `brand`, where it was a brand block), `atlantic` is `brand`, `atlantic-text` is `brand-text`, `sky` is `brand-bg`, and the `nav-*` tokens are removed. Nothing uses the old names, and a test keeps them out.
@@ -88,6 +90,15 @@ The hue names went with A4: `navy` is now `primary` (or `brand`, where it was a 
 | `info-bg` | `#e3f2f4` | `#14313a` | Tint for info pills and notices. |
 | `ai` | `{brand-text}` (#3a5fa8) | `{brand-text}` (#8fb0ea) | Anything Gaff’s assistant wrote or suggested (“Drafted by AI”). The assistant’s work carries Gaff’s colour. |
 | `ai-bg` | `{brand-bg}` (#ebf0f8) | `{brand-bg}` (#1b2a47) | Background for the AI label and the AI tile. |
+| `logo-bg` | `#ffffff` | `#ffffff` | The ground a lister’s logo is drawn on, white in both themes. |
+| `ber-ink` | `#131a2a` | `#131a2a` | The rating written on a BER badge’s band. |
+| `ber-a` | `#00a651` | `#00a651` | The BER badge’s band for A1 to A3. |
+| `ber-b` | `#50b848` | `#50b848` | The BER badge’s band for B1 to B3. |
+| `ber-c` | `#bfd730` | `#bfd730` | The BER badge’s band for C1 to C3. |
+| `ber-d` | `#fff200` | `#fff200` | The BER badge’s band for D1 and D2. |
+| `ber-e` | `#fdb913` | `#fdb913` | The BER badge’s band for E1 and E2. |
+| `ber-f` | `#f37021` | `#f37021` | The BER badge’s band for F. |
+| `ber-g` | `#f0504f` | `#f0504f` | The BER badge’s band for G. |
 | `focus` | `{brand-text}` (#3a5fa8) | `{brand-text}` (#8fb0ea) | Focus ring: 2px outline, 2px offset, on every interactive element. |
 | `overlay` | `rgba(19, 26, 42, 0.48)` | `rgba(0, 0, 0, 0.6)` | Scrim behind sheets, dialogs and menus. |
 
@@ -161,6 +172,13 @@ Text needs 4.5:1, large text and accent fills 3:1, and edges, controls and focus
 | `focus` | `warning-bg` | ui (3:1) | 5.53:1 | 6.53:1 |
 | `focus` | `danger-bg` | ui (3:1) | 5.38:1 | 6.95:1 |
 | `focus` | `info-bg` | ui (3:1) | 5.40:1 | 6.25:1 |
+| `ber-ink` | `ber-a` | text (4.5:1) | 5.44:1 | 5.44:1 |
+| `ber-ink` | `ber-b` | text (4.5:1) | 6.86:1 | 6.86:1 |
+| `ber-ink` | `ber-c` | text (4.5:1) | 10.74:1 | 10.74:1 |
+| `ber-ink` | `ber-d` | text (4.5:1) | 14.85:1 | 14.85:1 |
+| `ber-ink` | `ber-e` | text (4.5:1) | 10.03:1 | 10.03:1 |
+| `ber-ink` | `ber-f` | text (4.5:1) | 5.92:1 | 5.92:1 |
+| `ber-ink` | `ber-g` | text (4.5:1) | 4.93:1 | 4.93:1 |
 
 Two pairs are left out on purpose, so don't use them. `border-strong` on `brand-bg` is 2.96:1 in light, so a control inside a selected choice takes the `brand` edge instead. And the wordmark's full stop is a logotype, which has no contrast minimum.
 

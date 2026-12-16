@@ -104,7 +104,7 @@ async function expectNoBrokenImages(page: Page): Promise<void> {
   expect(broken).toEqual([]);
 }
 
-test('UX-LS-1 to UX-LS-11, UX-LT-21: a live letting’s page opens signed out at both widths, with no personal data, and switching "On gaff.ie" off removes it', async ({
+test('UX-LS-1 to UX-LS-16, UX-LT-21: a live letting’s page opens signed out at both widths, with no personal data, and switching "On gaff.ie" off removes it', async ({
   browser,
   page,
 }) => {
@@ -124,21 +124,33 @@ test('UX-LS-1 to UX-LS-11, UX-LT-21: a live letting’s page opens signed out at
     // test copy of Gaff, like this one, is never indexed (the rule is unit-tested both ways).
     expect(response?.headers()['x-robots-tag']).toBe('noindex, nofollow');
 
-    // Title: the address and one summary line.
+    // UX-LS-12: the head says what a card says: the address, what the home is, the BER as its
+    // badge, and when it is available and was listed. The rent is in the action card.
     await expect(
       visitor.getByRole('heading', { level: 1, name: '12 Ranelagh Road, Ranelagh, Dublin 6' }),
     ).toBeVisible();
-    await expect(visitor.getByText('€1,850 a month · 2-bed apartment · Furnished')).toBeVisible();
+    // The head alone: similar homes further down say their own lines the same way.
+    const head = visitor.locator('article > div > div > header');
+    await expect(head.getByText('2 bed · 1 bath · Apartment', { exact: true })).toBeVisible();
+    await expect(head.locator('[data-ber][data-band="c"]')).toHaveText(/BER\s*C1/);
+    await expect(head.getByText(/^Available from \d+ \w+ · Listed today$/)).toBeVisible();
 
-    // Action: the rent, the one primary button, a quiet "Call", one reassurance line.
-    const action = visitor.getByRole('complementary', { name: 'Ask to view' });
+    // UX-LS-3, UX-LS-4: the rent, the one primary button, "Call" with the number, who lets it,
+    // and no line of comfort.
+    const action = visitor.getByRole('complementary', { name: 'Enquire' });
     await expect(action.getByText('€1,850 a month')).toBeVisible();
-    await expect(action.getByRole('link', { name: 'Ask to view' })).toBeVisible();
+    await expect(action.getByRole('link', { name: 'Enquire' })).toBeVisible();
     await expect(action.getByRole('link', { name: 'Call 01 234 5678' })).toHaveAttribute(
       'href',
       'tel:012345678',
     );
-    await expect(visitor.getByText('Free. You’ll hear back either way.')).toHaveCount(1);
+    await expect(visitor.getByText('Free. You’ll hear back either way.')).toHaveCount(0);
+    if (width === '1280') {
+      await expect(action.getByRole('link', { name: `Let by ${agency}` })).toHaveAttribute(
+        'href',
+        '#let-by',
+      );
+    }
     await expect(visitor.locator('main [data-button="primary"]')).toHaveCount(1);
     const box = (await action.boundingBox())!;
     if (width === '390') {
@@ -149,19 +161,27 @@ test('UX-LS-1 to UX-LS-11, UX-LT-21: a live letting’s page opens signed out at
       expect(box.x).toBeGreaterThan(viewport.width / 2);
     }
 
-    // Highlights, Gaff's letting details, the description, the BER, the lister, the report.
-    await expect(visitor.getByRole('heading', { name: 'Highlights' })).toBeVisible();
-    await expect(visitor.getByText('2 bedrooms')).toBeVisible();
+    // UX-LS-13: Gaff's letting details, as pairs; then the description, the map, the lister.
     const details = visitor.getByRole('region', { name: 'Letting details' });
-    await expect(details.getByText('Up to 3 people')).toBeVisible();
+    await expect(details.getByRole('term').filter({ hasText: 'People' })).toBeVisible();
+    await expect(details.getByRole('definition').filter({ hasText: 'Up to 3' })).toBeVisible();
     await expect(details.getByText('No pets (assistance dogs always welcome)')).toBeVisible();
-    await expect(details.getByText(/^Available from /)).toBeVisible();
+    // When it is available is said once, in the head.
+    await expect(details.getByText(/Available/)).toHaveCount(0);
+    await expect(visitor.getByText('2 bedrooms')).toHaveCount(0);
     const about = visitor.getByRole('region', { name: 'About this home' });
     await expect(about.getByRole('button', { name: 'Show more' })).toBeVisible();
-    await expect(visitor.getByText('BER C1')).toBeVisible();
+    await expect(visitor.getByRole('heading', { name: 'Energy rating' })).toHaveCount(0);
+    // UX-LS-15: where it is, at an agency's pin.
+    const where = visitor.getByRole('region', { name: 'Where it is' });
+    await expect(
+      where.getByRole('group', { name: 'Map showing where 12 Ranelagh Road is' }),
+    ).toBeVisible();
+    await expect(where.locator('[data-pin]')).toBeVisible();
+    await expect(where.getByText('Approximate location')).toHaveCount(0);
     const letBy = visitor.getByRole('region', { name: 'Let by' });
     await expect(letBy.getByText(agency, { exact: true })).toBeVisible();
-    await expect(letBy.getByText(`Ring ${agency} on 01 234 5678`)).toBeVisible();
+    await expect(letBy.getByRole('link', { name: 'Call 01 234 5678' })).toBeVisible();
     await expect(letBy.getByText(`PSRA licence ${licence}`)).toBeVisible();
     await expect(visitor.getByRole('link', { name: 'Report this listing' })).toBeVisible();
 
@@ -226,8 +246,8 @@ test('UX-LS-1 to UX-LS-11, UX-LT-21: a live letting’s page opens signed out at
     await about.getByRole('button', { name: 'Show more' }).click();
     await expect(about.getByRole('button', { name: 'Show less' })).toBeVisible();
 
-    // WP-22: "Ask to view" opens asking to view, which needs no account (UX-AV-1).
-    await action.getByRole('link', { name: 'Ask to view' }).click();
+    // WP-22: "Enquire" opens asking to view, which needs no account (UX-AV-1).
+    await action.getByRole('link', { name: 'Enquire' }).click();
     await expect(
       visitor.getByRole('heading', { level: 1, name: 'Who should we reply to?' }),
     ).toBeVisible();
@@ -293,7 +313,7 @@ test('UX-LS-1 to UX-LS-11, UX-LT-21: a live letting’s page opens signed out at
   expect(again.status()).toBe(200);
 });
 
-test('UX-LS-7: a private landlord is shown by first name only, and with no number there is no "Call"', async ({
+test('UX-LS-7, UX-LS-15, UX-LS-16: a private landlord is shown by first name only, with no picture, their home as an area on the map, and with no number there is no "Call"', async ({
   browser,
   page,
 }) => {
@@ -310,6 +330,13 @@ test('UX-LS-7: a private landlord is shown by first name only, and with no numbe
   expect(await visitor.locator('body').innerText()).not.toContain('Byrne');
   expect(await visitor.content()).not.toContain('Byrne');
   await expect(visitor.getByRole('link', { name: /^Call/ })).toHaveCount(0);
+  // UX-LS-16: a person has no logo, in "Let by" or the action card.
+  await expect(visitor.locator('main img[alt="Mary"]')).toHaveCount(0);
+  // UX-LS-15 (M38): a private landlord's home is never pinned to its door: an area, and says so.
+  const where = visitor.getByRole('region', { name: 'Where it is' });
+  await expect(where.getByText('Approximate location')).toBeVisible();
+  await expect(where.locator('[data-area]')).toBeVisible();
+  await expect(where.locator('[data-pin]')).toHaveCount(0);
   await expectAccessible(visitor);
   await screenshot(visitor, 'ux-ls-07-private-landlord-390');
   await context.close();
@@ -335,7 +362,7 @@ test('UX-LS-10: a let home says so and offers other homes nearby, then the sched
     await expect(
       visitor.getByRole('link', { name: 'See other homes in Ranelagh' }),
     ).toHaveAttribute('href', '/to-rent/dublin/ranelagh');
-    await expect(visitor.getByRole('link', { name: 'Ask to view' })).toHaveCount(0);
+    await expect(visitor.getByRole('link', { name: 'Enquire' })).toHaveCount(0);
     await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     await settled(visitor);
     await expectAccessible(visitor);

@@ -8,7 +8,7 @@ import { possessive } from '@/copy/templates/first-reply';
  * is asked in the same words wherever it is asked.
  */
 export const askCopy = {
-  pageTitle: 'Ask to view',
+  pageTitle: 'Enquire',
   progress: 'Asking to view',
   close: 'Back to the home',
   next: 'Next',

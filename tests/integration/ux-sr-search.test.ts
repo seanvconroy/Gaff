@@ -109,6 +109,8 @@ describe('UX-SR-2, UX-SR-6: the homes search reads', () => {
         'furnished',
         'id',
         'liveAt',
+        // UX-LS-16: the agency's logo for its card, named by the agency; never a person's.
+        'logo',
         'parking',
         // UX-SR-6: its first photos, to look through on its card.
         'photos',

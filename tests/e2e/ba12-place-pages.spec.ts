@@ -242,7 +242,7 @@ for (const [width, viewport] of widths) {
       'href',
       `/homes/${refs.get('2 Strand Street')}`,
     );
-    await expect(page.getByRole('link', { name: 'Ask to view' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Enquire' })).toHaveCount(0);
     await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     await expectNoSidewaysScroll(page);

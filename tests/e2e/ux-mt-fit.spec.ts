@@ -80,7 +80,7 @@ test('UX-MT-3 to UX-MT-11, UX-LP-15: letting details everywhere, an unlawful lin
   await addATime(page, isoDateInDays(7));
   await goLiveThroughUi(page);
 
-  // UX-MT-3: the letting details are Gaff's fixed words, the same on the letting's page and on
+  // UX-MT-3: the letting details are Gaff's fixed words, on the letting's page and, as pairs, on
   // the home's public page.
   await page.goto(`${lettingUrl}?view=home`);
   const details = page.getByRole('region', { name: 'Letting details' });
@@ -95,7 +95,12 @@ test('UX-MT-3 to UX-MT-11, UX-LP-15: letting details everywhere, an unlawful lin
   const publicPage = await visitor.newPage();
   await publicPage.goto(homePath);
   const publicDetails = publicPage.getByRole('region', { name: 'Letting details' });
-  expect((await publicDetails.getByRole('listitem').allInnerTexts()).slice(1)).toEqual(onLetting);
+  // UX-LS-13: the same terms, as pairs: a label over the fixed words.
+  await expect(publicDetails.getByRole('term')).toContainText(['People', 'Pets']);
+  await expect(publicDetails.getByRole('definition')).toContainText([
+    'Up to 3',
+    'No pets (assistance dogs always welcome)',
+  ]);
   await visitor.close();
 
   // UX-MT-4: wording that says who should live there is left out, with its lawful version.

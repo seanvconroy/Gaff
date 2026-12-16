@@ -62,8 +62,11 @@ import { daysFrom, keepFresh, seededLettingOf, topUpViewings } from './seed-upke
  *
  * Safe to run on every deploy. It adds what is missing and changes nothing a tester made: a
  * seeded home that's there is only finished if an earlier run stopped part way, a photo or pin a
- * tester added stays, a closed letting stays closed, and the only thing each run adds to a live
- * home is viewing times, so there are always some ahead. Between deploys, the daily upkeep
+ * tester added stays, and a closed letting stays closed. A live home gets viewing times, so there
+ * are always some ahead, and the photos its list gained since it was made (the list only grows
+ * at its end; one a tester took away comes back at the next deploy). Agencies get their number
+ * and logo if they have none, and their developments (BA-15) are made the way an agency makes
+ * one, type by type. Between deploys, the daily upkeep
  * (./seed-upkeep.ts) keeps the homes it made available. It never runs in production.
  */
 
@@ -377,7 +380,7 @@ async function seedType(
   }
   const made = await withOrg(member.organisationId, (tx) =>
     tx
-      .select({ id: lettings.id, unitLabel: lettings.unitLabel })
+      .select({ id: lettings.id, unitLabel: lettings.unitLabel, stage: lettings.stage })
       .from(lettings)
       .where(eq(lettings.unitTypeId, typeId)),
   );
@@ -397,17 +400,22 @@ async function seedType(
     report.developments.homes += rows.length;
   }
   report.homes.existing += made.length;
-  // These reach only the type's homes still being set up, so a second run changes nothing.
-  await setTypeDetails(member, typeId, {
-    criteria: type.criteria,
-    noSmokingIndoors: type.noSmokingIndoors,
-  });
-  await recordTypeRentCheck(member, typeId, { lastLet: 'never' });
+  // Only homes still being set up are set up, so a second run changes nothing and logs nothing.
+  const settingUp = rows.length > 0 || made.some((home) => home.stage === 'setup');
+  if (settingUp) {
+    await setTypeDetails(member, typeId, {
+      criteria: type.criteria,
+      noSmokingIndoors: type.noSmokingIndoors,
+    });
+    await recordTypeRentCheck(member, typeId, { lastLet: 'never' });
+  }
   for (const lettingId of lettingIds) {
     report.viewingTimesAdded += await topUpViewings(member, lettingId, now);
   }
-  const outcome = await putTypeLive(member, typeId);
-  report.homes.notLive += outcome.held + outcome.notReady;
+  if (settingUp) {
+    const outcome = await putTypeLive(member, typeId);
+    report.homes.notLive += outcome.held + outcome.notReady;
+  }
   for (const lettingId of lettingIds) await keepFresh(member, lettingId, now);
 }
 

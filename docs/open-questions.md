@@ -1179,4 +1179,36 @@ Sean, on 16 December 2026: "I want to make sure our component UI/UX for when we 
 
 **Open:**
 
-- **An agency's logo.** Gaff stores none, so no card on the site shows one yet. The card draws one when it is given one; two test logos Sean sent (a square and a wordmark) are on `/dev/ui` alone, and not in Search, where the test copy's agencies are made up. To come back to when the agent workflow is reviewed: where an agency adds its logo, how it is checked and kept (the photo pipeline, ADR-0023), and how a dark logo on a clear ground reads in the dark theme.
+- **An agency's logo.** Stored since Q87, and set for the test copy's agencies by the seed; where an agency adds its own is still open. Before Q87: Gaff stores none, so no card on the site shows one yet. The card draws one when it is given one; two test logos Sean sent (a square and a wordmark) are on `/dev/ui` alone, and not in Search, where the test copy's agencies are made up. To come back to when the agent workflow is reviewed: where an agency adds its logo, how it is checked and kept (the photo pipeline, ADR-0023), and how a dark logo on a clear ground reads in the dark theme.
+
+### Q87. A home's page, made world-class (**Decided**, built)
+
+Sean, on 16 December 2026: "Next, I want to optimise our listings page UI/UX", with Airbnb as the bar and Rightmove, Zoopla, Daft and Zillow for what is particular to renting and to Ireland. Keep it simple, with no schools or transport, and get the information hierarchy right: photos, how much, what it is, where it is, then features, description and letting details. Make it work for agencies above all, as well as private landlords, and for developments as well as single homes, with seed data to test both. Show who lists the home and let a renter call them, but make the primary action an enquiry through Gaff. Put the BER near the top as a visual, as Daft does. "I hate the Zillow page." The plan was put to him first and the pages as screenshots, at both widths, before their tests and docs (Q75), and he approved both.
+
+**Decisions (Sean, 16 December 2026), built (UX-LS-3, UX-LS-4, UX-LS-12 to UX-LS-17):**
+
+- **The head says what a home's card says, in its order** (UX-LS-12): the address, then what the home is with its floor area ("3 bed · 2 bath · House · 105 m²"), then the BER as its badge and when it's available and was listed. The rent is in the action card. The summary line that said the rent again, the "Highlights" that said the bedrooms again and the "Energy rating" section are gone.
+- **The BER is a badge** in the scale's own colours, green for A to red for G, with the rating always written on it. A development's shows its range ("A2–A3").
+- **"Enquire"** is the one primary action (UX-LS-3). It opens the questions as "Ask to view" did; the flow's own words wait for its redesign, which is next. "Call" has the number on the button, and is its icon beside Enquire on a phone. **"Free. You'll hear back either way." is gone** (UX-LS-4): the action card says who lets the home instead.
+- **Letting details are pairs** (UX-LS-13): Lease, Furnishing, People, Pets, Smoking, only as the lister set them.
+- **Features** (UX-LS-14): six with their icons, two across on a desktop, and "Show all" opens the rest in a sheet, as Airbnb's "What this place offers" does.
+- **"Where it is"** (UX-LS-15): a map with the home's pin, Google's where it is set up. A private landlord's home is an area about it, marked "Approximate location", as Search has always shown it (M38).
+- **An agency's logo** (UX-LS-16) beside the rent in the action card, in "Let by", and on its homes' cards in Search, Saved and similar homes. It is stored now, one per agency, made again from its pixels and laid on white (the logo pipeline, ADR-0023). A private landlord is a person and has none.
+- **A development's page is a home's page** (UX-LS-17) with "Choose a home" where a home has its letting details: a card for each type with its available homes, each opening that home's page. Its action card says "From €1,850 a month" and "See homes". A home in a development keeps its own page, with "Part of …" under the address and one card that opens the development.
+- **The seed** has a phone number and a made-up logo for both agencies, a development each (The Boatyard in Dublin, three types; Newcastle Green in Galway, two), five photos or more on every home, and some floor plans: 22 live homes.
+
+**Calls made in the build. Sean's to overrule:**
+
+- **When a home is available is in the head only**, not again in the letting details.
+- **The number is on the Call button**, where the plan had it shown on a press.
+- **A home in a development shows one card for its development**, where the plan had the list of its other homes: the list made the page twice as long.
+- **Similar homes and the page's foot run the width of the page**, three cards across, under the two columns.
+- **On a phone there is no "Show all photos" button**: "1 of 7" on the photo says how many, and a tap opens them.
+- **A home's page and a development's are map pages** (ADR-0022): they carry the policy Google's script needs, so Search opens them in place, and Enquire opens the questions as a new document. The map is asked for only when it is near the screen, and its loads aren't counted in the map's daily counts yet.
+- **"Smoking: Not indoors"** is new wording for the house rule, for the solicitor's list.
+- **The BER's number** is the last of the features, in the sheet.
+
+**Open:**
+
+- **Where an agency adds its logo.** The seed sets the two made-up agencies' logos; an agency's own screen for it comes with the review of the agent workflow (Q86).
+- **Counting the home map's loads** with the search map's (M133), for the cost of Google's map.

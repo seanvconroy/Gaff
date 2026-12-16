@@ -6,7 +6,10 @@ import {
   askToViewHref,
   homeBer,
   homeDescription,
+  homeFeatures,
+  homeFloorArea,
   homeHighlights,
+  homeLettingPairs,
   homeHref,
   homeLettingDetails,
   homePageRobots,
@@ -309,5 +312,96 @@ describe('UX-LS-11: search engines index a home’s page only where the deployme
 
   it('UX-LS-11: a home that isn’t live is never indexed', () => {
     expect(homePageRobots({ live: false, searchIndexing: true }).index).toBe(false);
+  });
+});
+
+describe('UX-LS-12 to UX-LS-14, Q87: the page in a card’s order, and each thing said once', () => {
+  const furnishedHouse: HomeFacts = {
+    ...home,
+    parking: 'space',
+    more: {
+      floorAreaSqm: 105,
+      heating: 'gas',
+      outdoorSpace: 'garden',
+      appliances: ['washing_machine', 'dryer', 'dishwasher'],
+      broadband: 'fibre',
+      ensuites: 1,
+    },
+  };
+
+  it('UX-LS-12: the head’s line of facts ends with the floor area, where the lister gave it', () => {
+    expect(homeFloorArea(furnishedHouse)).toBe('105 m²');
+    expect(homeFloorArea(home)).toBeNull();
+  });
+
+  it('UX-LS-13: letting details are pairs, a label over its value, in the fixed words', () => {
+    expect(homeLettingPairs(home)).toEqual([
+      { label: 'Lease', value: 'A year or longer' },
+      { label: 'Furnishing', value: 'Furnished' },
+      { label: 'People', value: 'Up to 3' },
+      { label: 'Pets', value: 'No pets (assistance dogs always welcome)' },
+      { label: 'Smoking', value: 'Not indoors' },
+    ]);
+  });
+
+  it('UX-LS-13: a move-in date the lister set is a pair; nothing asked is no pair', () => {
+    expect(
+      homeLettingPairs({
+        criteria: { noPets: false, moveInBy: '2027-01-15' },
+        furnished: null,
+        noSmokingIndoors: false,
+      }),
+    ).toEqual([{ label: 'Move in', value: 'By 15 January' }]);
+    expect(homeLettingPairs({ criteria: null, furnished: null, noSmokingIndoors: false })).toEqual(
+      [],
+    );
+  });
+
+  it('UX-LS-12, UX-LS-13: when it is available is in the head, never in the pairs again', () => {
+    expect(homeLettingPairs(home).map((pair) => pair.label)).not.toContain('Available');
+  });
+
+  it('UX-LS-14: features are what the home has, each appliance on its own, then the lister’s own facts', () => {
+    expect(homeFeatures(furnishedHouse)).toEqual([
+      { kind: 'parking', text: 'A parking space' },
+      { kind: 'ensuites', text: '1 en-suite' },
+      { kind: 'heating', text: 'Gas central heating' },
+      { kind: 'outdoorSpace', text: 'Private garden' },
+      { kind: 'washing_machine', text: 'Washing machine' },
+      { kind: 'dryer', text: 'Dryer' },
+      { kind: 'dishwasher', text: 'Dishwasher' },
+      { kind: 'broadband', text: 'Fibre broadband' },
+      { kind: 'fact', text: 'Gas central heating' },
+      { kind: 'fact', text: 'Bins collected on Tuesdays' },
+    ]);
+  });
+
+  it('UX-LS-14: nothing the head or the letting details say is a feature again', () => {
+    const texts = homeFeatures(furnishedHouse).map((feature) => feature.text);
+    for (const said of ['105 m²', '2 bedrooms', '1 bathroom', 'Furnished', 'Apartment']) {
+      expect(texts).not.toContain(said);
+    }
+  });
+
+  it('UX-LS-14: "No parking" is worth knowing, so it is kept, after what the home has', () => {
+    const features = homeFeatures({
+      ...home,
+      parking: 'none',
+      facts: [],
+      more: { heating: 'gas' },
+    });
+    expect(features).toEqual([
+      { kind: 'heating', text: 'Gas central heating' },
+      { kind: 'parking', text: 'No parking' },
+    ]);
+  });
+
+  it('rule 3: a fact about who should apply is not a feature', () => {
+    const features = homeFeatures({
+      ...home,
+      facts: ['Suits a professional couple', 'Quiet road'],
+    });
+    expect(features.map((feature) => feature.text)).toContain('Quiet road');
+    expect(features.map((feature) => feature.text)).not.toContain('Suits a professional couple');
   });
 });

@@ -6,7 +6,9 @@ import { SEARCH, expectPolicyHolds, fits, hasKey, watch } from './support';
  * BA-5, M119 (the live line's ADR-0028, ADR-0022 here): Google's script runs only in a document
  * loaded for a page that shows its map, and goes when the page does. A page's content security
  * policy comes with its document, and in-app links swap pages without one: so going between a
- * map page and any other page is a full page load, in both directions. These tests need no key:
+ * map page and any other page is a full page load, in both directions. Since Q87 a home's page
+ * and a development's show where they are, so they are map pages too, and Search opens them in
+ * place; what is opened from them, where renters type, is not. These tests need no key:
  * Google's script loading at all, and being gone afterwards, is what they look at.
  */
 
@@ -28,19 +30,14 @@ function nextDocument(page: Page, path: RegExp): Promise<Response> {
 const googleLoaded = (page: Page) =>
   page.evaluate(() => typeof (window as { google?: unknown }).google !== 'undefined');
 
-test('M119: Search is entered, and left, with a new document: Google’s script is never refused, and never left behind', async ({
+test('M119, Q87: Search and a home’s page are entered, and left, with a new document: Google’s script is never refused, and never left behind', async ({
   page,
 }) => {
   const seen = watch(page);
-  // A renter arrives on a home's page: from an alert email, say.
-  await page.goto(SEARCH);
-  const href = await fits(page).getByRole('link').first().getAttribute('href');
-  const home = await page.goto(href!);
-  expect(policyOf(home!)).not.toMatch(/google/);
+  // A renter starts on a page without the map.
+  const first = await page.goto('/map-and-place-data');
+  expect(policyOf(first!)).not.toMatch(/google/);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await page.waitForTimeout(1000);
-  seen.elsewhere.length = 0;
-  seen.counted.length = 0;
 
   // In: the link to Search (the wordmark) loads a new document, with the map's policy.
   const [search] = await Promise.all([
@@ -51,21 +48,49 @@ test('M119: Search is entered, and left, with a new document: Google’s script 
   await expect.poll(() => seen.counted, { timeout: 30_000 }).toEqual(SETTLED);
   expectPolicyHolds(seen);
 
-  // Out, by a card: the home's page is a new document, without Google or its policy.
+  // Q87: a home's page shows where it is, so a card opens it in place, under the same policy.
   await page.goto(SEARCH);
   await expect.poll(() => seen.counted.length, { timeout: 30_000 }).toBeGreaterThan(2);
-  const [byCard] = await Promise.all([
-    nextDocument(page, /^\/homes\//),
-    fits(page).getByRole('link').first().click(),
-  ]);
-  expect(policyOf(byCard)).not.toMatch(/google/);
+  let reloaded = false;
+  const onDocument = (response: Response) => {
+    if (response.request().resourceType() === 'document') reloaded = true;
+  };
+  page.on('response', onDocument);
+  await fits(page).getByRole('link').first().click();
+  await expect(page).toHaveURL(/\/homes\/[0-9a-f]{12}/);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  page.off('response', onDocument);
+  expect(reloaded).toBe(false);
+
+  // Out: Enquire opens the questions, where renters type, in a new document without Google.
+  const [asking] = await Promise.all([
+    nextDocument(page, /^\/homes\/[0-9a-f]{12}\/ask$/),
+    page.getByRole('link', { name: 'Enquire' }).first().click(),
+  ]);
+  expect(policyOf(asking)).not.toMatch(/google/);
   expect(await googleLoaded(page)).toBe(false);
-  // Nothing on the home's page asks another site for anything.
   await page.waitForLoadState('load');
   seen.elsewhere.length = 0;
   await page.waitForTimeout(1500);
   expect(seen.elsewhere).toEqual([]);
+  expectPolicyHolds(seen);
+});
+
+test('Q87: a home’s page asks Google for nothing until its map is near the screen', async ({
+  page,
+}) => {
+  const seen = watch(page);
+  await page.goto(SEARCH);
+  const href = await fits(page).getByRole('link').first().getAttribute('href');
+  // A renter arrives on a home's page: from an alert email, say.
+  const home = await page.goto(href!);
+  expect(policyOf(home!)).toContain('https://*.googleapis.com');
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(1500);
+  expect(seen.elsewhere).toEqual([]);
+  // "Where it is", scrolled to: now the map is asked for.
+  await page.getByRole('heading', { name: 'Where it is' }).scrollIntoViewIfNeeded();
+  await expect.poll(() => seen.elsewhere.length, { timeout: 30_000 }).toBeGreaterThan(0);
   expectPolicyHolds(seen);
 });
 

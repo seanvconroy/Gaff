@@ -16,12 +16,18 @@ describe('M119: the pages that show Google’s map', () => {
     '/to-rent',
     '/to-rent/cork',
     '/to-rent/dublin/ranelagh',
+    // Q87: a home's page and a development's show where it is.
+    '/homes/3f9a1c2b7d4e',
+    '/developments/3f9a1c2b7d4e',
     `/lettings/${letting}/setup/pin`,
     // Next.js matches header rules without regard to case, so this gets the policy too.
     `/Lettings/${letting}/setup/pin`,
   ];
   const otherPages = [
-    '/homes/3f9a1c2b7d4e',
+    // What is opened from a home's page is where renters type: never under Google's policy.
+    '/homes/3f9a1c2b7d4e/ask',
+    '/homes/3f9a1c2b7d4e/report',
+    '/developments',
     '/saved',
     '/enquiries',
     '/sign-in',
@@ -38,7 +44,7 @@ describe('M119: the pages that show Google’s map', () => {
     '/internal',
   ];
 
-  it('are Search, places’ pages and "Where is it on the map?", and nothing else', () => {
+  it('are Search, places’ pages, homes’ and developments’ pages and "Where is it on the map?", and nothing else', () => {
     for (const page of mapPages) expect(isMapPage(page), page).toBe(true);
     for (const page of otherPages) expect(isMapPage(page), page).toBe(false);
   });
@@ -52,7 +58,9 @@ describe('M119: the pages that show Google’s map', () => {
 
   it('are left, and reached, with a new document', () => {
     const search = '/';
-    const home = '/homes/3f9a1c2b7d4e';
+    const home = '/saved';
+    const ask = '/homes/3f9a1c2b7d4e/ask';
+    const homePage = '/homes/3f9a1c2b7d4e';
     const pin = `/lettings/${letting}/setup/pin`;
     const address = `/lettings/${letting}/setup/address`;
     // In: Google's script would be refused under the other page's policy.
@@ -65,7 +73,12 @@ describe('M119: the pages that show Google’s map', () => {
     expect(crossesMapBoundary(search, pin)).toBe(false);
     expect(crossesMapBoundary(search, '/to-rent/dublin/ranelagh')).toBe(false);
     expect(crossesMapBoundary('/to-rent/dublin/ranelagh', home)).toBe(true);
-    expect(crossesMapBoundary(home, '/saved')).toBe(false);
+    expect(crossesMapBoundary(home, '/enquiries')).toBe(false);
     expect(crossesMapBoundary(address, '/lettings')).toBe(false);
+    // Q87: Search to a home's page swaps in place; asking to view from it is a new document.
+    expect(crossesMapBoundary(search, homePage)).toBe(false);
+    expect(crossesMapBoundary(homePage, '/developments/3f9a1c2b7d4e')).toBe(false);
+    expect(crossesMapBoundary(homePage, ask)).toBe(true);
+    expect(crossesMapBoundary(ask, homePage)).toBe(true);
   });
 });

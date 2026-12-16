@@ -27,13 +27,11 @@ export const homePageCopy = {
   },
   /** BA-15, Q87: under the address of a home in a development, and over its other homes. */
   moreHomes: (development: string) => `More homes in ${development}`,
-  seeDevelopment: (development: string) => `See ${development}`,
   /** UX-MT-10: a signed-in renter's kept answers, beside the letting details. */
   yourAnswers: 'From the answers on your profile:',
   about: 'About this home',
   showMore: 'Show more',
   showLess: 'Show less',
-  ber: 'Energy rating',
   /** M40 (BA-14): under the rating, where the lister gave it. */
   berNumber: (number: string) => `BER number ${number}`,
   /** M44 (BA-14): a link out to a video or virtual tour. */

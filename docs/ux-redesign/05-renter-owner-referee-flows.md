@@ -116,30 +116,31 @@ Set beside Rightmove, Zoopla, Zillow and Daft on 16 December 2026, and changed t
 
 ## A home's page
 
-One page per live home, public, built from what the operator entered. The order below is the phone's. On a desktop the same blocks sit in a wide column with the action card fixed on the right.
+One page per live home, public, built from what the operator entered. The order below is the phone's. On a desktop the same blocks sit in a wide column with the action card held on the right, and similar homes and the foot run the width of the page under both. Rebuilt on 16 December 2026 (Q87), beside Airbnb, with Daft, Rightmove, Zoopla and Zillow for what is particular to renting.
 
 | Order | Block | Content |
 | --- | --- | --- |
-| 1 | Photos | A gallery to swipe. Tap for full screen |
-| 2 | Title | The address. One summary line: "€1,850 a month · 2-bed apartment · Furnished" |
-| 3 | Action | Fixed at the foot of the screen: the rent, **Ask to view**, and a quiet "Call". Under them: "Free. You'll hear back either way." |
-| 4 | Highlights | Up to five facts with icons. "Show all 14" |
-| 5 | Letting details | Available from; length of stay; most people; pets. Written by Gaff from what the operator set |
-| 6 | About this home | The operator's description. Three lines, then "Show more" |
-| 7 | BER | The rating, or "BER exempt" |
-| 8 | Where it is | The map |
-| 9 | Let by | An agency: its name and PSRA licence number. A private landlord: their first name and "Identity verified" |
-| 10 | Foot | "Report this listing" |
+| 1 | Photos | A gallery to swipe on a phone, a grid of five on a desktop. Tap for full screen. Share and Save (a heart) over its top right corner |
+| 2 | Head | The address. What the home is, as its card says it, with its floor area: "3 bed · 2 bath · House · 105 m²". The BER as its badge, then "Available from 6 January · Listed today". For a home in a development: "Part of The Boatyard" |
+| 3 | Action | The rent, with an agency's logo; **Enquire**; "Call 01 234 5678"; "Let by Liffey Quay". Fixed at the foot of a phone's screen, as the rent, a call icon and Enquire |
+| 4 | Letting details | Pairs, a label over its value: Lease, Furnishing, People, Pets, Smoking. Written by Gaff from what the operator set |
+| 5 | About this home | The operator's description. Three lines, then "Show more" |
+| 6 | Features | Six with their icons, then "Show all 11", which opens them all in a sheet |
+| 7 | Where it is | The map: the home's pin, or for a private landlord's home an area marked "Approximate location" |
+| 8 | Let by | An agency: its logo, name, PSRA licence number and "Call". A private landlord: their first name and "Identity verified" |
+| 9 | More homes in … | A home in a development: one card that opens the development |
+| 10 | Similar homes nearby | Search's own cards |
+| 11 | Foot | "Report this listing"; Terms, Privacy and Cookies |
 
-Save (a heart) and Share sit at the top right.
+A development's page is the same page with one block changed (UX-LS-17): in place of the letting details, **Choose a home**, a card for each type ("Two-bed · 2 bed · 2 bath · Apartment · 72 m² · From €2,950 a month · 3 available") with a row for each available home, each opening that home's own page. Its head says "Studio to 2 bed · Apartments", the BER's range and "8 homes available · Available now", and its action card "From €1,850 a month" and **See homes**.
 
 **UX-LS-1.** Every live letting has a page on Gaff unless its operator has switched that off. `[P7 · Q27]`
 
 **UX-LS-2.** The page is built from the letting. The operator types nothing twice. `[P7]`
 
-**UX-LS-3.** The page has one primary action, "Ask to view". "Call" is a quiet button that shows the lister's number, and on a phone dials it. It's absent if a private landlord gave no number. `[P2 · Q43]`
+**UX-LS-3.** The page has one primary action, **Enquire**, which opens the home's questions ([Asking to view](#asking-to-view)). "Call" is a secondary button with the lister's number on it ("Call 01 234 5678"), and on a phone is its icon beside Enquire; it dials the number. It's absent if the lister gave no number. `[P2 · Q43, Q87]`
 
-**UX-LS-4.** The one reassurance line under the action is the only such line on the page. `[P4 · Q46]`
+**UX-LS-4.** Nothing is under the action but who lets the home ("Let by Liffey Quay"), which goes to their block. There is no line of comfort: "Free. You'll hear back either way." was taken out (Q87). `[P4 · Q46, Q87]`
 
 **UX-LS-5.** Letting details are written by Gaff from the four fixed criteria. Where the renter's needs are known, each line shows how it compares, in words: "Up to 3 people. You said 2." `[rule 3 · Q36]`
 
@@ -154,6 +155,18 @@ Save (a heart) and Share sit at the top right.
 **UX-LS-10.** When the home is let, the page says "This home has been let" and offers "See other homes in Ranelagh". It leaves search at once and is removed 30 days later. `[P9]`
 
 **UX-LS-11.** A home's page loads fast, can be shared with a proper preview (photo, address, rent), and can be found by search engines. It holds nothing about any person. `[P9, P14]`
+
+**UX-LS-12.** The head says what the home's card says, in its order: the address; what the home is, with its floor area; then the BER as its badge (the rating on its band's own colour, green for A to red for G, `src/ui/BerBadge`), when it's available and when it was listed. The rent is in the action card. Nothing in the head is said again lower down: no summary line, no bedrooms or bathrooms among the features, no "Energy rating" section, no "Available" in the letting details. `[P3 · Q86, Q87]`
+
+**UX-LS-13.** Letting details are pairs, a quiet label over its value (`src/ui/DetailGrid`): Lease, Move in, Furnishing, People, Pets, Smoking, each only where the lister set it, in Gaff's fixed words (`homeLettingPairs`). "No pets (assistance dogs always welcome)" says so wherever pets do. `[rule 3 · Q87]`
+
+**UX-LS-14.** Features are what the home has, with an icon each (`src/ui/Features`): parking, en-suites, its floor and lift, heating, outdoor space, each appliance on its own, broadband, then anything else the lister said (`homeFeatures`). Six show, two across on a desktop; "Show all 11" opens them all in a sheet. "No parking" is kept, after what the home has. A fact about who should apply is never a feature. `[P3; rule 3 · Q87]`
+
+**UX-LS-15.** "Where it is" is a map (`src/ui/HomeMap`): an agency's or a landlord team's home at its pin, a private landlord's as an area about the point renters see (within about 150 metres, M38), marked "Approximate location". Google's map where it is set up, asked for only once the map is near the screen; the stand-in otherwise. Zoom in and Zoom out are Gaff's own. A home with no pin has no map. `[P9 · Q51, Q87]`
+
+**UX-LS-16.** An agency's or a landlord team's logo stands for it: beside the rent in the action card, in a white tile in "Let by", and beside the rent on its homes' cards (Q86). One is kept per organisation, made again from its pixels, laid on white and kept small (`prepareLogo`, `setListerLogo`, ADR-0023). A private landlord is a person and has none: nothing on Gaff pictures a person. `[rule 3 · Q86, Q87]`
+
+**UX-LS-17.** A development's page is a home's page with "Choose a home" in place of the letting details: a card for each type (`src/ui/TypeCard`), in a home card's words, with the lowest rent, how many are available and a row for each, each opening that home's own page. A home in a development has "Part of …" under its address and, after "Let by", one card that opens the development. Similar homes leave out its own development's homes. `[P3 · BA-15, Q87]`
 
 ## Asking to view
 

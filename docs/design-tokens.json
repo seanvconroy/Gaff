@@ -207,6 +207,14 @@
     "usage": "Background for the AI label and the AI tile."
    },
    {
+    "name": "logo-bg",
+    "value": {
+     "light": "#ffffff",
+     "dark": "#ffffff"
+    },
+    "usage": "The ground a lister’s logo is drawn on, white in both themes: a logo is made for a white page, and the logo pipeline lays every one on white (UX-LS-16)."
+   },
+   {
     "name": "ber-ink",
     "value": {
      "light": "#131a2a",

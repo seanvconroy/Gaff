@@ -216,7 +216,7 @@ Every one is still a fact about the home or a term of its let, and none is about
 
 **UX-SR-33.** The bar. Under the search box: "Filters" with the number in use; "Save search"; one chip for where the search looks, its places and distance together ("Rathgar and Donnybrook + 2 km"); Rent, Bedrooms and Move in, always there; then Pets considered, Parking and Outdoor space, each turned on and off with one press, as Airbnb's row does; then a chip for whatever else is in use. A chip with choices opens them beside itself above 900px, with the page still in view, and as a sheet below it: changing the rent no longer covers the screen. Every must-have in use is a pressed chip, taken off with one press. Below 900px "Filters" is its icon and count and "Save search" says "Save", so Rent and Bedrooms are on the screen without scrolling; both keep their whole names for a screen reader. `[P4, P6]`
 
-**UX-SR-34.** The sheet. One part for each thing asked, a heading over each and a hairline between, in the order people decide: Where, Rent a month, Bedrooms, Bathrooms, Move in, Type of home, Furnishing, Must have, Lease length, Energy rating, Listed. Above 900px it is wider (720px), with bedrooms and bathrooms side by side. Types and must-haves are chips with an icon each, all in view at every width. The count on the button (UX-SR-19) and the offer to drop a filter (UX-SR-20) are as they were. `[P4, P12]`
+**UX-SR-34 (its order changed by UX-SR-42).** The sheet. One part for each thing asked, a heading over each and a hairline between, in the order people decide: Where, Rent a month, Bedrooms, Bathrooms, Move in, Type of home, Furnishing, Must have, Lease length, Energy rating, Listed. Above 900px it is wider (720px), with bedrooms and bathrooms side by side. Types and must-haves are chips with an icon each, all in view at every width. The count on the button (UX-SR-19) and the offer to drop a filter (UX-SR-20) are as they were. `[P4, P12]`
 
 ### Keywords: not built
 
@@ -300,6 +300,16 @@ Sean looked at the second pass built and said it was not what he wanted: it had 
 - **Without a chart** (nothing fits the rest of the search, or it hasn't come) there are the two boxes alone.
 - **Nothing new is asked of anyone or kept.** The chart is a count of homes by rent for a search's address, less its price (`/api/search/prices`), the same answer for everyone. It is a drawing for the eye: the handles are read out by name and value, and the count on the button says what a range finds.
 
+**UX-SR-42 (replaces UX-SR-34's order; Sean, 16 December 2026, Q78).** The sheet's parts are in the order a renter decides, three questions one after the other, with no heading over the three:
+
+| The question | The parts, in order |
+| --- | --- |
+| Does it fit me? | Price, Rooms, Type of home, Furnishing |
+| Can I get it in time? | Move in, Listed, Lease length |
+| What is it like? | Features, Energy rating |
+
+Furnishing is with what a home must be: someone with their own furniture isn't looking for a furnished flat. "Listed" is beside "Move in", since a home is often gone within a day of being listed. The bar is unchanged (UX-SR-40): Price, Bedrooms and Move in are always on it, and a chip for anything else set follows in this order. A search's address writes its values in the same order; an older address opens the same search. `[P4, P12]`
+
 ### Calls made in the build. Sean's to overrule
 
 - **The distance is asked when the box is opened**, at the head of its list, not shown all the time: always on, it would cost a phone a whole row of the header.
@@ -370,6 +380,7 @@ The first stage, on 12 December 2026, by the rules a build session follows: the 
 | UX-SR-39, the words | `src/copy/search.ts` |
 | UX-SR-40, the bar | `SearchControls` |
 | UX-SR-41, the price on a chart | `priceChart` and `onTheLine` (`src/domain/search/prices.ts`); `rentsOnGaff` in the query; `/api/search/prices`; `src/ui/RangeSlider`; `PriceFilter` in `_search` |
+| UX-SR-42, the order | `filterKeys` in `src/domain/search/filters.ts`; `panels` and the sheet in `SearchControls` |
 
 The third pass took these out again: the "Where" panel and its "Distance" list, the lists of rents and rooms, the most bedrooms and bathrooms, "Now" and "Within a month" as controls, the one-press chips (`FilterChips`' `toggle`), and the offer of a filter to drop (`dropOffers`, UX-SR-20). Its tests are named `Q75`.
 

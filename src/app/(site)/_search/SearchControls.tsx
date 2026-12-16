@@ -87,13 +87,13 @@ const panels = {
   rent: ['minRent', 'maxRent'],
   beds: ['beds'],
   baths: ['baths'],
-  moveIn: ['moveFrom', 'moveTo', 'moveWhen'],
   type: ['type'],
   furnishing: ['furnishing'],
-  musts,
-  lease: ['minLease', 'maxLease'],
-  ber: ['ber'],
+  moveIn: ['moveFrom', 'moveTo', 'moveWhen'],
   listed: ['listed'],
+  lease: ['minLease', 'maxLease'],
+  musts,
+  ber: ['ber'],
 } as const satisfies Record<string, readonly FilterKey[]>;
 type OnePanel = keyof typeof panels;
 type Panel = 'all' | OnePanel;
@@ -354,6 +354,7 @@ function FilterSheet({
         base={filters}
         nearby={nearby}
         today={today}
+        nearby={nearby}
         onChange={(next) => setDraft(next ? queryOf(next, nearby) : null)}
         onShow={onShow}
       />
@@ -376,11 +377,14 @@ function FilterForm({
   base,
   nearby,
   today,
+  nearby,
   onChange,
   onShow,
 }: {
   id: string;
   panel: Panel;
+  /** The box the homes are shown in, where the search names no place: the chart counts there too. */
+  nearby: BBox | null;
   /** The search the controls start from. */
   base: SearchFilters;
   /** The box the homes are shown in when the search names no place: the chart counts there too. */
@@ -543,34 +547,6 @@ function FilterForm({
           ) : null}
         </Section>
       ) : null}
-      {shows('moveIn') ? (
-        <Section heading={all ? searchCopy.groups.move : null}>
-          <div className={styles.dates}>
-            <DateField
-              name="earliest"
-              fill
-              label={words.moveFrom}
-              min={today}
-              defaultValue={base.moveFrom ?? ''}
-              placeholder={searchCopy.any}
-              onChange={(date) => {
-                setEarliest(date);
-                hold('earliest', date);
-              }}
-            />
-            <DateField
-              name="latest"
-              fill
-              label={words.moveTo}
-              min={earliest && earliest > today ? earliest : today}
-              defaultValue={base.moveTo ?? ''}
-              placeholder={searchCopy.any}
-              onChange={(value) => hold('latest', value)}
-            />
-          </div>
-          {errors.dates ? <FieldError id={`${id}-dates`}>{errors.dates}</FieldError> : null}
-        </Section>
-      ) : null}
       {shows('type') ? (
         <Section heading={all ? words.type : null}>
           <Chips
@@ -601,6 +577,86 @@ function FilterForm({
               label: searchCopy.furnishings[each],
             }))}
             defaultValue={base.furnishing ?? []}
+          />
+        </Section>
+      ) : null}
+      {shows('moveIn') ? (
+        <Section heading={all ? searchCopy.groups.move : null}>
+          <div className={styles.dates}>
+            <DateField
+              name="earliest"
+              fill
+              label={words.moveFrom}
+              min={today}
+              defaultValue={base.moveFrom ?? ''}
+              placeholder={searchCopy.any}
+              onChange={(date) => {
+                setEarliest(date);
+                hold('earliest', date);
+              }}
+            />
+            <DateField
+              name="latest"
+              fill
+              label={words.moveTo}
+              min={earliest && earliest > today ? earliest : today}
+              defaultValue={base.moveTo ?? ''}
+              placeholder={searchCopy.any}
+              onChange={(value) => hold('latest', value)}
+            />
+          </div>
+          {errors.dates ? <FieldError id={`${id}-dates`}>{errors.dates}</FieldError> : null}
+        </Section>
+      ) : null}
+      {shows('listed') ? (
+        <Section heading={all ? words.listed : null}>
+          <Chips
+            name="new"
+            legend={words.listed}
+            hideLegend
+            wrap
+            options={[
+              { value: '', label: 'Any time' },
+              ...LISTED_DAYS.map((days) => ({
+                value: String(days),
+                label: searchCopy.listedOptions[days],
+              })),
+            ]}
+            defaultValue={base.listed ? String(base.listed) : ''}
+          />
+        </Section>
+      ) : null}
+      {shows('lease') ? (
+        <Section heading={all ? words.minLease : null}>
+          <Stepper
+            name="minlease"
+            label={searchCopy.min}
+            steps={[
+              anyStep,
+              ...leases.map((months) => ({
+                value: String(months),
+                label: searchCopy.leases[months],
+              })),
+            ]}
+            defaultValue={base.minLease ? String(base.minLease) : ''}
+            fewer={searchCopy.fewer(`${words.minLease}, ${searchCopy.min}`)}
+            more={searchCopy.more(`${words.minLease}, ${searchCopy.min}`)}
+            onChange={(value) => hold('minlease', value)}
+          />
+          <Stepper
+            name="maxlease"
+            label={searchCopy.max}
+            steps={[
+              anyStep,
+              ...leases.map((months) => ({
+                value: String(months),
+                label: searchCopy.leases[months],
+              })),
+            ]}
+            defaultValue={base.maxLease ? String(base.maxLease) : ''}
+            fewer={searchCopy.fewer(`${words.minLease}, ${searchCopy.max}`)}
+            more={searchCopy.more(`${words.minLease}, ${searchCopy.max}`)}
+            onChange={(value) => hold('maxlease', value)}
           />
         </Section>
       ) : null}
@@ -638,40 +694,6 @@ function FilterForm({
           </div>
         </Section>
       ) : null}
-      {shows('lease') ? (
-        <Section heading={all ? words.minLease : null}>
-          <Stepper
-            name="minlease"
-            label={searchCopy.min}
-            steps={[
-              anyStep,
-              ...leases.map((months) => ({
-                value: String(months),
-                label: searchCopy.leases[months],
-              })),
-            ]}
-            defaultValue={base.minLease ? String(base.minLease) : ''}
-            fewer={searchCopy.fewer(`${words.minLease}, ${searchCopy.min}`)}
-            more={searchCopy.more(`${words.minLease}, ${searchCopy.min}`)}
-            onChange={(value) => hold('minlease', value)}
-          />
-          <Stepper
-            name="maxlease"
-            label={searchCopy.max}
-            steps={[
-              anyStep,
-              ...leases.map((months) => ({
-                value: String(months),
-                label: searchCopy.leases[months],
-              })),
-            ]}
-            defaultValue={base.maxLease ? String(base.maxLease) : ''}
-            fewer={searchCopy.fewer(`${words.minLease}, ${searchCopy.max}`)}
-            more={searchCopy.more(`${words.minLease}, ${searchCopy.max}`)}
-            onChange={(value) => hold('maxlease', value)}
-          />
-        </Section>
-      ) : null}
       {shows('ber') ? (
         <Section heading={all ? words.ber : null}>
           <Chips
@@ -684,24 +706,6 @@ function FilterForm({
               ...berBands.map((band) => ({ value: band, label: searchCopy.berOptions[band] })),
             ]}
             defaultValue={base.ber ?? ''}
-          />
-        </Section>
-      ) : null}
-      {shows('listed') ? (
-        <Section heading={all ? words.listed : null}>
-          <Chips
-            name="new"
-            legend={words.listed}
-            hideLegend
-            wrap
-            options={[
-              { value: '', label: 'Any time' },
-              ...LISTED_DAYS.map((days) => ({
-                value: String(days),
-                label: searchCopy.listedOptions[days],
-              })),
-            ]}
-            defaultValue={base.listed ? String(base.listed) : ''}
           />
         </Section>
       ) : null}

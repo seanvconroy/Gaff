@@ -943,7 +943,7 @@ Sean, on 16 December 2026: "Why is every change I'm asking for taking >30 minute
 
 Sean, on 16 December 2026, with screenshots of Airbnb's and Zillow's price and rooms filters: "Ideally, for the price, we should have that kind of chart of prices or price distribution that users can scroll between." Asked whether the Bedrooms chip should become "Beds & baths" too, he said no: "let's just keep it as bedrooms. I think this is the important filter to show by default." And on how far to follow them: "We're not reinventing the wheel here. Airbnb and Zillow literally both have these components. Let's just copy them pretty much." He approved the screens from screenshots before the tests and docs were written (Q75's rule).
 
-**Decision (Sean, 16 December 2026), built the same day (UX-SR-41):**
+**Decision (Sean, 16 December 2026), built the same day (UX-SR-42):**
 
 - **Price is a chart of rents with a handle at each end**, and the Min and Max boxes under it, in the Price chip's panel and in the Filters sheet.
 - **The Bedrooms chip and "Rooms" in the sheet stay as they are.**
@@ -958,3 +958,19 @@ What it does, and the rule for the line, is in [section 14](ux-redesign/14-searc
 - **With twenty homes or more, the line stops at the rent 97 in 100 of them are at or under.** One very dear home would otherwise push every other bar into a corner. The homes above it are counted in the last bar and are found with no Max, and a dearer Max can still be typed. Airbnb's line ends with a "+" the same way.
 
 **Worth knowing.** The chart is only as full as the homes on Gaff. On the test copy, with nine homes, it is nine thin bars.
+### Q78. The order of the filters (**Decided**)
+
+Sean, on 16 December 2026: "I want to make sure our ordering and grouping of filters makes a whole lot of sense." He set the sheet beside Rightmove, Zoopla, Zillow and Airbnb, and said how he looks for a flat himself: the price, the rooms and the furnishing first, then the move-in date and when the home was listed ("typically, you need to get in within 24 hours of listing"), and the energy rating, the lease and the features after that.
+
+**Decided (Sean, 16 December 2026), from a plan and then screenshots; built the same day (UX-SR-42).** The sheet follows three questions, in order:
+
+1. **Does it fit me?** Price, Rooms, Type of home, Furnishing.
+2. **Can I get it in time?** Move in, Listed, Lease length.
+3. **What is it like?** Features, Energy rating.
+
+- **Furnishing is fourth**, with what a home must be. It was first put seventh, as most Irish homes to rent are furnished; Sean moved it: "if I have a bunch of furniture, I'm not going to look for a furnished flat."
+- **Lease length stays with Move in and Listed**, above Features: when, and for how long, is one thought.
+- **Features stay above the energy rating**: pets and parking decide it for the renters who need them, and they are the first two shown.
+- **The bar is unchanged**: Filters, Price, Bedrooms and Move in. Type of home isn't added, though the others pin it: with three types and few homes it rarely narrows an Irish search, and a move-in date does. "Listed" isn't pinned: results open newest first, and a saved search alerts within minutes.
+- **No headings over the three groups.** The order carries it.
+

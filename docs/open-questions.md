@@ -1105,3 +1105,14 @@ Sean, on 16 December 2026, as final feedback on the search filters. The plan was
 - "Under a year", a renter's answer to "How long would you like to stay?", is kept as 9 months and read as 9 where it was kept as 6. It stays the longest stay it can mean, so it is never counted against someone who might meet a lister's 9 months.
 - A sentence in the search box that says "3 months" or "9 months" is read as that length; before, anything under a year was 6.
 - A keyword is plain text matching in the database, with no model. "Pets" still finds "no pets": the Pets considered chip is the way to ask that.
+
+### Q85. Signed-out search after Sean's review: saving works for everyone, plain messages, deliberate suggestions, and "No exact matches" (**Decided**, built in parts)
+
+Sean, on 16 December 2026, after testing search signed out as a renter would: the example searches are too long; the messages are odd ("Gaff didn't understand that", "Enter a price in euro", "Gaff is new"); the empty state should be as good as Airbnb's; "Save search" sent him to Today after sign-in; and the places suggested in an empty search box looked random. The plan was put to him and he left the calls to the build: "think carefully from first principles and follow UX best practice", for ten homes and for a thousand.
+
+**Part 1, built: saving a search or a home works for someone who lets.**
+
+- **The fault.** Sign-in came back to the search at `/`, and `/` sends anyone whose open side is letting to Today. Sean's account lets homes, so the sheet never opened. The journey only ever signed in a new person, who is made a renter on the way.
+- **Signing in to save a search or a home opens the renting side** (`savingFromNext`), adding it for someone who only lets. They land back on what they were saving. Their letting side is one switch away in the account menu. Opening Saved, Enquiries or a home's page still changes nothing for someone who lets: only the act of saving does.
+- **An address that asks a search is that search.** A renter with an enquiry waiting was sent to Enquiries on signing in, even when signing in to save a search. Now only the bare `/` is "opening Gaff" (UX-RH-2).
+

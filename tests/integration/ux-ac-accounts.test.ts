@@ -350,6 +350,30 @@ describe('UX-AC-6, UX-AC-10: first run', () => {
     expect(await keys(landlord.id)).toHaveLength(1);
   });
 
+  it('Q85: someone who lets and signs in to save a search or a home comes back renting', async () => {
+    const landlord = await createTestPerson();
+    await ensureOwnHomes(landlord);
+    const open = async () => {
+      const { contexts, profile } = await holdingsOf(landlord.id);
+      return currentContext(contexts, {
+        side: profile.lastSide,
+        organisationId: profile.lastOrganisationId,
+      })?.side;
+    };
+    expect(await open()).toBe('letting');
+    await startRentingIfArriving(landlord.id, '/saved/search?back=%2F%3Fwhere%3Dgreystones');
+    // Renting is added and open; what they let is still theirs.
+    expect(await keys(landlord.id)).toHaveLength(2);
+    expect(await open()).toBe('renting');
+    // Back on the letting side, opening Saved leaves them there: only saving switches.
+    const [own] = (await holdingsOf(landlord.id)).contexts.filter((c) => c.side === 'letting');
+    await switchContext(landlord, own!.key);
+    await startRentingIfArriving(landlord.id, '/saved');
+    expect(await open()).toBe('letting');
+    await startRentingIfArriving(landlord.id, '/saved/save?home=3f9a1c2b7d4e&back=%2F');
+    expect(await open()).toBe('renting');
+  });
+
   it('UX-AC-10: where they got to is kept on their profile, and cleared when they finish', async () => {
     const person = await createTestPerson();
     const entry = await aRegisterEntry();

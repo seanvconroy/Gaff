@@ -7,8 +7,11 @@ import {
   expectAccessible,
   isoDateInDays,
   latestCodeFor,
+  openAccountMenu,
   screenshot,
   settled,
+  signOut,
+  signUpLandlord,
   signUpRenter,
   uniqueEmail,
 } from './support';
@@ -337,6 +340,38 @@ test('Q83, UX-SR-10, UX-SR-43, UX-SR-47: signed out, saving a search takes a sig
   await page.reload();
   await expect(page.getByLabel('Email alerts')).toHaveValue('off');
   await signedOut.close();
+  await context.close();
+});
+
+test('Q85: someone who lets homes signs in to save a search, and lands back on it with the sheet open', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ viewport: desktop, locale: 'en-IE' });
+  const page = await context.newPage();
+  // They let a home they own, and nothing else: Gaff opens on the letting side for them.
+  const email = await signUpLandlord(page);
+  await page.goto('/today');
+  await signOut(page);
+
+  // Signed out, they look for a home and ask to save the search.
+  await page.goto('/?where=westport&beds=3');
+  await page.getByRole('button', { name: 'Save search' }).click();
+  await expect(page.getByRole('heading', { name: /Sign in/ }).first()).toBeVisible();
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
+  await page.getByLabel('Six-digit code').fill(await latestCodeFor(email));
+
+  // Back on the search, never Today, with the sheet they asked for open.
+  await expect(page).toHaveURL(/[?&]where=westport/);
+  const sheet = page.getByRole('dialog', { name: 'Save search' });
+  await expect(sheet.getByText('Westport, Co. Mayo · 3+ bedrooms')).toBeVisible();
+  await saveFromSheet(page);
+  await expect(page.getByRole('status').filter({ hasText: 'Search saved' })).toBeVisible();
+  // They are on the renting side now, where Saved is; what they let is one switch away.
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Saved' })).toBeVisible();
+  const menu = await openAccountMenu(page);
+  await expect(menu.getByRole('menuitem', { name: 'Switch to letting' })).toBeVisible();
   await context.close();
 });
 

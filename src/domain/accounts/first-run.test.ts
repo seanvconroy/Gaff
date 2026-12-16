@@ -9,6 +9,7 @@ import {
   nextStep,
   purposeFromNext,
   purposes,
+  savingFromNext,
   stepsFor,
 } from './first-run';
 
@@ -81,6 +82,17 @@ describe('UX-AC-6: first run asks one question per screen, and never more than f
     expect(purposeFromNext('/lettings/new/extra')).toBeNull();
     expect(purposeFromNext(null)).toBeNull();
     expect(purposeFromNext('')).toBeNull();
+  });
+});
+
+describe('Q85: saving a home or a search is done as a renter', () => {
+  it('only the two addresses that save say so', () => {
+    expect(savingFromNext('/saved/save?home=3f9a1c2b7d4e&back=%2F')).toBe(true);
+    expect(savingFromNext('/saved/search?back=%2F%3Fwhere%3Dgreystones')).toBe(true);
+    // Opening Saved, Enquiries or a home's page changes nothing for someone who lets.
+    for (const next of ['/saved', '/enquiries', '/homes/3f9a1c2b7d4e', '/today', '', null]) {
+      expect(savingFromNext(next)).toBe(false);
+    }
   });
 });
 

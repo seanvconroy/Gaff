@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { findProtectedGrounds } from '@/domain/compliance/protected-grounds';
 import { isPublicRef } from '@/domain/homes/home-page';
-import { PROFILE_UNUSED_YEARS } from '@/domain/profile/retention';
 import {
   type filterKeys,
   filtersToParams,
@@ -35,7 +34,7 @@ export const savedHomeRefSchema = z.string().refine(isPublicRef);
  * UX-SR-26: three things a search can hold are never kept with it. "Ground floor or a lift"
  * is used for that search alone, because asking for it may reveal a disability (rule 3). And
  * "Listed" means nothing to an alert, which only ever tells of homes listed since it was saved.
- * Keywords are kept (Q82): a renter's search is theirs to keep as they made it. But a keyword
+ * Keywords are kept (Q84): a renter's search is theirs to keep as they made it. But a keyword
  * that touches a protected ground ("hap", "wheelchair") is used for that search alone, like
  * "Ground floor or a lift", so Gaff never holds such a word against a person's name.
  * (The order of the results isn't a filter at all.) The test beside this file holds that the
@@ -76,7 +75,7 @@ export const NEVER_KEPT = ['access', 'listed'] as const satisfies ReadonlyArray<
   (typeof filterKeys)[number]
 >;
 
-/** Q82: keywords that ask what "Ground floor or a lift" asks: never kept, as it isn't. */
+/** Q84: keywords that ask what "Ground floor or a lift" asks: never kept, as it isn't. */
 const ACCESS_WORDS = /\b(wheelchairs?|accessib\w*|step ?free|mobility|lifts?|ground floor)\b/;
 
 /**
@@ -115,52 +114,24 @@ export function searchKey(filters: SearchFilters): string {
   return new URLSearchParams(filtersToParams(filtersToKeep(filters))).toString();
 }
 
-/** UX-SR-10: an email address is all a signed-out person gives. */
-export const alertEmailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
-
-/** At most this many saved searches waiting on one address to be confirmed. */
-export const MAX_UNCONFIRMED_PER_EMAIL = 5;
-/** At most this many saved searches for one person or one address. */
+/** At most this many saved searches for one person. */
 export const MAX_SAVED_SEARCHES = 20;
 
-/** A saved search held by an email address alone is dropped if it isn't confirmed in a day. */
-export const CONFIRM_WITHIN_HOURS = 24;
-
 /**
- * Rule 9: a saved search held by an email alone (no profile) lasts two years from when it was
- * confirmed, the same period as an unused profile (Q25, UX-PF-7), then the retention job deletes
- * it. "Stop these" deletes it at once. One held on a profile goes with the profile.
+ * M86 (Q51), UX-SR-46: how a saved search tells its renter. As soon as a home that fits is
+ * listed (the default), a couple of minutes' worth of homes in one email; once a day, at 8am
+ * Irish time; once a week, at 8am on a Monday; or not at all (`off`): the search is kept on
+ * Saved and sends nothing. The choice is on each search: asked as it is saved, and changed on
+ * Saved or from the foot of every alert.
  */
-export const EMAIL_SEARCH_YEARS = PROFILE_UNUSED_YEARS;
-
-export type EmailSearchRetention = 'keep' | 'delete';
-
-export function emailSearchRetention(
-  search: { createdAt: Date; confirmedAt: Date | null },
-  now: Date,
-): EmailSearchRetention {
-  if (search.confirmedAt === null) {
-    return now.getTime() - search.createdAt.getTime() >= CONFIRM_WITHIN_HOURS * 3_600_000
-      ? 'delete'
-      : 'keep';
-  }
-  const [y, m, d] = irishToday(search.confirmedAt).split('-').map(Number) as [
-    number,
-    number,
-    number,
-  ];
-  const deleteOn = new Date(Date.UTC(y + EMAIL_SEARCH_YEARS, m - 1, d)).toISOString().slice(0, 10);
-  return irishToday(now) >= deleteOn ? 'delete' : 'keep';
-}
-
-/**
- * M86 (Q51): how a saved search tells its renter. As soon as a home that fits is listed (the
- * default), a couple of minutes' worth of homes in one email; or once a day, at 8am Irish time.
- * The choice is on each search, changed on Saved and from the foot of every alert.
- */
-export const alertFrequencies = ['instant', 'daily'] as const;
+export const alertFrequencies = ['instant', 'daily', 'weekly', 'off'] as const;
 export type AlertFrequency = (typeof alertFrequencies)[number];
 export const alertFrequencySchema = z.enum(alertFrequencies);
+
+/** UX-SR-46: the choices that send an email: what the alert job runs for. */
+export const emailingFrequencies = ['instant', 'daily', 'weekly'] as const;
+export type EmailingFrequency = (typeof emailingFrequencies)[number];
+export const emailingFrequencySchema = z.enum(emailingFrequencies);
 
 /**
  * M87: an instant alert waits this long for other homes, so several listed together are one
@@ -189,32 +160,42 @@ export function dailyAlertsMayGo(now: Date): boolean {
   return Number(irishClock(now).slice(0, 2)) >= DAILY_HOUR;
 }
 
-/** A home as an alert sees it: search's facts, and when it was last news. */
-export type AlertableHome = SearchableHome & {
-  /**
-   * M86: when it was last news: when it went live, or when its rent last came down, whichever
-   * is later. Missing: when it went live.
-   */
-  newsAt?: Date;
-};
+/** UX-SR-46: the weekly email goes on a Monday (0 is Sunday). */
+export const WEEKLY_DAY = 1;
 
-const newsOf = (home: AlertableHome) => home.newsAt ?? home.liveAt;
+/** UX-SR-46: whether it is a Monday in Ireland, at 8am or later, so the week's email may go. */
+export function weeklyAlertsMayGo(now: Date): boolean {
+  const today = new Date(`${irishToday(now)}T12:00:00Z`);
+  return today.getUTCDay() === WEEKLY_DAY && dailyAlertsMayGo(now);
+}
+
+/** A home as an alert sees it: what search knows of it. */
+export type AlertableHome = SearchableHome;
 
 /** What the alert job knows of one saved search. */
 export interface SearchToAlert {
   filters: SearchFilters;
-  /** When it was saved (or confirmed): only homes that are news after it are new to it. */
+  /** When it was saved, or last changed. */
   since: Date;
   /** Homes already told about, by public reference: each home once. */
   told: readonly string[];
+  /**
+   * UX-SR-44: the homes that fitted when it was saved, by public reference: what the renter was
+   * looking at as they saved it. Null: a search saved before these were kept, which goes by
+   * when a home went live.
+   */
+  known: readonly string[] | null;
 }
 
 /**
- * UX-SR-10, UX-MT-16, M86: the homes a saved search tells its renter about. A home that fits
- * everything asked (search's own matcher, `searchHomes`), that went live or came down in rent
- * after the search was saved, and hasn't been told about before. Homes that are only close
- * aren't sent: an alert says a home fits. Nothing about any operator or any renter decides who
- * is told: only the search and the home's own facts.
+ * UX-SR-10, UX-MT-16, UX-SR-44: the homes a saved search tells its renter about. A home that
+ * fits everything asked (search's own matcher, `searchHomes`), that the renter wasn't shown when
+ * they saved the search, and hasn't been told about since. It doesn't matter how the home came
+ * to fit: listed, switched on to gaff.ie later, put back after a hold, or its rent brought down
+ * to within what was asked (Q83). A home they were shown is never news, whatever its rent does:
+ * nobody asked to hear that. Homes that are only close aren't sent: an alert says a home fits.
+ * Nothing about any operator or any renter decides who is told: only the search and the home's
+ * own facts.
  */
 export function newHomesFor<H extends AlertableHome>(
   search: SearchToAlert,
@@ -222,11 +203,27 @@ export function newHomesFor<H extends AlertableHome>(
   g: Gazetteer,
 ): H[] {
   const told = new Set(search.told);
+  const known = search.known === null ? null : new Set(search.known);
+  const since = search.since.getTime();
+  const isNews = (home: H) =>
+    known === null ? home.liveAt.getTime() > since : !known.has(home.id);
   return searchHomes(
-    homes.filter((home) => newsOf(home).getTime() > search.since.getTime() && !told.has(home.id)),
+    homes.filter((home) => !told.has(home.id) && isNews(home)),
     search.filters,
     g,
   ).fits;
+}
+
+/**
+ * UX-SR-44: the homes a search knows as it is saved: every home that fits it now. They are what
+ * the renter is looking at, so none of them is news.
+ */
+export function homesKnownTo<H extends SearchableHome>(
+  filters: SearchFilters,
+  homes: readonly H[],
+  g: Gazetteer,
+): string[] {
+  return searchHomes(homes, filters, g).fits.map((home) => home.id);
 }
 
 /**
@@ -237,28 +234,60 @@ export function alertDueToday(lastSentAt: Date | null, now: Date): boolean {
   return lastSentAt === null || irishToday(lastSentAt) !== irishToday(now);
 }
 
-/** The most homes one alert lists. The rest wait for the next email. */
+/**
+ * UX-SR-49: how long one look at a saved search lasts. Opening it again within this (a change
+ * of order, a refresh) is the same look: the homes marked "New" stay marked.
+ */
+export const SEARCH_VISIT_MINUTES = 30;
+
+/**
+ * UX-SR-49: what opening a saved search does to when it was seen. Every opening is seeing it,
+ * so `lastSeenAt` moves to now and Saved counts only what is listed after. What the search marks
+ * "New" is measured from the look before this one (`seenBeforeAt`), which moves only when a new
+ * look starts: within one look the same homes stay marked. `since` is when the search was saved
+ * or last changed: what "before" means the first time it is opened.
+ */
+export function openingSearch(
+  seen: { lastSeenAt: Date | null; seenBeforeAt: Date | null; since: Date },
+  now: Date,
+): { lastSeenAt: Date; seenBeforeAt: Date } {
+  const sameLook =
+    seen.lastSeenAt !== null &&
+    now.getTime() - seen.lastSeenAt.getTime() < SEARCH_VISIT_MINUTES * 60_000;
+  return {
+    lastSeenAt: now,
+    seenBeforeAt: sameLook ? (seen.seenBeforeAt ?? seen.since) : (seen.lastSeenAt ?? seen.since),
+  };
+}
+
+/** The most homes one alert shows. It says how many more there are, and links to them all. */
 export const MAX_HOMES_PER_ALERT = 10;
 
 /**
  * One email's homes, across every search of one person or address: each home once, even when
- * two searches find it, newest first, at most `MAX_HOMES_PER_ALERT`.
+ * two searches find it, newest first. UX-SR-48: the email shows `MAX_HOMES_PER_ALERT` at most
+ * and says how many `more` there are; every home found is told, so a long list is one email
+ * and never a run of them.
  */
 export function homesForOneEmail<H extends AlertableHome>(
   perSearch: ReadonlyArray<{ searchId: string; homes: readonly H[] }>,
-): { homes: H[]; told: Map<string, string[]> } {
+): { homes: H[]; more: number; told: Map<string, string[]> } {
   const seen = new Map<string, H>();
   for (const { homes } of perSearch) for (const home of homes) seen.set(home.id, home);
-  const homes = [...seen.values()]
-    .sort((a, b) => newsOf(b).getTime() - newsOf(a).getTime() || a.id.localeCompare(b.id))
-    .slice(0, MAX_HOMES_PER_ALERT);
-  const sent = new Set(homes.map((home) => home.id));
+  const all = [...seen.values()].sort(
+    (a, b) => b.liveAt.getTime() - a.liveAt.getTime() || a.id.localeCompare(b.id),
+  );
+  const homes = all.slice(0, MAX_HOMES_PER_ALERT);
   const told = new Map<string, string[]>();
   for (const { searchId, homes: found } of perSearch) {
-    const these = found.filter((home) => sent.has(home.id)).map((home) => home.id);
-    if (these.length > 0) told.set(searchId, these);
+    if (found.length > 0) {
+      told.set(
+        searchId,
+        found.map((home) => home.id),
+      );
+    }
   }
-  return { homes, told };
+  return { homes, more: all.length - homes.length, told };
 }
 
 /**
@@ -298,5 +327,5 @@ export function savedHomeChanges(
   return changes;
 }
 
-/** The token in a saved search's links (confirm, stop): 32 random bytes, base64url. */
+/** The token in a saved search's "Unsubscribe" link: 32 random bytes, base64url. */
 export const SEARCH_TOKEN = /^[A-Za-z0-9_-]{43}$/;

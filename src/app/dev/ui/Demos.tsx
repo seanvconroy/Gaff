@@ -391,7 +391,7 @@ export function PlaceSearchDemo() {
 }
 
 /** Option rows: off, on with its one value, and a plain yes or no. */
-/** Section 8, "Keywords" (UX-SR-44): the box, with two keywords already added. */
+/** Section 8, "Keywords" (UX-SR-53): the box, with two keywords already added. */
 export function KeywordsDemo() {
   return (
     <Keywords

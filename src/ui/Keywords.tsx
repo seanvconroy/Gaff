@@ -6,7 +6,7 @@ import { Button } from './Button';
 import styles from './Keywords.module.css';
 
 /**
- * Keywords (section 8, "Keywords"; Q82): a box to type a word or a phrase in, and under it the
+ * Keywords (section 8, "Keywords"; Q84): a box to type a word or a phrase in, and under it the
  * ones already added, each a chip that pressing takes out. Enter, a comma or "Add" adds what is
  * typed. What is typed and not yet added still counts, so nothing is lost by pressing the
  * form's button first. One layout at every width.

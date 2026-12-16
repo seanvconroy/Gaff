@@ -876,7 +876,7 @@ This overrules three earlier calls: "Bedrooms: at least, with Exactly this many"
 
 **Chosen in the build. Sean's to overrule** (each is set out in section 14):
 
-- **No keyword search (reversed on 16 December 2026: Q82).** Sean said it "could make sense". Gaff's must-haves are facts listers give, so a keyword finds nothing a chip doesn't; and words in a description are where "no pets" is found for "pets" and where protected grounds turn up.
+- **No keyword search (reversed on 16 December 2026: Q84).** Sean said it "could make sense". Gaff's must-haves are facts listers give, so a keyword finds nothing a chip doesn't; and words in a description are where "no pets" is found for "pets" and where protected grounds turn up.
 - **A distance round an area is a circle** from the place's middle, since the place index has no boundary lines.
 - **The rent is two lists**, not Airbnb's chart and slider.
 - **A home free before the renter's earliest day is shown as close**, not hidden.
@@ -1026,7 +1026,68 @@ Sean, on 16 December 2026, with Rightmove's search beside Gaff's: a renter can t
 - **The first example is the one Sean gave**, Ranelagh with a balcony under €2,000, and it is where they rest.
 - **Not built:** example searches to tap when the box opens, and what Gaff understood shown as chips while typing. Both were offered and left for now.
 
-### Q82. Lease lengths as Daft has them, keywords, and Price and Bedrooms on the bar (**Decided**)
+### Q82. Saved searches and alerts, as good as the best (**Decided**, with calls to confirm)
+
+Sean, on 16 December 2026: "We need best-in-class save search and search alerts functionality. It needs to be at least as good as world-class tools like Zillow and certainly better than tools like Daft.ie."
+
+**What was found first.** Saved search worked end to end, and its tests passed. Three things were wrong:
+
+- **A link in an email changed things by being opened.** "Stop these", the switch to once a day and the confirm link were plain web addresses that acted at once. Company mail filters open every link in an email, so a renter's first alert could delete their searches.
+- **Some homes were never told.** Only going live and a lower rent queued an alert. A home switched on to gaff.ie later, or put back after a hold, queued nothing, and a search saved in between never heard of it.
+- **One person could be emailed twice.** A search saved with only an email never joined the account that address later made.
+
+**Built** (requirements UX-SR-43 to UX-SR-51, [section 5](ux-redesign/05-renter-owner-referee-flows.md#saved-searches-and-their-alerts-q82); [ADR-0037](adr/0037-saved-searches-links-that-only-read-and-homes-a-search-knows.md)):
+
+- **Links that only read.** Each link opens a page with one button. Every alert also has the mail app's own one-click unsubscribe.
+- **Every home that becomes public is told**, and a search knows the homes it was saved beside.
+- **One person, one set of searches.**
+- **One sheet to save a search**, signed in or out, which asks how often: as soon as one is listed, daily, weekly, or no emails.
+- **An alert of photo cards**, which says when a rent has come down. A long list is one email.
+- **Saved says what is new** in each search, and each search's emails are set there.
+- **A saved search can be changed** where it was opened from Saved.
+
+**Calls made while building. Sean's to overrule:**
+
+- **No typed names for a search.** Rightmove, Zoopla, Zillow and Daft let a renter name one. Gaff calls a search by its filters, because a typed name is free text on a renter's own data (rule 3, UX-MT-13).
+- **"Stop these" is now two presses from an email**, the link and then the page's button, where UX-SR-10 said one. The mail app's own unsubscribe is still one.
+- **Weekly is Mondays at 8am**, the same morning for everyone. "Every three days" isn't offered: homes go faster than that.
+- **"Stop these" on an account still switches every search's emails off**, as before. One search is silenced on Saved, with "No emails".
+- **How often, changed from an email, changes every search of that person**, as before.
+- **A search remembers the homes that fitted as it was saved**, by their public references. This is a list of homes and nothing about the renter.
+- **Opening a search you keep marks it as looked at.** This is the one thing Gaff keeps about a search being run, and only for a search the renter saved (UX-SR-11 stands for every other search).
+- **The alert's words changed**, and the confirm, stop and how-often pages are new: new wording for the solicitor.
+
+**Open, and Sean's:**
+
+- **Emails about saved homes.** Zillow emails when a saved home's price drops or it goes. M85 decided Saved shows this and nothing is emailed. Recommended: email a rent drop on a saved home. Not built.
+- **Push and text alerts** need an app, or sign-in by text back (Q61). Not built.
+
+### Q83. Saved searches after Sean's review: a sign-in to save, no confirming, and no email about a rent that came down (**Decided**)
+
+Sean, on 16 December 2026, on what Q82 built: "Too wordy [...] the options should just be instantly, daily, weekly, never." "I see no need for [...] confirm [...] That's just added friction." "Zoopla requires you to log in to save a search alert, and I'm wondering if we should just do the same. Probably protects us against bots signing up random emails." "I don't want a rent drop to trigger an email [...] it should, in the first case, if a home comes within the search alert filters." And the email should let a renter manage their alerts, in the signed-in experience.
+
+**Decided, and built. It changes Q82:**
+
+- **Saving a search takes a sign-in.** Signed out, "Save search" goes to sign-in and comes back to the search with the sheet open. Searches held by an email address alone are gone, with the confirming email, its page and the joining of an address's searches to its account (UX-SR-45 is rewritten).
+- **No confirming step.** Signing in is what shows the address is theirs. Sending alerts to an address nobody has shown to be theirs was the alternative, and is what the bots would use.
+- **The choices are Instantly, Daily, Weekly, Never.**
+- **A rent that comes down to within a search is a new match**, sent as any new home is. A home that already fitted sends nothing when its rent comes down, and no email says what a rent used to be.
+- **The email's foot is "Manage alerts" and "Unsubscribe".** Manage alerts opens Saved, signed in. Unsubscribe still needs no sign-in: the mail providers' rules for senders, and the ePrivacy Regulations, ask that stopping doesn't take one.
+- **Unsubscribe sets every search of theirs to Never.** The switch on Profile that turned every search's emails off is gone: how often is each search's own, on Saved.
+- **Changing how often from an email is gone**: it is done on Saved.
+
+**Calls made while building. Sean's to overrule:**
+
+- **The sheet opens after sign-in; nothing is saved without a press.** The renter still chooses how often.
+- **Daily and Weekly don't say "8am" or "Mondays" on the sheet.** One word each, as asked.
+- **Migration 0055 deletes searches held by an email alone (0056 then drops the column)**, and carries a profile's "all off" across as Never on each search. The test copy has no real renters.
+
+**Open:**
+
+- **Saved, as a screen**, is trimmed, not redesigned: Sean is on the signed-out experience first.
+- **Real delivery** through Resend, and the unsubscribe button as Gmail and Outlook show it, still haven't been seen (launch checklist).
+
+### Q84. Lease lengths as Daft has them, keywords, and Price and Bedrooms on the bar (**Decided**)
 
 Sean, on 16 December 2026, as final feedback on the search filters. The plan was put to him first and the screens as screenshots before their tests and docs (Q75).
 

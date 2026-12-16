@@ -55,7 +55,7 @@ interface Home {
   /** The shortest lease its lister gives, in months; none said without it. */
   minStay?: number;
   more: Record<string, unknown> | null;
-  /** Q82: what its lister wrote of it, which keywords are looked for in. */
+  /** Q84: what its lister wrote of it, which keywords are looked for in. */
   description?: string;
   availableInDays: number;
   minutesAgo: number;
@@ -222,7 +222,7 @@ for (const [width, viewport] of widths) {
   }) => {
     await page.setViewportSize(viewport);
     await page.goto(HERE);
-    // Q75, Q82: Price and Bedrooms are on the row before they are set, and nothing else is.
+    // Q75, Q84: Price and Bedrooms are on the row before they are set, and nothing else is.
     // Where the search looks isn't a filter: it is in the search box, and isn't counted.
     await expect(bar(page).getByRole('button')).toHaveText([
       'Filters',
@@ -532,7 +532,7 @@ test('UX-SR-37, Q75: moving in is two optional dates, the earliest and the lates
 }) => {
   await page.setViewportSize(phone);
   const [from, to] = [isoDateInDays(30), isoDateInDays(60)];
-  // Q82: moving in has no chip on the row until it is asked; then its chip opens the two dates.
+  // Q84: moving in has no chip on the row until it is asked; then its chip opens the two dates.
   await page.goto(HERE);
   await expect(bar(page).getByRole('button', { name: /^Move in/ })).toHaveCount(0);
   await page.goto(`${HERE}&latest=${to}`);
@@ -576,7 +576,7 @@ test('UX-SR-37: beside its chip, a date’s calendar opens inside the sheet, and
   page,
 }) => {
   await page.setViewportSize(desktop);
-  // Q82: moving in is a chip once it is asked.
+  // Q84: moving in is a chip once it is asked.
   await page.goto(`${HERE}&earliest=${isoDateInDays(10)}`);
   await bar(page)
     .getByRole('button', { name: /^Move in from / })
@@ -669,7 +669,7 @@ test('UX-SR-38, Q75: the lease is a range, Min and Max, over the shortest lease 
   const least = stepper(sheet, 'Min', 'Lease length, Min');
   const most = stepper(sheet, 'Max', 'Lease length, Max');
   await expect(least.value).toHaveText('Any');
-  // Q82: the lengths Daft asks in: 3, 6 and 9 months, then 1, 2 and 3 years.
+  // Q84: the lengths Daft asks in: 3, 6 and 9 months, then 1, 2 and 3 years.
   for (const length of ['3 months', '6 months', '9 months', '1 year']) {
     await least.more.click();
     await expect(least.value).toHaveText(length);
@@ -709,7 +709,7 @@ test('UX-SR-38, Q75: the lease is a range, Min and Max, over the shortest lease 
   ).toBeVisible();
 });
 
-test('Q82: keywords are typed under Features, looked for in what a lister wrote, and a home that doesn’t say one is close', async ({
+test('Q84: keywords are typed under Features, looked for in what a lister wrote, and a home that doesn’t say one is close', async ({
   page,
 }) => {
   await page.setViewportSize(phone);

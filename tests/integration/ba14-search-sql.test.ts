@@ -130,7 +130,7 @@ const descriptions = [
   'Quiet house. No balcony, no garage: a garden, and O’Brien’s shop on the main street.',
   'Short term only. Parking (off-street), sauna.',
 ];
-/** Q82: some said by a description, some by an address, some by neither; and parts of words. */
+/** Q84: some said by a description, some by an address, some by neither; and parts of words. */
 const someKeywords = [
   'balcony',
   'garage',
@@ -254,7 +254,7 @@ function aHome(r: Random, place: Place, members: { agency: Member; private: Memb
     parking: r.pick([null, 'none', 'street', 'space']),
     berRating: r.pick(['A2', 'A3', 'B1', 'B3', 'C1', 'C3', 'D2', 'G', 'exempt']),
     moreFacts: (odd ?? moreFacts) as MoreFacts | null,
-    // Q82: what keywords are looked for in, written as listers write: capitals, fadas,
+    // Q84: what keywords are looked for in, written as listers write: capitals, fadas,
     // hyphens, an ampersand, a line break; or nothing at all.
     description: r.pick(descriptions),
     criteria,
@@ -381,7 +381,7 @@ function aSearch(r: Random): SearchFilters {
   for (const must of musts) if (r.chance(0.07)) raw[must] = true;
   if (r.chance(0.12)) raw.ber = r.pick(berBands);
   if (r.chance(0.12)) raw.listed = r.pick(LISTED_DAYS);
-  // Q82: one keyword, now and then two or three.
+  // Q84: one keyword, now and then two or three.
   if (r.chance(0.2)) {
     raw.keywords = [
       ...new Set(Array.from({ length: r.pick([1, 1, 2, 3]) }, () => r.pick(someKeywords))),
@@ -677,7 +677,7 @@ describe('M58, M59, M61: search answered by the database', () => {
     // searches of one, two and three places.
     expect(outcome.points).toEqual(
       expect.arrayContaining([
-        // Q82.
+        // Q84.
         'keywords',
         'minRent',
         'maxRent',

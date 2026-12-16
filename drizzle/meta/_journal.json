@@ -386,6 +386,20 @@
       "when": 1797378582247,
       "tag": "0054_duplex_is_an_apartment",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797427814116,
+      "tag": "0055_saved_search_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797427815370,
+      "tag": "0056_saved_searches_take_a_sign_in",
+      "breakpoints": true
     }
   ]
 }

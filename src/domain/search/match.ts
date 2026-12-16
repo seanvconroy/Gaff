@@ -78,7 +78,7 @@ export interface SearchableHome extends HomeAddress {
   berRating: string | null;
   facts: SearchFacts;
   criteria: Criteria | null;
-  /** Q82: what its lister wrote of it, which keywords are looked for in. Missing: nothing. */
+  /** Q84: what its lister wrote of it, which keywords are looked for in. Missing: nothing. */
   description?: string | null;
   /** When it went live: newest first. */
   liveAt: Date;
@@ -108,7 +108,7 @@ export type Miss =
   /** `said`: the lister said the home doesn't have it. Otherwise the home doesn't say. */
   | { point: FactPoint; said: boolean }
   | { point: 'ber'; berRating: string | null; asked: BerBand }
-  /** Q82: the keywords asked for that the home's description and address don't say. */
+  /** Q84: the keywords asked for that the home's description and address don't say. */
   | { point: 'keywords'; missing: string[] };
 
 export type MissPoint = Miss['point'];
@@ -147,7 +147,7 @@ export function saysOf(home: SearchableHome, fact: FactPoint): Said {
 }
 
 /**
- * Q82: the words keywords are looked for in: the home's description and its address, as
+ * Q84: the words keywords are looked for in: the home's description and its address, as
  * `normalise` writes them, with a space at each end so a whole word can be found.
  */
 export function keywordTextOf(
@@ -156,7 +156,7 @@ export function keywordTextOf(
   return ` ${normalise(home.description ?? '')} ${addressWordsOf(home)} `;
 }
 
-/** Q82: the keywords a home doesn't say. A keyword is found as whole words, in its order. */
+/** Q84: the keywords a home doesn't say. A keyword is found as whole words, in its order. */
 export function keywordsMissing(
   home: Pick<SearchableHome, 'description' | 'addressLine1' | 'addressLine2' | 'area'>,
   keywords: readonly string[],

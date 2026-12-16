@@ -29,7 +29,7 @@ const c = savedCopy.page;
  */
 export default async function SavedPage() {
   const person = await requirePerson();
-  const [homes, { searches, alerts }] = await Promise.all([
+  const [homes, searches] = await Promise.all([
     savedHomesOf(person.userId),
     savedSearchesOf(person.userId),
   ]);
@@ -82,7 +82,6 @@ export default async function SavedPage() {
           <p className={styles.quiet}>{c.noSearches}</p>
         )}
       </section>
-      {rows.length > 0 ? <p>{alerts ? c.alertsOn : c.alertsOff}</p> : null}
     </Stack>
   );
 }

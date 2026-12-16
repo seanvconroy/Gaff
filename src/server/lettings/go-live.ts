@@ -374,6 +374,8 @@ export async function setOnGaff(member: Member, lettingId: string, on: boolean):
         lettingId,
         part: 'all',
       });
+      // UX-SR-44: a home switched on after it went live is new to the saved searches it fits.
+      await queueInstantAlerts(tx);
     }
     await recordEvent(tx, {
       organisationId: member.organisationId,

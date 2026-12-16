@@ -134,6 +134,14 @@ export const gaffCookies: readonly CookieRow[] = [
 /** What Gaff keeps in the browser's own storage, for the same record. */
 export const browserStorage = [
   { key: 'gaff-recent-places', does: 'The places searched in this tab, offered again' },
+  {
+    key: 'gaff-opened-search',
+    does: 'The saved search opened in this tab, so a change to it can update it',
+  },
+  {
+    key: 'gaff-save-after-sign-in',
+    does: 'The search being saved when sign-in was asked for, so the sheet opens after it',
+  },
 ] as const;
 
 /** How the page names each need. */

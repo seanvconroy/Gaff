@@ -27,7 +27,7 @@ export interface RenterAnswers {
 
 /**
  * "How long would you like to stay?", as the months each answer is kept as. The operator's
- * criterion is a minimum stay of 3, 6 or 9 months or 1, 2 or 3 years (Q82): an answer is kept
+ * criterion is a minimum stay of 3, 6 or 9 months or 1, 2 or 3 years (Q84): an answer is kept
  * as the longest stay it can mean among those, so no answer is ever counted against a renter
  * who might meet it.
  */
@@ -39,7 +39,7 @@ export const stayChoices = [
 
 /**
  * The stay an answer is read as against a lister's shortest. "Under a year" was kept as 6
- * months before a lister could ask for 9 (Q82), and it still means the longest stay under a year.
+ * months before a lister could ask for 9 (Q84), and it still means the longest stay under a year.
  */
 export function stayMeant(months: number): number {
   return months < 12 ? Math.max(months, stayChoices[0].months) : months;

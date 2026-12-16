@@ -24,7 +24,7 @@ import { sweepFreshness } from '@/server/lettings/freshness';
 import { sweepHomeCounts } from '@/server/lettings/home-numbers';
 import { endLetHomePages } from '@/server/homes/let-pages';
 import { purgeListingCases } from '@/server/homes/report';
-import { sendSearchAlerts, sweepEmailSearches } from '@/server/saved/alerts';
+import { sendSearchAlerts } from '@/server/saved/alerts';
 import { sendSavedSearchEmail } from '@/server/saved/emails';
 import { expireOffer, offerFreedPlace } from '@/server/viewings/waitlist';
 import { redactIdentitySessions, redactSession } from '@/server/identity/redact';
@@ -124,9 +124,6 @@ export const taskList: TaskList = {
     // UX-AV-6: any enquiry still waiting past its 24 hours, should its own job have missed it.
     const waiting = await dropExpiredWaitingEnquiries();
     console.log(`Asking to view: ${waiting} unconfirmed enquiries dropped.`);
-    // UX-SR-10 (rule 9): saved searches held by an email alone, unconfirmed or two years old.
-    const searches = await sweepEmailSearches();
-    console.log(`Saved searches: ${searches.deleted} held by an email alone deleted.`);
     // P26 (rule 9): Stripe deletes the ID and selfie of each check 30 days after its result.
     const redaction = await redactIdentitySessions();
     console.log(
@@ -139,6 +136,15 @@ export const taskList: TaskList = {
     const sent = await sendSearchAlerts('daily');
     // Counts only: never who was told, or about which home.
     console.log(`Saved searches: ${sent.emails} daily alerts queued, ${sent.homes} homes in them.`);
+    // UX-SR-46: the week's email, on a Monday. On any other day the job does nothing.
+    const weekly = await sendSearchAlerts('weekly');
+    console.log(
+      `Saved searches: ${weekly.emails} weekly alerts queued, ${weekly.homes} homes in them.`,
+    );
+    // UX-SR-44: and the searches that hear as soon as a home is listed, in case a home became
+    // public some way that queued no run of its own. Nothing waits past the next morning.
+    const late = await sendSearchAlerts('instant');
+    console.log(`Saved searches: ${late.emails} alerts queued, ${late.homes} homes in them.`);
   },
   // M86, M87: a couple of minutes after a home went public or came down in rent.
   instant_search_alerts: async () => {

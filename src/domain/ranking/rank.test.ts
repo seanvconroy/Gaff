@@ -86,7 +86,7 @@ describe('R10: ranking against the criteria, then by enquiry time (ADR-0008)', (
   });
 });
 
-describe('Q82: a shortest stay of 3 or 9 months', () => {
+describe('Q84: a shortest stay of 3 or 9 months', () => {
   const [under, year] = [
     candidate('a', '2026-11-01T10:00:00Z', { stayMonths: 9 }),
     candidate('b', '2026-11-01T11:00:00Z', { stayMonths: 12 }),
@@ -99,7 +99,7 @@ describe('Q82: a shortest stay of 3 or 9 months', () => {
       each.notMet.includes('stay') ? 'not_met' : 'met',
     ]);
 
-  it('Q82: "Under a year" is never counted against someone who might stay 9 months', () => {
+  it('Q84: "Under a year" is never counted against someone who might stay 9 months', () => {
     expect(stayOf(3)).toEqual([
       ['a', 'met'],
       ['b', 'met'],
@@ -112,7 +112,7 @@ describe('Q82: a shortest stay of 3 or 9 months', () => {
     ]);
   });
 
-  it('Q82: and still doesn’t meet a year', () => {
+  it('Q84: and still doesn’t meet a year', () => {
     expect(stayOf(12)).toEqual([
       ['b', 'met'],
       ['a', 'not_met'],

@@ -534,7 +534,7 @@ describe('UX-SR-32, Q75: lease length, furnishing, features and "Listed", in wor
   });
 
   it('Q75: a lease’s length, as a stepper and a chip say it', () => {
-    // Q82: the lengths Daft asks in.
+    // Q84: the lengths Daft asks in.
     expect(searchCopy.leases).toEqual({
       3: '3 months',
       6: '6 months',
@@ -626,8 +626,8 @@ describe('UX-SR-32, Q75: lease length, furnishing, features and "Listed", in wor
   });
 });
 
-describe('Q82: keywords, in words', () => {
-  it('Q82: one keyword is its own chip, in quotes; several are counted', () => {
+describe('Q84: keywords, in words', () => {
+  it('Q84: one keyword is its own chip, in quotes; several are counted', () => {
     expect(keywordWords({ keywords: ['garage'] })).toBe('‘garage’');
     expect(keywordWords({ keywords: ['garage', 'short term'] })).toBe('2 keywords');
     expect(chipLabel('keywords', { keywords: ['garage'] })).toBe('‘garage’');
@@ -636,7 +636,7 @@ describe('Q82: keywords, in words', () => {
     ).toEqual(['2+ bedrooms', '‘garage’']);
   });
 
-  it('Q82: a close home says which keywords it doesn’t mention', () => {
+  it('Q84: a close home says which keywords it doesn’t mention', () => {
     expect(missWords({ point: 'keywords', missing: ['garage'] })).toBe(
       'Doesn’t mention ‘garage’. You asked for it.',
     );
@@ -645,7 +645,7 @@ describe('Q82: keywords, in words', () => {
     );
   });
 
-  it('Q82: the bar opens on Price and Bedrooms; moving in is a chip once it is asked', () => {
+  it('Q84: the bar opens on Price and Bedrooms; moving in is a chip once it is asked', () => {
     expect(searchCopy.pinned).toEqual({ rent: 'Price', beds: 'Bedrooms' });
   });
 });

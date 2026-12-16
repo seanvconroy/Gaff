@@ -218,7 +218,7 @@ Every one is still a fact about the home or a term of its let, and none is about
 
 **UX-SR-34 (its order changed by UX-SR-42).** The sheet. One part for each thing asked, a heading over each and a hairline between, in the order people decide: Where, Rent a month, Bedrooms, Bathrooms, Move in, Type of home, Furnishing, Must have, Lease length, Energy rating, Listed. Above 900px it is wider (720px), with bedrooms and bathrooms side by side. Types and must-haves are chips with an icon each, all in view at every width. The count on the button (UX-SR-19) and the offer to drop a filter (UX-SR-20) are as they were. `[P4, P12]`
 
-### Keywords: not built (then built on 16 December 2026: UX-SR-44, Q82)
+### Keywords: not built (then built on 16 December 2026: UX-SR-53, Q84)
 
 Sean: "some people have keywords for this too, which could make sense." It is still left out, for the reasons in the table below and one more. Sean's own test for a must-have is that it "should actually match the listing experience": every one of Gaff's is an answer a lister gives, so there is nothing for a keyword to find that a chip doesn't. Words typed into the search box are already read for those facts ("2 bed with a garden in Rathgar and Donnybrook"). If renters turn out to ask for something listers aren't asked, the answer is to ask listers for it.
 
@@ -319,15 +319,15 @@ Furnishing is with what a home must be: someone with their own furniture isn't l
 - **An older link or saved search that asked for a most number of rooms now asks for the least alone.**
 - **Asking to view carries only the earliest day from a search**: a lease range is asked of the home, and says nothing of how long someone plans to stay.
 
-## The fourth pass (16 December 2026, Q82)
+## The fourth pass (16 December 2026, Q84)
 
 Sean's final feedback, agreed as a plan, then as screenshots.
 
-**UX-SR-43 (changes UX-SR-38).** Lease length is asked in the lengths Daft asks: 3, 6 and 9 months, then 1, 2 and 3 years, as a Min and a Max. A lister's "Length of stay" offers the same six (`minimumStays`), so every length a renter can ask is one a lister can say. `[P4]`
+**UX-SR-52 (changes UX-SR-38).** Lease length is asked in the lengths Daft asks: 3, 6 and 9 months, then 1, 2 and 3 years, as a Min and a Max. A lister's "Length of stay" offers the same six (`minimumStays`), so every length a renter can ask is one a lister can say. `[P4]`
 
-**UX-SR-44 (reverses "Keywords: not built").** Keywords. In the Filters sheet, straight under Features: a box and "Add", and under them each keyword as a chip that pressing takes out. Enter or a comma adds too, and what is typed counts before it is added. Up to five, each 2 to 40 characters, kept as plain lower-case words. A keyword is found as whole words, in their order, in the home's description or its address, in any case and without fadas. A home that doesn't say one misses on one point and is close: "Doesn't mention 'garage'. You asked for it." On the bar the keywords are one chip, the keyword itself in quotes or "3 keywords", which opens the same box. In a search's address they are `kw`. They are kept with a saved search, except a keyword that touches a protected ground or accessibility, which is used for that search alone (rule 3). No model reads them. `[P4, P12]`
+**UX-SR-53 (reverses "Keywords: not built").** Keywords. In the Filters sheet, straight under Features: a box and "Add", and under them each keyword as a chip that pressing takes out. Enter or a comma adds too, and what is typed counts before it is added. Up to five, each 2 to 40 characters, kept as plain lower-case words. A keyword is found as whole words, in their order, in the home's description or its address, in any case and without fadas. A home that doesn't say one misses on one point and is close: "Doesn't mention 'garage'. You asked for it." On the bar the keywords are one chip, the keyword itself in quotes or "3 keywords", which opens the same box. In a search's address they are `kw`. They are kept with a saved search, except a keyword that touches a protected ground or accessibility, which is used for that search alone (rule 3). No model reads them. `[P4, P12]`
 
-**UX-SR-45 (changes UX-SR-40).** The bar opens on Filters, Price and Bedrooms. Move in is a chip once it is asked, like any other filter in use. `[P4]`
+**UX-SR-54 (changes UX-SR-40).** The bar opens on Filters, Price and Bedrooms. Move in is a chip once it is asked, like any other filter in use. `[P4]`
 
 The sheet's order (UX-SR-42) is as it was, with Keywords between Features and Energy rating.
 
@@ -335,7 +335,7 @@ The sheet's order (UX-SR-42) is as it was, with Keywords between Features and En
 
 | What | Who has it | Why not |
 | --- | --- | --- |
-| ~~Words searched in the description~~ Built on 16 December 2026 (UX-SR-44, Q82) | Daft, Rightmove, Zoopla, Zillow | As first decided: it finds "no pets" for "pets". What a renter types could name a protected ground, and would sit in the search's address. Gaff's facts are facts; the box reads words for those and drops the rest |
+| ~~Words searched in the description~~ Built on 16 December 2026 (UX-SR-53, Q84) | Daft, Rightmove, Zoopla, Zillow | As first decided: it finds "no pets" for "pets". What a renter types could name a protected ground, and would sit in the search's address. Gaff's facts are facts; the box reads words for those and drops the rest |
 | Filters on who a home is for: students, house shares, retirement, gender, over-55s | Daft (gender, in room shares), Rightmove, Zoopla, Zillow | Rule 3. These are the words the 2019 ruling was about |
 | Rent allowance, HAP, housing voucher or "income restricted" | Zillow; Daft until it was taken down | Rule 3. HAP is accepted on every home on Gaff, so there is nothing to filter |
 | "Best match", "Recommended", or any paid or featured position | Daft, Rightmove, Zoopla, Zillow | Rule 1 and UX-SR-7. Gaff orders by what the renter asked and nothing else |
@@ -395,9 +395,9 @@ The first stage, on 12 December 2026, by the rules a build session follows: the 
 | UX-SR-40, the bar | `SearchControls` |
 | UX-SR-41, the price on a chart (off: `SEARCH_PRICE_CHART`, Q79) | `priceChart` and `onTheLine` (`src/domain/search/prices.ts`); `rentsOnGaff` in the query; `/api/search/prices`; `src/ui/RangeSlider`; `PriceFilter` in `_search` |
 | UX-SR-42, the order | `filterKeys` in `src/domain/search/filters.ts`; `panels` and the sheet in `SearchControls` |
-| UX-SR-43, the lease's lengths | `leases` in `src/domain/search/filters.ts`; `minimumStays` in `src/domain/criteria/criteria.ts` |
-| UX-SR-44, keywords | `keywordsOf` (`filters.ts`), `keywordsMissing` (`match.ts`) and its SQL twin in `src/server/search/query.ts`; `src/ui/Keywords`; `filtersToKeep` in `src/domain/saved` |
-| UX-SR-45, the bar | `pinned` in `SearchControls` |
+| UX-SR-52, the lease's lengths | `leases` in `src/domain/search/filters.ts`; `minimumStays` in `src/domain/criteria/criteria.ts` |
+| UX-SR-53, keywords | `keywordsOf` (`filters.ts`), `keywordsMissing` (`match.ts`) and its SQL twin in `src/server/search/query.ts`; `src/ui/Keywords`; `filtersToKeep` in `src/domain/saved` |
+| UX-SR-54, the bar | `pinned` in `SearchControls` |
 
 The third pass took these out again: the "Where" panel and its "Distance" list, the lists of rents and rooms, the most bedrooms and bathrooms, "Now" and "Within a month" as controls, the one-press chips (`FilterChips`' `toggle`), and the offer of a filter to drop (`dropOffers`, UX-SR-20). Its tests are named `Q75`.
 

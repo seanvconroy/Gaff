@@ -124,7 +124,7 @@ export const searchCopy = {
     move: 'Move in',
     musts: 'Features',
   },
-  /** UX-SR-17, Q82: the two chips that are always on the bar, before they are set. */
+  /** UX-SR-17, Q84: the two chips that are always on the bar, before they are set. */
   pinned: { rent: 'Price', beds: 'Bedrooms' },
   /** Q75: what is asked from and to is "Min" and "Max", as everywhere else renters search. */
   min: 'Min',
@@ -136,7 +136,7 @@ export const searchCopy = {
   /** A stepper's two buttons, for a screen reader: "Fewer bedrooms", "More bedrooms". */
   fewer: (what: string) => `Fewer: ${what}`,
   more: (what: string) => `More: ${what}`,
-  /** Q82: the keywords box: what it takes, said in the box, and each keyword's own button. */
+  /** Q84: the keywords box: what it takes, said in the box, and each keyword's own button. */
   keywords: {
     placeholder: 'Garage, short term',
     add: 'Add',
@@ -172,6 +172,8 @@ export const searchCopy = {
   } satisfies Record<SearchOrder, string>,
   /** UX-SR-27: on the photo of a home listed today. */
   newToday: 'New today',
+  /** UX-SR-49: in a saved search, a home listed since its renter last looked. */
+  newSince: 'New',
   whereNotFound: 'Gaff doesn’t know that place yet. Try a town, a Dublin district or a county.',
   /** M56, M121: the place search under "Where". */
   where: {
@@ -344,7 +346,7 @@ export function leaseWords(filters: Pick<SearchFilters, 'minLease' | 'maxLease'>
   return `Lease up to ${said(stay ?? 12)}`;
 }
 
-/** Q82: the keywords asked for, on their one chip: the keyword itself, or how many. */
+/** Q84: the keywords asked for, on their one chip: the keyword itself, or how many. */
 export function keywordWords(filters: Pick<SearchFilters, 'keywords'>): string {
   const asked = filters.keywords ?? [];
   return asked.length === 1 ? `‘${asked[0]}’` : `${asked.length} keywords`;

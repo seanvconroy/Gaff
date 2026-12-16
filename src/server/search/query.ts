@@ -347,7 +347,7 @@ function missesCondition(filters: SearchFilters, now: Date): SQL {
     if (must === 'parking' || must === 'pets' || !filters[must]) continue;
     points.push(sql`case when ${factMisses[must]} then ${sql.raw(`'${must}'`)} end`);
   }
-  // Q82: `keywordsMissing`: each keyword as whole words of the description or the address.
+  // Q84: `keywordsMissing`: each keyword as whole words of the description or the address.
   if (filters.keywords !== undefined) {
     const patterns = filters.keywords.map((keyword) => `% ${keyword} %`);
     points.push(sql`case when not ((' ' || gaff_normalise(h.description) || ' ' || h.words || ' ')
@@ -567,6 +567,29 @@ export async function searchIn(
   const [place] = places.length === 1 ? places : [];
   const centre = place?.kind === 'near' ? place.place.centre : null;
   return orderHomes({ fits, close }, options.order ?? 'newest', centre, now);
+}
+
+/**
+ * UX-SR-44, UX-SR-49: the homes that fit a search, by public reference, and nothing else of
+ * them: what a saved search knows as it is saved, and what Saved counts as new. `listedAfter`
+ * keeps only the homes that went live since.
+ */
+export async function fitRefsIn(
+  tx: Tx,
+  filters: SearchFilters,
+  g: Gazetteer,
+  options: { now?: Date; listedAfter?: Date } = {},
+): Promise<string[]> {
+  const found = matched(filters, g, options.now ?? new Date());
+  if (!found) return [];
+  const after = options.listedAfter
+    ? sql`and coalesce(m.live_at, to_timestamp(0)) > ${options.listedAfter.toISOString()}::timestamptz`
+    : sql``;
+  const result = await tx.execute<{ ref: string }>(sql`
+    select m.ref from (${found}) m
+    where cardinality(m.misses) = 0 ${after}
+    order by m.ref collate "C" asc`);
+  return result.rows.map((row) => row.ref);
 }
 
 /**

@@ -12,7 +12,7 @@ import { readShapes, shapesSchema, writeShapes } from './shapes';
  * furnishing, what it has, its energy rating, when it was listed). There is no field for
  * anything about who the renter is: whatever else a sentence typed in the search box says has
  * nowhere to go (rule 3). The one thing a renter types that is kept as typed is a keyword
- * (Q82): a word or a phrase looked for in what a home's lister wrote of it.
+ * (Q84): a word or a phrase looked for in what a home's lister wrote of it.
  *
  * UX-SR-29 to UX-SR-32 (Q74, Q75, December 2026): a search may name up to five places, with a
  * distance round a single one; the rent is asked from and to, the bedrooms and bathrooms as a
@@ -28,7 +28,7 @@ import { readShapes, shapesSchema, writeShapes } from './shapes';
 /**
  * Q75: "Lease length" is asked as a range, Min and Max, over the one thing a lister says: the
  * shortest lease they'll give, in months (`minimumStays` in the criteria), in the lengths Daft
- * asks it in (Q82): 3, 6 and 9 months, and 1, 2 and 3 years.
+ * asks it in (Q84): 3, 6 and 9 months, and 1, 2 and 3 years.
  * `minLease`: the home's shortest lease is at least this long. `maxLease`: it is no longer than
  * this, so a home that asks for no shortest lease fits.
  */
@@ -36,7 +36,7 @@ export const leases = [3, 6, 9, 12, 24, 36] as const;
 export type Lease = (typeof leases)[number];
 
 /**
- * Q82: keywords. A word or a phrase ("garage", "short term") that a home's description or its
+ * Q84: keywords. A word or a phrase ("garage", "short term") that a home's description or its
  * address must say, whole word for whole word, in any case. Each is kept as `normalise` writes
  * it: lower case, no fadas, single spaces. A home that doesn't say one misses on that point,
  * and is shown as close like any other (UX-SR-23).
@@ -271,7 +271,7 @@ export const searchFiltersSchema = z
     fibre: z.literal(true).optional(),
     /** A link to a video or virtual tour. */
     tour: z.literal(true).optional(),
-    /** Q82: every one of these is said in the home's description or its address. */
+    /** Q84: every one of these is said in the home's description or its address. */
     keywords: z
       .array(keywordSchema)
       .min(1)

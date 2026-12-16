@@ -3,10 +3,12 @@
 import Link from 'next/link';
 import { useTransition } from 'react';
 import { savedCopy } from '@/copy/saved';
+import { type AlertFrequency, alertFrequencies } from '@/domain/saved/saved';
 import { Button } from '@/ui/Button';
+import { SelectField } from '@/ui/Field';
+import { StatusPill } from '@/ui/StatusPill';
 import { SummaryList } from '@/ui/SummaryList';
 import { useToast } from '@/ui/Toast';
-import type { AlertFrequency } from '@/domain/saved/saved';
 import { removeSearchAction, setFrequencyAction } from './actions';
 import styles from './saved.module.css';
 
@@ -19,15 +21,16 @@ export interface SearchRow {
   words: string;
   /** The search's own address: Search opens on it. */
   href: string;
-  /** "Saved Tuesday 17 November" */
-  saved: string;
-  /** M86: as soon as one is listed, or once a day at 8am. */
+  /** M86, UX-SR-46: instantly, daily, weekly, or never. */
   frequency: AlertFrequency;
+  /** UX-SR-49: how many homes that fit were listed since they last opened it. */
+  newHomes: number;
 }
 
 /**
- * Saved searches (UX-SR-10; Profile's "What you're looking for"): each as its chips, which open
- * search on them, and "Remove", which takes it off at once. Nothing else is kept with a search.
+ * Saved searches (UX-SR-10, UX-SR-49; Profile's "What you're looking for"): each as its chips,
+ * which open search on them; how many homes are new since they last looked; how often it emails,
+ * changed here; and "Remove", which takes it off at once. Nothing else is kept with a search.
  */
 export function SavedSearchList({ searches }: { searches: readonly SearchRow[] }) {
   const toast = useToast();
@@ -35,27 +38,47 @@ export function SavedSearchList({ searches }: { searches: readonly SearchRow[] }
   return (
     <SummaryList
       rows={searches.map((search) => ({
-        label: <Link href={search.href}>{search.words}</Link>,
+        label: (
+          <>
+            {/* Opening a search marks it as looked at, so it is never opened ahead of a press. */}
+            <Link href={search.href} prefetch={false}>
+              {search.words}
+            </Link>
+            {search.newHomes > 0 ? (
+              <>
+                {' '}
+                <StatusPill tone="info" large>
+                  {c.newHomes(search.newHomes)}
+                </StatusPill>
+              </>
+            ) : null}
+          </>
+        ),
         value: (
           <span className={styles.searchValue}>
-            <span>{search.saved}</span>
-            {/* M86: how this search tells them, and the other choice, in one tap. */}
-            <span>{search.frequency === 'instant' ? c.instant : c.daily}</span>
-            <span>
-              <Button
-                variant="quiet"
-                onClick={() =>
-                  startTransition(async () => {
-                    const to = search.frequency === 'instant' ? 'daily' : 'instant';
-                    await setFrequencyAction(search.id, to);
-                    toast.show({ message: c.changedTo[to] });
-                  })
-                }
-              >
-                {search.frequency === 'instant' ? c.toDaily : c.toInstant}
-                <span className="visually-hidden"> {search.words}</span>
-              </Button>
-            </span>
+            <SelectField
+              name="frequency"
+              idScope={search.id}
+              label={
+                <>
+                  {c.howOften}
+                  <span className="visually-hidden"> {search.words}</span>
+                </>
+              }
+              width="medium"
+              defaultValue={search.frequency}
+              options={alertFrequencies.map((value) => ({
+                value,
+                label: savedCopy.howOften[value],
+              }))}
+              onChange={(event) => {
+                const to = event.target.value as AlertFrequency;
+                startTransition(async () => {
+                  await setFrequencyAction(search.id, to);
+                  toast.show({ message: c.changed });
+                });
+              }}
+            />
           </span>
         ),
         action: (

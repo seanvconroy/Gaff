@@ -1,41 +1,49 @@
 import { describe, expect, it } from 'vitest';
 import { findProtectedGrounds } from '@/domain/compliance/protected-grounds';
-import { emailBlocks } from '@/domain/messages/email';
-import { layOutGaffEmail } from './email-layout';
-import { confirmSearchEmail, savedCopy, searchAlertEmail, searchWords } from './saved';
+import { layOutAlertEmail } from './email-layout';
+import { savedCopy, searchAlertEmail, searchWords } from './saved';
 
 const APP = 'https://gaff.ie';
 const NOW = new Date('2026-11-17T12:00:00Z');
 const TOKEN = 'a'.repeat(43);
+const SEARCH = 'Greystones, Co. Wicklow · 2 bedrooms · Up to €2,000 a month';
 
 const homes = [
   {
     address: '4 Harbour Road, Greystones, Co. Wicklow',
+    kind: '2-bed apartment',
+    area: 'Greystones',
     rent: '€1,900 a month',
+    free: 'Free now',
     url: `${APP}/homes/0a1b2c3d4e5f`,
+    photo: `${APP}/media/homes/a/b/preview.jpg`,
   },
   {
     address: '9 Burnaby Park, Greystones, Co. Wicklow',
+    kind: '3-bed house',
+    area: 'Greystones',
     rent: '€1,950 a month',
+    free: 'Free from Tuesday 1 December',
     url: `${APP}/homes/1a1b2c3d4e5f`,
+    photo: null,
   },
 ];
 
-const alert = (count: 1 | 2, frequency: 'instant' | 'daily' = 'instant') =>
+const alert = (count: 1 | 2, more = 0, searches = [SEARCH]) =>
   searchAlertEmail({
     homes: homes.slice(0, count),
-    searches: ['Greystones, Co. Wicklow · 2 bedrooms · Up to €2,000 a month'],
+    more,
+    searches,
     searchUrl: `${APP}/?where=greystones&beds=2&max=2000`,
-    stopUrl: `${APP}/alerts/${TOKEN}/stop`,
-    frequency,
-    switchUrl: `${APP}/alerts/${TOKEN}/${frequency === 'instant' ? 'daily' : 'instant'}`,
+    manageUrl: `${APP}/saved`,
+    unsubscribeUrl: `${APP}/alerts/${TOKEN}/stop`,
   });
 
 /**
- * UX-SR-10: the words of the two new emails, pinned. NEW WORDING: listed for the solicitor in
- * WP-23's report. If a test here fails, the wording has changed: agree it before updating.
+ * UX-SR-10, Q83: the words of the alert, pinned. NEW WORDING for the solicitor. If a test here
+ * fails, the wording has changed: agree it before updating.
  */
-describe('UX-SR-10, M86: the saved-search emails say exactly this', () => {
+describe('UX-SR-10, UX-SR-47, Q83: the saved-search alert says exactly this', () => {
   it('UX-SR-10: a saved search in words is its chips, as search shows them', () => {
     // The place's name comes from Gaff's place index, looked up on the server.
     expect(
@@ -81,110 +89,88 @@ describe('UX-SR-10, M86: the saved-search emails say exactly this', () => {
     ).toBe('Rathgar, Dublin 6 · Within 2 km · Lease up to 2 years · Pets considered · Parking');
   });
 
-  it('UX-SR-10: the one email that confirms the address', () => {
-    const email = confirmSearchEmail({
-      search: 'Greystones, Co. Wicklow · 2 bedrooms',
-      confirmUrl: `${APP}/alerts/${TOKEN}`,
-    });
-    expect(email).toEqual({
-      subject: 'Confirm your search on Gaff',
-      button: 'Confirm my search',
-      text: [
+  it('UX-SR-47: the alert, for one home', () => {
+    const email = alert(1);
+    expect(email.subject).toBe('New: 2-bed apartment in Greystones, €1,900 a month');
+    expect(email.button).toBe('See this search');
+    expect(email.text).toBe(
+      [
         'Hello,',
         '',
-        'You asked Gaff to tell you when a home comes up: Greystones, Co. Wicklow · 2 bedrooms.',
+        'A new home fits your search: Greystones, Co. Wicklow · 2 bedrooms · Up to €2,000 a month.',
         '',
-        `${APP}/alerts/${TOKEN}`,
-        '',
-        'Once you confirm, we’ll email you as soon as a new home fits. If you didn’t ask for this, there’s nothing to do: the search is dropped tomorrow.',
-        '',
-        'Gaff',
-      ].join('\n'),
-    });
-  });
-
-  it('UX-SR-10: the alert, for one home', () => {
-    expect(alert(1)).toEqual({
-      subject: 'A new home fits your search: 4 Harbour Road, Greystones, Co. Wicklow',
-      button: 'See homes that fit',
-      text: [
-        'Hello,',
-        '',
-        'A new home on Gaff fits what you asked for: Greystones, Co. Wicklow · 2 bedrooms · Up to €2,000 a month.',
-        '',
-        `4 Harbour Road, Greystones, Co. Wicklow, €1,900 a month: ${APP}/homes/0a1b2c3d4e5f`,
+        '€1,900 a month · 2-bed apartment · 4 Harbour Road, Greystones, Co. Wicklow · Free now',
+        `${APP}/homes/0a1b2c3d4e5f`,
         '',
         `${APP}/?where=greystones&beds=2&max=2000`,
         '',
-        'You can ask to view it on its page, and you’ll hear back either way. We’ll email you again as soon as another home fits.',
+        'We’ll email you when another home fits.',
         '',
-        `Once a day instead: ${APP}/alerts/${TOKEN}/daily`,
+        `Manage alerts: ${APP}/saved`,
         '',
-        `Stop these: ${APP}/alerts/${TOKEN}/stop`,
+        `Unsubscribe: ${APP}/alerts/${TOKEN}/stop`,
         '',
         'Gaff',
       ].join('\n'),
-    });
-  });
-
-  it('M86: the daily alert says when the next one comes, and offers as soon as one is listed', () => {
-    const email = alert(1, 'daily');
-    expect(email.text).toContain(
-      'You can ask to view it on its page, and you’ll hear back either way. We’ll email you again at 8am on a day another home fits.',
-    );
-    expect(email.text).toContain(
-      `As soon as one is listed instead: ${APP}/alerts/${TOKEN}/instant`,
     );
   });
 
   it('UX-SR-10: the alert, for several homes and several searches', () => {
-    const email = searchAlertEmail({
-      homes,
-      searches: ['Greystones, Co. Wicklow', 'Bray, Co. Wicklow'],
-      searchUrl: `${APP}/?where=greystones`,
-      stopUrl: `${APP}/alerts/${TOKEN}/stop`,
-      frequency: 'instant',
-      switchUrl: `${APP}/alerts/${TOKEN}/daily`,
-    });
+    const email = alert(2, 0, ['Greystones, Co. Wicklow', 'Bray, Co. Wicklow']);
     expect(email.subject).toBe('2 new homes fit your search');
-    expect(email.text).toContain('2 new homes on Gaff fit what you asked for in your searches.');
+    expect(email.lead).toBe('2 new homes fit your saved searches.');
+    expect(email.button).toBe('See all homes');
+  });
+
+  it('UX-SR-48: a long list is one email: it says how many more, and the button shows them all', () => {
+    const email = alert(2, 22);
+    expect(email.subject).toBe('24 new homes fit your search');
+    expect(email.button).toBe('See all 24 homes');
     expect(email.text).toContain(
-      'You can ask to view any of them on its page, and you’ll hear back either way.',
+      `And 22 more. See all 24 homes:\n${APP}/?where=greystones&beds=2&max=2000`,
     );
   });
 
-  it('UX-SR-10: every alert has "Stop these", which is a link, and one button', () => {
+  it('UX-SR-47, Q83: every alert has one button, a card for each home, "Manage alerts" and "Unsubscribe"', () => {
     for (const count of [1, 2] as const) {
       const email = alert(count);
-      const blocks = emailBlocks(email.text);
-      expect(blocks).toContainEqual({
-        type: 'named-link',
-        label: 'Stop these',
-        url: `${APP}/alerts/${TOKEN}/stop`,
-      });
-      // Each home is a link named by its address and rent.
-      // M86: and the switch to once a day is a named link too.
-      expect(blocks.filter((block) => block.type === 'named-link')).toHaveLength(count + 2);
-      const { html } = layOutGaffEmail({
-        subject: email.subject,
-        body: email.text,
-        button: email.button,
-        appUrl: APP,
-      });
+      const { html, text } = layOutAlertEmail({ ...email, appUrl: APP });
+      expect(text).toBe(email.text);
       expect(html.match(/data-email="button"/g)).toHaveLength(1);
-      expect(html).toContain('>Stop these</a>');
+      expect(html.match(/data-email="home"/g)).toHaveLength(count);
+      expect(html).toContain(`<a href="${APP}/saved"`);
+      expect(html).toContain('>Manage alerts</a>');
+      expect(html).toContain('>Unsubscribe</a>');
+      // A photo is a link to the home, named by the home: never a picture alone.
+      expect(html).toContain(
+        `<a href="${APP}/homes/0a1b2c3d4e5f"><img src="${APP}/media/homes/a/b/preview.jpg" width="560" alt="2-bed apartment, 4 Harbour Road, Greystones, Co. Wicklow"`,
+      );
+      // Everything the cards say is in the plain text too.
+      for (const home of homes.slice(0, count)) {
+        for (const said of [home.rent, home.kind, home.address, home.free]) {
+          expect(html).toContain(said);
+          expect(text).toContain(said);
+        }
+      }
+      // Q83: nothing about what a rent was.
+      expect(html).not.toMatch(/rent down|down from/i);
     }
   });
 
   it('rule 3: nothing in these words is about a protected ground, or recommends anyone', () => {
-    const words = JSON.stringify([
-      savedCopy,
-      alert(2),
-      confirmSearchEmail({ search: '', confirmUrl: APP }),
-    ]);
+    const words = JSON.stringify([savedCopy, alert(2)]);
     expect(findProtectedGrounds(words)).toEqual([]);
     for (const word of ['suits', 'ideal for', 'perfect for', 'hurry', '!']) {
       expect(words.toLowerCase()).not.toContain(word);
     }
+  });
+
+  it('Q83: how often is one word each', () => {
+    expect(savedCopy.howOften).toEqual({
+      instant: 'Instantly',
+      daily: 'Daily',
+      weekly: 'Weekly',
+      off: 'Never',
+    });
   });
 });

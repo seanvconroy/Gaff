@@ -219,7 +219,7 @@ function lease(text: string): Lease | undefined {
   const years = new RegExp(`\\b${NUMBER}\\s*(?:years?|yrs?)\\b`).exec(plain);
   const total = months ? toNumber(months[1]!) : years ? toNumber(years[1]!) * 12 : null;
   if (total === null || total < 1) return undefined;
-  // Q82: a stay is met by a home whose shortest lease is no longer: 3, 6 or 9 months.
+  // Q84: a stay is met by a home whose shortest lease is no longer: 3, 6 or 9 months.
   if (total < 6) return 3;
   if (total < 9) return 6;
   if (total < 12) return 9;

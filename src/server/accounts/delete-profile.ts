@@ -183,8 +183,13 @@ export interface ProfileDownload {
   /** Saved: each home by its public reference, and each search as its chips' values. */
   saved: {
     homes: Array<{ ref: string; savedAt: Date }>;
-    searches: Array<{ filters: Record<string, unknown>; savedAt: Date }>;
-    alerts: boolean;
+    searches: Array<{
+      filters: Record<string, unknown>;
+      savedAt: Date;
+      frequency: string;
+      changedAt: Date | null;
+      lastOpenedAt: Date | null;
+    }>;
   };
   /** UX-PF-10: a kept ID check, as the three things kept: it passed, the name, the date. */
   identity: { verifiedName: string; verifiedAt: Date } | null;
@@ -212,7 +217,14 @@ export async function profileForDownload(person: SignedInPerson): Promise<Profil
       .from(savedHomes)
       .where(eq(savedHomes.userId, person.id));
     const searches = await tx
-      .select({ filters: savedSearches.filters, savedAt: savedSearches.createdAt })
+      .select({
+        filters: savedSearches.filters,
+        savedAt: savedSearches.createdAt,
+        // Q82: how often it emails, when it was last changed and when they last opened it.
+        frequency: savedSearches.frequency,
+        changedAt: savedSearches.changedAt,
+        lastOpenedAt: savedSearches.lastSeenAt,
+      })
       .from(savedSearches)
       .where(eq(savedSearches.userId, person.id));
     const identity = await keptIdentityIn(tx, person.id);
@@ -227,7 +239,7 @@ export async function profileForDownload(person: SignedInPerson): Promise<Profil
         applicationId: enquiry.applicationId,
         addedAt: enquiry.addedAt,
       })),
-      saved: { homes, searches, alerts: kept.searchAlerts },
+      saved: { homes, searches },
       identity,
     };
   });

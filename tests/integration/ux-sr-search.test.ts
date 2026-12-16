@@ -102,7 +102,7 @@ describe('UX-SR-2, UX-SR-6: the homes search reads', () => {
         'county',
         'cover',
         'criteria',
-        // Q82: what its lister wrote of it, for keywords. A fact about the home, public already.
+        // Q84: what its lister wrote of it, for keywords. A fact about the home, public already.
         'description',
         'eircode',
         'facts',

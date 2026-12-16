@@ -32,6 +32,7 @@ import { queueWaitingFirstReplies } from '@/server/enquiries/first-reply';
 import { UserFacingError } from '@/server/errors';
 import { enqueue } from '@/server/jobs/enqueue';
 import { recordEvent } from '@/server/record/events';
+import { queueInstantAlerts } from '@/server/saved/alerts';
 
 /**
  * UX-TS-4, UX-TS-5, BA-9 (Q13, Q53; the live line's M97, M98, M106): what Gaff's own team does
@@ -497,6 +498,8 @@ export async function decideCase(
         type: 'listing.unhidden',
         data: { caseId: item.id, firstReplies },
       });
+      // UX-SR-44: a home put back is new to the saved searches it fits, as at go-live.
+      if (letting.status === 'live') await queueInstantAlerts(tx);
       // BA-10: a home the checks held was never on gaff.ie: it's on now, not "back".
       await enqueue(tx, 'send_account_email', {
         kind: letting.hiddenAfter === 'check' ? 'listing_cleared' : 'listing_back',

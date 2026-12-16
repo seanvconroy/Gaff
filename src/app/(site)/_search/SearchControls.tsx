@@ -135,6 +135,7 @@ export function SearchControls({
   filters,
   keep,
   today,
+  priceChart = false,
   save,
 }: {
   filters: SearchFilters;
@@ -142,6 +143,8 @@ export function SearchControls({
   keep: SearchKeep;
   /** Today in Ireland: the earliest move-in date. */
   today: string;
+  /** UX-SR-41 (Q78): the chart of rents over the price's boxes. Off unless the copy turns it on. */
+  priceChart?: boolean;
   /** "Save search", beside Filters (UX-SR-10). */
   save?: ReactNode;
 }) {
@@ -233,6 +236,7 @@ export function SearchControls({
           anchor={panel === 'all' ? undefined : from}
           filters={filters}
           today={today}
+          priceChart={priceChart}
           onClose={close}
           onShow={go}
           onClear={clear}
@@ -273,6 +277,7 @@ function FilterSheet({
   anchor,
   filters,
   today,
+  priceChart,
   onClose,
   onShow,
   onClear,
@@ -281,6 +286,7 @@ function FilterSheet({
   anchor?: RefObject<HTMLElement | null>;
   filters: SearchFilters;
   today: string;
+  priceChart: boolean;
   onClose: () => void;
   onShow: (filters: SearchFilters) => void;
   onClear: () => void;
@@ -339,6 +345,7 @@ function FilterSheet({
         panel={panel}
         base={filters}
         today={today}
+        priceChart={priceChart}
         onChange={(next) => setDraft(next ? queryOf(next) : null)}
         onShow={onShow}
       />
@@ -360,6 +367,7 @@ function FilterForm({
   panel,
   base,
   today,
+  priceChart,
   onChange,
   onShow,
 }: {
@@ -368,6 +376,7 @@ function FilterForm({
   /** The search the controls start from. */
   base: SearchFilters;
   today: string;
+  priceChart: boolean;
   /** The search the controls hold now. Null: a value in them is wrong. */
   onChange: (filters: SearchFilters | null) => void;
   onShow: (filters: SearchFilters) => void;
@@ -489,6 +498,7 @@ function FilterForm({
           <PriceFilter
             min={base.minRent}
             max={base.maxRent}
+            chart={priceChart}
             others={others}
             errors={errors}
             onPrice={(min, max) => {

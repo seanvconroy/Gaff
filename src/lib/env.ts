@@ -178,6 +178,12 @@ const schema = z
      */
     SEARCH_NEARBY: z.enum(['on', 'off']).default('on'),
     /**
+     * UX-SR-41 (Q78): the chart of rents with a handle at each end, over the price's Min and Max
+     * boxes. Off unless set: with few homes on Gaff it is a handful of thin bars and no help in
+     * choosing. "on" brings it back, when there are homes enough for it to say something.
+     */
+    SEARCH_PRICE_CHART: z.enum(['on', 'off']).default('off'),
+    /**
      * BA-5 (the live line's ADR-0027, Q51 here): the map on search, and the lister's pin.
      * "google" is Google Maps (the Maps JavaScript API only, with a key restricted to Gaff's
      * addresses); "static" is the stand-in drawn from Gaff's own data, for tests, development and

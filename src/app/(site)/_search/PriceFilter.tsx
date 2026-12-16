@@ -18,6 +18,10 @@ import styles from './search.module.css';
  * The chart is asked of Gaff with the same values a search's address holds, less its price,
  * and nothing else. Without one (no home fits the rest, or it hasn't come) there are the two
  * boxes alone, which is all the control needs.
+ *
+ * Q78: the chart is shown only where the copy turns it on (`SEARCH_PRICE_CHART`). Off, this is
+ * the two boxes and nothing is asked of Gaff: with few homes the chart is a handful of thin
+ * bars, and no help in choosing.
  */
 
 /** A price as typed ("2,400"), or null when it isn't one. */
@@ -31,6 +35,7 @@ const plain = (euro: number) => formatEuro(euro * 100).replace('€', '');
 export function PriceFilter({
   min: startMin,
   max: startMax,
+  chart: wanted,
   others,
   errors,
   onPrice,
@@ -38,6 +43,8 @@ export function PriceFilter({
   /** The price the search holds, in whole euro. */
   min: number | undefined;
   max: number | undefined;
+  /** Whether the chart is shown over the boxes (Q78). */
+  chart: boolean;
   /** The rest of the search as its address writes it: what the chart is counted over. */
   others: string;
   errors: { min?: string; max?: string };
@@ -49,6 +56,7 @@ export function PriceFilter({
   const [chart, setChart] = useState<PriceChart | null>(null);
 
   useEffect(() => {
+    if (!wanted) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -64,7 +72,7 @@ export function PriceFilter({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [others]);
+  }, [others, wanted]);
 
   const set = (nextMin: string, nextMax: string) => {
     setMin(nextMin);
@@ -74,7 +82,7 @@ export function PriceFilter({
   const [low, high] = [typed(min), typed(max)];
   return (
     <div className={styles.price}>
-      {chart ? (
+      {wanted && chart ? (
         <RangeSlider
           min={chart.min}
           max={chart.max}
@@ -118,7 +126,7 @@ export function PriceFilter({
           prefix="€"
           inputMode="numeric"
           autoComplete="off"
-          placeholder={chart ? plain(chart.min) : searchCopy.noMin}
+          placeholder={wanted && chart ? plain(chart.min) : searchCopy.noMin}
           value={min}
           onChange={(event) => set(event.target.value, max)}
           error={errors.min}
@@ -129,7 +137,7 @@ export function PriceFilter({
           prefix="€"
           inputMode="numeric"
           autoComplete="off"
-          placeholder={chart ? `${plain(chart.max)}+` : searchCopy.noMax}
+          placeholder={wanted && chart ? `${plain(chart.max)}+` : searchCopy.noMax}
           value={max}
           onChange={(event) => set(min, event.target.value)}
           error={errors.max}

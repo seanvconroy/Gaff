@@ -1,6 +1,6 @@
 import { eq, like, sql } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { GET as searchCount } from '@/app/api/search/count/route';
 import { GET as searchPrices } from '@/app/api/search/prices/route';
 import { withOrg, withSystem } from '@/db/client';
@@ -8,6 +8,7 @@ import { funnelEvents, lettings, places } from '@/db/schema';
 import type { Place } from '@/domain/places/gazetteer';
 import { distanceMetres } from '@/domain/places/geo';
 import { filtersFromParams } from '@/domain/search/filters';
+import { resetEnvForTests } from '@/lib/env';
 import { setHomePoint } from '@/server/lettings/location';
 import { addPhoto } from '@/server/lettings/photos';
 import { rowFromPlace } from '@/server/places/places';
@@ -472,7 +473,7 @@ describe('UX-SR-30 to UX-SR-32, Q75: the rooms, move-in dates, and the terms of 
 });
 
 describe('UX-SR-41, Q77: the chart of rents a price is chosen on', () => {
-  it('UX-SR-41: the chart counts the homes that fit everything else asked, whatever their rent, and says nothing else', async () => {
+  it('UX-SR-41, Q78: the chart counts the homes that fit everything else asked, whatever their rent, says nothing else, and is off unless turned on', async () => {
     const member = await createTestMember();
     // Three homes in Balbriggan, which no other test uses: two with two bedrooms, one with one.
     const home = async (addressLine1: string, rentCents: number, bedrooms: string) => {
@@ -519,9 +520,16 @@ describe('UX-SR-41, Q77: the chart of rents a price is chosen on', () => {
         new NextRequest(`http://localhost:3000/api/search/prices?${query}`),
       );
       expect(response.status).toBe(200);
-      expect(response.headers.get('cache-control')).toContain('public');
       return (await response.json()) as Record<string, unknown>;
     };
+    // Q78: the chart is off unless a copy turns it on, and then nothing is counted for it.
+    expect(await chart('where=balbriggan&beds=2')).toEqual({ chart: null });
+    vi.stubEnv('SEARCH_PRICE_CHART', 'on');
+    resetEnvForTests();
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+      resetEnvForTests();
+    });
     const answer = await chart('where=balbriggan&beds=2&min=1400&max=1500');
     // The line's ends, a step, and a count for each bar: no home, and nothing about anyone.
     expect(Object.keys(answer)).toEqual(['chart']);

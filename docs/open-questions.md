@@ -939,7 +939,7 @@ Sean, on 16 December 2026: "Why is every change I'm asking for taking >30 minute
 - **A rule on `claude/gaff-mvp` that requires one check, "all checks".** CI's last job, added for this: it passes only when every other job passed, or was rightly left out for a branch of documents. The ten jobs can't be required themselves: a job that is left out reports under another name, so a docs-only pull request would wait for ever.
 - Not "Require branches to be up to date": with several sessions at once, every merge would send the others round CI again.
 
-### Q77. The price is chosen on a chart, as Airbnb and Zillow have it (**Decided**, with two calls to confirm)
+### Q77. The price is chosen on a chart, as Airbnb and Zillow have it (**Decided**, then switched off the same day: Q78)
 
 Sean, on 16 December 2026, with screenshots of Airbnb's and Zillow's price and rooms filters: "Ideally, for the price, we should have that kind of chart of prices or price distribution that users can scroll between." Asked whether the Bedrooms chip should become "Beds & baths" too, he said no: "let's just keep it as bedrooms. I think this is the important filter to show by default." And on how far to follow them: "We're not reinventing the wheel here. Airbnb and Zillow literally both have these components. Let's just copy them pretty much." He approved the screens from screenshots before the tests and docs were written (Q75's rule).
 
@@ -958,3 +958,17 @@ What it does, and the rule for the line, is in [section 14](ux-redesign/14-searc
 - **With twenty homes or more, the line stops at the rent 97 in 100 of them are at or under.** One very dear home would otherwise push every other bar into a corner. The homes above it are counted in the last bar and are found with no Max, and a dearer Max can still be typed. Airbnb's line ends with a "+" the same way.
 
 **Worth knowing.** The chart is only as full as the homes on Gaff. On the test copy, with nine homes, it is nine thin bars.
+
+### Q78. The price chart is off until there are homes enough for it (**Decided**)
+
+Sean, on 16 December 2026, on seeing Q77 live on the test copy, where nine homes made a chart of five thin bars: "given where we're at with not many properties live and a cold start problem, the chart for the price isn't the best UX for our stage. I think let's remove this. Ideally, keep it such that we can easily reimplement it."
+
+**Decision (Sean, 16 December 2026), built the same day:**
+
+- **The chart and its handles are off the screen.** Price is the two boxes, Min and Max, in the Price chip's panel and the Filters sheet, as Q75 had it.
+- **Nothing is deleted.** The component (`src/ui/RangeSlider`, on `/dev/ui`), the rule for the line (`priceChart`), the query and the route stay, with their tests.
+- **One setting brings it back:** `SEARCH_PRICE_CHART=on` on a copy. It is off unless set, and while it is off nothing is asked of the database for a chart.
+
+**Kept from Q77:** a price in a box is shown with its comma ("1,925").
+
+**To decide when it comes back.** With the setting on, a search over a thin area would still draw a few thin bars. Turning it on is the time to add a least number of homes for a chart to show, and to settle Q77's two calls (the brand colour, and the line stopping short of the few dearest homes).

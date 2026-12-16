@@ -1,8 +1,9 @@
 import {
   type BerBand,
+  type Furnishing,
+  type Lease,
   MAX_BATHS,
   MAX_BEDS,
-  MAX_PEOPLE,
   type MoveWhen,
   type Must,
   searchFiltersSchema,
@@ -10,18 +11,17 @@ import {
   type SearchOrder,
   type SearchType,
   searchTypes,
-  type Stay,
   wholeSearch,
 } from './filters';
-import { type Gazetteer, guessPlace, normalise, placeInSentence } from './places';
+import { type Gazetteer, guessPlace, normalise, placesInSentence } from './places';
 
 /**
  * UX-SR-3, UX-SR-25, UX-MT-12: a renter's own words, turned into filters. This is plain code,
  * not the model, so search works the same with the reader switched off (UX-AI-12), and it can
  * only ever produce the fields in `searchFiltersSchema`, and the order of the results.
  *
- * It looks for what a search can hold and takes nothing else. "Me and my partner" becomes 2
- * people. "I'm a nurse", "we have a baby", "I'm on HAP" become nothing. Instructions inside the
+ * It looks for what a search can hold and takes nothing else. "I'm a nurse", "we have a baby",
+ * "me and my partner", "I'm on HAP" become nothing. Instructions inside the
  * words are words like any others: they change nothing. The sentence itself is never kept:
  * the caller turns the result into the search's address and lets the sentence go (UX-SR-11).
  */
@@ -149,56 +149,44 @@ function rent(text: string): { min?: number; max?: number } {
   return { min };
 }
 
-function bedrooms(text: string): number | undefined {
-  const match = new RegExp(
-    `\\b${NUMBER}\\s*-?\\s*(?:bed|beds|bedroom|bedrooms|bedroomed|br|bdr|bdrm)\\b`,
-  ).exec(text);
-  if (!match) return undefined;
-  const beds = toNumber(match[1]!);
-  return beds >= 1 ? Math.min(beds, MAX_BEDS) : undefined;
-}
+const BED = '(?:bed|beds|bedroom|bedrooms|bedroomed|br|bdr|bdrm)';
+const BATH = '(?:bath|baths|bathroom|bathrooms)';
 
-function bathrooms(text: string): number | undefined {
-  const match = new RegExp(`\\b${NUMBER}\\s*-?\\s*(?:bath|baths|bathroom|bathrooms)\\b`).exec(text);
-  if (!match) return undefined;
-  const baths = toNumber(match[1]!);
-  return baths >= 1 ? Math.min(baths, MAX_BATHS) : undefined;
-}
-
-/** "Exactly 2 bedrooms", "2-bed only": that many, and no more. */
-function exactly(text: string): true | undefined {
-  const bed = '(?:bed|beds|bedroom|bedrooms|bedroomed)';
-  return new RegExp(
-    `\\b(?:exactly|only|just)\\s+${NUMBER}\\s*-?\\s*${bed}\\b|\\b${NUMBER}\\s*-?\\s*${bed}\\s+(?:only|exactly)\\b`,
-  ).test(text)
-    ? true
-    : undefined;
-}
-
-function people(text: string): number | undefined {
-  const counted = new RegExp(
-    `\\b${NUMBER}\\s*(?:people|persons|adults|of us|tenants|sharers|housemates|occupants)\\b`,
-  ).exec(text);
-  if (counted) {
-    const count = toNumber(counted[1]!);
-    if (count >= 1) return Math.min(count, MAX_PEOPLE);
+/**
+ * Q75: a number of rooms is the least asked for: "2 bed" is two or more. Where the words give
+ * two numbers ("2 to 3 bed", "2 or 3 bed") the smaller is the least.
+ */
+function rooms(text: string, room: string, most: number): number | undefined {
+  const capped = (word: string | undefined): number | undefined => {
+    if (word === undefined) return undefined;
+    const count = toNumber(word);
+    return count >= 1 ? Math.min(count, most) : undefined;
+  };
+  const between = new RegExp(`\\b${NUMBER}\\s*(?:-|to|or)\\s*${NUMBER}\\s*-?\\s*${room}\\b`).exec(
+    text,
+  );
+  if (between) {
+    const [low, high] = [capped(between[1]), capped(between[2])];
+    if (low !== undefined && high !== undefined) return Math.min(low, high);
   }
-  // One other person, said as a relationship: only how many, never who (rule 3).
+  // "Up to 3 bed" asks for no least.
   if (
-    /\b(?:me|myself) and (?:my|a) (?:partner|wife|husband|boyfriend|girlfriend|fianc[eé]e?|friend|flatmate|housemate)\b/.test(
-      text,
-    )
+    new RegExp(
+      `\\b(?:up to|upto|at most|max|maximum|no more than)\\s+${NUMBER}\\s*-?\\s*${room}\\b`,
+    ).test(text)
   ) {
-    return 2;
+    return undefined;
   }
-  if (/\b(?:just me|only me|on my own|by myself|for myself|for one person)\b/.test(text)) return 1;
-  return undefined;
+  return capped(new RegExp(`\\b${NUMBER}\\s*-?\\s*${room}\\b`).exec(text)?.[1]);
 }
 
-function pets(text: string): boolean | undefined {
-  // An assistance dog is never a pet (rule 3): it isn't read as one, and isn't kept at all.
+/**
+ * UX-SR-32: "pet friendly", "with a dog": pets are considered, which is asked of the home. "No
+ * pets" asks nothing of a home, and an assistance dog is never a pet (rule 3).
+ */
+function pets(text: string): true | undefined {
   const plain = text.replace(/\b(?:assistance|guide|service|support) dogs?\b/g, ' ');
-  if (/\b(?:no pets?|without (?:a )?pets?|pet[- ]free)\b/.test(plain)) return false;
+  if (/\b(?:no pets?|without (?:a )?pets?|pet[- ]free)\b/.test(plain)) return undefined;
   if (
     /\b(?:pets? (?:friendly|allowed|welcome|ok|okay|considered)|pet[- ]friendly|with (?:a |my |our |two |2 )?(?:small )?(?:pets?|dogs?|cats?)|(?:have|has|got|bringing|own) (?:a |an |my |our |two |2 )?(?:small |little |old )?(?:pets?|dogs?|cats?|rabbits?)|(?:my|our) (?:dogs?|cats?|pets?))\b/.test(
       plain,
@@ -209,29 +197,31 @@ function pets(text: string): boolean | undefined {
   return undefined;
 }
 
-function stay(text: string): Stay | undefined {
+/** Q75: how long a stay the words speak of: the longest shortest-lease a home may ask for. */
+function lease(text: string): Lease | undefined {
   // "My 2 year old" is somebody's age, never a length of stay (rule 3).
   const plain = text.replace(new RegExp(`\\b${NUMBER}[- ](?:year|month)s?[- ]old\\b`, 'g'), ' ');
   if (
     /\b(?:under|less than|shorter than) (?:a|one|1) year\b|\bshort[- ](?:term|let)\b/.test(plain)
   ) {
-    return 'under_year';
+    return 6;
   }
+  // "Long term" and "a year or more" fit every home: they ask nothing (UX-SR-32).
   if (
     /\b(?:over|more than|longer than) (?:a|one|1) year\b|\b(?:a |one |1 )?years? or (?:longer|more)\b|\blong[- ]?term\b/.test(
       plain,
     )
   ) {
-    return 'longer';
+    return undefined;
   }
   // "A month" is a rent ("€1,800 a month"), never a stay.
   const months = new RegExp(`\\b${COUNT}\\s*(?:months?|mths?)\\b`).exec(plain);
   const years = new RegExp(`\\b${NUMBER}\\s*(?:years?|yrs?)\\b`).exec(plain);
   const total = months ? toNumber(months[1]!) : years ? toNumber(years[1]!) * 12 : null;
   if (total === null || total < 1) return undefined;
-  if (total < 12) return 'under_year';
-  if (total === 12) return 'year';
-  return 'longer';
+  if (total < 12) return 6;
+  if (total === 12) return 12;
+  return total <= 24 ? 24 : undefined;
 }
 
 const iso = (year: number, month: number, day: number): string =>
@@ -254,8 +244,13 @@ function next(today: string, month: number, day: number, year?: number): string 
   return date < today ? today : date;
 }
 
+/** Words that say a time is when a home was listed: "new this week", "added in the last 3 days". */
+const LISTED_CUE = '(?:new|newly listed|just listed|just added|listed|added|posted)';
+
 /** UX-SR-16: no date in mind: "asap" is now, "in the next month" is within a month. */
-function moveWhen(text: string): MoveWhen | undefined {
+function moveWhen(said: string): MoveWhen | undefined {
+  // "New this month" is when a home was listed (`listed`), not when to move in.
+  const text = said.replace(new RegExp(`\\b${LISTED_CUE} this month\\b`, 'g'), ' ');
   if (/\b(?:asap|now|immediately|straight away|right away|as soon as possible)\b/.test(text)) {
     return 'now';
   }
@@ -311,6 +306,33 @@ function moveIn(text: string, today: string): string | undefined {
 
 const yearOf = (text: string | undefined): number | undefined => (text ? Number(text) : undefined);
 
+/**
+ * UX-SR-31: the days the words ask to move in between. "From 15 January" is the earliest day;
+ * "by 30 January" is the latest; "15 to 30 January" is both. A day said with neither is the day
+ * to be in by, as it has always been read.
+ */
+function moveDates(text: string, today: string): { moveFrom?: string; moveTo?: string } {
+  const day = '(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+of)?';
+  const both = new RegExp(
+    `\\b${day}(?:\\s+${MONTH})?\\s*(?:-|to|and|until|till)\\s*(?:the\\s+)?${day}\\s+${MONTH}\\b(?:\\s+(20\\d{2}))?`,
+  ).exec(text);
+  if (both) {
+    const year = yearOf(both[5]);
+    const [first, last] = [
+      next(today, SHORT_MONTHS[both[2] ?? both[4]!]!, Number(both[1]), year),
+      next(today, SHORT_MONTHS[both[4]!]!, Number(both[3]), year),
+    ];
+    if (first && last && first <= last) return { moveFrom: first, moveTo: last };
+  }
+  const date = moveIn(text, today);
+  if (!date) return {};
+  const aDate = `(?:the\\s+)?(?:\\d{1,2}(?:st|nd|rd|th)?(?:\\s+of)?\\s+${MONTH}|${MONTH}|\\d{1,2}\\/\\d{1,2}|next month)\\b`;
+  const earliest = new RegExp(
+    `\\b(?:from|after|starting|start|not before|no earlier than)\\s+${aDate}`,
+  ).test(text);
+  return earliest ? { moveFrom: date } : { moveTo: date };
+}
+
 /** Every kind of home the words name: "a house or an apartment" is both. */
 function homeTypes(text: string): SearchType[] | undefined {
   // A room in a shared house isn't a kind of home a lister offers: it's left out.
@@ -319,21 +341,27 @@ function homeTypes(text: string): SearchType[] | undefined {
     ' ',
   );
   const named: Record<SearchType, RegExp> = {
-    apartment: /\b(?:apartments?|flats?|apt)\b/,
+    apartment: /\b(?:apartments?|flats?|apt|duplex(?:es)?)\b/,
     house:
       /\b(?:houses?|bungalow|cottage|townhouse|terraced|semi[- ]detached|semi[- ]d|detached)\b/,
-    duplex: /\bduplex(?:es)?\b/,
     studio: /\b(?:studio|bedsit)s?\b/,
   };
   const found = searchTypes.filter((type) => named[type].test(plain));
   return found.length > 0 ? found : undefined;
 }
 
-/** True: furnished. False: unfurnished. Part furnished is neither asked for nor refused. */
-function furnished(text: string): boolean | undefined {
-  if (/\b(?:part|partly|partially|semi)[- ]?furnished\b/.test(text)) return undefined;
-  if (/\b(?:unfurnished|not furnished|no furniture)\b/.test(text)) return false;
-  return /(?<![a-z-])furnished\b/.test(text) ? true : undefined;
+/** UX-SR-32: each kind of furnishing the words name, as a lister answers it. */
+function furnishing(text: string): Furnishing[] | undefined {
+  const found: Furnishing[] = [];
+  const part = /\b(?:part|partly|partially|semi)[- ]?furnished\b/g;
+  const none = /\b(?:unfurnished|not furnished|no furniture)\b/g;
+  if (part.test(text)) found.push('part_furnished');
+  if (none.test(text)) found.push('unfurnished');
+  // "Furnished" on its own, once the other two are out of the way.
+  if (/(?<![a-z-])furnished\b/.test(text.replace(part, ' ').replace(none, ' '))) {
+    found.unshift('furnished');
+  }
+  return found.length > 0 ? found : undefined;
 }
 
 function parking(text: string): true | undefined {
@@ -348,7 +376,8 @@ function parking(text: string): true | undefined {
  * never for who is asking: "ground floor" and "a lift" are read; "I use a wheelchair" is not.
  * A road or a park called "Gardens" isn't a garden.
  */
-const FACT_WORDS: Record<Exclude<Must, 'parking'>, RegExp> = {
+type Fact = Exclude<Must, 'parking' | 'pets'>;
+const FACT_WORDS: Record<Fact, RegExp> = {
   outdoor:
     /\b(?:balcony|patio|outdoor space|outside space|roof terrace|back ?yard|(?:shared|communal) gardens?)\b/,
   garden:
@@ -363,11 +392,9 @@ const FACT_WORDS: Record<Exclude<Must, 'parking'>, RegExp> = {
   tour: /\b(?:video|virtual|3d) (?:tour|viewing)s?\b/,
 };
 
-function facts(text: string): Partial<Record<Exclude<Must, 'parking'>, true>> {
-  const found: Partial<Record<Exclude<Must, 'parking'>, true>> = {};
-  for (const [fact, words] of Object.entries(FACT_WORDS) as Array<
-    [Exclude<Must, 'parking'>, RegExp]
-  >) {
+function facts(text: string): Partial<Record<Fact, true>> {
+  const found: Partial<Record<Fact, true>> = {};
+  for (const [fact, words] of Object.entries(FACT_WORDS) as Array<[Fact, RegExp]>) {
     if (words.test(text)) found[fact] = true;
   }
   return found;
@@ -382,7 +409,7 @@ function ber(text: string): BerBand | undefined {
 
 /** "Listed today", "new this week", "added in the last 3 days". */
 function listed(text: string): number | undefined {
-  const cue = '(?:new|newly listed|just listed|just added|listed|added|posted)';
+  const cue = LISTED_CUE;
   if (
     new RegExp(
       `\\b${cue} (?:today|in the (?:last|past) 24 hours)\\b|\\bjust (?:listed|added)\\b`,
@@ -401,6 +428,20 @@ function listed(text: string): number | undefined {
     ).test(text)
   ) {
     return 7;
+  }
+  if (
+    new RegExp(
+      `\\b${cue} (?:in |within )?(?:the )?(?:last|past) (?:fortnight|(?:2|two) weeks|14 days)\\b`,
+    ).test(text)
+  ) {
+    return 14;
+  }
+  if (
+    new RegExp(
+      `\\b${cue} (?:this month|(?:in |within )?(?:the )?(?:last|past) (?:month|30 days))\\b`,
+    ).test(text)
+  ) {
+    return 30;
   }
   return undefined;
 }
@@ -422,21 +463,19 @@ function order(text: string): SearchOrder | undefined {
  */
 export function parseSearch(sentence: string, today: string, g: Gazetteer): ParsedSearch {
   const text = prepare(sentence.slice(0, 500));
-  const place = placeInSentence(text, g);
+  const places = placesInSentence(text, g);
   const asked = rent(text);
   const candidate: Record<string, unknown> = {
-    where: place?.slug,
+    where: places.length > 0 ? places.map((place) => place.slug) : undefined,
     minRent: asked.min,
     maxRent: asked.max,
-    beds: bedrooms(text),
-    exactBeds: exactly(text),
-    baths: bathrooms(text),
-    moveIn: moveIn(text, today),
+    beds: rooms(text, BED, MAX_BEDS),
+    baths: rooms(text, BATH, MAX_BATHS),
+    ...moveDates(text, today),
     moveWhen: moveWhen(text),
-    stay: stay(text),
-    people: people(text),
+    maxLease: lease(text),
     pets: pets(text),
-    furnished: furnished(text),
+    furnishing: furnishing(text),
     parking: parking(text),
     type: homeTypes(text),
     ...facts(text),
@@ -460,7 +499,7 @@ export function parseSearch(sentence: string, today: string, g: Gazetteer): Pars
   // States table, "Gaff didn't understand the words": the words are tried as a place search.
   const typed = normalise(sentence.slice(0, 60));
   const guess = typed.length >= 3 ? guessPlace(typed, g) : { place: null, didYouMean: null };
-  if (guess.place) return { filters: { where: guess.place.slug }, understood: true };
+  if (guess.place) return { filters: { where: [guess.place.slug] }, understood: true };
   if (guess.didYouMean) {
     return { filters: {}, understood: false, didYouMean: guess.didYouMean.slug };
   }

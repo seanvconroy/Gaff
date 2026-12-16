@@ -4,6 +4,7 @@ import {
   newLettingSchema,
   normaliseEircode,
   parseEuroToCents,
+  propertyTypes,
 } from './new-letting';
 
 const now = new Date('2026-10-31T12:00:00Z');
@@ -156,5 +157,18 @@ describe('Eircodes and euro amounts', () => {
     ['eighteen hundred', null],
   ])('%s → %s cents', (input, expected) => {
     expect(parseEuroToCents(input)).toBe(expected);
+  });
+});
+
+describe('Q75: the types of home a lister can choose', () => {
+  it('Q75: Apartment, House, Studio or Other: a duplex is no longer one', () => {
+    expect(propertyTypes).toEqual({
+      apartment: 'Apartment',
+      house: 'House',
+      studio: 'Studio',
+      other: 'Other',
+    });
+    expect(schema.safeParse({ ...valid, propertyType: 'duplex' }).success).toBe(false);
+    expect(schema.safeParse({ ...valid, propertyType: 'apartment' }).success).toBe(true);
   });
 });

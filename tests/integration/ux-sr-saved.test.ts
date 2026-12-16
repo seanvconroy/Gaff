@@ -33,6 +33,7 @@ import {
 import { ALERT_GROUP_SECONDS, MAX_HOMES_PER_ALERT, nextDailySend } from '@/domain/saved/saved';
 import { setOnGaff } from '@/server/lettings/go-live';
 import { changeAskingRent } from '@/server/lettings/rent-check';
+import { daysFromToday } from '../fixtures/lettings';
 import { aPng } from '../fixtures/photos';
 import {
   aLiveLetting,
@@ -61,7 +62,7 @@ async function aHomeOnGaff(member: Member, facts: Record<string, string> = {}) {
   return { lettingId, ref: row!.ref };
 }
 
-const WESTPORT = { where: 'westport', beds: 2, maxRent: 2000 };
+const WESTPORT = { where: ['westport'], beds: 2, maxRent: 2000 };
 
 /** The email jobs queued since `before`, as the worker would run them. */
 async function sendQueuedEmails(): Promise<void> {
@@ -389,7 +390,7 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
   it('M86, Q83: daily is one email at 8am Irish time with every home listed since, each home once', async () => {
     const renter = await createTestPerson();
     await saveSearchFor(renter.id, WESTPORT, { frequency: 'daily' });
-    await saveSearchFor(renter.id, { where: 'westport' }, { frequency: 'daily' });
+    await saveSearchFor(renter.id, { where: ['westport'] }, { frequency: 'daily' });
     const lister = await createTestMember();
     await aHomeOnGaff(lister, { addressLine1: '31 Bridge Street' });
     await aHomeOnGaff(lister, { addressLine1: '32 Bridge Street' });
@@ -479,6 +480,93 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
     expect(await mailTo(renter.email)).toHaveLength(0);
   });
 
+  it('Q74, Q75: a search kept before 16 December 2026 still reads, and still alerts, as the nearest search there is now', async () => {
+    const renter = await createTestPerson();
+    await saveSearchFor(renter.id, WESTPORT);
+    // Its values as a search saved before the filters changed held them: one place as a word,
+    // "exactly 2 bedrooms" and a most, one move-in date, a stay of "a year", furnished as yes
+    // or no, a duplex, and two answers about who is moving in.
+    const by = daysFromToday(45);
+    const older = {
+      where: 'westport',
+      maxRent: 2000,
+      beds: 2,
+      exactBeds: true,
+      maxBeds: 2,
+      maxBaths: 2,
+      moveIn: by,
+      stay: 'year',
+      furnished: true,
+      type: ['duplex'],
+      people: 2,
+      pets: false,
+    };
+    const keep = (filters: object) =>
+      withSystem((tx) =>
+        tx
+          .update(savedSearches)
+          .set({ filters: filters as never })
+          .where(eq(savedSearches.userId, renter.id)),
+      );
+    await keep(older);
+    // Saved shows it in today's values: two bedrooms or more, in by the date, a lease of a
+    // year at most, furnished, an apartment. "Exactly" and the most rooms are gone; how many
+    // people and "no pets" ask nothing of a home, and are gone too.
+    const today = {
+      where: ['westport'],
+      maxRent: 2000,
+      beds: 2,
+      moveTo: by,
+      type: ['apartment'],
+      furnishing: ['furnished'],
+      maxLease: 12,
+    };
+    const searches = await savedSearchesOf(renter.id);
+    expect(searches.map((search) => search.filters)).toEqual([today]);
+
+    // The alert matches by the same reading. The fixture's home is an apartment with two
+    // bedrooms, furnished and free in thirty days: it fits. Each of the others misses on one
+    // point of the search as it reads now, so none of them is told.
+    const lister = await createTestMember();
+    const { ref } = await aHomeOnGaff(lister, { addressLine1: '31 Mill Street' });
+    await aHomeOnGaff(lister, { addressLine1: '33 Mill Street', bedrooms: '1' });
+    await aHomeOnGaff(lister, { addressLine1: '35 Mill Street', availableFrom: daysFromToday(60) });
+    await aHomeOnGaff(lister, { addressLine1: '37 Mill Street', furnished: 'unfurnished' });
+    await aHomeOnGaff(lister, { addressLine1: '38 Mill Street', propertyType: 'house' });
+    const longLease = await aHomeOnGaff(lister, { addressLine1: '39 Mill Street' });
+    await withSystem((tx) =>
+      tx
+        .update(lettings)
+        .set({ criteria: { noPets: true, maxOccupants: 3, minStayMonths: 24 } })
+        .where(eq(lettings.id, longLease.lettingId)),
+    );
+
+    await sendSearchAlerts('instant');
+    await sendQueuedEmails();
+    const mail = await mailTo(renter.email);
+    expect(mail).toHaveLength(1);
+    expect(mail[0]!.subject).toBe('New: 2-bed apartment in Westport, €1,850 a month');
+    expect(mail[0]!.text).toContain('31 Mill Street, Westport, Co. Mayo');
+    expect(mail[0]!.text).toContain(`/homes/${ref}`);
+    expect(mail[0]!.text).not.toMatch(/3[35789] Mill Street/);
+    // The email's link back is the search in today's address, and it is said in today's words.
+    expect(mail[0]!.text).toContain(
+      `/?where=westport&max=2000&beds=2&type=apartment&furnishing=furnished&latest=${by}&maxlease=12`,
+    );
+    expect(mail[0]!.text).toContain('Westport, Co. Mayo · Up to €2,000 a month · 2+ bedrooms · ');
+
+    // A stay kept as months (as searches saved on 15 December held it) reads the same way;
+    // one of "longer" asked nothing of a home, and is gone.
+    await keep({ where: ['westport'], stay: 12, maxBeds: 3 });
+    expect((await savedSearchesOf(renter.id)).map((search) => search.filters)).toEqual([
+      { where: ['westport'], maxLease: 12 },
+    ]);
+    await keep({ where: ['westport'], stay: 'longer', type: ['duplex', 'house'] });
+    expect((await savedSearchesOf(renter.id)).map((search) => search.filters)).toEqual([
+      { where: ['westport'], type: ['apartment', 'house'] },
+    ]);
+  });
+
   it('UX-MT-16: nothing about who was told reaches any organisation', async () => {
     const lister = await createTestMember();
     const renter = await createTestPerson();
@@ -497,7 +585,7 @@ describe('UX-SR-43, Q83: "Unsubscribe", with no sign-in', () => {
   async function anAlert() {
     const renter = await createTestPerson();
     await saveSearchFor(renter.id, WESTPORT);
-    await saveSearchFor(renter.id, { where: 'westport' }, { frequency: 'weekly' });
+    await saveSearchFor(renter.id, { where: ['westport'] }, { frequency: 'weekly' });
     const lister = await createTestMember();
     await aHomeOnGaff(lister, { addressLine1: '101 Bridge Street' });
     await sendSearchAlerts('instant');
@@ -721,7 +809,7 @@ describe('UX-SR-49: Saved says what is new in each search', () => {
     const later = await openKeptSearch(renter.id, WESTPORT, new Date(Date.now() + DAY));
     expect(later!.seenBefore).toEqual(fiveOn);
     // A search that isn't theirs is nobody's.
-    expect(await openKeptSearch(renter.id, { where: 'westport', beds: 4 })).toBeNull();
+    expect(await openKeptSearch(renter.id, { where: ['westport'], beds: 4 })).toBeNull();
   });
 });
 
@@ -736,7 +824,7 @@ describe('UX-SR-50: a saved search can be changed', () => {
     await withSystem((tx) =>
       tx.update(lettings).set({ monthlyRentCents: 220_000 }).where(eq(lettings.id, big.lettingId)),
     );
-    const wider = { where: 'westport', beds: 2, maxRent: 2500 };
+    const wider = { where: ['westport'], beds: 2, maxRent: 2500 };
     expect(await changeSavedSearch(renter.id, before!.id, wider)).toEqual({ ok: true });
     const [after] = await savedSearchesOf(renter.id);
     expect(after).toMatchObject({ id: before!.id, frequency: 'daily', newHomes: 0 });
@@ -757,9 +845,9 @@ describe('UX-SR-50: a saved search can be changed', () => {
   it('UX-SR-50: it never becomes a copy of another of theirs, takes nothing empty, and is theirs alone', async () => {
     const renter = await createTestPerson();
     await saveSearchFor(renter.id, WESTPORT);
-    await saveSearchFor(renter.id, { where: 'westport' });
+    await saveSearchFor(renter.id, { where: ['westport'] });
     const [first] = await savedSearchesOf(renter.id);
-    expect(await changeSavedSearch(renter.id, first!.id, { where: 'westport' })).toEqual({
+    expect(await changeSavedSearch(renter.id, first!.id, { where: ['westport'] })).toEqual({
       ok: false,
       reason: 'already',
     });
@@ -768,7 +856,7 @@ describe('UX-SR-50: a saved search can be changed', () => {
       reason: 'nothing_to_keep',
     });
     const other = await createTestPerson();
-    expect(await changeSavedSearch(other.id, first!.id, { where: 'westport', beds: 1 })).toEqual({
+    expect(await changeSavedSearch(other.id, first!.id, { where: ['westport'], beds: 1 })).toEqual({
       ok: false,
       reason: 'not_found',
     });

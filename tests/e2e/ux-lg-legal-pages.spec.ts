@@ -63,9 +63,7 @@ test('UX-LG-1, UX-LG-3, UX-LG-5 to UX-LG-7: the terms, the privacy notice, the c
       const response = await page.goto(path);
       expect(response?.status()).toBe(200);
       await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
-      // Each says when its words last changed: the privacy notice and the cookies page on 16
-      // December (Q82), the others on the 15th.
-      await expect(page.getByText(/^Last updated 1[56] December 2026$/)).toBeVisible();
+      await expect(page.getByText('Last updated 16 December 2026')).toBeVisible();
       await expect(
         page.getByRole('heading', { level: 2, name: 'The short version' }),
       ).toBeVisible();
@@ -104,11 +102,8 @@ test('UX-LG-1, UX-LG-3, UX-LG-5 to UX-LG-7: the terms, the privacy notice, the c
   await page.goto('/terms');
   await expect(page.getByText(/\bnull\b|\bundefined\b/)).toHaveCount(0);
 
-  // UX-LG-6: every cookie is in a table, and the page says why there is no banner.
+  // UX-LG-6: the page says why there is no banner.
   await page.goto('/cookies');
-  const cookies = page.getByRole('table', { name: 'Gaff’s own cookies' });
-  await expect(cookies.getByText('better-auth.session_token', { exact: true })).toBeVisible();
-  await expect(cookies.getByText('gaff_last_method', { exact: true })).toBeVisible();
   await expect(page.getByText('so there’s no cookie banner to answer')).toBeVisible();
   // And there is none: opening Gaff signed out sets no cookie at all.
   await page.context().clearCookies();
@@ -116,12 +111,10 @@ test('UX-LG-1, UX-LG-3, UX-LG-5 to UX-LG-7: the terms, the privacy notice, the c
   await page.goto('/terms');
   expect(await page.context().cookies()).toEqual([]);
 
-  // UX-LG-5: the notice names who handles details, and where.
+  // UX-LG-5: the notice says why details are used, and on what legal basis.
   await page.goto('/privacy');
-  const companies = page.getByRole('table', { name: 'Companies that handle details for Gaff' });
-  for (const company of ['Vercel', 'Supabase', 'Resend', 'Sinch', 'Google', 'Apple']) {
-    await expect(companies.getByText(company, { exact: true })).toBeVisible();
-  }
+  const why = page.getByRole('table', { name: 'Why Gaff uses your details' });
+  await expect(why.getByText('Our agreement with you', { exact: true })).toBeVisible();
   // A link between the pages works.
   await page.getByRole('link', { name: 'cookies page' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Cookies' })).toBeVisible();
@@ -230,8 +223,7 @@ test('UX-LG-8 to UX-LG-11: a lister agrees at their first go-live, and a renter 
     ]) {
       await expect(visitor.getByRole('heading', { level: 2, name: heading })).toBeVisible();
     }
-    const stages = visitor.getByRole('table', { name: 'What is collected at each stage' });
-    await expect(stages.getByText('If you’re chosen, or you’re the backup')).toBeVisible();
+    await expect(visitor.getByText(/^If you’re chosen, or you’re the backup/)).toBeVisible();
     await expect(
       visitor.getByText('deleted automatically 30 days after it’s let or the letting closes'),
     ).toBeVisible();

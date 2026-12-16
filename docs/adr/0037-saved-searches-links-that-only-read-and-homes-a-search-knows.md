@@ -48,7 +48,7 @@ Sean asked for saved searches and alerts at least as good as Zillow's (Q82). A r
 - A home that steps back and returns is still known or told to the searches that saw it, so it isn't sent again.
 - Opening a saved search writes one row on a page read. The link on Saved doesn't prefetch, so the write happens on a press.
 - The alert's wording, the confirm email's last sentence and three pages are new wording for the solicitor.
-- Migration 0054 adds five columns and changes no data.
+- Migrations 0055 and 0056, after the Q83 changes below.
 
 ## Alternatives considered
 

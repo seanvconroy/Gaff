@@ -34,6 +34,9 @@ export const savedCopy = {
     action: 'Tell me when one comes up',
     /** UX-SR-10: beside Filters, on every search: keep it, and hear about new homes. */
     chip: 'Save search',
+    /** UX-SR-33: on a phone the chip says "Save"; "search" is still read out. */
+    chipShort: 'Save',
+    chipRest: 'search',
     chipKept: 'Saved',
     /** What the saved chip opens. */
     chipKeptLabel: 'Search saved. Open your saved searches',

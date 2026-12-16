@@ -42,7 +42,7 @@ describe('UX-SR-15: the nearest homes, when none is where the renter searched', 
     expect(searchCentre({ beds: 2 }, null)).toBeNull();
     expect(
       searchCentre(
-        { where: 'p17' },
+        { where: ['p17'] },
         { kind: 'routing_key', slug: 'p17', routingKey: 'P17', town: null },
       ),
     ).toBeNull();

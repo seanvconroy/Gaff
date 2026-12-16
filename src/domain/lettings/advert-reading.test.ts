@@ -558,3 +558,34 @@ describe('M39, M40 (BA-14): more facts, read where the advert says them', () => 
     expect(checked.dropped).toBe(5);
   });
 });
+
+describe('Q75: a duplex is an apartment', () => {
+  const advert = 'Bright two-bed duplex to let in Ranelagh.';
+
+  it('Q75: an advert that says "duplex" is read as an apartment', () => {
+    const checked = checkReading(
+      advert,
+      reading({ fields: [found('propertyType', 'apartment', 'two-bed duplex')] }),
+      TODAY,
+    )!;
+    expect(checked.answers).toEqual({ propertyType: 'apartment' });
+    expect(checked.dropped).toBe(0);
+  });
+
+  it('Q75: "duplex" is no longer a type a home can hold, whatever a reader says', () => {
+    const checked = checkReading(
+      advert,
+      reading({ fields: [found('propertyType', 'duplex', 'two-bed duplex')] }),
+      TODAY,
+    )!;
+    expect(checked.answers).toEqual({});
+    expect(checked.dropped).toBe(1);
+    // And an advert that says "duplex" doesn't say "house".
+    const wrong = checkReading(
+      advert,
+      reading({ fields: [found('propertyType', 'house', 'two-bed duplex')] }),
+      TODAY,
+    )!;
+    expect(wrong.answers).toEqual({});
+  });
+});

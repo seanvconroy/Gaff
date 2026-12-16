@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type propertyTypes } from '@/domain/lettings/new-letting';
+import { type furnishing, type propertyTypes } from '@/domain/lettings/new-letting';
 import { bboxAreaKm2, inIreland, type BBox } from '@/domain/places/geo';
 import { canonicalPlaceSlug, MAX_PLACE_SLUG, PLACE_SLUG } from './place-slug';
 import { readShapes, shapesSchema, writeShapes } from './shapes';
@@ -7,44 +7,67 @@ import { readShapes, shapesSchema, writeShapes } from './shapes';
 /**
  * UX-SR-16, UX-MT-12: everything a search can hold, and nothing else. These are facts about a
  * home and the terms of its let: where, the rent, bedrooms and bathrooms, when it's free, how
- * long, how many people, pets, and the home's own facts (its type, its furnishing, what it has,
- * its energy rating, when it was listed). There is no field for anything about who the renter
- * is, and no free text: whatever else a sentence says has nowhere to go (rule 3).
+ * long a stay it asks for, whether pets are considered, and the home's own facts (its type, its
+ * furnishing, what it has, its energy rating, when it was listed). There is no field for
+ * anything about who the renter is, and no free text: whatever else a sentence says has nowhere
+ * to go (rule 3).
+ *
+ * UX-SR-29 to UX-SR-32 (Q74, Q75, December 2026): a search may name up to five places, with a
+ * distance round a single one; the rent is asked from and to, the bedrooms and bathrooms as a
+ * least; moving in is asked between two dates; the lease as a range; furnishing is the
+ * lister's own three answers. "How many people" and "Exactly this many" are gone, and an
+ * address or a saved search that still holds an older value is read into today's
+ * (`olderParams`, `fromOlderSearch`).
  *
  * "Ground floor or a lift" is used for the search it is in and never kept with a saved one
  * (UX-MT-12, UX-SR-26; `KEPT_FILTER_KEYS` in src/domain/saved).
  */
 
-export const stays = ['under_year', 'year', 'longer'] as const;
-export type Stay = (typeof stays)[number];
+/**
+ * Q75: "Lease length" is asked as a range, Min and Max, over the one thing a lister says: the
+ * shortest lease they'll give, in months (`minimumStays` in the criteria), as Daft asks it.
+ * `minLease`: the home's shortest lease is at least this long. `maxLease`: it is no longer than
+ * this, so a home that asks for no shortest lease fits.
+ */
+export const leases = [6, 12, 24, 36] as const;
+export type Lease = (typeof leases)[number];
+
+/** UX-SR-29: the most places one search may name. */
+export const MAX_PLACES = 5;
 
 /** The kinds of home a renter can ask for. "Other" is a lister's answer, not a renter's. */
-export const searchTypes = [
-  'apartment',
-  'house',
-  'duplex',
-  'studio',
-] as const satisfies ReadonlyArray<keyof typeof propertyTypes>;
+export const searchTypes = ['apartment', 'studio', 'house'] as const satisfies ReadonlyArray<
+  keyof typeof propertyTypes
+>;
 export type SearchType = (typeof searchTypes)[number];
 
-/** "4" means four or more. */
-export const MAX_BEDS = 4;
-/** "3" means three or more. */
+/** Q75: bedrooms are asked as a least, from 1 to 5: "5" is five or more. */
+export const MAX_BEDS = 5;
+/** Bathrooms as a least, from 1 to 3: "3" is three or more. */
 export const MAX_BATHS = 3;
+/** UX-SR-32: the lister's own three answers; a search may ask for any of them. */
+export const furnishings = [
+  'furnished',
+  'part_furnished',
+  'unfurnished',
+] as const satisfies ReadonlyArray<keyof typeof furnishing>;
+export type Furnishing = (typeof furnishings)[number];
 /** UX-SR-16: "Now", or "Within a month": for a renter with no date in mind. */
 export const moveWhens = ['now', 'month'] as const;
 export type MoveWhen = (typeof moveWhens)[number];
 /**
- * UX-SR-16: what a home must have. Each is a fact its lister gave (the home's parking, and
- * `src/domain/lettings/more-facts.ts`), and a home fits only when its lister said so (UX-SR-23).
+ * UX-SR-16, UX-SR-32: what a home must have. Each is an answer its lister gave: whether pets
+ * are considered (the letting's own terms), the home's parking, and the facts in
+ * `src/domain/lettings/more-facts.ts`. A home fits only when its lister said so (UX-SR-23).
  */
 export const musts = [
+  'pets',
   'parking',
   'outdoor',
   'garden',
   'washer',
-  'dishwasher',
   'dryer',
+  'dishwasher',
   'ensuite',
   'access',
   'fibre',
@@ -54,8 +77,8 @@ export type Must = (typeof musts)[number];
 /** UX-SR-16: the energy rating asked for, or better: "B" is any A or B. */
 export const berBands = ['A', 'B', 'C'] as const;
 export type BerBand = (typeof berBands)[number];
-/** UX-SR-16: "Listed": today (the last 24 hours), the last 3 days, the last 7. */
-export const LISTED_DAYS = [1, 3, 7] as const;
+/** UX-SR-16, UX-SR-32: "Listed": the last 24 hours, or the last 3, 7, 14 or 30 days. */
+export const LISTED_DAYS = [1, 3, 7, 14, 30] as const;
 export type ListedDays = (typeof LISTED_DAYS)[number];
 /**
  * UX-SR-22: the order of the results. Not a filter: it changes no home's place among the homes
@@ -64,12 +87,13 @@ export type ListedDays = (typeof LISTED_DAYS)[number];
  */
 export const orders = ['newest', 'rent', 'rent_desc', 'soonest', 'nearest'] as const;
 export type SearchOrder = (typeof orders)[number];
-export const MAX_PEOPLE = 10;
 /**
- * M113: how far a "near" search reaches, in kilometres, when the renter changes it ("Within").
- * The default is 1 km in Dublin or a city and 3 km elsewhere (places.ts).
+ * M113, UX-SR-29: the distance a renter may add to where a search looks, in kilometres. Round a
+ * road or landmark it is how far "near" reaches (1 km by default in Dublin or a city, 3 km
+ * elsewhere: places.ts). Round a town, village, district or neighbourhood it is how far past
+ * the place itself: without it, "this area only".
  */
-export const WITHIN_KM = [0.5, 1, 2, 3, 5] as const;
+export const WITHIN_KM = [0.5, 1, 2, 3, 5, 10] as const;
 export type WithinKm = (typeof WITHIN_KM)[number];
 
 /** M57: the largest map area a search may ask for: all of Ireland and a margin around it. */
@@ -113,22 +137,48 @@ const bboxSchema = z
 export const MIN_SEARCH_RENT = 100;
 export const MAX_SEARCH_RENT = 20_000;
 
+const steps = (from: number, to: number, by: number): number[] =>
+  Array.from({ length: (to - from) / by + 1 }, (_, i) => from + i * by);
+
+/**
+ * UX-SR-30: the rents offered to choose from, in euro a month: every €100 to €3,000, every €250
+ * to €5,000, then a few above. A search may still hold any rent in its bounds (a sentence can
+ * say "under €2,350"); these are only what the two lists offer.
+ */
+export const RENT_STEPS: readonly number[] = [
+  ...steps(500, 3000, 100),
+  ...steps(3250, 5000, 250),
+  6000,
+  7000,
+  8000,
+  10_000,
+];
+
+/** A place's slug, as the index writes it. */
+const placeSlugSchema = z
+  .string()
+  .max(MAX_PLACE_SLUG)
+  .transform(canonicalPlaceSlug)
+  .pipe(z.string().regex(PLACE_SLUG));
+
 export const searchFiltersSchema = z
   .object({
     /**
-     * A place's slug in Gaff's own place index (places.ts, ADR-0018). Its shape is checked here;
+     * UX-SR-29: up to five places, each by its slug in Gaff's own place index (places.ts, ADR-0018). Its shape is checked here;
      * whether the index knows it is checked where the index is, on the server, and a place it
      * doesn't know is left out of the search (src/server/places).
      */
     where: z
-      .string()
-      .max(MAX_PLACE_SLUG)
-      .transform(canonicalPlaceSlug)
-      .pipe(z.string().regex(PLACE_SLUG))
+      .preprocess(
+        // One place on its own, as an older search holds it, is a list of one.
+        (value) => (typeof value === 'string' ? [value] : value),
+        z.array(placeSlugSchema).min(1).max(MAX_PLACES),
+      )
+      .transform((slugs) => [...new Set(slugs)])
       .optional(),
     /**
-     * M113: "Within", for a street, landmark or townland to search near. It means nothing for an
-     * area, and is left out where the place isn't one to search near (src/server/search).
+     * M113, UX-SR-29: the distance round the search's places. It means nothing for a county or
+     * an Eircode area, and is left out where no place can use it (src/server/search).
      */
     within: z
       .number()
@@ -148,19 +198,22 @@ export const searchFiltersSchema = z
     /** The least and the most rent a month, in whole euros. */
     minRent: z.number().int().min(MIN_SEARCH_RENT).max(MAX_SEARCH_RENT).optional(),
     maxRent: z.number().int().min(MIN_SEARCH_RENT).max(MAX_SEARCH_RENT).optional(),
-    /** At least this many bedrooms; with `exactBeds`, exactly this many ("4" is still 4 or more). */
+    /** At least this many bedrooms: "5" is five or more. */
     beds: z.number().int().min(1).max(MAX_BEDS).optional(),
-    exactBeds: z.literal(true).optional(),
-    /** At least this many bathrooms. */
+    /** At least this many bathrooms: "3" is three or more. */
     baths: z.number().int().min(1).max(MAX_BATHS).optional(),
-    /** When the renter wants to move in: "2027-01-01". */
-    moveIn: z.iso.date().optional(),
+    /**
+     * UX-SR-31: the earliest and the latest day the renter can move in: "2027-01-15". A home
+     * fits when the day it's free from is between them. Without an earliest, from today.
+     */
+    moveFrom: z.iso.date().optional(),
+    moveTo: z.iso.date().optional(),
     /** Or, with no date in mind: now, or within a month. A date takes its place. */
     moveWhen: z.enum(moveWhens).optional(),
-    stay: z.enum(stays).optional(),
-    people: z.number().int().min(1).max(MAX_PEOPLE).optional(),
-    /** True: the renter has a pet. False: they don't, which asks nothing of a home. */
-    pets: z.boolean().optional(),
+    minLease: z.union(leases.map((months) => z.literal(months))).optional(),
+    maxLease: z.union(leases.map((months) => z.literal(months))).optional(),
+    /** UX-SR-32: pets are considered. A must-have like the rest, from the letting's own terms. */
+    pets: z.literal(true).optional(),
     /** Any of these kinds of home. One on its own, as an older search holds it, is a list of one. */
     type: z
       .preprocess(
@@ -169,16 +222,22 @@ export const searchFiltersSchema = z
       )
       .transform((asked) => searchTypes.filter((type) => asked.includes(type)))
       .optional(),
-    /** True: furnished. False: unfurnished or part furnished. */
-    furnished: z.boolean().optional(),
+    /** UX-SR-32: any of these, as the lister answered. */
+    furnishing: z
+      .preprocess(
+        (value) => (typeof value === 'string' ? [value] : value),
+        z.array(z.enum(furnishings)).min(1).max(furnishings.length),
+      )
+      .transform((asked) => furnishings.filter((each) => asked.includes(each)))
+      .optional(),
     parking: z.literal(true).optional(),
     /** Any outdoor space: a balcony, a patio or yard, or a garden of its own or shared. */
     outdoor: z.literal(true).optional(),
     /** A garden of its own. */
     garden: z.literal(true).optional(),
     washer: z.literal(true).optional(),
-    dishwasher: z.literal(true).optional(),
     dryer: z.literal(true).optional(),
+    dishwasher: z.literal(true).optional(),
     ensuite: z.literal(true).optional(),
     /** On the ground floor, or in a building with a lift. Never kept with a saved search. */
     access: z.literal(true).optional(),
@@ -196,36 +255,40 @@ export const searchFiltersSchema = z
 export type SearchFilters = z.infer<typeof searchFiltersSchema>;
 export type FilterKey = keyof SearchFilters;
 
-/** The order filters are shown in, as chips and in the Filters sheet. */
+/**
+ * The order filters are shown in, as chips and in the Filters sheet (UX-SR-42, Q78): what a home must be (its
+ * rent, rooms, type and furnishing), then whether it can be got in time (moving in, when it was
+ * listed, the lease), then what it is like (its features and energy rating).
+ */
 export const filterKeys = [
   'where',
   'within',
   'box',
   'shapes',
-  'beds',
-  'exactBeds',
-  'baths',
   'minRent',
   'maxRent',
-  'moveIn',
-  'moveWhen',
-  'stay',
-  'people',
-  'pets',
+  'beds',
+  'baths',
   'type',
-  'furnished',
+  'furnishing',
+  'moveFrom',
+  'moveTo',
+  'moveWhen',
+  'listed',
+  'minLease',
+  'maxLease',
+  'pets',
   'parking',
   'outdoor',
   'garden',
   'washer',
-  'dishwasher',
   'dryer',
+  'dishwasher',
   'ensuite',
   'access',
   'fibre',
   'tour',
   'ber',
-  'listed',
 ] as const satisfies readonly FilterKey[];
 
 /**
@@ -240,14 +303,14 @@ export const paramNames: Record<FilterKey, string> = {
   minRent: 'min',
   maxRent: 'max',
   beds: 'beds',
-  exactBeds: 'exact',
   baths: 'baths',
-  moveIn: 'from',
+  moveFrom: 'earliest',
+  moveTo: 'latest',
   moveWhen: 'when',
-  stay: 'stay',
-  people: 'people',
+  minLease: 'minlease',
+  maxLease: 'maxlease',
   pets: 'pets',
-  furnished: 'furnished',
+  furnishing: 'furnishing',
   parking: 'parking',
   outdoor: 'outdoor',
   garden: 'garden',
@@ -278,10 +341,11 @@ const decimal = (value: string | undefined): number | undefined =>
   value && /^\d{1,2}(?:\.\d)?$/.test(value) ? Number(value) : undefined;
 
 /**
- * A search has a place, a map area or drawn areas, and only one of them (what was drawn first,
- * then a map area); and "Within" only with a place. "Exactly" needs a number of bedrooms; a
- * move-in date takes the place of "now" or "within a month"; a garden of its own is outdoor
- * space already; and a least rent above the most is left out. Whatever an address or a saved
+ * A search has places, a map area or drawn areas, and only one of them (what was drawn first,
+ * then a map area); and a distance only with a place. A date to move in takes the place of
+ * "now" or "within a month"; a garden of its own is outdoor space already; all three kinds of
+ * furnishing ask nothing; and of each pair asked from and to (the rent, the bedrooms, the
+ * bathrooms, the dates), a least above the most is left out. Whatever an address or a saved
  * search holds, the search is made whole by these rules.
  */
 export function wholeSearch(filters: SearchFilters): SearchFilters {
@@ -289,45 +353,122 @@ export function wholeSearch(filters: SearchFilters): SearchFilters {
   if (whole.shapes) delete whole.box;
   if (whole.box || whole.shapes) delete whole.where;
   if (!whole.where) delete whole.within;
-  if (whole.beds === undefined) delete whole.exactBeds;
-  if (whole.moveIn !== undefined) delete whole.moveWhen;
+  // Q75: a distance goes with one place. With several, each is searched as it is.
+  if ((whole.where?.length ?? 0) > 1) delete whole.within;
+  if (whole.moveFrom !== undefined || whole.moveTo !== undefined) delete whole.moveWhen;
   if (whole.garden) delete whole.outdoor;
-  if (whole.minRent !== undefined && whole.maxRent !== undefined && whole.minRent > whole.maxRent) {
-    delete whole.minRent;
+  if (whole.furnishing?.length === furnishings.length) delete whole.furnishing;
+  const pairs = [
+    ['minRent', 'maxRent'],
+    ['moveFrom', 'moveTo'],
+    ['minLease', 'maxLease'],
+  ] as const;
+  for (const [least, most] of pairs) {
+    const [low, high] = [whole[least], whole[most]];
+    if (low !== undefined && high !== undefined && low > high) delete whole[least];
   }
   return whole;
 }
 
 const yes = (value: string | undefined): true | undefined => (value === 'yes' ? true : undefined);
-const yesNo = (value: string | undefined): boolean | undefined =>
-  ({ yes: true, no: false })[value ?? ''];
+
+/** A list as an address writes it, "a,b": the ones that are allowed, each checked on its own. */
+const listOf = (value: string | undefined, allowed: readonly string[]): string[] | undefined =>
+  value
+    ?.slice(0, 120)
+    .split(',')
+    .filter((each) => allowed.includes(each));
+
+/**
+ * An address written before 16 December 2026 (Q74, Q75), read into today's names, so a link
+ * someone kept still opens the search it was, or the nearest search there is now. The one
+ * move-in date was the day to be in by; a stay of "under a year", "a year" or so many months is
+ * the longest shortest-lease a home may ask for; "furnished: no" was part furnished or
+ * unfurnished; a duplex is an apartment. "Exactly" and the most bedrooms or bathrooms are gone:
+ * the number asked for is the least. Today's names win where an address holds both.
+ */
+export function olderParams(params: Params): Params {
+  const read = { ...params };
+  const old = (name: string) => first(params[name]);
+  if (old('from') !== undefined && read[paramNames.moveTo] === undefined) {
+    read[paramNames.moveTo] = old('from');
+  }
+  if (old('stay') !== undefined && read[paramNames.maxLease] === undefined) {
+    const months = { under_year: '6', year: '12' }[old('stay')!];
+    read[paramNames.maxLease] = months ?? (/^\d+$/.test(old('stay')!) ? old('stay') : undefined);
+  }
+  if (read[paramNames.furnishing] === undefined) {
+    const furnished = { yes: 'furnished', no: 'part_furnished,unfurnished' }[
+      old('furnished') ?? ''
+    ];
+    if (furnished) read[paramNames.furnishing] = furnished;
+  }
+  const type = old(paramNames.type);
+  if (type?.includes('duplex')) read[paramNames.type] = type.replace(/\bduplex\b/g, 'apartment');
+  return read;
+}
+
+/**
+ * A search kept before 16 December 2026 (a saved search's own values), read the same way: see
+ * `olderParams`. Values that mean nothing now ("3 people", "no pets", "exactly") are left out.
+ */
+export function fromOlderSearch(kept: Record<string, unknown>): Record<string, unknown> {
+  const read: Record<string, unknown> = { ...kept };
+  if (typeof kept.moveIn === 'string') read.moveTo ??= kept.moveIn;
+  if (kept.stay !== undefined) {
+    const months =
+      typeof kept.stay === 'string'
+        ? ({ under_year: 6, year: 12 } as Record<string, number>)[kept.stay]
+        : kept.stay;
+    if (months !== undefined) read.maxLease ??= months;
+  }
+  if (typeof kept.furnished === 'boolean') {
+    read.furnishing ??= kept.furnished ? ['furnished'] : ['part_furnished', 'unfurnished'];
+  }
+  if (kept.pets !== true) delete read.pets;
+  const types = typeof kept.type === 'string' ? [kept.type] : kept.type;
+  if (Array.isArray(types) && types.includes('duplex')) {
+    read.type = [...new Set(types.map((type) => (type === 'duplex' ? 'apartment' : type)))];
+  }
+  const gone = ['exactBeds', 'maxBeds', 'maxBaths', 'moveIn', 'stay', 'furnished', 'people'];
+  for (const key of gone) delete read[key];
+  return read;
+}
 
 /**
  * A search from its address. Each value is checked on its own: one that isn't allowed is left
  * out, and the rest of the search still works. Unknown names are ignored.
  */
-export function filtersFromParams(params: Params): SearchFilters {
+export function filtersFromParams(given: Params): SearchFilters {
+  const params = olderParams(given);
   const raw: Record<string, unknown> = {
-    where: first(params[paramNames.where]),
+    // Each place is checked on its own, so one that isn't a place doesn't lose the others.
+    where: [
+      ...new Set(
+        (first(params[paramNames.where]) ?? '')
+          .slice(0, MAX_PLACES * (MAX_PLACE_SLUG + 1))
+          .split(',')
+          .flatMap((slug) => {
+            const checked = placeSlugSchema.safeParse(slug);
+            return checked.success ? [checked.data] : [];
+          }),
+      ),
+    ].slice(0, MAX_PLACES),
     within: decimal(first(params[paramNames.within])),
     box: readBBox(first(params[paramNames.box])) ?? undefined,
     shapes: readShapes(first(params[paramNames.shapes])) ?? undefined,
     minRent: wholeNumber(first(params[paramNames.minRent])),
     maxRent: wholeNumber(first(params[paramNames.maxRent])),
     beds: wholeNumber(first(params[paramNames.beds])),
-    exactBeds: yes(first(params[paramNames.exactBeds])),
     baths: wholeNumber(first(params[paramNames.baths])),
-    moveIn: first(params[paramNames.moveIn]),
+    moveFrom: first(params[paramNames.moveFrom]),
+    moveTo: first(params[paramNames.moveTo]),
     moveWhen: first(params[paramNames.moveWhen]),
-    stay: first(params[paramNames.stay]),
-    people: wholeNumber(first(params[paramNames.people])),
-    pets: yesNo(first(params[paramNames.pets])),
+    minLease: wholeNumber(first(params[paramNames.minLease])),
+    maxLease: wholeNumber(first(params[paramNames.maxLease])),
     // Each kind is checked on its own, so one that isn't a kind doesn't lose the others.
-    type: first(params[paramNames.type])
-      ?.slice(0, 80)
-      .split(',')
-      .filter((kind) => (searchTypes as readonly string[]).includes(kind)),
-    furnished: yesNo(first(params[paramNames.furnished])),
+    type: listOf(first(params[paramNames.type]), searchTypes),
+    furnishing: listOf(first(params[paramNames.furnishing]), furnishings),
     ber: first(params[paramNames.ber]),
     listed: wholeNumber(first(params[paramNames.listed])),
   };
@@ -349,13 +490,10 @@ function written(key: FilterKey, filters: SearchFilters): string | undefined {
       return filters.box && writeBBox(filters.box);
     case 'shapes':
       return filters.shapes && writeShapes(filters.shapes);
+    case 'where':
     case 'type':
-      return filters.type?.join(',');
-    case 'pets':
-    case 'furnished': {
-      const value = filters[key];
-      return value === undefined ? undefined : value ? 'yes' : 'no';
-    }
+    case 'furnishing':
+      return filters[key]?.join(',');
     default: {
       const value = filters[key];
       if (value === undefined) return undefined;

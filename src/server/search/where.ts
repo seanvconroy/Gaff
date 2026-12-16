@@ -3,7 +3,14 @@ import { drawnAreaName, placeDescription } from '@/copy/search';
 import type { Gazetteer, LandmarkKind, Place } from '@/domain/places/gazetteer';
 import { rankSuggestions, type Suggestion } from '@/domain/places/suggest';
 import type { SearchFilters } from '@/domain/search/filters';
-import { placeLabel, searchPlace, type SearchPlace } from '@/domain/search/places';
+import {
+  placeLabel,
+  placesLabel,
+  searchPlace,
+  type SearchPlace,
+  searchPlaces,
+  usesDistance,
+} from '@/domain/search/places';
 import { nearestTo, type Shape, writeShapes } from '@/domain/search/shapes';
 import { candidatePlaces, loadGazetteer, recordMiss } from '@/server/places/places';
 import { countHomesIn } from './query';
@@ -15,16 +22,26 @@ import { countHomesIn } from './query';
  * choose what to suggest before typing; the count itself isn't shown (Q68).
  */
 
-/** A search with its place looked up: a slug the index doesn't know is left out. */
+/** A search with its places looked up: a slug the index doesn't know is left out. */
 export interface ResolvedSearch {
   filters: SearchFilters;
+  /** UX-SR-29: the search's places, in the order it names them. */
+  places: SearchPlace[];
+  /** The search's one place, when it names exactly one: what a place's page and "near" go by. */
   where: SearchPlace | null;
   /**
-   * The place as chips and saved searches name it: "Ranelagh, Dublin 6"; or the drawn areas,
-   * named by the area they are nearest: "Drawn area near Rathgar". Empty with neither.
+   * The places as chips and saved searches name them: "Ranelagh, Dublin 6", "Rathgar and
+   * Donnybrook"; or the drawn areas, named by the area they are nearest: "Drawn area near
+   * Rathgar". Empty with neither.
    */
   placeName: string;
   g: Gazetteer;
+}
+
+/** Several places said together, each by its shortest name: "Rathgar and Donnybrook". */
+function namedTogether(places: readonly SearchPlace[]): string {
+  if (places.length === 1) return placeLabel(places[0]!);
+  return placesLabel(places.map((place) => placeLabel(place).split(',')[0]!));
 }
 
 /** UX-SR-13: drawn areas, named by the neighbourhood, town or village nearest their middle. */
@@ -41,7 +58,7 @@ function drawnName(shapes: readonly Shape[], g: Gazetteer): string {
  * drawn areas as an address writes them.
  */
 export function nameKey(filters: SearchFilters): string {
-  return filters.shapes ? `draw:${writeShapes(filters.shapes)}` : (filters.where ?? '');
+  return filters.shapes ? `draw:${writeShapes(filters.shapes)}` : (filters.where ?? []).join(',');
 }
 
 /**
@@ -56,15 +73,22 @@ export function resolveSearch(filters: SearchFilters): Promise<ResolvedSearch> {
 const resolvedOnce = cache((written: string) => resolve(JSON.parse(written) as SearchFilters));
 
 async function resolve(filters: SearchFilters): Promise<ResolvedSearch> {
-  const g = await loadGazetteer(filters.where ? [filters.where] : []);
-  const where = filters.where ? searchPlace(filters.where, g, filters.within) : null;
+  const g = await loadGazetteer(filters.where ?? []);
+  const places = filters.where ? searchPlaces(filters.where, g, filters.within) : [];
   const { where: _unknown, within, ...rest } = filters;
-  // M113: "Within" belongs to a place searched near, and to nothing else.
-  const near = where?.kind === 'near' && within !== undefined ? { within } : {};
+  // M113, UX-SR-29: a distance belongs to a place that can use one, and to nothing else.
+  const distance = usesDistance(places) && within !== undefined ? { within } : {};
   return {
-    filters: where ? { ...rest, where: where.slug, ...near } : rest,
-    where,
-    placeName: where ? placeLabel(where) : filters.shapes ? drawnName(filters.shapes, g) : '',
+    filters:
+      places.length > 0 ? { ...rest, where: places.map((place) => place.slug), ...distance } : rest,
+    places,
+    where: places.length === 1 ? places[0]! : null,
+    placeName:
+      places.length > 0
+        ? namedTogether(places)
+        : filters.shapes
+          ? drawnName(filters.shapes, g)
+          : '',
     g,
   };
 }
@@ -73,14 +97,15 @@ async function resolve(filters: SearchFilters): Promise<ResolvedSearch> {
 export async function placeNames(
   searches: ReadonlyArray<SearchFilters>,
 ): Promise<Map<string, string>> {
-  const slugs = [...new Set(searches.flatMap((s) => (s.where ? [s.where] : [])))];
+  const slugs = [...new Set(searches.flatMap((s) => s.where ?? []))];
   const drawn = searches.filter((s) => s.shapes);
   const names = new Map<string, string>();
   if (slugs.length === 0 && drawn.length === 0) return names;
   const g = await loadGazetteer(slugs);
-  for (const slug of slugs) {
-    const where = searchPlace(slug, g);
-    if (where) names.set(slug, placeLabel(where));
+  for (const search of searches) {
+    if (search.shapes || !search.where) continue;
+    const places = searchPlaces(search.where, g, search.within);
+    if (places.length > 0) names.set(nameKey(search), namedTogether(places));
   }
   for (const search of drawn) names.set(nameKey(search), drawnName(search.shapes!, g));
   return names;

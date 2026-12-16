@@ -40,6 +40,24 @@ describe('M73, M74: similar homes nearby', () => {
     expect(found.map((h) => h.id)).toEqual(['near', 'unplaced-same', 'unplaced-cheaper']);
   });
 
+  it('M73, Q75: a flat of either sort is like another; a house is like a house', () => {
+    const near = { at: { lat: 53.323, lng: -6.266 } };
+    const ids = (target: SimilarCandidate, others: SimilarCandidate[]) =>
+      similarHomes(target, others).map((h) => h.id);
+    expect(ids(home('target'), [home('studio', { propertyType: 'studio', ...near })])).toEqual([
+      'studio',
+    ]);
+    expect(ids(home('target', { propertyType: 'studio' }), [home('apartment', near)])).toEqual([
+      'apartment',
+    ]);
+    expect(ids(home('target'), [home('house', { propertyType: 'house', ...near })])).toEqual([]);
+    // A lister's "Other" is like another "Other", and nothing else.
+    const other = home('target', { propertyType: 'other' });
+    expect(
+      ids(other, [home('other', { propertyType: 'other', ...near }), home('flat', near)]),
+    ).toEqual(['other']);
+  });
+
   it('M73: reads only the homes’ facts, so it is the same for everyone', () => {
     const many = Array.from({ length: 10 }, (_, i) => home(`h${i}`));
     expect(similarHomes(home('target'), many)).toEqual(similarHomes(home('target'), many));

@@ -54,7 +54,6 @@ export const counties = [
 export const propertyTypes = {
   apartment: 'Apartment',
   house: 'House',
-  duplex: 'Duplex',
   studio: 'Studio',
   other: 'Other',
 } as const;

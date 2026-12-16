@@ -12,6 +12,7 @@ import {
   waitingCode,
   type SendCodeInput,
 } from '@/server/auth/codes';
+import { createTestMember } from './helpers';
 
 /** UX-SI-2, UX-SI-3: one-time codes, as they are stored, sent and tried. Made-up addresses only. */
 const anEmail = () => `${randomUUID()}@test.gaff.ie`;
@@ -48,6 +49,20 @@ async function send(email: string, overrides: Partial<SendCodeInput> = {}, now =
 const storedFor = (email: string) =>
   db().select().from(oneTimeCodes).where(eq(oneTimeCodes.subject, email));
 
+/**
+ * Where the record, a person's own record and the funnels have got to. A row written after this
+ * has a higher number, so a test can look at what was written since and leave other tests' rows.
+ */
+async function lastWritten() {
+  const { rows } = await withSystem((tx) =>
+    tx.execute<{ events: string; profileEvents: string; funnelEvents: string }>(sql`
+      select (select coalesce(max(id), 0) from events) as "events",
+        (select coalesce(max(id), 0) from profile_events) as "profileEvents",
+        (select coalesce(max(id), 0) from funnel_events) as "funnelEvents"`),
+  );
+  return rows[0]!;
+}
+
 afterEach(() => vi.restoreAllMocks());
 
 describe('UX-SI-2: a code is stored hashed, and never logged', () => {
@@ -77,9 +92,13 @@ describe('UX-SI-2: a code is stored hashed, and never logged', () => {
         logged.push(args.map(String).join(' '));
       });
     }
-    const email = anEmail();
+    // Someone with an organisation, so that there is a record for a code to reach.
+    const member = await createTestMember();
+    const email = member.email;
+    const before = await lastWritten();
     const sent = await send(email);
-    const key = sent.result.sent ? sent.result.browserKey : null;
+    expect(sent.result.sent).toBe(true);
+    const key = sent.result.sent ? sent.result.browserKey : '';
     await tryCode({ purpose: 'sign_in', browserKey: key, code: wrong(sent.code) }, after(5));
     await openCodeLink({ purpose: 'sign_in', token: sent.token, browserKey: null }, after(6));
     await tryCode({ purpose: 'sign_in', browserKey: key, code: sent.code }, after(7));
@@ -94,12 +113,43 @@ describe('UX-SI-2: a code is stored hashed, and never logged', () => {
       expect(all).not.toContain(secret);
     }
     // Rule 8: nothing about a code reaches the record or the funnels.
-    const { rows } = await withSystem((tx) =>
+    //
+    // The button's token, the browser's key and the addresses are long and made up for this
+    // test, so no other row can hold one: they are looked for in every row of the three tables.
+    const long = [sent.token, key, email, bounced];
+    const anywhere = await withSystem((tx) =>
       tx.execute(sql`
-        select 1 from events where data::text like ${`%${sent.code}%`}
-        union all select 1 from funnel_events where data::text like ${`%${sent.code}%`}`),
+        select written.found_in
+        from (
+          select 'events' as found_in, e::text as line from events e
+          union all select 'profile_events', p::text from profile_events p
+          union all select 'funnel_events', f::text from funnel_events f
+        ) written
+        where ${sql.join(
+          long.map((secret) => sql`strpos(written.line, ${secret}) > 0`),
+          sql` or `,
+        )}`),
     );
-    expect(rows).toEqual([]);
+    expect(anywhere.rows).toEqual([]);
+    // The code is six digits, and six digits turn up by chance: inside an ID, or as an amount in
+    // cents. After a full run the record holds some 2,400 different ones, so looking for the
+    // code in every row failed about one run in 400. It is looked for where this test's calls
+    // could have written it: in rows written since the code was made, in the record of this
+    // person's organisation, in their own record, and in the funnels, which hold only counts.
+    const since = await withSystem((tx) =>
+      tx.execute(sql`
+        select 'events' as found_in from events
+        where organisation_id = ${member.organisationId} and id > ${before.events}
+          and strpos(data::text, ${sent.code}) > 0
+        union all
+        select 'profile_events' from profile_events
+        where user_id = ${member.userId} and id > ${before.profileEvents}
+          and strpos(data::text, ${sent.code}) > 0
+        union all
+        select 'funnel_events' from funnel_events
+        where id > ${before.funnelEvents} and strpos(data::text, ${sent.code}) > 0`),
+    );
+    expect(since.rows).toEqual([]);
   });
 
   it('doesn’t count an email that couldn’t be sent', async () => {

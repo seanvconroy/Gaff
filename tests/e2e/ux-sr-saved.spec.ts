@@ -248,7 +248,7 @@ test('Q83, UX-SR-10, UX-SR-43, UX-SR-47: signed out, saving a search takes a sig
   await expect(page).toHaveURL(/[?&]where=westport/);
   const sheet = page.getByRole('dialog', { name: 'Save search' });
   await expect(
-    sheet.getByText('Westport, Co. Mayo · 2+ bedrooms · Up to €1,800 a month'),
+    sheet.getByText('Westport, Co. Mayo · Up to €1,800 a month · 2+ bedrooms'),
   ).toBeVisible();
   await expect(sheet.getByRole('textbox')).toHaveCount(0);
   await expect(sheet.getByRole('radio')).toHaveCount(4);
@@ -272,7 +272,7 @@ test('Q83, UX-SR-10, UX-SR-43, UX-SR-47: signed out, saving a search takes a sig
     [email],
   );
   expect(kept).toEqual({
-    filters: { where: 'westport', beds: 2, maxRent: 1800 },
+    filters: { where: ['westport'], beds: 2, maxRent: 1800 },
     frequency: 'instant',
   });
   const alertsTo = async () =>
@@ -394,7 +394,10 @@ test('UX-SR-10, UX-SR-13: a drawn area is saved with its search, named on Saved,
   const square = 'spg}Hn}u}@?ovA~p@??nvA';
   await page.goto(`/?draw=${encodeURIComponent(square)}&beds=2`);
   const chips = page.getByRole('list', { name: 'What Gaff understood' });
-  await expect(chips).toContainText('Drawn area near Dingle');
+  // Q75: where a search looks, a drawn area included, is said in the search box.
+  await expect(
+    page.getByRole('search').getByRole('button', { name: 'Remove Drawn area near Dingle' }),
+  ).toHaveText('Drawn area near Dingle');
   await chips.getByRole('button', { name: 'Save search' }).click();
   await saveFromSheet(page);
   await expect(page.getByRole('status').filter({ hasText: 'Search saved' })).toBeVisible();
@@ -440,7 +443,7 @@ test('UX-SR-49, UX-SR-50: Saved says what is new in a search; opened and changed
   });
   await page.goto('/saved');
   const search = page.getByRole('link', {
-    name: 'Tralee, Co. Kerry · 1+ bedrooms · Up to €1,600 a month',
+    name: 'Tralee, Co. Kerry · Up to €1,600 a month · 1+ bedrooms',
   });
   await expect(search).toBeVisible();
   await expect(page.getByText('1 new', { exact: true })).toBeVisible();
@@ -465,7 +468,7 @@ test('UX-SR-49, UX-SR-50: Saved says what is new in a search; opened and changed
   const sheet = page.getByRole('dialog', { name: 'Save search' });
   await expect(
     sheet.getByText(
-      'You opened your saved search “Tralee, Co. Kerry · 1+ bedrooms · Up to €1,600 a month” and changed it.',
+      'You opened your saved search “Tralee, Co. Kerry · Up to €1,600 a month · 1+ bedrooms” and changed it.',
     ),
   ).toBeVisible();
   await expect(sheet.locator('[data-button="primary"]')).toHaveCount(1);
@@ -475,7 +478,7 @@ test('UX-SR-49, UX-SR-50: Saved says what is new in a search; opened and changed
   await expect(page.getByRole('status').filter({ hasText: 'Search updated' })).toBeVisible();
   await page.goto('/saved');
   await expect(
-    page.getByRole('link', { name: 'Tralee, Co. Kerry · 1+ bedrooms · Up to €1,800 a month' }),
+    page.getByRole('link', { name: 'Tralee, Co. Kerry · Up to €1,800 a month · 1+ bedrooms' }),
   ).toBeVisible();
   await expect(search).toHaveCount(0);
 

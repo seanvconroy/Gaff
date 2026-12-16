@@ -199,3 +199,12 @@ describe('M39, M40 (BA-14): the stand-in reads the further facts too', () => {
     });
   });
 });
+
+describe('Q75: a duplex is an apartment', () => {
+  it('Q75: the stand-in reads "duplex" as an apartment, and code keeps it', async () => {
+    const { answers, raw } = await read('2 bed duplex to let in Kinsale.');
+    expect(answers.propertyType).toBe('apartment');
+    expect(answers.bedrooms).toBe(2);
+    expect(raw.fields.map((field) => field.value)).not.toContain('duplex');
+  });
+});

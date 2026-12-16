@@ -8,7 +8,7 @@ import { savedCopy } from '@/copy/saved';
 import { Button } from '@/ui/Button';
 import { alertFrequencies } from '@/domain/saved/saved';
 import { ChoiceGroup, FieldError } from '@/ui/Field';
-import { filterChipClass } from '@/ui/FilterChips';
+import { filterChipClass, filterChipWideOnly } from '@/ui/FilterChips';
 import { HeartButton } from '@/ui/HeartButton';
 import { Stack } from '@/ui/Layout';
 import { Sheet } from '@/ui/Sheet';
@@ -279,7 +279,11 @@ export function SaveSearchChip(search: SearchToSave) {
     <>
       <button type="button" className={filterChipClass} onClick={save.press}>
         <Bell size={16} strokeWidth={2} aria-hidden="true" />
-        <span>{c.alert.chip}</span>
+        {/* A phone says "Save"; the whole name is still read out (UX-SR-33). */}
+        <span>
+          {c.alert.chipShort}
+          <span className={filterChipWideOnly}> {c.alert.chipRest}</span>
+        </span>
       </button>
       {save.sheet}
     </>

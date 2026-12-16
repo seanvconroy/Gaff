@@ -11,13 +11,13 @@ Everything that has to be true before a real renter's details enter Gaff. The co
 - [ ] Who runs Gaff: fill in `src/copy/legal/company.ts` with the registered company name, its number, its registered office, a VAT number if there is one, and the email addresses for help, privacy and legal notices. Until then the pages say the details "will be on this page before Gaff opens to everyone". `missingCompanyDetails()` lists what's left
 - [ ] Set up those email addresses so they reach a person, and say who answers a privacy request within the month the notice promises
 - [ ] Decide the figures the draft chose: the cap on liability to a business (€500, or what it paid in 12 months); 30 days' notice of changes; telling a lister of a breach within 48 hours; six months to ask for a listing decision to be looked at again
-- [ ] Sign the agreements with the companies the notice names but Gaff hasn't signed with yet: Autoaddress and Stripe Identity (rule 10). Take either out of `src/copy/legal/providers.ts` if it isn't going to be used
+- [ ] Sign the agreements with the companies the notice names but Gaff hasn't signed with yet: Autoaddress and Stripe Identity (rule 10). Take either out of `src/copy/legal/providers.ts` if it isn't going to be used. The pages name companies by kind; have the list ready for anyone who asks
 - [ ] Paste in Daft's terms and its privacy and cookie policy, which couldn't be fetched, to compare against
 
 **From the solicitor: reads all five before a real renter does**
 
 - [ ] Terms of use, `/terms`, for both sides (they carry what the screens no longer say, Q46). In particular: the liability cap, the indemnity, and whether "using Gaff means you agree" is enough for renters
-- [ ] Gaff's privacy notice, `/privacy`: Gaff as controller for accounts, profiles, saved searches and verified identities (Q25, Q35). In particular: each legal basis in its table, and "legitimate interests" for a private landlord's identity check
+- [ ] Gaff's privacy notice, `/privacy`: Gaff as controller for accounts, profiles, saved searches and verified identities (Q25, Q35). In particular: each legal basis in its table, "legitimate interests" for a private landlord's identity check, and whether general retention rules and companies named by kind are enough (Q73, 16 December 2026)
 - [ ] Each lister's notice to renters, `/privacy/<their address>` (GDPR Articles 13 and 14), now covering every stage
 - [ ] Cookies, `/cookies`: that every cookie listed is exempt from consent, so no banner is needed, including Google's `g_state` on the sign-in screen (Q64) and the map (Q58)
 - [ ] Data processing terms, `/terms/data-processing` (GDPR Article 28): the audit clause, and whether Gaff is a processor at every stage or a joint controller for some
@@ -25,7 +25,7 @@ Everything that has to be true before a real renter's details enter Gaff. The co
 
 **From the build, once the above is settled**
 
-- [ ] Make true, or reword, the three periods the notice states and no job enforces: host logs (30 days at most), backups (a few weeks), messages to Gaff's team (two years). Check the first two against Vercel's and Supabase's settings
+- [ ] Check that logs and backups really are kept "for a short time", as the notice now says, against Vercel's and Supabase's settings
 - [ ] Put the solicitor's wording into `src/copy/legal/`, with a new `updated` date on each page that changed
 - [ ] Email everyone with an account before the final terms take effect, as the terms promise for a change
 - [ ] Read all five on gaff.ie itself, signed out, on a phone

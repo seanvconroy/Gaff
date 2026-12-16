@@ -40,7 +40,7 @@ Follow these steps when asked to build a wave, or a single package.
 4. **Build each package.** Use one sub-agent per package, each in its own worktree, when asked to. Give each sub-agent its package's brief, its "Reads" list and the rules below. Packages in a wave are listed in the order to merge them; a package that depends on another in the same wave says so.
 5. **Tests that need the database or the web server run one at a time.** Worktrees share one Postgres and one port. Sub-agents run unit tests, the typecheck and lint in their own worktree. Integration and end-to-end tests are run by the lead, after each package is merged into the wave's branch.
 6. **After each package:** merge it into the wave's branch; run `pnpm check`; fix what it finds; commit with the requirement IDs in the message.
-7. **When every package is in:** run `pnpm check` and `pnpm build && pnpm test:e2e`. Update `docs/status.md`. Push.
+7. **When every package is in:** run `pnpm check` and the journey files for the screens the wave touched. Update `docs/status.md`. Push: CI runs every journey, and the wave is done when CI is green (Q76, and "Checking a change" in `CLAUDE.md`).
 8. **Open a pull request** into the repository's default branch when asked to. Title it "Wave N: …". In it: what each package built; the new screenshots from `screenshots/`; a short "Try this" list for the founder (from [BUILD.md](BUILD.md)); and anything left undone, with why.
 
 ### Rules for every package
@@ -54,7 +54,7 @@ Follow these steps when asked to build a wave, or a single package.
 7. No vendor needs a real account to build. Each new one sits behind an interface in `src/ports` with a local stand-in in `src/adapters`, as email, SMS and AI do. No vendor outside [section 11](11-compliance-and-vendors.md#vendors)'s table.
 8. Build what the package says and no more. Something from a later wave is left as a clear, tested stub.
 9. If the session needs a website the environment blocks (the PSRA's register, the RTB's), ask the founder to allow it and carry on with a made-up sample meanwhile. Tests and fixtures use made-up data only.
-10. `pnpm check` and `pnpm test:e2e` pass. `docs/status.md` is updated.
+10. `pnpm check` passes, and every journey passes in CI. `docs/status.md` is updated.
 
 ## Briefs
 

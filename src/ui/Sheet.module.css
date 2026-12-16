@@ -82,4 +82,18 @@
   .phoneOnly {
     display: none;
   }
+
+  /*
+   * Beside its control: no title above it, so its own room at the top, and a steady width. The
+   * width gives a field in it the room of a calendar (seven days, its padding and its edge), so
+   * a date's calendar opens under its field and inside the sheet.
+   */
+  .beside {
+    width: calc(7 * var(--size-target) + 2 * var(--space-4) + 2 * var(--space-5) + 2px);
+    padding: var(--space-5) var(--space-5) var(--space-5);
+  }
+
+  .beside + .footer {
+    padding: var(--space-4) var(--space-5);
+  }
 }

@@ -3,6 +3,7 @@ import { isPublicRef } from '@/domain/homes/home-page';
 import {
   type filterKeys,
   filtersToParams,
+  fromOlderSearch,
   hasFilters,
   type SearchFilters,
   searchFiltersSchema,
@@ -40,24 +41,24 @@ export const KEPT_FILTER_KEYS = [
   'within',
   'box',
   'shapes',
-  'beds',
-  'exactBeds',
-  'baths',
   'minRent',
   'maxRent',
-  'moveIn',
+  'beds',
+  'baths',
+  'moveFrom',
+  'moveTo',
   'moveWhen',
-  'stay',
-  'people',
+  'minLease',
+  'maxLease',
   'pets',
   'type',
-  'furnished',
+  'furnishing',
   'parking',
   'outdoor',
   'garden',
   'washer',
-  'dishwasher',
   'dryer',
+  'dishwasher',
   'ensuite',
   'fibre',
   'tour',
@@ -71,10 +72,13 @@ export const NEVER_KEPT = ['access', 'listed'] as const satisfies ReadonlyArray<
 
 /**
  * The filters as a saved search keeps them: only the allowed fields, each checked. Anything else
- * (a field a later search adds, a sentence, a value that doesn't parse) is dropped.
+ * (a field a later search adds, a sentence, a value that doesn't parse) is dropped. A search
+ * kept before 15 December 2026 is read into today's values first (`fromOlderSearch`, Q74).
  */
 export function filtersToKeep(input: unknown): SearchFilters {
-  const raw = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const raw = fromOlderSearch(
+    (input && typeof input === 'object' ? input : {}) as Record<string, unknown>,
+  );
   const kept: Record<string, unknown> = {};
   for (const key of KEPT_FILTER_KEYS) {
     if (raw[key] === undefined) continue;

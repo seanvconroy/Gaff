@@ -1,6 +1,6 @@
 # ADR-0012: Testing and CI
 
-- Status: Accepted. Amended on 14 December 2026: see the note at the end.
+- Status: Accepted. Amended on 14 and 16 December 2026: see the notes at the end.
 - Date: 2026-10-31
 
 ## Context
@@ -45,3 +45,12 @@ The decision stands: every check runs in CI, on synthetic data, with a Postgres 
 - **The types are checked once.** `pnpm typecheck` runs in the first job; the eight builds for the journeys skip the check (`BUILD_SKIP_TYPECHECK=1`, set only in the workflow). `pnpm check` on a developer's machine, and every deployment, still check the types as they build.
 - **Journeys run side by side on one machine, each in a lane of its own** (added later the same day). They used to run one at a time because they share a database: Search shows every journey's homes, `/internal` counts everyone's, and sign-in is limited by network address. Now each Playwright worker has its own database and its own `next start` on its own port, worked out in `playwright.config.ts` from the number Playwright gives the worker. The first lane's database is built whole (the migrations and the place index) and the others are copies of it. `E2E_WORKERS` says how many: three where there are four processors or more, and two in CI, where three on a four-processor runner made each journey a third slower on average and one ran out of time. A test is allowed sixty seconds, not thirty, when journeys share a machine. The tests in one file still run in order, in one lane. The split into parts follows the order Playwright starts files in (`partSeconds` in `scripts/ci/shards.ts`).
 - **Every part says how long each file took** and what needed a second try, on the run's page. To bring the timings up to date from a run: `gh run download <run id> --pattern 'e2e-timings-*' --dir /tmp/timings`, then `pnpm exec tsx scripts/ci/e2e-timings.ts write $(find /tmp/timings -name results.json)`.
+
+## Note added on 16 December 2026 (every journey runs in CI, not on the machine that made the change)
+
+Q76. The journeys had grown to 237 in 52 files: fifteen minutes on one machine, three at a time, and five minutes in CI's eight parts. The rule was to run them all on the machine before saying a change was done, so every change ran them twice and waited for the slower run.
+
+- **Before pushing:** `pnpm check`, and the journey files for the screens the change touches.
+- **CI runs every journey, for every push.** A change is done when CI is green on its last commit, and nothing merges before that.
+- **What is given up:** a journey broken by a change to something else is found about five minutes after the push, not before it.
+- The whole suite still runs on one machine when asked for, or where there is nowhere to push.

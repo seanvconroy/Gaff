@@ -809,6 +809,16 @@ This overrules Q69's "no counts" (that complaint was a bare "3" in another shape
 
 Sean, on 15 December 2026: "our terms and privacy pages are very basic and amateur, and just clearly not fit for public purpose. [...] I'd like you to give a first pass at this. Do it for whatever kind of legal-type pages we need. For example, if we also need a cookies policy [...] only really where we need to show it. We're not reinventing the wheel." He named Daft's, Airbnb's, Rightmove's and Zoopla's terms and privacy pages to follow.
 
+**Changed on 16 December 2026: general, not a description of the product.** Sean: "I'd like to keep it more generic for now. [...] keep it high-level and generic, such that it satisfies legal and compliance requirements but doesn't go too into the weeds of our half-built product." The five pages are rewritten at about a third of their length:
+
+- **Privacy notice:** the kinds of details kept, a short table of why and on what legal basis, the kinds of company that handle them (from `providers`, by `kinds`), and the rules for how long they're kept ("as long as we need them, or the law requires"), as GDPR Article 13(2)(a) allows ("the period, or the criteria used to determine it"). The list of companies is given on request. The table of fifteen rows, each with its own period, is gone.
+- **Terms:** the usual shape, without the product's workings or numbers (enquiries and reports a day, "Still available?" after 14 days, review within a working day). Kept because the law asks terms to say them: how listings are checked and appealed, with at least six months to appeal (Digital Services Act, articles 14 and 20), and the main things that order search results (article 27).
+- **Cookies:** what cookies are for (signing in, security, private links), no advertising or analytics, no banner. No table. `gaffCookies` stays as Gaff's own record, and a test holds every cookie the code sets to it and to one of the needs the page names.
+- **Data processing terms:** Article 28(3)'s points, each said briefly; the kinds of sub-processor, the list on request, 30 days' notice of a change. The deletion period and the 48 hours for a breach stay.
+- **Each lister's notice to renters:** a short list of what each stage asks for (rule 2), where details come from (Article 14), and the deletion period.
+
+What still stays specific, because it's a product rule and a promise: renters never pay; Gaff never holds money; an AI says so and a person decides; no protected grounds, named once, citing the Equal Status Acts. The calls below still stand, apart from the periods the code didn't enforce (host logs, backups, messages to the team), which the notice no longer states.
+
 **What was read.** Rightmove's terms, privacy policy and cookies page; Zoopla's terms, acceptable use policy and privacy notice; Airbnb's terms and privacy policy. Daft's two pages refused the fetch, so nothing here is taken from them. From those: the shape (who we are, the platform's role, each side's duties, content rules and how they're enforced, liability, changes, law), a short version before the detail (Rightmove), headings that are plain statements (Zoopla), tables for what's kept and for cookies (Zoopla, Rightmove), and thirty days' notice of changes (Airbnb). Their words aren't copied: they are other companies' terms, under other law (three of the four are English), for businesses that sell advertising and track visitors. Gaff does neither, so its pages are shorter.
 
 **Built, as a first draft for the solicitor** (requirements UX-LG-1 to UX-LG-11, [section 11](ux-redesign/11-compliance-and-vendors.md#the-legal-pages)):
@@ -836,7 +846,7 @@ Sean, on 15 December 2026: "our terms and privacy pages are very basic and amate
 - **Thirty days' notice** of a change to the terms, of any charge, of a new sub-processor, and before closing a lister's account without cause. The EU's rules for platforms and their business users ask for fifteen.
 - **Gaff tells a lister of a breach within 48 hours.** The law says "without undue delay".
 - **A lister can ask for a decision about a listing to be looked at again for six months**, the time a case is kept.
-- **Periods the code doesn't enforce yet**, written as the notice says them: host logs, 30 days at most; backups, a few weeks; messages to Gaff's team, two years. Each needs checking against the provider's settings, or a job.
+- ~~**Periods the code doesn't enforce yet**~~: no longer stated (16 December 2026). The notice says logs are kept "for a short time".
 - **Autoaddress and Stripe Identity are named** though their agreements aren't signed (rule 10). A notice should name a company before it is switched on, never after.
 - **"Legitimate interests"** is given as the basis for a private landlord's identity check. The solicitor's list already asks (item 8).
 
@@ -844,8 +854,177 @@ Sean, on 15 December 2026: "our terms and privacy pages are very basic and amate
 
 - **Who runs Gaff.** The registered company name, its number, its registered office, and the email addresses for help, privacy and legal notices aren't in the project. They are typed once, in `src/copy/legal/company.ts`; until then the pages say the details "will be on this page before Gaff opens to everyone", as the stub did, and invent none. A company trading online must show them.
 - **Daft's pages** weren't read. If Sean pastes them in, they can be compared.
-- **Google's map and consent** (Q58) and **Google's `g_state` cookie** (Q64) are still the solicitor's: the cookies page describes both, and says neither needs a banner, which is the question.
+- **Google's map and consent** (Q58) and **Google's `g_state` cookie** (Q64) are still the solicitor's: the cookies page says other companies may use their own cookies when you sign in with them or use the map, and that no banner is needed, which is the question.
 - **None of this is legal advice.** It is a careful first draft that says what the product does. A solicitor reads all five before a real renter does.
+
+### Q74. The search filters, made world-class (**Decided**, with calls to confirm)
+
+Sean, on 15 December 2026, after looking again at the search and filters on Daft, Airbnb, Rightmove and Zoopla: "let's be very tactical and deliberate with regard to our search and filter UX. We need to make it world-class. I think if in doubt, in terms of UI/UX, Airbnb is the gold standard, and then Daft, Zoopla, and Rightmove are the specifics for the leasing filters that we should strive to replicate, if stuck." His points, one by one, are in [section 14](ux-redesign/14-search-filters.md#the-second-pass-15-december-2026).
+
+**Decision (Sean, 15 December 2026), built the same day (UX-SR-29 to UX-SR-34):**
+
+- **Where:** up to five places in one search, and a distance round them in kilometres ("This area only", or + 500 m to + 10 km).
+- **Rent, bedrooms and bathrooms: from and to.** "Exactly this many" is gone.
+- **Move in: between two dates**, the earliest and the latest day, beside "Now" and "Within a month".
+- **"Lease length"** in place of "How long"; **furnishing** as furnished, part furnished and unfurnished; **"Listed"** up to the last 30 days.
+- **"Do you have a pet?" is gone.** "Pets considered" is a must-have, asked of the home.
+- **"People" is gone** from search.
+- **Must-haves stay under "Must have"**, each one an answer a lister gives.
+- **The screen:** a chip's choices open beside it on a desktop; three must-haves are on the bar to be turned on with one press; the Filters sheet is wider, in parts with a heading and a hairline.
+
+This overrules three earlier calls: "Bedrooms: at least, with Exactly this many" (Q65, choice 3), "Pets is as it was: Any, Yes, No" (Q65), and "Choices are chips, not dropdowns" for the rent and the rooms (UX-SR-18). It answers Q65's open choices 5 and 9.
+
+**Chosen in the build. Sean's to overrule** (each is set out in section 14):
+
+- **No keyword search.** Sean said it "could make sense". Gaff's must-haves are facts listers give, so a keyword finds nothing a chip doesn't; and words in a description are where "no pets" is found for "pets" and where protected grounds turn up.
+- **A distance round an area is a circle** from the place's middle, since the place index has no boundary lines.
+- **The rent is two lists**, not Airbnb's chart and slider.
+- **A home free before the renter's earliest day is shown as close**, not hidden.
+- **"Pets considered", not "Pets allowed".**
+- **Asking to view carries only the stay and the earliest day from a search.**
+- **Older links and saved searches are read into the new values**, not migrated in the database.
+
+**Not seen from the build session:** Daft and Zoopla, which turn away a browser that isn't a person's. Sean sent screenshots of both.
+
+### Q75. The search filters, as Sean wants them (**Decided**, with calls to confirm)
+
+Sean, on 16 December 2026, on seeing Q74 built: "This was a terrible waste of time. Instead of aligning with me on the proposed solution, you took my feedback, worked for close to an hour." He gave ten points, asked for "a clear, succinct, crisp plan for my review and approval" before anything was built, answered the plan's five questions, and approved the screens from screenshots. Each point and what was built for it is in [section 14](ux-redesign/14-search-filters.md#the-third-pass-16-december-2026).
+
+**Decision (Sean, 16 December 2026), built the same day (UX-SR-35 to UX-SR-40):**
+
+- **Places are in the search bar, not the filters.** Several at once, as on Daft; with more than one there is no radius.
+- **"Min" and "Max"**, not "At least" and "At most". **No dropdowns**: a price is typed, rooms are stepped to, as Airbnb does.
+- **Bedrooms and bathrooms are a minimum only.**
+- **Move in is two optional dates**, Earliest and Latest, and nothing else.
+- **Apartment, Studio, House.** Duplex is removed from the listing form too.
+- **"Lease length" is a Min and a Max** over the minimum lease a lister gives, as Daft has it.
+- **"Features"**, not "Must have".
+- **"Price"**, not "Rent"; **"Rooms"**, not "Bedrooms and bathrooms".
+- **No supporting copy** under a heading. **"Clear"** everywhere. **"Show closest homes"** and nothing more when nothing fits.
+- **Pets, parking and outdoor space come off the bar.** The bar is Filters, Price, Bedrooms, Move in.
+
+This overrules, from Q74: places and distance in the Filters sheet, the lists for rent and rooms, bedrooms and bathrooms from and to, "Now" and "Within a month", the one-press chips, and "How long you plan to stay". From Q65: the offer of a filter to drop when nothing fits (UX-SR-20).
+
+**How the work is done from here (Sean's instruction):** a change to a screen is put to him as a short plan first, then as screenshots of the screens, and only then finished with its tests and docs.
+
+**Chosen in the build. Sean's to overrule** (he left both to best practice):
+
+- **A phone's search box shows one place and "+N"**; the open list shows them all.
+- **The distance round a single place is asked when the box is opened**, not shown all the time.
+
+### Q76. A change is checked once: its own journeys on the machine, every journey in CI (**Decided**, with one call to confirm)
+
+Sean, on 16 December 2026: "Why is every change I'm asking for taking >30 minutes? This is clearly not sustainable and a problem we need to solve for as a priority."
+
+**What was measured.** Three sessions of 14 and 15 December, from their own records to the second (the map going to the place searched, the map's pins, the legal pages), and each command timed again on a fresh machine on 16 December.
+
+| Where the time went | How long | How often |
+| --- | --- | --- |
+| Every journey, on the session's own machine | 14 to 15.5 minutes | Once for each change, whatever its size |
+| Writing the code, its tests and the docs, with no command running | 10 to 21 minutes | Each change of any size |
+| Waiting for CI | About 5 minutes a time | Up to four times for one change: the branch, the merge, a follow-up, the default branch |
+| `pnpm check` | 2 to 4 minutes | Once or twice |
+| One journey file, while building | 25 to 150 seconds | Up to eight times |
+| Waiting longer than the thing waited for (`sleep 400`) | A few minutes | One session of the three |
+| Setting the machine up | About a minute | Once a session |
+
+**Why.** `CLAUDE.md` said to run `pnpm check` and `pnpm test:e2e` before saying something was done. That was written for a handful of journeys. There are now 237, in 52 files, and they take fifteen minutes on one machine. CI runs the same 237 in eight parts, in five minutes, for every push. So each change ran every journey twice, and waited for the slower run. The legal pages, which are words on a page, paid the same fifteen minutes as a change to the map.
+
+**Decided.**
+
+- **Before pushing:** `pnpm check`, and the journey files for the screens the change touches.
+- **CI runs every journey**, as it already did. A change is done when CI is green on its last commit. Nobody says "done" before that, and nothing merges before it.
+- **The wait is used.** The docs and the pull request are written while CI runs. A session doesn't sit in a fixed `sleep`.
+- The whole suite still runs on one machine when asked for, or where there is nowhere to push.
+
+**What it should come to.** Ten to fifteen minutes off each change. The four changes measured took 34, 38, 42 and 54 minutes to the end of their journeys; without the second run they come to about 25, 28, 34 and 40, counting CI's five minutes. These are sums from the records, not yet measured. What is left is the work: finding the fault, writing the code and its tests, and the checks.
+
+**What is given up.** A journey broken by a change to something else is found about five minutes after the push, not before it.
+
+**What isn't changed.** Tests first, the axe check on every page, the compliance tests, and the docs kept with each change (one to two minutes of each change measured).
+
+**To confirm (Sean).** GitHub doesn't yet hold a merge until CI is green: on 15 December one pull request was merged while its run was still going (it passed). Two settings would hold it, and would let a session ask for the merge and stop, with no waiting at all. Only the repository's owner can set them.
+
+- **Allow auto-merge** (Settings, General, Pull Requests).
+- **A rule on `claude/gaff-mvp` that requires one check, "all checks".** CI's last job, added for this: it passes only when every other job passed, or was rightly left out for a branch of documents. The ten jobs can't be required themselves: a job that is left out reports under another name, so a docs-only pull request would wait for ever.
+- Not "Require branches to be up to date": with several sessions at once, every merge would send the others round CI again.
+
+### Q77. The price is chosen on a chart, as Airbnb and Zillow have it (**Decided**, then switched off the same day: Q79)
+
+Sean, on 16 December 2026, with screenshots of Airbnb's and Zillow's price and rooms filters: "Ideally, for the price, we should have that kind of chart of prices or price distribution that users can scroll between." Asked whether the Bedrooms chip should become "Beds & baths" too, he said no: "let's just keep it as bedrooms. I think this is the important filter to show by default." And on how far to follow them: "We're not reinventing the wheel here. Airbnb and Zillow literally both have these components. Let's just copy them pretty much." He approved the screens from screenshots before the tests and docs were written (Q75's rule).
+
+**Decision (Sean, 16 December 2026), built the same day (UX-SR-42):**
+
+- **Price is a chart of rents with a handle at each end**, and the Min and Max boxes under it, in the Price chip's panel and in the Filters sheet.
+- **The Bedrooms chip and "Rooms" in the sheet stay as they are.**
+
+What it does, and the rule for the line, is in [section 14](ux-redesign/14-search-filters.md#the-third-pass-16-december-2026).
+
+**What it costs.** One more question of the database each time the Price panel or the Filters sheet opens, and again when another filter changes in the sheet: the rents of the homes that fit. It is the search's own query, counted and let go, and the CDN keeps each answer for half a minute.
+
+**Chosen in the build. Sean's to overrule:**
+
+- **The bars and the line between the handles are the brand colour**, which is Gaff's colour for what is selected. Airbnb's are its own pink; Zillow's its blue.
+- **With twenty homes or more, the line stops at the rent 97 in 100 of them are at or under.** One very dear home would otherwise push every other bar into a corner. The homes above it are counted in the last bar and are found with no Max, and a dearer Max can still be typed. Airbnb's line ends with a "+" the same way.
+
+**Worth knowing.** The chart is only as full as the homes on Gaff. On the test copy, with nine homes, it is nine thin bars.
+### Q78. The order of the filters (**Decided**)
+
+Sean, on 16 December 2026: "I want to make sure our ordering and grouping of filters makes a whole lot of sense." He set the sheet beside Rightmove, Zoopla, Zillow and Airbnb, and said how he looks for a flat himself: the price, the rooms and the furnishing first, then the move-in date and when the home was listed ("typically, you need to get in within 24 hours of listing"), and the energy rating, the lease and the features after that.
+
+**Decided (Sean, 16 December 2026), from a plan and then screenshots; built the same day (UX-SR-42).** The sheet follows three questions, in order:
+
+1. **Does it fit me?** Price, Rooms, Type of home, Furnishing.
+2. **Can I get it in time?** Move in, Listed, Lease length.
+3. **What is it like?** Features, Energy rating.
+
+- **Furnishing is fourth**, with what a home must be. It was first put seventh, as most Irish homes to rent are furnished; Sean moved it: "if I have a bunch of furniture, I'm not going to look for a furnished flat."
+- **Lease length stays with Move in and Listed**, above Features: when, and for how long, is one thought.
+- **Features stay above the energy rating**: pets and parking decide it for the renters who need them, and they are the first two shown.
+- **The bar is unchanged**: Filters, Price, Bedrooms and Move in. Type of home isn't added, though the others pin it: with three types and few homes it rarely narrows an Irish search, and a move-in date does. "Listed" isn't pinned: results open newest first, and a saved search alerts within minutes.
+- **No headings over the three groups.** The order carries it.
+
+### Q79. The price chart is off until there are homes enough for it (**Decided**)
+
+Sean, on 16 December 2026, on seeing Q77 live on the test copy, where nine homes made a chart of five thin bars: "given where we're at with not many properties live and a cold start problem, the chart for the price isn't the best UX for our stage. I think let's remove this. Ideally, keep it such that we can easily reimplement it."
+
+**Decision (Sean, 16 December 2026), built the same day:**
+
+- **The chart and its handles are off the screen.** Price is the two boxes, Min and Max, in the Price chip's panel and the Filters sheet, as Q75 had it.
+- **Nothing is deleted.** The component (`src/ui/RangeSlider`, on `/dev/ui`), the rule for the line (`priceChart`), the query and the route stay, with their tests.
+- **One setting brings it back:** `SEARCH_PRICE_CHART=on` on a copy. It is off unless set, and while it is off nothing is asked of the database for a chart.
+
+**Kept from Q77:** a price in a box is shown with its comma ("1,925").
+
+**To decide when it comes back.** With the setting on, a search over a thin area would still draw a few thin bars. Turning it on is the time to add a least number of homes for a chart to show, and to settle Q77's two calls (the brand colour, and the line stopping short of the few dearest homes).
+
+### Q80. A small change takes the fast lane (**Decided**)
+
+Sean, on 16 December 2026, when hiding the price chart (Q79) took over twenty minutes: "This should not be a more-than-10-minute task to just hide a component."
+
+**Why it took that long.** More was built than was asked: a setting where one line would have hidden it, tests moved where two assertions would have gone, six documents. Then the full local check, four minutes, twice, the second time for a sign-in test that fails by chance. And the process as written costs about twelve minutes for any change: the check, its journeys, CI and the deploy.
+
+**Decision (Sean, 16 December 2026).** A small change, one a revert undoes and that adds nothing, takes the fast lane in `CLAUDE.md`: the smallest edit, typecheck and lint and its one journey file, one line in the status, and a merge when CI is green without asking again. Everything else goes as before (Q75, Q76).
+
+**What is given up.** A small change is no longer run against the database tests or the build before it is pushed; CI finds those five minutes later.
+
+### Q81. The empty search box shows example searches, in turn (**Decided**, built)
+
+Sean, on 16 December 2026, with Rightmove's search beside Gaff's: a renter can type "a two-bed flat in Ranelagh with a balcony for under €2,000 a month" and see that search made, but nothing tells them so. "Area, road or Eircode" (Q68) says only the half of it. A separate "AI search" and a chat were looked at and turned down: Gaff's reader is plain code, not a model (ADR-0032), so the label would be untrue, and one box that takes both is simpler than a mode to choose.
+
+**Decision (Sean, 16 December 2026), built the same day.** The empty box shows a search someone might type, and the examples take turns, as Rightmove's do.
+
+- **Four examples** (`searchCopy.examples`), each a search Gaff reads in full, about a home and never about who is looking (rule 3). A test holds both.
+- **Each leaves and the next rises into its place**, on the motion tokens. They go round **once** and rest on the first: nothing loops (the design system's rule). They stop while the box is in use, and don't move at all under reduced motion.
+- **Fewer words on a phone.** The box at phone width holds about twenty characters, so each example has a short form ("2-bed in Ranelagh") for below 900px and a long one ("2-bed in Ranelagh with a balcony under €2,000") above. This is the one place the same thing is said in different words at the two widths. A journey fails if any example is cut short, down to 360px.
+- **With a place chosen there are none.** The box then says "Add", as Q75 has it.
+- **A screen reader hears the placeholder**, "Area, road or what you’re looking for". The examples are drawn over the box and hidden from it.
+
+**How the build read it. Sean's to overrule:**
+
+- **Once round, then still**, where Rightmove's keep going. To go round for longer, raise the count in `SearchBar` (`turns`); to never stop would need the motion rule changed.
+- **The first example is the one Sean gave**, Ranelagh with a balcony under €2,000, and it is where they rest.
+- **Not built:** example searches to tap when the box opens, and what Gaff understood shown as chips while typing. Both were offered and left for now.
 
 ### Q82. Saved searches and alerts, as good as the best (**Decided**, with calls to confirm)
 
@@ -901,7 +1080,7 @@ Sean, on 16 December 2026, on what Q82 built: "Too wordy [...] the options shoul
 
 - **The sheet opens after sign-in; nothing is saved without a press.** The renter still chooses how often.
 - **Daily and Weekly don't say "8am" or "Mondays" on the sheet.** One word each, as asked.
-- **Migration 0055 deletes searches held by an email alone**, and carries a profile's "all off" across as Never on each search. The test copy has no real renters.
+- **Migration 0055 deletes searches held by an email alone (0056 then drops the column)**, and carries a profile's "all off" across as Never on each search. The test copy has no real renters.
 
 **Open:**
 

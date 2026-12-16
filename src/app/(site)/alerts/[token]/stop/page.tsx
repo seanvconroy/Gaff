@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 const c = savedCopy.stop;
 
 /**
- * UX-SR-29, Q75: "Unsubscribe", in every alert, with no sign-in. Opening the link changes
+ * UX-SR-43, Q83: "Unsubscribe", in every alert, with no sign-in. Opening the link changes
  * nothing; the page's one button stops the emails. A link whose search has been removed says
  * what the button would: they're unsubscribed.
  */

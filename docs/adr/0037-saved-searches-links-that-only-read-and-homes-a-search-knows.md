@@ -1,11 +1,11 @@
 # ADR-0037: Saved searches: links that only read, the homes a search knows, and one set of searches for a person
 
-- Status: Accepted (Sean, 16 December 2026, open question Q74). Changes [ADR-0026](0026-fresh-listings-and-instant-alerts.md)'s rule for which homes are news.
+- Status: Accepted (Sean, 16 December 2026, open question Q82). Changes [ADR-0026](0026-fresh-listings-and-instant-alerts.md)'s rule for which homes are news.
 - Date: 2026-12-16
 
 ## Context
 
-Sean asked for saved searches and alerts at least as good as Zillow's (Q74). A review found the feature working, and three faults in how it was built.
+Sean asked for saved searches and alerts at least as good as Zillow's (Q82). A review found the feature working, and three faults in how it was built.
 
 - **The links in an alert acted when opened.** `/alerts/<token>/stop`, `/alerts/<token>/daily` and the confirm link were GET handlers that deleted, switched or confirmed. Mail filters fetch every link in a message before a person sees it.
 - **A home was news by when it went live.** `newHomesFor` told a search about homes whose `live_at` (or last lower rent) was after the search was saved, and only going live or a lower rent queued the instant run. A home can become public later than it goes live: "On gaff.ie" switched on, a hold lifted by Gaff's team, "Still available" answered. Those queued no run, and a search saved between going live and becoming public never matched.
@@ -55,9 +55,9 @@ Sean asked for saved searches and alerts at least as good as Zillow's (Q74). A r
 - **Keep `live_at` and add a "became public" time to each home.** A home is public by seven conditions, some on other tables (a photo, the agency's confirmation). Every place one changes would have to stamp the time, and a missed one would lose alerts silently.
 - **A signed, short-lived token for the one-click address.** The token in the path is already the search's own secret, and the address does only what the page's button does.
 - **Asking a renter to sign in to save a search**, as Rightmove, Zoopla and Zillow do. An email address and one confirmation is less to ask, and joining the account later costs nothing.
-- **A name for each search.** See Q74: free text on a renter's own data.
+- **A name for each search.** See Q82: free text on a renter's own data.
 
-## Changed the same day (Q75)
+## Changed the same day (Q83)
 
 Sean reviewed the above on 16 December 2026 and decided three things that change it.
 

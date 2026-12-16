@@ -24,7 +24,7 @@ import { fitRefsIn } from '@/server/search/query';
 import { resolveSearch } from '@/server/search/where';
 
 /**
- * Saved searches (UX-SR-10, UX-SR-29 to UX-SR-36, UX-MT-13 to UX-MT-16; Q75). "Save search"
+ * Saved searches (UX-SR-10, UX-SR-43 to UX-SR-50, UX-MT-13 to UX-MT-16; Q83). "Save search"
  * keeps a search's chips, never its sentence, on the signed-in person's profile, and emails them
  * when a new home fits, as often as they chose. Saving takes a sign-in: that is what shows the
  * address is theirs, so nothing is ever sent to an address nobody has shown to be their own.
@@ -45,7 +45,7 @@ export type SaveSearchResult =
   { ok: true; kind: 'saved' | 'already' } | { ok: false; reason: 'nothing_to_keep' | 'too_many' };
 
 /**
- * UX-SR-30: the homes that fit a search now, by public reference. A search keeps them as it is
+ * UX-SR-44: the homes that fit a search now, by public reference. A search keeps them as it is
  * saved: they are what its renter is looking at, so none of them is news later. Read as the
  * system, like search itself: public homes, and nothing about anyone.
  */
@@ -54,7 +54,7 @@ async function homesKnownNow(filters: SearchFilters, g: Gazetteer, now: Date): P
 }
 
 /**
- * "Save search" (UX-SR-32): kept on their profile, emailing as often as they chose. Without a
+ * "Save search" (UX-SR-46): kept on their profile, emailing as often as they chose. Without a
  * choice, as soon as a home is listed.
  */
 export async function saveSearchFor(
@@ -112,7 +112,7 @@ async function byToken(tx: Tx, token: string) {
 }
 
 /**
- * UX-SR-29: whether an "Unsubscribe" link still finds its search, for the page it opens. It
+ * UX-SR-43: whether an "Unsubscribe" link still finds its search, for the page it opens. It
  * reads, and changes nothing: a mail filter that opens every link in an email stops nothing.
  * Only the button on the page does.
  */
@@ -121,7 +121,7 @@ export async function linkFindsSearch(token: string): Promise<boolean> {
 }
 
 /**
- * UX-SR-29, Q75: "Unsubscribe", from any alert, with no sign-in: every search of the person the
+ * UX-SR-43, Q83: "Unsubscribe", from any alert, with no sign-in: every search of the person the
  * email went to is set to send nothing. The searches stay on Saved, where each can be switched
  * back on. A link whose search has been removed does nothing, and says the same.
  */
@@ -148,14 +148,14 @@ export interface OwnSavedSearch {
   id: string;
   filters: SearchFilters;
   savedAt: Date;
-  /** M86, UX-SR-32: instantly, daily, weekly, or never. */
+  /** M86, UX-SR-46: instantly, daily, weekly, or never. */
   frequency: AlertFrequency;
-  /** UX-SR-35: how many homes that fit were listed since they last opened it. */
+  /** UX-SR-49: how many homes that fit were listed since they last opened it. */
   newHomes: number;
 }
 
 /**
- * A person's saved searches, oldest first. UX-SR-35: with each, how many homes that fit have
+ * A person's saved searches, oldest first. UX-SR-49: with each, how many homes that fit have
  * been listed since they last opened it (or saved it, or changed it). The count reads public
  * homes alone, as search does.
  */
@@ -195,7 +195,7 @@ export async function savedSearchesOf(userId: string, now = new Date()): Promise
 const isId = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f-]{36}$/.test(value);
 
-/** UX-SR-32: Saved's choice on one search: instantly, daily, weekly, or never. */
+/** UX-SR-46: Saved's choice on one search: instantly, daily, weekly, or never. */
 export async function setSearchFrequency(
   userId: string,
   savedSearchId: unknown,
@@ -228,7 +228,7 @@ export type ChangeSearchResult =
   { ok: true } | { ok: false; reason: 'not_found' | 'nothing_to_keep' | 'already' };
 
 /**
- * UX-SR-36: "Update saved search". A saved search takes new filters and stays the same search:
+ * UX-SR-50: "Update saved search". A saved search takes new filters and stays the same search:
  * its place in the list, how often it emails, and what it has told already. It knows the homes
  * that fit it now, so only what comes after is news. Another of theirs that already asks the
  * same is left alone, and this one is not changed into a second copy of it.
@@ -289,12 +289,12 @@ export async function removeSavedSearch(userId: string, savedSearchId: unknown):
 /** A search its renter keeps, as the search screen needs to know it. */
 export interface KeptSearch {
   id: string;
-  /** UX-SR-35: when they looked at it before this look: a home listed since is new to them. */
+  /** UX-SR-49: when they looked at it before this look: a home listed since is new to them. */
   seenBefore: Date;
 }
 
 /**
- * Whether this person keeps this search: the button then says it's saved. UX-SR-35: opening a
+ * Whether this person keeps this search: the button then says it's saved. UX-SR-49: opening a
  * search they keep is looking at it, so it is marked as seen (`openingSearch`), and Saved counts
  * what is listed after this as new. Null: they don't keep it.
  */

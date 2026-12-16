@@ -166,13 +166,13 @@ describe('UX-SR-10, UX-MT-16: which homes a saved search tells its renter about'
 });
 
 describe('M86 (Q51): as soon as a home is listed, or once a day at 8am', () => {
-  it('UX-SR-32: four choices, and nothing else; three of them send an email', () => {
+  it('UX-SR-46: four choices, and nothing else; three of them send an email', () => {
     expect(alertFrequencySchema.options).toEqual(['instant', 'daily', 'weekly', 'off']);
     expect(alertFrequencySchema.safeParse('hourly').success).toBe(false);
     expect(emailingFrequencySchema.options).toEqual(['instant', 'daily', 'weekly']);
   });
 
-  it('UX-SR-32: the weekly email goes on a Monday, at 8am Irish time', () => {
+  it('UX-SR-46: the weekly email goes on a Monday, at 8am Irish time', () => {
     // 23 November 2026 is a Monday.
     expect(weeklyAlertsMayGo(new Date('2026-11-23T08:00:00Z'))).toBe(true);
     expect(weeklyAlertsMayGo(new Date('2026-11-23T07:59:00Z'))).toBe(false);
@@ -270,7 +270,7 @@ describe('UX-SR-10: one email a day at most', () => {
     expect(told.get('s2')).toEqual([b.id]);
   });
 
-  it('UX-SR-34: a long list is one email: ten are shown, the rest are counted, and all are told', () => {
+  it('UX-SR-48: a long list is one email: ten are shown, the rest are counted, and all are told', () => {
     const many = Array.from({ length: MAX_HOMES_PER_ALERT + 2 }, (_, i) =>
       aHome({ liveAt: new Date(Date.UTC(2026, 10, 20, i)) }),
     );
@@ -283,16 +283,16 @@ describe('UX-SR-10: one email a day at most', () => {
   });
 });
 
-describe('UX-SR-30: a home is news however it came to be public', () => {
+describe('UX-SR-44: a home is news however it came to be public', () => {
   const filters = { where: 'greystones', beds: 2, maxRent: 2000 };
 
-  it('UX-SR-30: a search knows the homes that fit as it is saved, and only those', () => {
+  it('UX-SR-44: a search knows the homes that fit as it is saved, and only those', () => {
     const fits = aHome();
     const dear = aHome({ rentCents: 2_400_00 });
     expect(homesKnownTo(filters, [fits, dear], g)).toEqual([fits.id]);
   });
 
-  it('UX-SR-30: a home that went live before the search was saved, and public after, is told', () => {
+  it('UX-SR-44: a home that went live before the search was saved, and public after, is told', () => {
     // Live on the 10th, switched on to gaff.ie after the search was saved on the 17th.
     const late = aHome({ liveAt: new Date('2026-11-10T12:00:00Z') });
     const search = { filters, since: SAVED, told: [], known: [] };
@@ -300,14 +300,14 @@ describe('UX-SR-30: a home is news however it came to be public', () => {
     expect(newHomesFor({ ...search, told: [late.id] }, [late], g)).toEqual([]);
   });
 
-  it('Q75: a home the renter was shown as they saved is never news, whatever its rent does', () => {
+  it('Q83: a home the renter was shown as they saved is never news, whatever its rent does', () => {
     const shown = aHome({ liveAt: new Date('2026-11-10T12:00:00Z') });
     const search = { filters, since: SAVED, told: [], known: [shown.id] };
     expect(newHomesFor(search, [shown], g)).toEqual([]);
     expect(newHomesFor(search, [{ ...shown, rentCents: 1_700_00 }], g)).toEqual([]);
   });
 
-  it('Q75: a home whose rent comes down to within what was asked is a new match, once', () => {
+  it('Q83: a home whose rent comes down to within what was asked is a new match, once', () => {
     // Too dear as the search was saved, so not one of the homes it knew.
     const dear = aHome({ liveAt: new Date('2026-11-10T12:00:00Z'), rentCents: 2_400_00 });
     const search = { filters, since: SAVED, told: [], known: homesKnownTo(filters, [dear], g) };
@@ -318,10 +318,10 @@ describe('UX-SR-30: a home is news however it came to be public', () => {
   });
 });
 
-describe('UX-SR-35: looking at a saved search', () => {
+describe('UX-SR-49: looking at a saved search', () => {
   const since = new Date('2026-11-17T12:00:00Z');
 
-  it('UX-SR-35: the first look is new against when it was saved', () => {
+  it('UX-SR-49: the first look is new against when it was saved', () => {
     const now = new Date('2026-11-20T09:00:00Z');
     expect(openingSearch({ lastSeenAt: null, seenBeforeAt: null, since }, now)).toEqual({
       lastSeenAt: now,
@@ -329,7 +329,7 @@ describe('UX-SR-35: looking at a saved search', () => {
     });
   });
 
-  it('UX-SR-35: opening it again within half an hour is seeing it again, and the same look: what was new stays new', () => {
+  it('UX-SR-49: opening it again within half an hour is seeing it again, and the same look: what was new stays new', () => {
     const first = new Date('2026-11-20T09:00:00Z');
     const again = new Date('2026-11-20T09:20:00Z');
     expect(openingSearch({ lastSeenAt: first, seenBeforeAt: since, since }, again)).toEqual({
@@ -338,7 +338,7 @@ describe('UX-SR-35: looking at a saved search', () => {
     });
   });
 
-  it('UX-SR-35: a later look is new against the look before it', () => {
+  it('UX-SR-49: a later look is new against the look before it', () => {
     const first = new Date('2026-11-20T09:00:00Z');
     const later = new Date('2026-11-21T09:00:00Z');
     expect(openingSearch({ lastSeenAt: first, seenBeforeAt: since, since }, later)).toEqual({

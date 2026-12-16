@@ -78,29 +78,29 @@ Anything else a renter writes is ignored and not kept ([UX-MT-12](06-matching-an
 
 **UX-SR-9.** When nothing matches: "No homes match yet. Gaff is new, and homes are added every week." The one primary action is "Tell me when one comes up", which saves the search. Below it, the closest homes. `[P9]`
 
-**UX-SR-10.** A saved search emails the renter when a new home fits: as often as they chose (UX-SR-32), each home once. Saving a search takes a sign-in (Q75), and asks nothing but how often. "Save search" is a chip beside Filters on every search, so a place, a map area or a drawn area is saved with its filters; once saved, the chip says so and opens Saved (Q60). `[P8 · Q25]`
+**UX-SR-10.** A saved search emails the renter when a new home fits: as often as they chose (UX-SR-46), each home once. Saving a search takes a sign-in (Q83), and asks nothing but how often. "Save search" is a chip beside Filters on every search, so a place, a map area or a drawn area is saved with its filters; once saved, the chip says so and opens Saved (Q60). `[P8 · Q25]`
 
-#### Saved searches and their alerts (Q74, Q75)
+#### Saved searches and their alerts (Q82, Q83)
 
-Set beside Rightmove, Zoopla, Zillow and Daft on 16 December 2026, and changed the same day after Sean's review (Q75).
+Set beside Rightmove, Zoopla, Zillow and Daft on 16 December 2026, and changed the same day after Sean's review (Q83).
 
-**UX-SR-29.** A link in an email changes nothing by being opened. "Unsubscribe" opens a page with one button, and the button does the thing, with no sign-in. A mail filter that opens every link in an email stops nothing. Every alert also carries the mail app's own unsubscribe ("List-Unsubscribe", one click), which answers a post alone. Unsubscribing sets every search of theirs to "Never"; the searches stay on Saved. `[P10 · rule 9]`
+**UX-SR-43.** A link in an email changes nothing by being opened. "Unsubscribe" opens a page with one button, and the button does the thing, with no sign-in. A mail filter that opens every link in an email stops nothing. Every alert also carries the mail app's own unsubscribe ("List-Unsubscribe", one click), which answers a post alone. Unsubscribing sets every search of theirs to "Never"; the searches stay on Saved. `[P10 · rule 9]`
 
-**UX-SR-30.** A home is told however it came to fit: listed, switched on to gaff.ie later, put back after a hold, confirmed as still available, or its rent brought down to within what was asked. A search remembers the homes that fit as it is saved, because they are what the renter is looking at; any other home that fits later is new, once. A home they were shown is never news, whatever its rent does, and no email says what a rent used to be (Q75). Nothing waits past 8 the next morning. `[UX-MT-16]`
+**UX-SR-44.** A home is told however it came to fit: listed, switched on to gaff.ie later, put back after a hold, confirmed as still available, or its rent brought down to within what was asked. A search remembers the homes that fit as it is saved, because they are what the renter is looking at; any other home that fits later is new, once. A home they were shown is never news, whatever its rent does, and no email says what a rent used to be (Q83). Nothing waits past 8 the next morning. `[UX-MT-16]`
 
-**UX-SR-31.** Saving a search takes a sign-in (Q75). Signed out, "Save search" goes to sign-in and comes back to the same search with the sheet open. There is no confirming email: signing in is what shows the address is theirs, and nothing is ever sent to an address nobody has shown to be their own. `[UX-AC-1 · P10]`
+**UX-SR-45.** Saving a search takes a sign-in (Q83). Signed out, "Save search" goes to sign-in and comes back to the same search with the sheet open. There is no confirming email: signing in is what shows the address is theirs, and nothing is ever sent to an address nobody has shown to be their own. `[UX-AC-1 · P10]`
 
-**UX-SR-32.** "Save search" opens one sheet: the search in words, and "Email alerts": Instantly (the default), Daily, Weekly, Never. Instantly is within minutes of a home being listed; Daily is one email at 8am with every home since the last; Weekly is the same on a Monday. How often is changed on Saved, for each search. `[P8]`
+**UX-SR-46.** "Save search" opens one sheet: the search in words, and "Email alerts": Instantly (the default), Daily, Weekly, Never. Instantly is within minutes of a home being listed; Daily is one email at 8am with every home since the last; Weekly is the same on a Monday. How often is changed on Saved, for each search. `[P8]`
 
-**UX-SR-33.** An alert shows each home as a card: its photo, which opens its page; its rent; what it is and where; and when it's free. One button opens the search. At its foot, "Manage alerts" opens Saved, and "Unsubscribe" needs no sign-in. The subject says what and where ("New: 2-bed apartment in Greystones, €1,850 a month"). Everything a card says is in the plain text too. `[P4 · rule 3]`
+**UX-SR-47.** An alert shows each home as a card: its photo, which opens its page; its rent; what it is and where; and when it's free. One button opens the search. At its foot, "Manage alerts" opens Saved, and "Unsubscribe" needs no sign-in. The subject says what and where ("New: 2-bed apartment in Greystones, €1,850 a month"). Everything a card says is in the plain text too. `[P4 · rule 3]`
 
-**UX-SR-34.** A long list is one email. It shows the ten newest homes, says how many more there are, and its button opens them all. Every home in it counts as told: the rest are never sent in later emails. `[P10]`
+**UX-SR-48.** A long list is one email. It shows the ten newest homes, says how many more there are, and its button opens them all. Every home in it counts as told: the rest are never sent in later emails. `[P10]`
 
-**UX-SR-35.** Saved says what is new in each search: "3 new" beside it, for homes that fit and were listed since the renter last opened it. Opening the search clears the count, and marks those homes "New" on their cards for that look. Each search's alerts are set there, and it is removed there. `[P9]`
+**UX-SR-49.** Saved says what is new in each search: "3 new" beside it, for homes that fit and were listed since the renter last opened it. Opening the search clears the count, and marks those homes "New" on their cards for that look. Each search's alerts are set there, and it is removed there. `[P9]`
 
-**UX-SR-36.** A saved search can be changed. Opened from Saved and then altered, "Save search" offers "Update saved search" first, and "Save as a new search" beside it. An updated search keeps its place on Saved, how often it emails and what it has told. Which search was opened is remembered in the browser tab alone. `[P8]`
+**UX-SR-50.** A saved search can be changed. Opened from Saved and then altered, "Save search" offers "Update saved search" first, and "Save as a new search" beside it. An updated search keeps its place on Saved, how often it emails and what it has told. Which search was opened is remembered in the browser tab alone. `[P8]`
 
-**UX-SR-37.** A saved search has no name of its own. It is called by its filters, as its chips say them ("Greystones, Co. Wicklow · 2+ bedrooms · Up to €2,000 a month"), everywhere: the sheet, Saved, Profile and every email. A typed name would be free text on a renter's own data (UX-MT-13, UX-PF-4). `[rule 3]`
+**UX-SR-51.** A saved search has no name of its own. It is called by its filters, as its chips say them ("Greystones, Co. Wicklow · 2+ bedrooms · Up to €2,000 a month"), everywhere: the sheet, Saved, Profile and every email. A typed name would be free text on a renter's own data (UX-MT-13, UX-PF-4). `[rule 3]`
 
 **UX-SR-11.** Searching needs no account and isn't recorded against a person. A search is kept only when the renter saves it. `[rule 2, rule 9]`
 

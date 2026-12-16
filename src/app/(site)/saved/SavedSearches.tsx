@@ -21,14 +21,14 @@ export interface SearchRow {
   words: string;
   /** The search's own address: Search opens on it. */
   href: string;
-  /** M86, UX-SR-32: instantly, daily, weekly, or never. */
+  /** M86, UX-SR-46: instantly, daily, weekly, or never. */
   frequency: AlertFrequency;
-  /** UX-SR-35: how many homes that fit were listed since they last opened it. */
+  /** UX-SR-49: how many homes that fit were listed since they last opened it. */
   newHomes: number;
 }
 
 /**
- * Saved searches (UX-SR-10, UX-SR-35; Profile's "What you're looking for"): each as its chips,
+ * Saved searches (UX-SR-10, UX-SR-49; Profile's "What you're looking for"): each as its chips,
  * which open search on them; how many homes are new since they last looked; how often it emails,
  * changed here; and "Remove", which takes it off at once. Nothing else is kept with a search.
  */

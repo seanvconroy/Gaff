@@ -106,7 +106,7 @@ export async function Results({
     after(() => countSearch(found));
   }
   const today = irishToday();
-  // UX-SR-35: in a search they keep, a home listed since they last looked is marked "New".
+  // UX-SR-49: in a search they keep, a home listed since they last looked is marked "New".
   const seenBefore = saver.signedIn ? (saver.kept?.seenBefore ?? null) : null;
   const query = new URLSearchParams(filtersToParams(asked)).toString();
   const back = searchHref(filters);
@@ -260,7 +260,7 @@ function Card({
   /** M117: the home has a pin on the map beside the list, for the two to light each other. */
   onMap: boolean;
   first: boolean;
-  /** UX-SR-35: when they last looked at this saved search. Null: it isn't one of theirs. */
+  /** UX-SR-49: when they last looked at this saved search. Null: it isn't one of theirs. */
   newSince: Date | null;
 }) {
   const line = cardLine(home);
@@ -270,7 +270,7 @@ function Card({
       title={formatRent(home.rentCents)}
       line={line}
       details={[freeFrom(home.availableFrom, today), ...(note ? [note] : [])]}
-      // UX-SR-27: listed today, in Ireland. UX-SR-35: or since they last looked at this search.
+      // UX-SR-27: listed today, in Ireland. UX-SR-49: or since they last looked at this search.
       tag={
         irishToday(home.liveAt) === today
           ? searchCopy.newToday

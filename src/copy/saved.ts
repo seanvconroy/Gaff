@@ -28,7 +28,7 @@ export const savedCopy = {
     removed: 'Removed from Saved',
     failed: 'That didn’t save. Try again in a moment.',
   },
-  /** UX-SR-9, UX-SR-10, UX-SR-32: saving a search. */
+  /** UX-SR-9, UX-SR-10, UX-SR-46: saving a search. */
   alert: {
     /** UX-SR-9: the empty state's one action. It opens the same sheet. */
     action: 'Tell me when one comes up',
@@ -47,20 +47,20 @@ export const savedCopy = {
     saved: 'Search saved',
     already: 'You already have this search saved.',
     kept: 'You’ll hear when one comes up',
-    /** UX-SR-36: a saved search was opened and changed. */
+    /** UX-SR-50: a saved search was opened and changed. */
     replaces: (words: string) => `You opened your saved search “${words}” and changed it.`,
     update: 'Update saved search',
     asNew: 'Save as a new search',
     updated: 'Search updated',
   },
-  /** UX-SR-32, Q75: how often a search emails, as every place that asks says it. */
+  /** UX-SR-46, Q83: how often a search emails, as every place that asks says it. */
   howOften: {
     instant: 'Instantly',
     daily: 'Daily',
     weekly: 'Weekly',
     off: 'Never',
   },
-  /** UX-SR-29: the page "Unsubscribe" opens. Its button stops the emails. */
+  /** UX-SR-43: the page "Unsubscribe" opens. Its button stops the emails. */
   stop: {
     title: 'Unsubscribe from these emails?',
     text: 'Your searches stay on Saved.',
@@ -87,9 +87,9 @@ export const savedCopy = {
     /** M85: what changed on a saved home since it was saved. */
     rentDown: (to: string, from: string) => `Rent down to ${to}, from ${from}`,
     newViewings: 'New viewing times added',
-    /** UX-SR-35: homes that fit, listed since they last opened the search. */
+    /** UX-SR-49: homes that fit, listed since they last opened the search. */
     newHomes: (count: number) => `${count} new`,
-    /** UX-SR-32: the name of each search's choice of how often. */
+    /** UX-SR-46: the name of each search's choice of how often. */
     howOften: 'Email alerts',
     changed: 'Alerts updated',
   },
@@ -131,7 +131,7 @@ export interface SearchAlertEmail extends AccountEmail {
 }
 
 /**
- * UX-SR-10, UX-SR-33, UX-SR-34, Q75: the alert. The homes that newly fit what the renter asked,
+ * UX-SR-10, UX-SR-47, UX-SR-48, Q83: the alert. The homes that newly fit what the renter asked,
  * each with its rent, what it is, where, when it's free and its page. It shows ten homes at most
  * and says how many there are in all. Then one button to the search, "Manage alerts" (Saved,
  * signed in) and "Unsubscribe" (no sign-in). NEW WORDING for the solicitor.

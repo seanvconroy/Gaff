@@ -46,7 +46,7 @@ export function firstNameOf(name: string): string {
  * Enquiries are someone renting, and so is someone who ticked "Keep my details for next time" on
  * an application (UX-RN-13): they come back to that home's page. So is someone signing in from
  * a home's public page on Gaff (UX-LS-1), or from asking to view one, and someone saving a home
- * with the heart (WP-23) or saving a search (Q75).
+ * with the heart (WP-23) or saving a search (Q83).
  */
 const KEEPING_DETAILS = /^\/r\/[A-Za-z0-9_-]{43}\/keep$/;
 const A_HOME_ON_GAFF = /^\/homes\/[0-9a-f]{12}(?:\/ask)?$/;

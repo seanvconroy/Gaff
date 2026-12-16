@@ -64,7 +64,7 @@ describe('UX-AC-6: first run asks one question per screen, and never more than f
     expect(purposeFromNext('/saved')).toBe('renting');
     // WP-23: someone signing in to save a home with the heart.
     expect(purposeFromNext('/saved/save?home=3f9a1c2b7d4e')).toBe('renting');
-    // Q75: someone signing in to save a search.
+    // Q83: someone signing in to save a search.
     expect(purposeFromNext('/saved/search?back=%2F%3Fwhere%3Dgreystones')).toBe('renting');
     expect(purposeFromNext('/enquiries')).toBe('renting');
     // UX-RN-13: someone who ticked "Keep my details for next time" is on their way back to

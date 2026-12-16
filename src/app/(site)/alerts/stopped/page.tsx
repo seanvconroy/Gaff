@@ -6,7 +6,7 @@ import styles from '../alerts.module.css';
 
 export const metadata: Metadata = { title: savedCopy.stopped.title, robots: { index: false } };
 
-/** UX-SR-29, Q75: "Unsubscribe" worked. Where the searches still are. */
+/** UX-SR-43, Q83: "Unsubscribe" worked. Where the searches still are. */
 export default function AlertsStopped() {
   return (
     <div className={styles.page}>

@@ -81,7 +81,7 @@ export function SaveHome({
 }
 
 /**
- * UX-SR-36: the saved search this tab opened last, kept in the tab's own session storage (as
+ * UX-SR-50: the saved search this tab opened last, kept in the tab's own session storage (as
  * the places searched this visit are): its id, its address query and its words. When the renter
  * changes its filters and presses "Save search", the sheet can offer to update it. It is never
  * sent anywhere but as the id of the search to update, and the browser empties it with the tab.
@@ -142,7 +142,7 @@ export interface SearchToSave {
 }
 
 /**
- * Q75: a search someone signed out asked to save, kept in the tab while they sign in: its
+ * Q83: a search someone signed out asked to save, kept in the tab while they sign in: its
  * address query. Back on that search, signed in, the sheet opens by itself. The browser empties
  * it with the tab, and it is never sent anywhere.
  */
@@ -155,7 +155,7 @@ export function saveSearchSignInHref(back: string): string {
 }
 
 /**
- * Keeping a search (UX-SR-9, UX-SR-10, UX-SR-32, UX-SR-36; Q75), whichever control asks. Signed
+ * Keeping a search (UX-SR-9, UX-SR-10, UX-SR-46, UX-SR-50; Q83), whichever control asks. Signed
  * in, one sheet: the search in words, and how often to email. Signed out, it asks for a sign-in
  * first, then opens the sheet on the same search. Where they opened a saved search and changed
  * it, the sheet first offers to update that one.
@@ -167,7 +167,7 @@ function useSaveSearch({ query, words, signedIn, keptId, back }: SearchToSave) {
   const [round, setRound] = useState(0);
   /** The search saved here, by its query: a different search is one that isn't saved yet. */
   const [savedQuery, setSavedQuery] = useState<string | null>(null);
-  /** UX-SR-36: the saved search they opened and have since changed, where there is one. */
+  /** UX-SR-50: the saved search they opened and have since changed, where there is one. */
   const [opened, setOpened] = useState<OpenedSearch | null>(null);
 
   useEffect(() => {
@@ -182,7 +182,7 @@ function useSaveSearch({ query, words, signedIn, keptId, back }: SearchToSave) {
   }, [keptId, query, words]);
 
   useEffect(() => {
-    // Q75: back from signing in to save this search: the sheet they asked for opens, once the
+    // Q83: back from signing in to save this search: the sheet they asked for opens, once the
     // page has drawn, as a press would open it.
     if (!signedIn) return;
     const due = requestAnimationFrame(() => {
@@ -287,7 +287,7 @@ export function SaveSearchChip(search: SearchToSave) {
 }
 
 /**
- * UX-SR-32, UX-SR-36: the sheet. What is being saved, in words, and how often to email. Where a
+ * UX-SR-46, UX-SR-50: the sheet. What is being saved, in words, and how often to email. Where a
  * saved search was opened and changed, it asks first whether to update that one, which keeps how
  * often it emails.
  */
@@ -308,7 +308,7 @@ function SaveSheet({
 }) {
   const toast = useToast();
   const router = useRouter();
-  /** UX-SR-36: they chose a new search over updating the one they opened. */
+  /** UX-SR-50: they chose a new search over updating the one they opened. */
   const [asNew, setAsNew] = useState(false);
   const replacing = opened !== null && !asNew;
   const [state, send] = useSend(

@@ -847,7 +847,7 @@ Sean, on 15 December 2026: "our terms and privacy pages are very basic and amate
 - **Google's map and consent** (Q58) and **Google's `g_state` cookie** (Q64) are still the solicitor's: the cookies page describes both, and says neither needs a banner, which is the question.
 - **None of this is legal advice.** It is a careful first draft that says what the product does. A solicitor reads all five before a real renter does.
 
-### Q74. Saved searches and alerts, as good as the best (**Decided**, with calls to confirm)
+### Q82. Saved searches and alerts, as good as the best (**Decided**, with calls to confirm)
 
 Sean, on 16 December 2026: "We need best-in-class save search and search alerts functionality. It needs to be at least as good as world-class tools like Zillow and certainly better than tools like Daft.ie."
 
@@ -857,7 +857,7 @@ Sean, on 16 December 2026: "We need best-in-class save search and search alerts 
 - **Some homes were never told.** Only going live and a lower rent queued an alert. A home switched on to gaff.ie later, or put back after a hold, queued nothing, and a search saved in between never heard of it.
 - **One person could be emailed twice.** A search saved with only an email never joined the account that address later made.
 
-**Built** (requirements UX-SR-29 to UX-SR-37, [section 5](ux-redesign/05-renter-owner-referee-flows.md#saved-searches-and-their-alerts-q74); [ADR-0037](adr/0037-saved-searches-links-that-only-read-and-homes-a-search-knows.md)):
+**Built** (requirements UX-SR-43 to UX-SR-51, [section 5](ux-redesign/05-renter-owner-referee-flows.md#saved-searches-and-their-alerts-q82); [ADR-0037](adr/0037-saved-searches-links-that-only-read-and-homes-a-search-knows.md)):
 
 - **Links that only read.** Each link opens a page with one button. Every alert also has the mail app's own one-click unsubscribe.
 - **Every home that becomes public is told**, and a search knows the homes it was saved beside.
@@ -883,13 +883,13 @@ Sean, on 16 December 2026: "We need best-in-class save search and search alerts 
 - **Emails about saved homes.** Zillow emails when a saved home's price drops or it goes. M85 decided Saved shows this and nothing is emailed. Recommended: email a rent drop on a saved home. Not built.
 - **Push and text alerts** need an app, or sign-in by text back (Q61). Not built.
 
-### Q75. Saved searches after Sean's review: a sign-in to save, no confirming, and no email about a rent that came down (**Decided**)
+### Q83. Saved searches after Sean's review: a sign-in to save, no confirming, and no email about a rent that came down (**Decided**)
 
-Sean, on 16 December 2026, on what Q74 built: "Too wordy [...] the options should just be instantly, daily, weekly, never." "I see no need for [...] confirm [...] That's just added friction." "Zoopla requires you to log in to save a search alert, and I'm wondering if we should just do the same. Probably protects us against bots signing up random emails." "I don't want a rent drop to trigger an email [...] it should, in the first case, if a home comes within the search alert filters." And the email should let a renter manage their alerts, in the signed-in experience.
+Sean, on 16 December 2026, on what Q82 built: "Too wordy [...] the options should just be instantly, daily, weekly, never." "I see no need for [...] confirm [...] That's just added friction." "Zoopla requires you to log in to save a search alert, and I'm wondering if we should just do the same. Probably protects us against bots signing up random emails." "I don't want a rent drop to trigger an email [...] it should, in the first case, if a home comes within the search alert filters." And the email should let a renter manage their alerts, in the signed-in experience.
 
-**Decided, and built. It changes Q74:**
+**Decided, and built. It changes Q82:**
 
-- **Saving a search takes a sign-in.** Signed out, "Save search" goes to sign-in and comes back to the search with the sheet open. Searches held by an email address alone are gone, with the confirming email, its page and the joining of an address's searches to its account (UX-SR-31 is rewritten).
+- **Saving a search takes a sign-in.** Signed out, "Save search" goes to sign-in and comes back to the search with the sheet open. Searches held by an email address alone are gone, with the confirming email, its page and the joining of an address's searches to its account (UX-SR-45 is rewritten).
 - **No confirming step.** Signing in is what shows the address is theirs. Sending alerts to an address nobody has shown to be theirs was the alternative, and is what the bots would use.
 - **The choices are Instantly, Daily, Weekly, Never.**
 - **A rent that comes down to within a search is a new match**, sent as any new home is. A home that already fitted sends nothing when its rent comes down, and no email says what a rent used to be.

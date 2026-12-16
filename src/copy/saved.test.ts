@@ -40,10 +40,10 @@ const alert = (count: 1 | 2, more = 0, searches = [SEARCH]) =>
   });
 
 /**
- * UX-SR-10, Q75: the words of the alert, pinned. NEW WORDING for the solicitor. If a test here
+ * UX-SR-10, Q83: the words of the alert, pinned. NEW WORDING for the solicitor. If a test here
  * fails, the wording has changed: agree it before updating.
  */
-describe('UX-SR-10, UX-SR-33, Q75: the saved-search alert says exactly this', () => {
+describe('UX-SR-10, UX-SR-47, Q83: the saved-search alert says exactly this', () => {
   it('UX-SR-10: a saved search in words is its chips, as search shows them', () => {
     // The place's name comes from Gaff's place index, looked up on the server.
     expect(
@@ -55,7 +55,7 @@ describe('UX-SR-10, UX-SR-33, Q75: the saved-search alert says exactly this', ()
     ).toBe('Greystones, Co. Wicklow · 2+ bedrooms · Up to €2,000 a month · No pets');
   });
 
-  it('UX-SR-33: the alert, for one home', () => {
+  it('UX-SR-47: the alert, for one home', () => {
     const email = alert(1);
     expect(email.subject).toBe('New: 2-bed apartment in Greystones, €1,900 a month');
     expect(email.button).toBe('See this search');
@@ -88,7 +88,7 @@ describe('UX-SR-10, UX-SR-33, Q75: the saved-search alert says exactly this', ()
     expect(email.button).toBe('See all homes');
   });
 
-  it('UX-SR-34: a long list is one email: it says how many more, and the button shows them all', () => {
+  it('UX-SR-48: a long list is one email: it says how many more, and the button shows them all', () => {
     const email = alert(2, 22);
     expect(email.subject).toBe('24 new homes fit your search');
     expect(email.button).toBe('See all 24 homes');
@@ -97,7 +97,7 @@ describe('UX-SR-10, UX-SR-33, Q75: the saved-search alert says exactly this', ()
     );
   });
 
-  it('UX-SR-33, Q75: every alert has one button, a card for each home, "Manage alerts" and "Unsubscribe"', () => {
+  it('UX-SR-47, Q83: every alert has one button, a card for each home, "Manage alerts" and "Unsubscribe"', () => {
     for (const count of [1, 2] as const) {
       const email = alert(count);
       const { html, text } = layOutAlertEmail({ ...email, appUrl: APP });
@@ -118,7 +118,7 @@ describe('UX-SR-10, UX-SR-33, Q75: the saved-search alert says exactly this', ()
           expect(text).toContain(said);
         }
       }
-      // Q75: nothing about what a rent was.
+      // Q83: nothing about what a rent was.
       expect(html).not.toMatch(/rent down|down from/i);
     }
   });
@@ -131,7 +131,7 @@ describe('UX-SR-10, UX-SR-33, Q75: the saved-search alert says exactly this', ()
     }
   });
 
-  it('Q75: how often is one word each', () => {
+  it('Q83: how often is one word each', () => {
     expect(savedCopy.howOften).toEqual({
       instant: 'Instantly',
       daily: 'Daily',

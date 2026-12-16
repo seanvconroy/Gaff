@@ -134,7 +134,7 @@ async function mailTo(address: string) {
   );
 }
 
-/** UX-SR-32: the "Save search" sheet, opened by the chip: how often, then its one button. */
+/** UX-SR-46: the "Save search" sheet, opened by the chip: how often, then its one button. */
 async function saveFromSheet(page: Page, often?: string): Promise<void> {
   const sheet = page.getByRole('dialog', { name: 'Save search' });
   if (often) await sheet.getByRole('radio', { name: often }).check();
@@ -228,7 +228,7 @@ test('WP-23: signed out, the heart on a home’s page asks for a sign-in, then s
   await context.close();
 });
 
-test('Q75, UX-SR-10, UX-SR-29, UX-SR-33: signed out, saving a search takes a sign-in; a matching home goes live; the alert arrives once; "Unsubscribe" stops them', async ({
+test('Q83, UX-SR-10, UX-SR-43, UX-SR-47: signed out, saving a search takes a sign-in; a matching home goes live; the alert arrives once; "Unsubscribe" stops them', async ({
   browser,
 }) => {
   const context = await browser.newContext({ viewport: phone, locale: 'en-IE' });
@@ -237,7 +237,7 @@ test('Q75, UX-SR-10, UX-SR-29, UX-SR-33: signed out, saving a search takes a sig
   await page.goto('/?where=westport&beds=2&max=1800');
   await expect(page.getByRole('heading', { name: 'No homes match yet.' })).toBeVisible();
   await page.getByRole('button', { name: 'Tell me when one comes up' }).click();
-  // Q75: a sign-in, and nothing else is asked first.
+  // Q83: a sign-in, and nothing else is asked first.
   await expect(page.getByRole('heading', { name: /Sign in/ }).first()).toBeVisible();
   const email = uniqueEmail('ciara');
   await page.getByLabel('Email', { exact: true }).fill(email);
@@ -302,7 +302,7 @@ test('Q75, UX-SR-10, UX-SR-29, UX-SR-33: signed out, saving a search takes a sig
   const alert = alerts[0]!;
   expect(alert.text).toContain(`/homes/${ref}`);
   expect(alert.text).not.toContain('16 James Street');
-  // UX-SR-33: the home is a card: its photo, which opens its page, and what it is.
+  // UX-SR-47: the home is a card: its photo, which opens its page, and what it is.
   expect(alert.html).toMatch(
     new RegExp(`<a href="[^"]+/homes/${ref}"><img src="[^"]+/media/homes/[^"]+"`),
   );
@@ -313,12 +313,12 @@ test('Q75, UX-SR-10, UX-SR-29, UX-SR-33: signed out, saving a search takes a sig
   await page.goto(`/homes/${ref}`);
   await expect(page.getByRole('heading', { level: 1, name: /14 James Street/ })).toBeVisible();
 
-  // Q75: "Manage alerts" is Saved, where this search's alerts are set.
+  // Q83: "Manage alerts" is Saved, where this search's alerts are set.
   expect(alert.text).toMatch(/Manage alerts: \S+\/saved\n/);
   await page.goto('/saved');
   await expect(page.getByLabel('Email alerts')).toHaveValue('instant');
 
-  // "Unsubscribe" needs no sign-in. UX-SR-29: opening the link stops nothing; its button does.
+  // "Unsubscribe" needs no sign-in. UX-SR-43: opening the link stops nothing; its button does.
   const stopUrl = /https?:\/\/\S+\/alerts\/[A-Za-z0-9_-]{43}\/stop/.exec(alert.text)![0];
   const signedOut = await browser.newContext({ viewport: phone, locale: 'en-IE' });
   const other = await signedOut.newPage();
@@ -356,7 +356,7 @@ test('UX-SR-10: a renter saves a search, sees it on Profile and Saved, switches 
   // address uses the first place list's ID for Dingle: it still opens Dingle (M56).
   await page.goto('/?where=dingle&beds=1');
   await page.getByRole('button', { name: 'Save search' }).click();
-  // UX-SR-32: the sheet says what is being saved and asks how often.
+  // UX-SR-46: the sheet says what is being saved and asks how often.
   const sheet = page.getByRole('dialog', { name: 'Save search' });
   await expect(sheet.getByText('Dingle, Co. Kerry · 1+ bedrooms')).toBeVisible();
   await saveFromSheet(page, 'Daily');
@@ -416,7 +416,7 @@ test('UX-SR-10, UX-SR-13: a drawn area is saved with its search, named on Saved,
   ).toBeVisible();
 });
 
-test('UX-SR-35, UX-SR-36: Saved says what is new in a search; opened and changed, it is updated in place', async ({
+test('UX-SR-49, UX-SR-50: Saved says what is new in a search; opened and changed, it is updated in place', async ({
   page,
 }) => {
   await page.setViewportSize(phone);
@@ -455,7 +455,7 @@ test('UX-SR-35, UX-SR-36: Saved says what is new in a search; opened and changed
   await expect(search).toBeVisible();
   await expect(page.getByText('1 new', { exact: true })).toHaveCount(0);
 
-  // UX-SR-36: opened from Saved and changed, "Save search" offers to update it.
+  // UX-SR-50: opened from Saved and changed, "Save search" offers to update it.
   await search.click();
   await expect(
     page.getByRole('link', { name: 'Search saved. Open your saved searches' }),
@@ -489,7 +489,7 @@ test('UX-SR-35, UX-SR-36: Saved says what is new in a search; opened and changed
   await expect(sheet.getByRole('button', { name: 'Update saved search' })).toHaveCount(0);
 });
 
-test('UX-SR-29: a mail app’s own unsubscribe is one post, and opening its address stops nothing', async ({
+test('UX-SR-43: a mail app’s own unsubscribe is one post, and opening its address stops nothing', async ({
   page,
   request,
 }) => {

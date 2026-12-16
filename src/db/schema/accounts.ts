@@ -127,7 +127,7 @@ export const savedHomes = pgTable(
  * holds the chips' values (`src/domain/saved/saved.ts`, `filtersToKeep`) and never the sentence,
  * and never step-free access or a lift (UX-MT-12).
  *
- * It is held on a person's profile (Q75: saving a search takes a sign-in, which is what shows
+ * It is held on a person's profile (Q83: saving a search takes a sign-in, which is what shows
  * the address is theirs). Like everything a person keeps it has `personPolicy()` and is read
  * only through `withPerson()`. No operator's path can read it (UX-MT-14), and operators don't
  * choose who is told (UX-MT-16). The alert job and "Unsubscribe" reach it as the system.
@@ -156,13 +156,13 @@ export const savedSearches = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     /**
-     * UX-SR-30: the homes that fitted as it was saved, by public reference: what the renter was
+     * UX-SR-44: the homes that fitted as it was saved, by public reference: what the renter was
      * looking at, so none of them is news. Any other home that fits later is, however it came to
      * be public. Null: saved before these were kept; it goes by when a home went live.
      */
     knownHomeRefs: text().array(),
     /**
-     * M86 (Q51), UX-SR-32: as soon as a home that fits is listed (`instant`, the default), once
+     * M86 (Q51), UX-SR-46: as soon as a home that fits is listed (`instant`, the default), once
      * a day at 8am Irish time (`daily`), once a week on a Monday (`weekly`), or kept and never
      * emailed (`off`). Asked as it is saved; changed on Saved and from the foot of every alert.
      */
@@ -170,16 +170,16 @@ export const savedSearches = pgTable(
     /** UX-SR-10, M86: when its last alert went; a daily search sends one a day at most. */
     lastAlertAt: timestamp({ withTimezone: true }),
     /**
-     * UX-SR-35: when its renter last opened this search, signed in. Saved counts the homes
+     * UX-SR-49: when its renter last opened this search, signed in. Saved counts the homes
      * listed since as new. Null: not opened since it was saved.
      */
     lastSeenAt: timestamp({ withTimezone: true }),
     /**
-     * UX-SR-35: when they had opened it before that: the search marks a home listed since as
+     * UX-SR-49: when they had opened it before that: the search marks a home listed since as
      * "New" for as long as this visit to it lasts. Null: the visit is their first.
      */
     seenBeforeAt: timestamp({ withTimezone: true }),
-    /** UX-SR-36: when its filters were last changed. Null: as it was saved. */
+    /** UX-SR-50: when its filters were last changed. Null: as it was saved. */
     changedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
   },

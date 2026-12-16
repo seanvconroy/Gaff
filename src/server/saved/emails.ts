@@ -26,7 +26,7 @@ export const savedSearchEmailJob = z.object({
   savedSearchIds: z.array(z.uuid()).min(1),
   /** The homes shown, by public reference, newest first. */
   homeRefs: z.array(z.string().regex(/^[0-9a-f]{12}$/)).min(1),
-  /** UX-SR-34: how many more homes fit than are shown. */
+  /** UX-SR-48: how many more homes fit than are shown. */
   more: z.number().int().min(0).default(0),
   /** The alert's own run, so a retry of this email is the same email. */
   alertId: z.uuid(),
@@ -35,21 +35,21 @@ export type SavedSearchEmailJob = z.infer<typeof savedSearchEmailJob>;
 
 /**
  * Where an alert's links go. "Manage alerts" is Saved, which takes a sign-in. "Unsubscribe"
- * takes none: its token is in the path, and only the token's hash is kept. UX-SR-29: it opens a
+ * takes none: its token is in the path, and only the token's hash is kept. UX-SR-43: it opens a
  * page that reads and changes nothing; the button on the page does the thing.
  */
 export const alertPaths = {
   manage: '/saved',
   stop: (token: string) => `/alerts/${token}/stop`,
   /**
-   * UX-SR-29: where a mail app's own "Unsubscribe" posts (RFC 8058). It answers a POST alone,
+   * UX-SR-43: where a mail app's own "Unsubscribe" posts (RFC 8058). It answers a POST alone,
    * so nothing that only opens links can stop anyone's emails.
    */
   oneClickStop: (token: string) => `/api/alerts/${token}/stop`,
 };
 
 /**
- * UX-SR-29: the headers that put "Unsubscribe" in the mail app itself, beside the sender's name,
+ * UX-SR-43: the headers that put "Unsubscribe" in the mail app itself, beside the sender's name,
  * for every alert: one press there stops them, the same as the email's own link.
  */
 export function unsubscribeHeaders(app: string, token: string): Record<string, string> {

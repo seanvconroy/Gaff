@@ -17,7 +17,7 @@ import { loadGazetteer } from '@/server/places/places';
 import { liveHomesOnGaff } from '@/server/search/homes';
 
 /**
- * M86, M87 (Q51), UX-SR-30: a home just became public, or its rent came down. Searches that hear
+ * M86, M87 (Q51), UX-SR-44: a home just became public, or its rent came down. Searches that hear
  * as soon as a home is listed are matched a couple of minutes from now, so several homes listed
  * together are one email, well within five minutes. The job key keeps one waiting at a time, at
  * the first one's time. Call it in the transaction that made the change: going live, being
@@ -39,7 +39,7 @@ export async function queueInstantAlerts(tx: Tx, now = new Date()): Promise<void
 }
 
 /**
- * M86, Q75: a live home's rent changed. Lower, it may now fit searches it didn't, and they hear
+ * M86, Q83: a live home's rent changed. Lower, it may now fit searches it didn't, and they hear
  * of it as a new match. A search it already fitted hears nothing: nobody asked for that.
  */
 export async function rentChanged(
@@ -52,7 +52,7 @@ export async function rentChanged(
 }
 
 /**
- * UX-SR-10, UX-MT-16, M86, M87, UX-SR-32: the job that tells renters about homes that fit their
+ * UX-SR-10, UX-MT-16, M86, M87, UX-SR-46: the job that tells renters about homes that fit their
  * saved searches: `instant`, a couple of minutes after a home became public or came down in
  * rent; `daily`, at 8am Irish time, at most once a day; `weekly`, at 8am on a Monday. It runs as
  * the system, across every saved search, because no person or operator is asking: the job alone
@@ -62,7 +62,7 @@ export async function rentChanged(
  *
  * Each home once to anyone: the searches a person or an address holds are read together, a home
  * told to any of them is never told again, and the homes found are marked as told and the
- * email queued in the same transaction, so running the job twice sends nothing more. UX-SR-34:
+ * email queued in the same transaction, so running the job twice sends nothing more. UX-SR-48:
  * every home found is told in that one email, which shows the newest ten and counts the rest.
  */
 export async function sendSearchAlerts(

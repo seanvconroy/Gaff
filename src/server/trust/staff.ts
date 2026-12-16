@@ -498,7 +498,7 @@ export async function decideCase(
         type: 'listing.unhidden',
         data: { caseId: item.id, firstReplies },
       });
-      // UX-SR-30: a home put back is new to the saved searches it fits, as at go-live.
+      // UX-SR-44: a home put back is new to the saved searches it fits, as at go-live.
       if (letting.status === 'live') await queueInstantAlerts(tx);
       // BA-10: a home the checks held was never on gaff.ie: it's on now, not "back".
       await enqueue(tx, 'send_account_email', {

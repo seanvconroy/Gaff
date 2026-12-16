@@ -8,7 +8,7 @@
   color: var(--color-ink-muted);
 }
 
-/* M86, UX-SR-32: how often a saved search emails, and when it was saved, one under another. */
+/* M86, UX-SR-46: how often a saved search emails, and when it was saved, one under another. */
 .searchValue {
   display: grid;
   justify-items: start;

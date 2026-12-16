@@ -181,7 +181,7 @@ async function confirmIn(
   const firstReplies = wasStale
     ? await queueWaitingFirstReplies(tx, input.organisationId, input.lettingId)
     : 0;
-  // UX-SR-30: back on the public pages, it is new to a search saved while it was away.
+  // UX-SR-44: back on the public pages, it is new to a search saved while it was away.
   if (wasStale) await queueInstantAlerts(tx);
   await recordEvent(tx, {
     organisationId: input.organisationId,

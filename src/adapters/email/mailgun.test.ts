@@ -31,7 +31,7 @@ describe('ADR-0010: sending with Mailgun (EU)', () => {
     expect(form.get('o:tracking')).toBe('no');
   });
 
-  it('UX-SR-29: sends the headers a mail app reads, such as its own unsubscribe button', async () => {
+  it('UX-SR-43: sends the headers a mail app reads, such as its own unsubscribe button', async () => {
     const { form } = await send({
       ...email,
       headers: {

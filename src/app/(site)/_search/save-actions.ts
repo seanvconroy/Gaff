@@ -9,7 +9,7 @@ import { removeSavedHome, saveHome } from '@/server/saved/homes';
 import { changeSavedSearch, saveSearchFor } from '@/server/saved/searches';
 
 /**
- * The heart and "Save search" (WP-23; UX-SR-6, UX-SR-9, UX-SR-10, UX-SR-32, UX-SR-36). A search
+ * The heart and "Save search" (WP-23; UX-SR-6, UX-SR-9, UX-SR-10, UX-SR-46, UX-SR-50). A search
  * arrives as its address's query (`where=greystones&beds=2`), read back by search's own rule, so
  * only the chips' values can ever reach a saved search: never a sentence.
  */
@@ -38,7 +38,7 @@ export type SaveSearchState = FormState & {
 };
 
 /**
- * UX-SR-32, UX-SR-36, Q75: the "Save search" sheet's one action, for someone signed in. The
+ * UX-SR-46, UX-SR-50, Q83: the "Save search" sheet's one action, for someone signed in. The
  * search is kept on their profile at once, emailing as often as they chose; or, where they
  * opened a saved search and changed it, that search takes the new filters (`replace` is its id).
  */

@@ -220,7 +220,7 @@ export async function profileForDownload(person: SignedInPerson): Promise<Profil
       .select({
         filters: savedSearches.filters,
         savedAt: savedSearches.createdAt,
-        // Q74: how often it emails, when it was last changed and when they last opened it.
+        // Q82: how often it emails, when it was last changed and when they last opened it.
         frequency: savedSearches.frequency,
         changedAt: savedSearches.changedAt,
         lastOpenedAt: savedSearches.lastSeenAt,

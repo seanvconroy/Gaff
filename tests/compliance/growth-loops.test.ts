@@ -143,7 +143,7 @@ describe('UX-GR-9: no loop uses a renter’s, owner’s or referee’s contact d
     }
   });
 
-  it('Q75: sends saved-search alerts only to the signed-in address of the person who saved the search', () => {
+  it('Q83: sends saved-search alerts only to the signed-in address of the person who saved the search', () => {
     const emails = code.find((file) => file.path === 'src/server/saved/emails.ts');
     // The address is the account's own, which a sign-in has shown to be theirs.
     expect(emails?.text).toMatch(/to: users\.email/);

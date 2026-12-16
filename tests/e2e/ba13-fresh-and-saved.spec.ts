@@ -239,7 +239,7 @@ test('M85, M86: Saved shows a saved home’s lower rent, and each search’s cho
   await page.getByRole('button', { name: 'Save 2-bed apartment · Kilrush, Co. Clare' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
   await page.getByRole('button', { name: 'Save search' }).click();
-  // UX-SR-32: the sheet asks how often; as soon as one is listed, unless they choose.
+  // UX-SR-46: the sheet asks how often; as soon as one is listed, unless they choose.
   await page
     .getByRole('dialog', { name: 'Save search' })
     .getByRole('button', { name: 'Save search' })
@@ -255,7 +255,7 @@ test('M85, M86: Saved shows a saved home’s lower rent, and each search’s cho
   await expect(alerts).toHaveValue('instant');
   await atBothWidths(page, 'saved-changes');
 
-  // M86, UX-SR-32: how often is chosen on the search itself.
+  // M86, UX-SR-46: how often is chosen on the search itself.
   await alerts.selectOption({ label: 'Daily' });
   await expect(page.getByRole('status').filter({ hasText: 'Alerts updated' })).toBeVisible();
   await page.reload();

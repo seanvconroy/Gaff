@@ -101,7 +101,7 @@ export function searchKey(filters: SearchFilters): string {
 export const MAX_SAVED_SEARCHES = 20;
 
 /**
- * M86 (Q51), UX-SR-32: how a saved search tells its renter. As soon as a home that fits is
+ * M86 (Q51), UX-SR-46: how a saved search tells its renter. As soon as a home that fits is
  * listed (the default), a couple of minutes' worth of homes in one email; once a day, at 8am
  * Irish time; once a week, at 8am on a Monday; or not at all (`off`): the search is kept on
  * Saved and sends nothing. The choice is on each search: asked as it is saved, and changed on
@@ -111,7 +111,7 @@ export const alertFrequencies = ['instant', 'daily', 'weekly', 'off'] as const;
 export type AlertFrequency = (typeof alertFrequencies)[number];
 export const alertFrequencySchema = z.enum(alertFrequencies);
 
-/** UX-SR-32: the choices that send an email: what the alert job runs for. */
+/** UX-SR-46: the choices that send an email: what the alert job runs for. */
 export const emailingFrequencies = ['instant', 'daily', 'weekly'] as const;
 export type EmailingFrequency = (typeof emailingFrequencies)[number];
 export const emailingFrequencySchema = z.enum(emailingFrequencies);
@@ -143,10 +143,10 @@ export function dailyAlertsMayGo(now: Date): boolean {
   return Number(irishClock(now).slice(0, 2)) >= DAILY_HOUR;
 }
 
-/** UX-SR-32: the weekly email goes on a Monday (0 is Sunday). */
+/** UX-SR-46: the weekly email goes on a Monday (0 is Sunday). */
 export const WEEKLY_DAY = 1;
 
-/** UX-SR-32: whether it is a Monday in Ireland, at 8am or later, so the week's email may go. */
+/** UX-SR-46: whether it is a Monday in Ireland, at 8am or later, so the week's email may go. */
 export function weeklyAlertsMayGo(now: Date): boolean {
   const today = new Date(`${irishToday(now)}T12:00:00Z`);
   return today.getUTCDay() === WEEKLY_DAY && dailyAlertsMayGo(now);
@@ -163,7 +163,7 @@ export interface SearchToAlert {
   /** Homes already told about, by public reference: each home once. */
   told: readonly string[];
   /**
-   * UX-SR-30: the homes that fitted when it was saved, by public reference: what the renter was
+   * UX-SR-44: the homes that fitted when it was saved, by public reference: what the renter was
    * looking at as they saved it. Null: a search saved before these were kept, which goes by
    * when a home went live.
    */
@@ -171,11 +171,11 @@ export interface SearchToAlert {
 }
 
 /**
- * UX-SR-10, UX-MT-16, UX-SR-30: the homes a saved search tells its renter about. A home that
+ * UX-SR-10, UX-MT-16, UX-SR-44: the homes a saved search tells its renter about. A home that
  * fits everything asked (search's own matcher, `searchHomes`), that the renter wasn't shown when
  * they saved the search, and hasn't been told about since. It doesn't matter how the home came
  * to fit: listed, switched on to gaff.ie later, put back after a hold, or its rent brought down
- * to within what was asked (Q75). A home they were shown is never news, whatever its rent does:
+ * to within what was asked (Q83). A home they were shown is never news, whatever its rent does:
  * nobody asked to hear that. Homes that are only close aren't sent: an alert says a home fits.
  * Nothing about any operator or any renter decides who is told: only the search and the home's
  * own facts.
@@ -198,7 +198,7 @@ export function newHomesFor<H extends AlertableHome>(
 }
 
 /**
- * UX-SR-30: the homes a search knows as it is saved: every home that fits it now. They are what
+ * UX-SR-44: the homes a search knows as it is saved: every home that fits it now. They are what
  * the renter is looking at, so none of them is news.
  */
 export function homesKnownTo<H extends SearchableHome>(
@@ -218,13 +218,13 @@ export function alertDueToday(lastSentAt: Date | null, now: Date): boolean {
 }
 
 /**
- * UX-SR-35: how long one look at a saved search lasts. Opening it again within this (a change
+ * UX-SR-49: how long one look at a saved search lasts. Opening it again within this (a change
  * of order, a refresh) is the same look: the homes marked "New" stay marked.
  */
 export const SEARCH_VISIT_MINUTES = 30;
 
 /**
- * UX-SR-35: what opening a saved search does to when it was seen. Every opening is seeing it,
+ * UX-SR-49: what opening a saved search does to when it was seen. Every opening is seeing it,
  * so `lastSeenAt` moves to now and Saved counts only what is listed after. What the search marks
  * "New" is measured from the look before this one (`seenBeforeAt`), which moves only when a new
  * look starts: within one look the same homes stay marked. `since` is when the search was saved
@@ -248,7 +248,7 @@ export const MAX_HOMES_PER_ALERT = 10;
 
 /**
  * One email's homes, across every search of one person or address: each home once, even when
- * two searches find it, newest first. UX-SR-34: the email shows `MAX_HOMES_PER_ALERT` at most
+ * two searches find it, newest first. UX-SR-48: the email shows `MAX_HOMES_PER_ALERT` at most
  * and says how many `more` there are; every home found is told, so a long list is one email
  * and never a run of them.
  */

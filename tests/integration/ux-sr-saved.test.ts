@@ -310,7 +310,7 @@ describe('Saved: the heart', () => {
   });
 });
 
-describe('UX-SR-10, Q75: saving a search', () => {
+describe('UX-SR-10, Q83: saving a search', () => {
   it('UX-MT-13: the chips are kept on the profile, never the sentence; the same search twice is one', async () => {
     const renter = await createTestPerson();
     expect(await saveSearchFor(renter.id, { ...WESTPORT, q: 'two bed, I’m a nurse' })).toEqual({
@@ -342,7 +342,7 @@ describe('UX-SR-10, Q75: saving a search', () => {
     expect(await saveSearchFor(renter.id, {})).toEqual({ ok: false, reason: 'nothing_to_keep' });
   });
 
-  it('Q75: a saved search always has a person: there is no saving with an email address alone', async () => {
+  it('Q83: a saved search always has a person: there is no saving with an email address alone', async () => {
     expect(
       await databaseError(
         db().execute(sql`
@@ -374,7 +374,7 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
     expect(mail[0]!.text).toContain('21 Bridge Street, Westport, Co. Mayo');
     expect(mail[0]!.text).toContain(`/homes/${ref}`);
     expect(mail[0]!.text).not.toContain('23 Bridge Street');
-    // Q75: "Manage alerts" is Saved; "Unsubscribe" needs no sign-in.
+    // Q83: "Manage alerts" is Saved; "Unsubscribe" needs no sign-in.
     expect(mail[0]!.text).toContain('Manage alerts: http://localhost:3000/saved');
     expect(mail[0]!.text).toMatch(
       /Unsubscribe: http:\/\/localhost:3000\/alerts\/[A-Za-z0-9_-]{43}\/stop/,
@@ -386,7 +386,7 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
     expect(await mailTo(renter.email)).toHaveLength(1);
   });
 
-  it('M86, Q75: daily is one email at 8am Irish time with every home listed since, each home once', async () => {
+  it('M86, Q83: daily is one email at 8am Irish time with every home listed since, each home once', async () => {
     const renter = await createTestPerson();
     await saveSearchFor(renter.id, WESTPORT, { frequency: 'daily' });
     await saveSearchFor(renter.id, { where: 'westport' }, { frequency: 'daily' });
@@ -443,7 +443,7 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
     expect(await mailTo(renter.email)).toHaveLength(1);
   });
 
-  it('Q75: a rent that comes down to within a search is a new match, once, and says nothing of what it was', async () => {
+  it('Q83: a rent that comes down to within a search is a new match, once, and says nothing of what it was', async () => {
     const lister = await createTestMember();
     const home = await aHomeOnGaff(lister, { addressLine1: '81 Bridge Street' });
     await changeAskingRent(lister, home.lettingId, 250_000);
@@ -467,7 +467,7 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
     expect(await mailTo(renter.email)).toHaveLength(1);
   });
 
-  it('Q75: a home that already fitted a search sends nothing when its rent comes down', async () => {
+  it('Q83: a home that already fitted a search sends nothing when its rent comes down', async () => {
     const lister = await createTestMember();
     const home = await aHomeOnGaff(lister, { addressLine1: '83 Bridge Street' });
     const renter = await createTestPerson();
@@ -492,7 +492,7 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
   });
 });
 
-describe('UX-SR-29, Q75: "Unsubscribe", with no sign-in', () => {
+describe('UX-SR-43, Q83: "Unsubscribe", with no sign-in', () => {
   /** A renter with two searches, and the token in the alert one of them sent. */
   async function anAlert() {
     const renter = await createTestPerson();
@@ -506,7 +506,7 @@ describe('UX-SR-29, Q75: "Unsubscribe", with no sign-in', () => {
     return { renter, lister, alert: alert!, token: tokenIn(alert!.text) };
   }
 
-  it('UX-SR-29: opening the link reads and stops nothing; the button sets every search of theirs to never', async () => {
+  it('UX-SR-43: opening the link reads and stops nothing; the button sets every search of theirs to never', async () => {
     const { renter, lister, token } = await anAlert();
     // A mail filter opening the link, any number of times.
     for (let opened = 0; opened < 3; opened += 1) expect(await linkFindsSearch(token)).toBe(true);
@@ -535,13 +535,13 @@ describe('UX-SR-29, Q75: "Unsubscribe", with no sign-in', () => {
     expect(record.map((event) => event.type)).toContain('profile.search_alerts_stopped');
   });
 
-  it('UX-SR-29: a token that finds nothing stops nothing', async () => {
+  it('UX-SR-43: a token that finds nothing stops nothing', async () => {
     expect(await linkFindsSearch('x'.repeat(43))).toBe(false);
     expect(await linkFindsSearch('not a token')).toBe(false);
     expect(await stopAlerts('x'.repeat(43))).toEqual({ stopped: 0 });
   });
 
-  it('UX-SR-29: every alert carries the mail app’s own one-click unsubscribe', async () => {
+  it('UX-SR-43: every alert carries the mail app’s own one-click unsubscribe', async () => {
     const { alert, token } = await anAlert();
     expect(alert.headers).toEqual({
       'List-Unsubscribe': `<http://localhost:3000/api/alerts/${token}/stop>`,
@@ -550,8 +550,8 @@ describe('UX-SR-29, Q75: "Unsubscribe", with no sign-in', () => {
   });
 });
 
-describe('UX-SR-30: a home is told however it came to be public', () => {
-  it('UX-SR-30: the homes that fit as a search is saved are known to it, and never sent as news', async () => {
+describe('UX-SR-44: a home is told however it came to be public', () => {
+  it('UX-SR-44: the homes that fit as a search is saved are known to it, and never sent as news', async () => {
     const lister = await createTestMember();
     const shown = await aHomeOnGaff(lister, { addressLine1: '111 Bridge Street' });
     const renter = await createTestPerson();
@@ -565,7 +565,7 @@ describe('UX-SR-30: a home is told however it came to be public', () => {
     expect(await mailTo(renter.email)).toHaveLength(0);
   });
 
-  it('UX-SR-30: a home switched on to gaff.ie after a search was saved queues a run, and is told', async () => {
+  it('UX-SR-44: a home switched on to gaff.ie after a search was saved queues a run, and is told', async () => {
     const lister = await createTestMember();
     const home = await aHomeOnGaff(lister, { addressLine1: '113 Bridge Street' });
     await setOnGaff(lister, home.lettingId, false);
@@ -589,7 +589,7 @@ describe('UX-SR-30: a home is told however it came to be public', () => {
   });
 });
 
-describe('UX-SR-32: how often a search emails', () => {
+describe('UX-SR-46: how often a search emails', () => {
   /** The next Monday at 8am in Ireland, from now. */
   function nextMondayMorning(): Date {
     let at = nextDailySend(new Date());
@@ -599,7 +599,7 @@ describe('UX-SR-32: how often a search emails', () => {
     return at;
   }
 
-  it('UX-SR-32: chosen as it is saved; weekly goes on a Monday at 8am, and on no other day', async () => {
+  it('UX-SR-46: chosen as it is saved; weekly goes on a Monday at 8am, and on no other day', async () => {
     const renter = await createTestPerson();
     await saveSearchFor(renter.id, WESTPORT, { frequency: 'weekly' });
     expect((await savedSearchesOf(renter.id))[0]!.frequency).toBe('weekly');
@@ -620,7 +620,7 @@ describe('UX-SR-32: how often a search emails', () => {
     expect(await mailTo(renter.email)).toHaveLength(1);
   });
 
-  it('UX-SR-32: "Never" keeps a search on Saved and sends nothing, whenever the job runs', async () => {
+  it('UX-SR-46: "Never" keeps a search on Saved and sends nothing, whenever the job runs', async () => {
     const renter = await createTestPerson();
     await saveSearchFor(renter.id, WESTPORT, { frequency: 'off' });
     const lister = await createTestMember();
@@ -631,7 +631,7 @@ describe('UX-SR-32: how often a search emails', () => {
     await sendSearchAlerts('weekly', monday);
     await sendQueuedEmails();
     expect(await mailTo(renter.email)).toHaveLength(0);
-    // UX-SR-35: Saved still says a home is new.
+    // UX-SR-49: Saved still says a home is new.
     expect((await savedSearchesOf(renter.id))[0]).toMatchObject({ frequency: 'off', newHomes: 1 });
     // Changed on Saved, it is told then. Someone else can't change it.
     const [search] = await savedSearchesOf(renter.id);
@@ -644,8 +644,8 @@ describe('UX-SR-32: how often a search emails', () => {
   });
 });
 
-describe('UX-SR-33, UX-SR-34: the alert as it is sent', () => {
-  it('UX-SR-33: each home is a card: its photo, linked to its page, its rent, what and where it is, and when it’s free', async () => {
+describe('UX-SR-47, UX-SR-48: the alert as it is sent', () => {
+  it('UX-SR-47: each home is a card: its photo, linked to its page, its rent, what and where it is, and when it’s free', async () => {
     const renter = await createTestPerson();
     await saveSearchFor(renter.id, WESTPORT);
     const lister = await createTestMember();
@@ -667,7 +667,7 @@ describe('UX-SR-33, UX-SR-34: the alert as it is sent', () => {
     expect(html.match(/data-email="button"/g)).toHaveLength(1);
   });
 
-  it('UX-SR-34: a long list is one email: ten homes shown, the rest counted, and none sent later', async () => {
+  it('UX-SR-48: a long list is one email: ten homes shown, the rest counted, and none sent later', async () => {
     const renter = await createTestPerson();
     await saveSearchFor(renter.id, WESTPORT);
     const lister = await createTestMember();
@@ -693,8 +693,8 @@ describe('UX-SR-33, UX-SR-34: the alert as it is sent', () => {
   });
 });
 
-describe('UX-SR-35: Saved says what is new in each search', () => {
-  it('UX-SR-35: homes listed since they last opened a search are counted; opening it clears the count', async () => {
+describe('UX-SR-49: Saved says what is new in each search', () => {
+  it('UX-SR-49: homes listed since they last opened a search are counted; opening it clears the count', async () => {
     const renter = await createTestPerson();
     const lister = await createTestMember();
     await aHomeOnGaff(lister, { addressLine1: '151 Bridge Street' });
@@ -725,8 +725,8 @@ describe('UX-SR-35: Saved says what is new in each search', () => {
   });
 });
 
-describe('UX-SR-36: a saved search can be changed', () => {
-  it('UX-SR-36: it takes the new filters and stays the same search: its emails, what it told, and no old news', async () => {
+describe('UX-SR-50: a saved search can be changed', () => {
+  it('UX-SR-50: it takes the new filters and stays the same search: its emails, what it told, and no old news', async () => {
     const renter = await createTestPerson();
     const lister = await createTestMember();
     await saveSearchFor(renter.id, WESTPORT, { frequency: 'daily' });
@@ -754,7 +754,7 @@ describe('UX-SR-36: a saved search can be changed', () => {
     expect(record.map((event) => event.type)).toContain('profile.search_changed');
   });
 
-  it('UX-SR-36: it never becomes a copy of another of theirs, takes nothing empty, and is theirs alone', async () => {
+  it('UX-SR-50: it never becomes a copy of another of theirs, takes nothing empty, and is theirs alone', async () => {
     const renter = await createTestPerson();
     await saveSearchFor(renter.id, WESTPORT);
     await saveSearchFor(renter.id, { where: 'westport' });

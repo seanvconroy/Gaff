@@ -64,7 +64,7 @@ test('UX-LG-1, UX-LG-3, UX-LG-5 to UX-LG-7: the terms, the privacy notice, the c
       expect(response?.status()).toBe(200);
       await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
       // Each says when its words last changed: the privacy notice and the cookies page on 16
-      // December (Q74), the others on the 15th.
+      // December (Q82), the others on the 15th.
       await expect(page.getByText(/^Last updated 1[56] December 2026$/)).toBeVisible();
       await expect(
         page.getByRole('heading', { level: 2, name: 'The short version' }),

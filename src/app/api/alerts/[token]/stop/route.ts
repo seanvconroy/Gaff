@@ -4,7 +4,7 @@ import { stopAlerts } from '@/server/saved/searches';
 export const dynamic = 'force-dynamic';
 
 /**
- * UX-SR-29: where a mail app's own "Unsubscribe" posts (the "List-Unsubscribe" header of every
+ * UX-SR-43: where a mail app's own "Unsubscribe" posts (the "List-Unsubscribe" header of every
  * alert, RFC 8058). One press there stops the emails, as "Stop these" does. It answers a POST
  * alone, and always the same way, so nothing learns from it whether a token was ever real.
  */

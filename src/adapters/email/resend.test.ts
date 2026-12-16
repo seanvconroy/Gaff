@@ -131,7 +131,7 @@ describe('ADR-0014: sending with Resend', () => {
     });
   });
 
-  it('UX-SR-29: sends the headers a mail app reads, such as its own unsubscribe button', async () => {
+  it('UX-SR-43: sends the headers a mail app reads, such as its own unsubscribe button', async () => {
     const fetchMock = vi.fn(async () => Response.json({ id: 'em_125' }));
     vi.stubGlobal('fetch', fetchMock);
     const headers = {

@@ -193,6 +193,16 @@
   gap: var(--space-4);
 }
 
+/*
+ * Two dates, each said in full ("Friday 25 December"): one under the other, and side by side
+ * only where the whole Filters sheet gives each the room, above 900px.
+ */
+.dates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
 /* The order of the results, at the heading's end. */
 .ordering {
   display: flex;
@@ -230,6 +240,10 @@
   .columns > .part {
     padding-top: 0;
     border-top: 0;
+  }
+
+  .sheetForm .dates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .skeletons {

@@ -157,6 +157,7 @@ export function SearchView({
       keep={keep}
       today={irishToday()}
       priceChart={env().SEARCH_PRICE_CHART === 'on'}
+      nearby={nearby}
       save={
         searching ? (
           <SaveSearchChip

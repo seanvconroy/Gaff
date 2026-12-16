@@ -510,7 +510,7 @@ describe('UX-SR-10, UX-MT-16: the alert', () => {
     expect(mail[0]!.text).not.toMatch(/3[35789] Mill Street/);
     // The email's link back is the search in today's address, and it is said in today's words.
     expect(mail[0]!.text).toContain(
-      `/?where=westport&max=2000&beds=2&latest=${by}&type=apartment&furnishing=furnished&maxlease=12`,
+      `/?where=westport&max=2000&beds=2&type=apartment&furnishing=furnished&latest=${by}&maxlease=12`,
     );
     expect(mail[0]!.text).toContain('Westport, Co. Mayo · Up to €2,000 a month · 2+ bedrooms · ');
 

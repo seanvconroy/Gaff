@@ -256,7 +256,7 @@ export type SearchFilters = z.infer<typeof searchFiltersSchema>;
 export type FilterKey = keyof SearchFilters;
 
 /**
- * The order filters are shown in, as chips and in the Filters sheet: what a home must be (its
+ * The order filters are shown in, as chips and in the Filters sheet (UX-SR-41, Q77): what a home must be (its
  * rent, rooms, type and furnishing), then whether it can be got in time (moving in, when it was
  * listed, the lease), then what it is like (its features and energy rating).
  */

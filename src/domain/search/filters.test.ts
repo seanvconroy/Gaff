@@ -10,6 +10,7 @@ import {
   leases,
   LISTED_DAYS,
   MAX_PLACES,
+  musts,
   olderParams,
   orderFromParams,
   paramNames,
@@ -19,6 +20,7 @@ import {
   searchFiltersSchema,
   searchHref,
   searchTypes,
+  whereKeys,
   wholeSearch,
   WITHIN_KM,
   without,
@@ -41,7 +43,7 @@ describe('UX-SR-12: a search’s address can be shared and reopened', () => {
   it('UX-SR-12: holds the filters’ values and reopens as the same search', () => {
     const href = searchHref(filters);
     expect(href).toBe(
-      '/?where=ranelagh&max=2400&beds=2&latest=2027-01-01&type=apartment&furnishing=furnished&pets=yes&parking=yes&maxlease=12',
+      '/?where=ranelagh&max=2400&beds=2&type=apartment&furnishing=furnished&latest=2027-01-01&maxlease=12&pets=yes&parking=yes',
     );
     const params = Object.fromEntries(new URL(href, 'https://gaff.ie').searchParams);
     expect(filtersFromParams(params)).toEqual(filters);
@@ -72,12 +74,35 @@ describe('UX-SR-12: a search’s address can be shared and reopened', () => {
       'where',
       'max',
       'beds',
-      'latest',
       'type',
       'furnishing',
+      'latest',
+      'maxlease',
       'pets',
       'parking',
-      'maxlease',
+    ]);
+  });
+
+  it('UX-SR-41, Q77: the filters are in the order a renter decides', () => {
+    const asked = filterKeys.filter((key) => !(whereKeys as readonly string[]).includes(key));
+    expect(asked).toEqual([
+      // Does it fit me?
+      'minRent',
+      'maxRent',
+      'beds',
+      'baths',
+      'type',
+      'furnishing',
+      // Can I get it in time?
+      'moveFrom',
+      'moveTo',
+      'moveWhen',
+      'listed',
+      'minLease',
+      'maxLease',
+      // What is it like?
+      ...musts,
+      'ber',
     ]);
   });
 
@@ -160,7 +185,7 @@ describe('UX-SR-16: the new filters in a search’s address', () => {
   it('UX-SR-12: each has its own short name, and the address reopens as the same search', () => {
     const href = searchHref(filters);
     expect(href).toBe(
-      '/?where=ranelagh&min=1800&max=2400&beds=2&baths=2&when=month&type=apartment%2Cstudio&furnishing=part_furnished%2Cunfurnished&parking=yes&garden=yes&washer=yes&dryer=yes&dishwasher=yes&ensuite=yes&access=yes&fibre=yes&tour=yes&ber=B&new=3',
+      '/?where=ranelagh&min=1800&max=2400&beds=2&baths=2&type=apartment%2Cstudio&furnishing=part_furnished%2Cunfurnished&when=month&new=3&parking=yes&garden=yes&washer=yes&dryer=yes&dishwasher=yes&ensuite=yes&access=yes&fibre=yes&tour=yes&ber=B',
     );
     const params = Object.fromEntries(new URL(href, 'https://gaff.ie').searchParams);
     expect(filtersFromParams(params)).toEqual(filters);
@@ -406,7 +431,7 @@ describe('UX-SR-32: lease length, furnishing, pets considered and "Listed"', () 
       listed: 14,
     };
     expect(searchHref(filters)).toBe(
-      '/?furnishing=furnished%2Cpart_furnished&pets=yes&minlease=6&maxlease=12&new=14',
+      '/?furnishing=furnished%2Cpart_furnished&new=14&minlease=6&maxlease=12&pets=yes',
     );
     expect(reopened(filters)).toEqual(filters);
   });

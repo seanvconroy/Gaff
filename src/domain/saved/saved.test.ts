@@ -127,7 +127,7 @@ describe('UX-MT-12, UX-MT-13: a saved search keeps the chips, never the sentence
     };
     expect(filtersToKeep(search)).toEqual(search);
     expect(searchKey(filtersToKeep(search))).toBe(
-      'where=rathgar%2Cdonnybrook&min=1800&max=2400&beds=2&baths=1&earliest=2027-01-15&latest=2027-01-30&type=apartment&furnishing=furnished%2Cpart_furnished&pets=yes&minlease=6&maxlease=12',
+      'where=rathgar%2Cdonnybrook&min=1800&max=2400&beds=2&baths=1&type=apartment&furnishing=furnished%2Cpart_furnished&earliest=2027-01-15&latest=2027-01-30&minlease=6&maxlease=12&pets=yes',
     );
     // What is kept is made whole, as any search is.
     expect(

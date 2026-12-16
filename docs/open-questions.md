@@ -938,3 +938,20 @@ Sean, on 16 December 2026: "Why is every change I'm asking for taking >30 minute
 - **Allow auto-merge** (Settings, General, Pull Requests).
 - **A rule on `claude/gaff-mvp` that requires one check, "all checks".** CI's last job, added for this: it passes only when every other job passed, or was rightly left out for a branch of documents. The ten jobs can't be required themselves: a job that is left out reports under another name, so a docs-only pull request would wait for ever.
 - Not "Require branches to be up to date": with several sessions at once, every merge would send the others round CI again.
+
+### Q77. The order of the filters (**Decided**)
+
+Sean, on 16 December 2026: "I want to make sure our ordering and grouping of filters makes a whole lot of sense." He set the sheet beside Rightmove, Zoopla, Zillow and Airbnb, and said how he looks for a flat himself: the price, the rooms and the furnishing first, then the move-in date and when the home was listed ("typically, you need to get in within 24 hours of listing"), and the energy rating, the lease and the features after that.
+
+**Decided (Sean, 16 December 2026), from a plan and then screenshots; built the same day (UX-SR-41).** The sheet follows three questions, in order:
+
+1. **Does it fit me?** Price, Rooms, Type of home, Furnishing.
+2. **Can I get it in time?** Move in, Listed, Lease length.
+3. **What is it like?** Features, Energy rating.
+
+- **Furnishing is fourth**, with what a home must be. It was first put seventh, as most Irish homes to rent are furnished; Sean moved it: "if I have a bunch of furniture, I'm not going to look for a furnished flat."
+- **Lease length stays with Move in and Listed**, above Features: when, and for how long, is one thought.
+- **Features stay above the energy rating**: pets and parking decide it for the renters who need them, and they are the first two shown.
+- **The bar is unchanged**: Filters, Price, Bedrooms and Move in. Type of home isn't added, though the others pin it: with three types and few homes it rarely narrows an Irish search, and a move-in date does. "Listed" isn't pinned: results open newest first, and a saved search alerts within minutes.
+- **No headings over the three groups.** The order carries it.
+

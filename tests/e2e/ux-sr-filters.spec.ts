@@ -232,18 +232,19 @@ for (const [width, viewport] of widths) {
 
     await bar(page).getByRole('button', { name: 'Filters' }).click();
     const sheet = page.getByRole('dialog', { name: 'Filters' });
-    // UX-SR-34, Q75: one part for each thing asked, the common choices first, the rare ones
-    // last. No "Where" among them, and no line of help under any heading.
+    // UX-SR-41, Q77: one part for each thing asked, in the order a renter decides: does it fit
+    // me, can I get it in time, what is it like. No "Where" among them, and no line of help
+    // under any heading.
     await expect(sheet.getByRole('heading', { level: 3 })).toHaveText([
       'Price',
       'Rooms',
-      'Move in',
       'Type of home',
       'Furnishing',
-      'Features',
-      'Lease length',
-      'Energy rating',
+      'Move in',
       'Listed',
+      'Lease length',
+      'Features',
+      'Energy rating',
     ]);
     await expect(sheet.getByText('The BER. A is the cheapest to heat.')).toHaveCount(0);
     await expect(sheet.getByText('How long you plan to stay')).toHaveCount(0);

@@ -53,12 +53,12 @@ describe('UX-SR-3: the chips say what Gaff understood', () => {
       'Ranelagh, Dublin 6',
       'Up to €2,400 a month',
       '2+ bedrooms',
-      'Move in by 1 January 2027',
       'Apartment',
       'Furnished',
+      'Move in by 1 January 2027',
+      'Lease up to 1 year',
       'Pets considered',
       'Parking',
-      'Lease up to 1 year',
     ]);
     expect(chipLabel('beds', { beds: 5 })).toBe('5+ bedrooms');
     expect(chipLabel('pets', { pets: true })).toBe('Pets considered');
@@ -176,14 +176,14 @@ describe('UX-SR-16, UX-SR-17: the new filters as chips', () => {
       '€1,800 to €2,400 a month',
       '2+ bedrooms',
       '2+ bathrooms',
-      'Move in within a month',
       'Apartment, studio or house',
       'Part furnished or unfurnished',
+      'Move in within a month',
+      'Listed in the last 3 days',
       'Private garden',
       'Dishwasher',
       'Ground floor or a lift',
       'BER B or better',
-      'Listed in the last 3 days',
     ]);
     expect(searchWords({ where: ['bray'], minRent: 1500 }, NOW, 'Bray, Co. Wicklow')).toBe(
       'Bray, Co. Wicklow · From €1,500 a month',

@@ -61,6 +61,17 @@ export function purposeFromNext(next: string | null | undefined): Purpose | null
   return null;
 }
 
+/**
+ * Q85: saving a home or a search is done as a renter, whatever else a person does on Gaff.
+ * Someone who lets homes and signs in to save one comes back on the renting side, to the search
+ * or the home they were saving; without this, `/` would send them on to Today. Their letting
+ * side is one tap away in the account menu, as ever.
+ */
+export function savingFromNext(next: string | null | undefined): boolean {
+  const path = (next ?? '').split(/[?#]/)[0] ?? '';
+  return path === '/saved/save' || path === '/saved/search';
+}
+
 export interface FirstRunState {
   /** Sign-in supplied the name, or they've given it. */
   nameKnown: boolean;

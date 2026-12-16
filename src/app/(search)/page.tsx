@@ -62,9 +62,13 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
   const [person, query] = await Promise.all([currentPerson(), searchParams]);
   coldMark('person');
   // UX-RH-2: a renter opening Gaff (arriving from outside it, or signing in) opens on Enquiries
-  // when a home needs them. Tapping Search in the bar comes from one of Gaff's own pages.
+  // when a home needs them. Tapping Search in the bar comes from one of Gaff's own pages. Q85: an
+  // address that asks a search is that search, never "opening Gaff": a link to one, or the
+  // search someone signed in to save.
   const opening =
-    person?.side === 'renting' && (await arrivingFromOutside())
+    person?.side === 'renting' &&
+    !hasFilters(filtersFromParams(query)) &&
+    (await arrivingFromOutside())
       ? { needsThem: await enquiriesNeedingThem(person.userId) }
       : null;
   const rent = query.rent === '1' ? '1' : undefined;

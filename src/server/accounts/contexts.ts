@@ -1,8 +1,14 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { db, scopeToPerson, type Tx, withPerson } from '@/db/client';
 import { memberships, organisations, users } from '@/db/schema';
-import { firstNameOf, nameIsKnown, nameSchema, purposeFromNext } from '@/domain/accounts/first-run';
-import { homeFor, RENTING } from '@/domain/navigation/context';
+import {
+  firstNameOf,
+  nameIsKnown,
+  nameSchema,
+  purposeFromNext,
+  savingFromNext,
+} from '@/domain/accounts/first-run';
+import { currentContext, homeFor, RENTING } from '@/domain/navigation/context';
 import { holdingsOf } from '@/server/auth/member';
 import { UserFacingError } from '@/server/errors';
 import { recordFunnelStep } from '@/server/funnels/steps';
@@ -67,10 +73,20 @@ export async function startRenting(person: SignedInPerson): Promise<void> {
  * UX-AC-6: "What brings you to Gaff?" is skipped when Gaff already knows. Someone who signs in
  * on their way to Saved or Enquiries, and has no context yet, is renting: it's noted as sign-in
  * finishes, and they go on to where they were going.
+ *
+ * Q85: someone who has a context already is left as they are, with one exception: signing in to
+ * save a home or a search (`savingFromNext`). That is done as a renter, so renting opens (and is
+ * added, for someone who only lets), and they land back on what they were saving.
  */
 export async function startRentingIfArriving(userId: string, next: string | null): Promise<void> {
   if (purposeFromNext(next) !== 'renting') return;
-  if ((await holdingsOf(userId)).contexts.length > 0) return;
+  const { contexts, profile } = await holdingsOf(userId);
+  const open = currentContext(contexts, {
+    side: profile.lastSide,
+    organisationId: profile.lastOrganisationId,
+  });
+  const saving = savingFromNext(next) && open?.side !== 'renting';
+  if (contexts.length > 0 && !saving) return;
   const [person] = await db()
     .select({
       id: users.id,

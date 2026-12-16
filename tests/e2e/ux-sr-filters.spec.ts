@@ -621,7 +621,8 @@ for (const [width, viewport] of widths) {
     await dungarvan.click();
     await expect(page).toHaveURL('/?beds=2');
     await expect(page.getByRole('search').getByRole('list', { name: 'Where' })).toHaveCount(0);
-    await expect(box(page)).toHaveAttribute('placeholder', 'Area, road or Eircode');
+    // Q81: empty again, the box says what it takes, and shows its examples.
+    await expect(box(page)).toHaveAttribute('placeholder', 'Area, road or what you’re looking for');
     await expectNoSidewaysScroll(page);
   });
 }

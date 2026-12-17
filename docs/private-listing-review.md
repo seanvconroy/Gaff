@@ -12,6 +12,14 @@ Confirm the street address, city or town, county and required Eircode. Keep unit
 
 No introductory sections, imports, paid plan, preferred renter questionnaire or rent history. Dates describe availability. Facilities inform search and matching. Only explicit restrictions such as a minimum lease or an existing no-pets rule affect renter qualification. See [P1 candidates](post-launch-p1.md).
 
+## Drafting the description
+
+A blank description gets a short draft from the property details on leaving Media. Improve with AI works on the landlord’s notes in the same field. Typing takes precedence over a pending draft. Undo restores the previous text and its AI label. The landlord reviews the wording before publishing.
+
+Photo analysis is optional and off by default. Opting in covers only the first five photos in that order on that visit. The server checks the draft creator, organisation and photo IDs, then makes reduced JPEGs from processed photos. The vision request contains pixels only. It excludes filenames, location metadata, tours and floor plans. On Gaff Test use only synthetic, non-identifying images.
+
+The AI provider sees the reduced images **before** it can flag sensitive content. Removing metadata does not remove visible details. Keep people, documents and personal information out of uploads. A sensitive flag discards every observation. Only clear fittings from the approved list pass to the separate writer, at most two. A missing or failed reading leaves a text-only draft. Model checks can make mistakes. Review actual output with staged images before public launch. Both calls share the description budget and switch.
+
 ## Facilities
 
 Choose any of the twelve tiles in a single grid. The same choices appear on the listing and in renter search.

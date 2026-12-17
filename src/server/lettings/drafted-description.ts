@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import { photoLimit } from '@/domain/lettings/description-photos';
+import { inspectDraftPhotos } from './description-photos';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { withOrg } from '@/db/client';
 import { partialAnswers, withAnswers } from '@/domain/lettings/add-letting';
@@ -6,6 +9,7 @@ import {
   type DescriptionProblem,
   descriptionFacts,
   descriptionProblem,
+  safeForDescription,
   tidyDescription,
 } from '@/domain/lettings/drafted-description';
 import { env } from '@/lib/env';
@@ -28,12 +32,13 @@ export type DraftedDescription =
       description: string;
       /** Proof, for the save, that these words are the draft Gaff gave (`isGaffsDraft`). */
       mark: string;
+      usedPhotos: boolean;
     }
   /**
    * `needs_facts`: the type of home and the bedrooms aren't chosen yet. `unavailable`: no draft
    * just now (switched off, the budget is spent, no output, or one that failed the checks).
    */
-  | { ok: false; reason: 'needs_facts' | 'unavailable' };
+  | { ok: false; reason: 'needs_facts' | 'unavailable' | 'private_text' };
 
 /** P4, P8: whether "Draft a description" is offered at all. */
 export function descriptionDraftingIsOffered(now: Date = new Date()): Promise<boolean> {
@@ -60,13 +65,14 @@ export function isGaffsDraft(homeId: string, text: string | undefined, mark: unk
 /**
  * Drafts a description for a home being added or already live (a draft or a letting: `homeId`).
  * `typed` is what is on the screen now: the home's facts there, chosen but not saved yet, are
- * used over the saved ones. The description on the screen is never sent.
+ * used over the saved ones. Only an explicit private-landlord rewrite can include edited text.
  */
 export async function draftDescription(
   member: Member,
   homeId: string,
   typed: Readonly<Record<string, string | undefined>> = {},
   now: Date = new Date(),
+  privateRequest?: { text: string; photos: string[] },
 ): Promise<DraftedDescription> {
   const home = await loadHome(member, homeId);
   if (!home) throw new UserFacingError('We couldn’t find that home.');
@@ -81,15 +87,45 @@ export async function draftDescription(
   );
   const facts = descriptionFacts(answers, names, now);
 
+  if (privateRequest !== undefined) {
+    const input = z
+      .strictObject({
+        text: z.string().trim().max(4000),
+        photos: z.array(z.uuid()).max(photoLimit),
+      })
+      .safeParse(privateRequest);
+    if (
+      !input.success ||
+      home.kind !== 'draft' ||
+      !answers.privateListing ||
+      member.organisationKind !== 'private_landlord'
+    )
+      return { ok: false, reason: 'unavailable' };
+    const { text, photos } = input.data;
+    if (text) {
+      if (!safeForDescription(text, answers, names)) return { ok: false, reason: 'private_text' };
+      facts.push({ id: 'landlord:text', text });
+    } else if (photos.length) {
+      facts.push(...(await inspectDraftPhotos(member, homeId, photos, now)));
+    }
+  }
+
   const run = await runAi({
     task: 'description',
     organisationId: member.organisationId,
     now,
     call: (ai) => ai.draftDescription({ facts }),
   });
-  const problem: DescriptionProblem | 'unavailable' | null =
+  let problem: DescriptionProblem | 'unavailable' | null =
     run.outcome === 'ok' ? descriptionProblem(run.output, facts) : 'unavailable';
 
+  if (
+    privateRequest &&
+    run.outcome === 'ok' &&
+    !problem &&
+    !safeForDescription(run.output.description, answers, names)
+  )
+    problem = 'contact_details';
   await withOrg(member.organisationId, (tx) =>
     recordEvent(tx, {
       organisationId: member.organisationId,
@@ -101,5 +137,10 @@ export async function draftDescription(
   );
   if (problem !== null || run.outcome !== 'ok') return { ok: false, reason: 'unavailable' };
   const description = tidyDescription(run.output.description);
-  return { ok: true, description, mark: markFor(homeId, description).toString('hex') };
+  return {
+    ok: true,
+    description,
+    usedPhotos: run.output.factIds.some((id) => id.startsWith('photo:')),
+    mark: markFor(homeId, description).toString('hex'),
+  };
 }

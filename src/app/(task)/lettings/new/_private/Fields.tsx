@@ -108,6 +108,8 @@ export function Fields({
   profile,
   generate,
   thinking,
+  undo,
+  usedPhotos,
 }: {
   v: Listing;
   change: (p: Partial<Listing>) => void;
@@ -115,6 +117,8 @@ export function Fields({
   profile: Profile;
   generate: () => void;
   thinking: boolean;
+  undo?: () => void;
+  usedPhotos: boolean;
 }) {
   const [calendar, setCalendar] = useState(v.available !== '' && v.available !== dates.today);
   switch (v.step) {
@@ -271,22 +275,33 @@ export function Fields({
           <textarea
             aria-label="Property description"
             maxLength={4000}
-            placeholder="Describe the home, its layout and the local area."
+            placeholder="Write a description or add a few notes about the layout and features."
             value={v.description}
             onChange={(e) => change({ description: e.target.value, mark: undefined })}
           />
           <div className={s.between}>
             <button className={s.chip} disabled={thinking} onClick={generate}>
               <Sparkles size={18} />
-              {thinking ? 'Drafting…' : v.description ? 'Redraft with AI' : 'Draft with AI'}
+              {thinking ? 'Drafting…' : v.description.trim() ? 'Improve with AI' : 'Draft with AI'}
             </button>
             <small>{v.description.length}/4,000</small>
           </div>
-          <p>
-            {v.mark
-              ? 'Drafted by AI. Check the details before publishing.'
-              : 'Describe the property and avoid preferences about who should apply.'}
-          </p>
+          <div className={s.between}>
+            <p role="status">
+              {thinking
+                ? 'You can start typing while you wait.'
+                : v.mark
+                  ? usedPhotos
+                    ? 'Drafted by AI. Check the details from your photos before publishing.'
+                    : 'Drafted by AI. Check the details before publishing.'
+                  : 'AI uses your text and property details. Leave out personal information and the exact address.'}
+            </p>
+            {undo && !thinking && (
+              <button className={s.link} onClick={undo}>
+                Undo
+              </button>
+            )}
+          </div>
         </div>
       );
     case 11:

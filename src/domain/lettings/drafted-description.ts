@@ -1,3 +1,5 @@
+import { fittings } from './description-photos';
+import { contactDetailsProblem } from '@/domain/listings/checks';
 import { homeWordingProblem } from '@/domain/compliance/who-should-apply';
 import type { Fact } from '@/domain/answers/guardrails';
 import { formatDate } from '@/lib/format';
@@ -30,12 +32,21 @@ export function descriptionFacts(
   now: Date = new Date(),
 ): Fact[] {
   const type = labelOf(propertyTypes, answers.propertyType);
+  const area = answers.area?.trim();
+  const county = answers.county;
+  const place =
+    county &&
+    area &&
+    (area.toLowerCase() === county.toLowerCase() ||
+      (county === 'Dublin' && /\bdublin\s*\d{1,2}w?$/i.test(area)))
+      ? area
+      : [area, county].filter(Boolean).join(', ');
   const facts: Array<Fact | null> = [
     type && answers.propertyType !== 'other' ? { id: 'home:type', text: `Type: ${type}` } : null,
-    answers.area
+    area && safeForDescription(area, answers, [])
       ? {
           id: 'home:area',
-          text: `Area: ${[answers.area, answers.county].filter(Boolean).join(', ')}`,
+          text: `Area: ${place}`,
         }
       : null,
     answers.bedrooms === undefined
@@ -51,7 +62,7 @@ export function descriptionFacts(
     labelOf(furnishing, answers.furnished)
       ? { id: 'home:furnished', text: `Furnishing: ${labelOf(furnishing, answers.furnished)}` }
       : null,
-    answers.berRating
+    !answers.privateListing && answers.berRating
       ? {
           id: 'home:ber',
           text: `BER: ${answers.berRating === 'exempt' ? 'Exempt' : answers.berRating}`,
@@ -64,6 +75,7 @@ export function descriptionFacts(
       ? { id: 'home:available', text: `Available from ${formatDate(answers.availableFrom, now)}` }
       : null,
   ];
+  if (answers.privateListing) facts.push(...details(answers.privateListing));
   // A statement that names someone or says how to reach them is about them, not the home:
   // it is left out whole, rather than sent with gaps the draft might copy.
   const own = (answers.otherFacts ?? [])
@@ -127,7 +139,7 @@ export const descriptionProblems = [
 export type DescriptionProblem = (typeof descriptionProblems)[number];
 
 /** The shortest and longest drafts used. A field takes up to 4,000 characters of the lister's. */
-export const DRAFT_MIN_CHARS = 200;
+export const DRAFT_MIN_CHARS = 12;
 export const DRAFT_MAX_CHARS = 1500;
 
 const CONTACT =
@@ -153,13 +165,23 @@ export function descriptionProblem(
   if (text.length < DRAFT_MIN_CHARS) return 'too_short';
   if (text.length > Math.min(DRAFT_MAX_CHARS, MAX_DESCRIPTION)) return 'too_long';
   if (homeWordingProblem(text) !== null) return 'wording';
-  if (CONTACT.test(text)) return 'contact_details';
+  if (CONTACT.test(text) || privateInfo.test(text) || contactDetailsProblem(text))
+    return 'contact_details';
   const known = numbersIn(facts.map((fact) => fact.text).join(' '));
   for (const number of numbersIn(text)) {
     if (!known.has(number)) return 'number_not_in_facts';
   }
   const ids = new Set(facts.map((fact) => fact.id));
   if (draft.factIds.some((id) => !ids.has(id))) return 'unknown_fact';
+  // Reject unsupported feature names even when the writer also cites a real fact.
+  const cited = facts.filter((fact) => draft.factIds.includes(fact.id));
+  for (const fitting of fittings) {
+    if (
+      text.toLowerCase().includes(fitting) &&
+      !cited.some((fact) => fact.text.toLowerCase().includes(fitting))
+    )
+      return 'unknown_fact';
+  }
   if (draft.factIds.length === 0) return 'no_facts';
   return null;
 }
@@ -180,4 +202,51 @@ export function withDescriptionMark(
   const text = patch.description;
   const unchanged = Boolean(before.descriptionByAi) && text === before.description;
   return { ...patch, descriptionByAi: text && (drafted || unchanged) ? true : undefined };
+}
+
+const facilityFacts = {
+  washing_machine: 'washing machine',
+  dryer: 'tumble dryer',
+  dishwasher: 'dishwasher',
+  broadband: 'broadband',
+  bikeStorage: 'bike storage',
+  garden: 'garden or patio (unspecified)',
+  lift: 'lift',
+  balcony: 'balcony',
+  stepFree: 'step-free access',
+  parking: 'parking',
+};
+
+function details(v: NonNullable<DraftAnswers['privateListing']>): Fact[] {
+  const result: Fact[] = [];
+  if (v.type !== 'studio') {
+    const mix = (['double', 'single', 'twin'] as const)
+      .filter((key) => v[key])
+      .map((key) => v[key] + ' ' + key);
+    if (mix.length) result.push({ id: 'home:mix', text: 'Bedroom breakdown: ' + mix.join(', ') });
+  }
+  for (const key of new Set(v.facilities)) {
+    if (key !== 'parking')
+      result.push({ id: 'home:' + key, text: 'Facility: ' + facilityFacts[key] });
+  }
+  return result;
+}
+
+const privateInfo =
+  /\b(?:[AC-FHKNPRTV-Y]\d{2}|D6W)\s?[0-9AC-FHKNPRTV-Y]{4}\b|\b\d+[a-z]?\s+(?:[\p{L}’'-]+\s+){1,4}(?:road|rd|drive|dr|street|st|avenue|ave|lane|place|terrace|court|crescent|square|way)\b|\b(?:eircode|pps[n]?|iban)\b/iu;
+
+export function safeForDescription(text: string, answers: DraftAnswers, names: readonly string[]) {
+  const normal = (s: string) => s.toLowerCase().replace(/[^\p{L}\d]/gu, '');
+  const value = normal(text);
+  return (
+    !privateInfo.test(text) &&
+    !contactDetailsProblem(text) &&
+    !homeWordingProblem(text) &&
+    !PLACEHOLDER.test(stripPersonalDetails(text, names)) &&
+    ![
+      answers.addressLine1,
+      answers.addressLine2 === answers.area ? undefined : answers.addressLine2,
+      answers.eircode,
+    ].some((part) => part && normal(part).length >= 4 && value.includes(normal(part)))
+  );
 }

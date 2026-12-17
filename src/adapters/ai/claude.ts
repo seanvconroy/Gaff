@@ -9,6 +9,7 @@ import type { MessagesClient } from './clients';
 import * as advert from './prompts/advert';
 import * as answers from './prompts/answers';
 import * as description from './prompts/description';
+import * as interiors from './prompts/description-photos';
 import * as document from './prompts/document';
 import * as people from './prompts/people';
 import * as wording from './prompts/wording';
@@ -145,6 +146,15 @@ export function claudeProvider(config: {
         schema: wording.schema,
         system: wording.system,
         content: wording.userContent(request),
+      }),
+    inspectInteriors: (images) =>
+      run({
+        effort: 'low',
+        timeoutMs: 12000,
+        maxRetries: 0,
+        system: interiors.system,
+        schema: interiors.schema,
+        content: interiors.userContent(images),
       }),
     draftDescription: (request) =>
       run({

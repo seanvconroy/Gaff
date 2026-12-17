@@ -180,3 +180,18 @@ describe('P11: "Drafted by AI" stays until the lister changes the words', () => 
     });
   });
 });
+
+it('accepts a short factual description without requiring filler', () => {
+  expect(
+    descriptionProblem(
+      { description: 'Two-bedroom apartment.', factIds: ['home:type', 'home:bedrooms'] },
+      facts,
+    ),
+  ).toBeNull();
+  expect(
+    descriptionProblem(
+      { description: 'Apartment with a fireplace.', factIds: ['home:type'] },
+      facts,
+    ),
+  ).toBe('unknown_fact');
+});

@@ -1,4 +1,5 @@
 'use client';
+import { photoLimit } from '@/domain/lettings/description-photos';
 import { tourError } from '@/domain/lettings/video-tour';
 import { Location } from './Location';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -50,6 +51,11 @@ export function ListingFlow({
   const [uploading, upload] = useState(false);
   const [error, warn] = useState('');
   const [saving, wait] = useState(false);
+  const [approved, approve] = useState<string[]>([]);
+  const candidates = photos.slice(0, photoLimit).map((photo) => photo.id);
+  const optedIn = candidates.length > 0 && candidates.join() === approved.join();
+  const [previous, remember] = useState<Pick<Listing, 'description' | 'mark'>>();
+  const [usedPhotos, showPhotoNote] = useState(false);
   const [thinking, think] = useState(false);
   const editing = !!v.editing;
   const [live, done] = useState('');
@@ -113,6 +119,11 @@ export function ListingFlow({
   function change(patch: Partial<Listing>) {
     warn('');
     generation.current++;
+    think(false);
+    if (patch.description !== undefined) {
+      remember(undefined);
+      showPhotoNote(false);
+    }
     const next = { ...v, ...patch };
     if (patch.addressInput) {
       next.address = undefined;
@@ -128,23 +139,35 @@ export function ListingFlow({
       void store(next);
     }, 500);
   }
-  async function generate() {
+  async function generate(selected: string[] = []) {
     const request = ++generation.current;
     think(true);
+    warn('');
+    const fallback = 'AI couldn’t draft this time. You can keep writing or try again.';
     try {
-      const result = await suggestDescription(idRef.current!);
+      const result = await suggestDescription(idRef.current!, v.description, selected);
       if (request !== generation.current) return;
-      if (result.ok) change({ step: 10, description: result.description, mark: result.mark });
-      else warn('AI drafting is unavailable. You can write your own description.');
+      if (result.ok) {
+        change({ step: 10, description: result.description, mark: result.mark });
+        showPhotoNote(result.usedPhotos);
+        if (result.description !== v.description)
+          remember({ description: v.description, mark: v.mark });
+      } else
+        warn(
+          result.reason === 'private_text'
+            ? 'Check for personal details, an exact address or preferences about renters before using AI.'
+            : fallback,
+        );
     } catch {
-      warn('Couldn’t draft a description. You can write your own.');
+      if (request === generation.current) warn(fallback);
     } finally {
-      think(false);
+      if (request === generation.current) think(false);
     }
   }
   async function move(to: number, exit = false, fromReview = false) {
     if (saving || uploading || (exit && !canSave)) return;
     generation.current++;
+    think(false);
     wait(true);
     warn('');
     try {
@@ -215,7 +238,10 @@ export function ListingFlow({
       }
 
       set(next);
-      if (to === 10 && !v.description) void generate();
+      remember(undefined);
+      if (next.step === 10 && !v.description.trim() && step === 8)
+        void generate(optedIn ? approved : []);
+      approve([]);
     } catch (e) {
       if (
         e &&
@@ -330,6 +356,26 @@ export function ListingFlow({
                     upload(busy);
                   }}
                 />
+                {photos.length > 0 && !v.description.trim() && !editing && (
+                  <label className={s.policy}>
+                    <span>
+                      <strong>Use photos to draft my description</strong>
+                      <small className={s.photoNote}>
+                        Gaff will share{' '}
+                        {photos.length > photoLimit
+                          ? 'the first ' + photoLimit
+                          : 'these ' + photos.length}{' '}
+                        {photos.length === 1 ? 'photo' : 'photos'} at reduced size with our AI
+                        provider. Leave this off if they show people, documents or personal details.
+                      </small>
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={optedIn}
+                      onChange={(e) => approve(e.target.checked ? candidates : [])}
+                    />
+                  </label>
+                )}
                 <VideoTour
                   value={v.tourUrl ?? ''}
                   change={(tourUrl) => change({ tourUrl })}
@@ -367,6 +413,8 @@ export function ListingFlow({
               profile={profile}
               generate={() => void generate()}
               thinking={thinking}
+              undo={previous ? () => change(previous) : undefined}
+              usedPhotos={usedPhotos}
             />
           )}
         </fieldset>

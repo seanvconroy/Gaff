@@ -92,6 +92,9 @@ export const fakeAi: AiProvider = {
       }),
     });
   },
+  async inspectInteriors() {
+    return reply({ sensitive: false, observations: [] });
+  },
   async draftDescription({ facts }) {
     const sentences = facts.map((fact) => `${fact.text.trim().replace(/[.\s]+$/, '')}.`);
     return reply({

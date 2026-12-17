@@ -263,11 +263,20 @@ for (const exact of [false, true])
         url,
       );
       await expectAccessible(page);
+      const consent = page.getByRole('checkbox', { name: /Use photos to draft/ });
+      await expect(consent).not.toBeChecked();
+      if (exact) await consent.check();
       await capture(10);
       await next();
       const desc = page.getByLabel('Property description');
       await expect(desc).toBeVisible();
       await expect(button('Drafting…')).toHaveCount(0);
+      await expect(desc).not.toHaveValue('');
+      await desc.fill('Separate utility room');
+      await click('Improve with AI');
+      await expect(desc).toHaveValue(/Separate utility room\./);
+      await click('Undo');
+      await expect(desc).toHaveValue('Separate utility room');
       await desc.fill(
         'A furnished two-bedroom apartment in Ranelagh, Dublin 6. The open-plan kitchen and living space opens onto a balcony. There’s a double bedroom, a single bedroom and a bathroom.',
       );

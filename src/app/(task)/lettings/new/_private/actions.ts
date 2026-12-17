@@ -19,8 +19,8 @@ export async function savePrivate(id: string | null, values: Listing) {
   const member = id ? await requireMember() : await memberOrBecomeOne();
   return persistPrivate(member, id, values);
 }
-export async function suggestDescription(id: string) {
-  return draftDescription(await requireMember(), id);
+export async function suggestDescription(id: string, text: string, photos: string[]) {
+  return draftDescription(await requireMember(), id, {}, new Date(), { text, photos });
 }
 export async function initialPin(id: string) {
   return pinFor(await requireMember(), id, { streets: mapSettings()?.provider === 'static' });

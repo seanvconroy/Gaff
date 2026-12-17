@@ -1,3 +1,8 @@
+import { privateSchema } from '@/domain/lettings/private-listing';
+import { persistPrivate } from '@/server/lettings/private-listing';
+import { addPhoto } from '@/server/lettings/photos';
+import { aPng } from '../fixtures/photos';
+import sharp from 'sharp';
 import { and, desc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setAiProviderForTests } from '@/adapters/ai';
@@ -110,7 +115,8 @@ describe('P10: what the model is given', () => {
 
     expect(sent).toHaveLength(1);
     const given = JSON.stringify(sent[0]);
-    expect(given).toContain('Area: Ranelagh, Dublin 6, Dublin');
+    expect(given).toContain('Area: Ranelagh, Dublin 6');
+    expect(given).not.toContain('Dublin 6, Dublin');
     expect(given).toContain('Type: Apartment');
     for (const never of [
       '1,850',
@@ -336,4 +342,55 @@ describe('P11: "Drafted by AI" until the lister changes the words', () => {
     });
     expect(await markOf(member, id)).toEqual({ description: draft.description, byAi: true });
   });
+});
+
+it('sends only consented draft thumbnails, keeps vision separate and falls back to facts', async () => {
+  const member = await createTestMember({ kind: 'private_landlord' });
+  const { id } = await persistPrivate(
+    member,
+    null,
+    privateSchema.parse({
+      step: 2,
+      address,
+      type: 'house',
+      double: 2,
+      single: 1,
+      facilities: ['balcony'],
+      rating: 'B',
+      scale: 'current',
+    }),
+  );
+  const added = await addPhoto(member, id, aPng([14, 35, 84]));
+  if (!added.ok) throw new Error(added.problem);
+  const inspect = vi.fn<AiProvider['inspectInteriors']>(async () => ({
+    ...(await fakeAi.inspectInteriors([])),
+    output: { sensitive: false, observations: [{ feature: 'bay window', clear: true, photo: 1 }] },
+  }));
+  const { sent } = watchedAi(fakeAiWith({ inspectInteriors: inspect }));
+  const generate = (photos: string[], text = '') =>
+    draftDescription(member, id, {}, new Date(), { photos, text });
+  expect((await generate([])).ok).toBe(true);
+  await generate([id]);
+  expect(inspect).not.toHaveBeenCalled();
+  expect(await generate([added.photo.id])).toMatchObject({ ok: true, usedPhotos: true });
+  expect(inspect).toHaveBeenCalledOnce();
+  const jpeg = inspect.mock.calls[0]![0][0]!;
+  const metadata = await sharp(Buffer.from(jpeg, 'base64')).metadata();
+  expect(metadata.format).toBe('jpeg');
+  expect(metadata.exif).toBeUndefined();
+  expect(metadata.width).toBeLessThanOrEqual(512);
+  const input = JSON.stringify(sent.at(-1));
+  for (const part of ['bay window', '2 double, 1 single', 'balcony']) expect(input).toContain(part);
+  for (const part of [jpeg, added.photo.id, 'D06', 'BER', '12 Ranelagh Road'])
+    expect(input).not.toContain(part);
+  inspect.mockRejectedValueOnce(new Error('timeout'));
+  expect(await generate([added.photo.id])).toMatchObject({ ok: true, usedPhotos: false });
+  expect(JSON.stringify(sent.at(-1))).not.toContain('bay window');
+  expect((await generate([], 'Separate utility room.')).ok).toBe(true);
+  expect(JSON.stringify(sent.at(-1))).toContain('Separate utility room');
+  const count = sent.length;
+  for (const unsafe of ['Call 087 123 4567', 'D06F2X3', '12 Ranelagh Road', 'user@example.ie']) {
+    expect(await generate([], unsafe)).toMatchObject({ ok: false, reason: 'private_text' });
+  }
+  expect(sent).toHaveLength(count);
 });

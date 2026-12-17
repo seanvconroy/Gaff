@@ -35,6 +35,8 @@ export interface UploadedPhoto {
 }
 
 export interface GalleryPicker {
+  /** Render the managed tiles, optionally followed by an action inside the grid. */
+  renderGrid: (end?: ReactNode) => ReactNode;
   room: number;
   busy: boolean;
   add: (files: File[]) => Promise<void>;
@@ -339,55 +341,8 @@ export function PhotoUploader({
 
   const filesIn = (event: DragEvent) => Array.from(event.dataTransfer?.files ?? []);
 
-  return (
-    <div className={galleryPicker ? styles.gallery : styles.uploader}>
-      {galleryPicker ? (
-        galleryPicker({ room, busy, add, receive })
-      ) : (
-        <div
-          className={`${styles.drop} ${over ? styles.over : ''}`}
-          onDragOver={(event) => {
-            if (dragging) return;
-            event.preventDefault();
-            setOver(true);
-          }}
-          onDragLeave={() => setOver(false)}
-          onDrop={(event) => {
-            if (dragging) return;
-            event.preventDefault();
-            setOver(false);
-            void add(filesIn(event));
-          }}
-        >
-          <ImagePlus className={styles.dropIcon} size={24} strokeWidth={1.75} aria-hidden="true" />
-          <p id={hintId} className={styles.dropText}>
-            {room > 0
-              ? `Drag photos here, or choose them. Up to ${max}, and the first is the cover.`
-              : `That’s ${max} photos, the most a home can have.`}
-          </p>
-          <Button
-            variant="secondary"
-            disabled={room <= 0}
-            aria-describedby={problem ? `${problemId} ${hintId}` : hintId}
-            onClick={() => input.current?.click()}
-          >
-            Choose photos
-          </Button>
-          <input
-            ref={input}
-            type="file"
-            hidden
-            multiple
-            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*"
-            aria-label="Choose photos"
-            onChange={(event) => {
-              const files = Array.from(event.currentTarget.files ?? []);
-              event.currentTarget.value = '';
-              void add(files);
-            }}
-          />
-        </div>
-      )}
+  const renderGrid = (end?: ReactNode) => (
+    <>
       {saveError && (
         <p className={styles.problem} role="alert">
           {saveError}
@@ -526,11 +481,65 @@ export function PhotoUploader({
               </li>
             );
           })}
+          {end && <li>{end}</li>}
         </ul>
       ) : null}
       <p className="visually-hidden" role="status">
         {said}
       </p>
+    </>
+  );
+
+  return (
+    <div className={galleryPicker ? styles.gallery : styles.uploader}>
+      {galleryPicker ? (
+        galleryPicker({ room, busy, add, receive, renderGrid })
+      ) : (
+        <div
+          className={`${styles.drop} ${over ? styles.over : ''}`}
+          onDragOver={(event) => {
+            if (dragging) return;
+            event.preventDefault();
+            setOver(true);
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(event) => {
+            if (dragging) return;
+            event.preventDefault();
+            setOver(false);
+            void add(filesIn(event));
+          }}
+        >
+          <ImagePlus className={styles.dropIcon} size={24} strokeWidth={1.75} aria-hidden="true" />
+          <p id={hintId} className={styles.dropText}>
+            {room > 0
+              ? `Drag photos here, or choose them. Up to ${max}, and the first is the cover.`
+              : `That’s ${max} photos, the most a home can have.`}
+          </p>
+          <Button
+            variant="secondary"
+            disabled={room <= 0}
+            aria-describedby={problem ? `${problemId} ${hintId}` : hintId}
+            onClick={() => input.current?.click()}
+          >
+            Choose photos
+          </Button>
+          <input
+            ref={input}
+            type="file"
+            hidden
+            multiple
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*"
+            aria-label="Choose photos"
+            onChange={(event) => {
+              const files = Array.from(event.currentTarget.files ?? []);
+              event.currentTarget.value = '';
+              void add(files);
+            }}
+          />
+        </div>
+      )}
+      {!galleryPicker && renderGrid()}
     </div>
   );
 }

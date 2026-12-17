@@ -237,6 +237,46 @@ for (const exact of [false, true])
       const gallery = page.getByRole('list', { name: 'Photos' });
       await expect(gallery.getByRole('img')).toHaveCount(3, { timeout: 20000 });
       await expect(page.getByRole('heading', { name: 'Arrange your photos' })).toBeVisible();
+      await expect(page.getByText('Drag to reorder.', { exact: true })).toBeVisible();
+      await expect(page.getByText('3 photos', { exact: true })).toHaveCount(0);
+      await expect(page.getByText('Cover photo', { exact: true })).toHaveCount(1);
+      const more = gallery.getByRole('button', { name: 'Add more', exact: true });
+      const plus = button('Add photos');
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await expect(button('Add from phone')).not.toBeVisible();
+      await plus.press('ArrowDown');
+      const computer = page.getByRole('menuitem', { name: 'Add from computer' });
+      const phone = page.getByRole('menuitem', { name: 'Add from phone' });
+      await expect(computer).toBeFocused();
+      await expect(phone).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(plus).toBeFocused();
+      await more.click();
+      await expect(computer).toBeVisible();
+      await expect(phone).toBeVisible();
+      if (exact) {
+        await phone.click();
+        await expect(page.getByRole('dialog').getByText(/Scan with your phone/)).toBeVisible();
+        await click('Done');
+        await expect(page.getByRole('dialog')).not.toBeVisible();
+      } else {
+        const [picker] = await Promise.all([page.waitForEvent('filechooser'), computer.click()]);
+        await picker.setFiles({
+          name: 'extra.png',
+          mimeType: 'image/png',
+          buffer: aPng([132, 80, 208]),
+        });
+        await expect(selection.getByText('1 photo selected')).toBeVisible();
+        await selection.getByRole('button', { name: 'Cancel' }).click();
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expectNoSidewaysScroll(page);
+      for (const trigger of [plus, more]) {
+        const [picker] = await Promise.all([page.waitForEvent('filechooser'), trigger.click()]);
+        await picker.setFiles([]);
+      }
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await expect(gallery.getByRole('img')).toHaveCount(3);
       if (!exact) {
         const tiles = gallery.getByRole('listitem');
         const original = await gallery.getByRole('img').nth(1).getAttribute('src');

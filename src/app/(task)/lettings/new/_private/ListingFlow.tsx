@@ -294,6 +294,38 @@ export function ListingFlow({
         </div>
       </main>
     );
+  const heading = (
+    <div className={s.head}>
+      <h1 className="type-display" tabIndex={-1} ref={title}>
+        {adjusting
+          ? 'Is the pin in the right spot?'
+          : confirming
+            ? 'Confirm your address'
+            : step === 4 && v.type === 'studio'
+              ? 'How many bathrooms are there?'
+              : step === 8
+                ? photos.length
+                  ? 'Arrange your photos'
+                  : 'Add photos of your ' + (v.type ?? 'property')
+                : headings[step]}
+      </h1>
+      {step === 6 && <p>Select all that apply.</p>}
+      {step === 8 && (
+        <p>
+          {!photos.length
+            ? 'Add at least 3 photos. We recommend 5 or more.'
+            : photos.length < 3
+              ? 'Add ' +
+                (3 - photos.length) +
+                ' more ' +
+                (photos.length === 2 ? 'photo' : 'photos') +
+                ' to continue.'
+              : 'Drag to reorder.'}
+        </p>
+      )}
+      {step === 14 && <p>Check what renters will see before you publish.</p>}
+    </div>
+  );
   return (
     <div className={s.shell}>
       <header className={s.header}>
@@ -313,41 +345,13 @@ export function ListingFlow({
         )}
       </header>
       <main className={s.body}>
-        <div className={s.head}>
-          <h1 className="type-display" tabIndex={-1} ref={title}>
-            {adjusting
-              ? 'Is the pin in the right spot?'
-              : confirming
-                ? 'Confirm your address'
-                : step === 4 && v.type === 'studio'
-                  ? 'How many bathrooms are there?'
-                  : step === 8
-                    ? photos.length
-                      ? 'Arrange your photos'
-                      : 'Add photos of your ' + (v.type ?? 'property')
-                    : headings[step]}
-          </h1>
-          {step === 6 && <p>Select all that apply.</p>}
-          {step === 8 && (
-            <p>
-              {!photos.length
-                ? 'Add at least 3 photos. We recommend 5 or more.'
-                : photos.length < 3
-                  ? 'Add ' +
-                    (3 - photos.length) +
-                    ' more ' +
-                    (photos.length === 2 ? 'photo' : 'photos') +
-                    ' to continue.'
-                  : 'The first photo is your cover. Drag to reorder or use the photo menu.'}
-            </p>
-          )}
-          {step === 14 && <p>Check what renters will see before you publish.</p>}
-        </div>
+        {step !== 8 && heading}
         <fieldset disabled={saving} className={s.controls}>
           {step === 8 ? (
             id && (
               <div className={s.media}>
                 <Media
+                  heading={heading}
                   id={id}
                   direct={direct}
                   photos={photos}
@@ -363,10 +367,12 @@ export function ListingFlow({
                       <small className={s.photoNote}>
                         Gaff will share{' '}
                         {photos.length > photoLimit
-                          ? 'the first ' + photoLimit
-                          : 'these ' + photos.length}{' '}
-                        {photos.length === 1 ? 'photo' : 'photos'} at reduced size with our AI
-                        provider. Leave this off if they show people, documents or personal details.
+                          ? 'the first ' + photoLimit + ' photos'
+                          : photos.length === 1
+                            ? 'this photo'
+                            : 'these photos'}{' '}
+                        at reduced size with our AI provider. Leave this off if they show people,
+                        documents or personal details.
                       </small>
                     </span>
                     <input

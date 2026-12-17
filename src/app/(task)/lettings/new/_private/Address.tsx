@@ -5,7 +5,14 @@ import type { Listing } from '@/domain/lettings/private-listing';
 import s from './listing.module.css';
 
 type Choice = { title: string; link?: string; address?: Listing['address'] };
-type ResponseData = { choices?: Choice[]; address?: Listing['address']; token?: string };
+type ResponseData = {
+  choices?: Choice[];
+  address?: Listing['address'];
+  token?: string;
+  preview?: boolean;
+  sample?: Choice;
+  unavailable?: boolean;
+};
 export function Address({
   value,
   change,
@@ -14,6 +21,8 @@ export function Address({
   change: (patch: Partial<Listing>) => void;
 }) {
   const [options, setOptions] = useState<Choice[]>([]);
+  const [sample, setSample] = useState<Choice>();
+  const [previewTitle, setPreviewTitle] = useState('');
   const [notice, setNotice] = useState('');
   const [active, setActive] = useState(-1);
   const [link, setLink] = useState('');
@@ -41,6 +50,7 @@ export function Address({
           if (!response.ok) throw Error();
           const data: ResponseData = await response.json();
           if (abort.signal.aborted) return;
+          setSample(data.preview ? data.sample : undefined);
           if (data.token) token.current = data.token;
           if (data.address) {
             onChange.current({ address: data.address, point: undefined });
@@ -48,7 +58,11 @@ export function Address({
           } else {
             setOptions(data.choices ?? []);
             setNotice(
-              data.choices?.length ? '' : 'No match. Try the full Eircode or add the town.',
+              data.unavailable
+                ? 'Live address search is unavailable. Try again shortly.'
+                : data.choices?.length
+                  ? ''
+                  : 'No match. Try the full Eircode or add the town.',
             );
           }
         } catch {
@@ -70,12 +84,20 @@ export function Address({
     };
   }, [query, selected, link]);
   function reset() {
+    setPreviewTitle('');
+    setSample(undefined);
     setActive(-1);
     setOptions([]);
     setNotice('');
     setLink('');
   }
   function pick(option: Choice) {
+    if (sample && !option.address && !option.link) {
+      setOptions([]);
+      setActive(-1);
+      setPreviewTitle(option.title);
+      return;
+    }
     reset();
     if (option.address) change({ address: option.address, point: undefined, query: option.title });
     else if (option.link) setLink(option.link);
@@ -96,7 +118,7 @@ export function Address({
           autoComplete="off"
           maxLength={180}
           placeholder="Enter an Eircode or address"
-          value={query}
+          value={previewTitle || query}
           onChange={(e) => {
             reset();
             change({ query: e.target.value, address: undefined, point: undefined });
@@ -145,6 +167,18 @@ export function Address({
         ))}
       </div>
       {notice && <p role="status">{notice}</p>}
+      {sample && !selected && (
+        <div>
+          <p role="status">
+            {previewTitle
+              ? 'This address is a preview only. Use the sample address to continue testing.'
+              : 'Live suggestions are for preview only.'}
+          </p>
+          <button type="button" className={s.link} onClick={() => pick(sample)}>
+            Use sample address · {sample.address?.addressLine1}
+          </button>
+        </div>
+      )}
       {value.address && (
         <div className={s.row}>
           <MapPin />

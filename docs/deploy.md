@@ -68,6 +68,8 @@ Vercel deploys the repository's default branch, `claude/gaff-mvp`, as production
 
 For private listings, configure one server-only credential in the deployment’s secret settings. Use `GEODIRECTORY_API_TOKEN` for [GeoAddress Checked v3](https://www.geoaddress-checked.ie/) or `AUTOADDRESS_API_KEY` for Autoaddress Capture. Keep development tokens confined to test environments and track expiry.
 
+For autocomplete testing without credits, set only `GEODIRECTORY_AUTOCOMPLETE_TOKEN` as a sensitive variable on the `gaff-test` project’s Production deployment (`GAFF_ENV=staging`). Redeploy and try `D01 F5P2` in the private listing flow. This mode calls only `search-address`. Selecting a suggestion previews its label locally and leaves the address unconfirmed. The separately labelled sample address allows testers to continue. To enable full lookups once credited, replace the preview variable with `GEODIRECTORY_API_TOKEN` and redeploy.
+
 GeoDirectory uses `search-address` for both text and Eircode suggestions. Selecting a result calls `search-identification` and requires account credit. A successful suggestion alone does not confirm the integration. Test selection, the displayed address, map confirmation and draft resume with a public address. If the provider returns HTTP 401 with code `401007`, request credits from GeoDirectory. Gaff leaves the address unconfirmed on provider failures. Before public launch check licensing, privacy disclosures, usage limits and provider approval.
 
 The test site can use `ADDRESS_SEARCH=sample` without a key for the same fictional records as the automated tests. Try `12 Ranelagh Road`. Production rejects sample mode and the private flow requires a live key. The street index below serves the older agency workflow.

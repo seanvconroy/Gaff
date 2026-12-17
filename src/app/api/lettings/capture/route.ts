@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { capture } from '@/adapters/address/capture';
 import {
   geoDirectory,
+  searchGeoDirectory,
   GeoDirectoryUnavailable,
   InvalidSelection,
 } from '@/adapters/address/geodirectory';
@@ -26,6 +27,24 @@ export async function POST(request: Request) {
   const send = (data: unknown) =>
     Response.json(data, { headers: { 'Cache-Control': 'private, no-store' } });
   try {
+    if (config.GEODIRECTORY_AUTOCOMPLETE_TOKEN && config.GAFF_ENV !== 'production') {
+      // Preview never issues a lookup link or accepts a request for billable details.
+      if (input.data.link) return new Response(null, { status: 400 });
+      const sample = (await sampleAddressSearch.suggest('12 Ranelagh Road'))[0];
+      const preview = {
+        preview: true,
+        sample: sample && { title: sample.label, address: sample.address },
+      };
+      try {
+        const results = await searchGeoDirectory(
+          config.GEODIRECTORY_AUTOCOMPLETE_TOKEN,
+          input.data.query,
+        );
+        return send({ ...preview, choices: results.map(({ title }) => ({ title })) });
+      } catch {
+        return send({ ...preview, unavailable: true, choices: [] });
+      }
+    }
     if (config.GEODIRECTORY_API_TOKEN)
       return send(
         await geoDirectory(

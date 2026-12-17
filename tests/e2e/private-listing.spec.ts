@@ -137,3 +137,43 @@ test('Private landlord can resume, review, verify once and publish without a ren
   await expect(page.locator('body')).not.toContainText('D06 F2X3');
   await capture(18);
 });
+
+test('Autocomplete previews stay unconfirmed until a separate sample is chosen', async ({
+  page,
+}) => {
+  await signUpLandlord(page, 'Anne Byrne', { verified: false });
+  await page.getByRole('button', { name: 'Apartment', exact: true }).click();
+  const next = page.getByRole('button', { name: 'Next', exact: true });
+  await next.click();
+  const queries: string[] = [];
+  await page.route('**/api/lettings/capture', async (route) => {
+    queries.push(route.request().postDataJSON().query);
+    await route.fulfill({
+      json: {
+        preview: true,
+        choices: [{ title: 'General Post Office, Dublin, D01 F5P2' }],
+        sample: {
+          title: '12 Ranelagh Road, Ranelagh, Dublin 6',
+          address: {
+            addressLine1: '12 Ranelagh Road',
+            area: 'Ranelagh, Dublin 6',
+            county: 'Dublin',
+            eircode: 'D06 F2X3',
+          },
+        },
+      },
+    });
+  });
+  const input = page.getByRole('combobox', { name: 'Eircode or address' });
+  await input.fill('D01 F5P2');
+  await expect(page.getByRole('option')).toBeVisible();
+  await input.press('ArrowDown');
+  await input.press('Enter');
+  await expect(input).toHaveValue('General Post Office, Dublin, D01 F5P2');
+  await expect(next).toBeDisabled();
+  await page.getByRole('button', { name: /Use sample address/ }).click();
+  await expect(next).toBeEnabled();
+  await next.click();
+  await expect(page.getByRole('heading', { name: 'Is this the right address?' })).toBeVisible();
+  expect(queries).toEqual(['D01 F5P2']);
+});

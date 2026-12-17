@@ -39,6 +39,20 @@ it('allows a single configured private address provider', () => {
   ]);
 });
 
+it('restricts autocomplete previews to non-production environments with no other provider', () => {
+  const preview = { GEODIRECTORY_AUTOCOMPLETE_TOKEN: 'preview-token' };
+  expect(environmentProblems({ ...production, ...preview, GAFF_ENV: 'staging' })).toEqual([]);
+  for (const other of [
+    production,
+    { ...base, GEODIRECTORY_API_TOKEN: 'key' },
+    { ...base, AUTOADDRESS_API_KEY: 'key' },
+  ]) {
+    expect(environmentProblems({ ...other, ...preview })).toEqual([
+      'GEODIRECTORY_AUTOCOMPLETE_TOKEN',
+    ]);
+  }
+});
+
 describe('Production refuses anything that isn’t real (rules 7, 10; ADR-0005)', () => {
   it('starts with real providers, no stand-ins, and an encryption key', () => {
     expect(environmentProblems(production)).toEqual([]);

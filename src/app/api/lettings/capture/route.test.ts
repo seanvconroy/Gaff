@@ -5,16 +5,23 @@ const user = vi.hoisted(() =>
   vi.fn(async (): Promise<{ id: string } | null> => ({ id: 'landlord' })),
 );
 vi.mock('@/server/auth/member', () => ({ currentUser: user }));
-vi.mock('@/lib/env', () => ({
-  env: () => ({
-    GAFF_ENV: 'test',
-    ADDRESS_SEARCH: 'sample',
-    GEODIRECTORY_API_TOKEN: 'test-only-token',
-    AUTH_SECRET: 'test-only-signing-key',
-  }),
+const settings = vi.hoisted(() => ({
+  GAFF_ENV: 'test',
+  ADDRESS_SEARCH: 'sample',
+  GEODIRECTORY_API_TOKEN: 'test-only-token' as string | undefined,
+  GEODIRECTORY_AUTOCOMPLETE_TOKEN: undefined as string | undefined,
+  AUTH_SECRET: 'test-only-signing-key',
 }));
+vi.mock('@/lib/env', () => ({ env: () => settings }));
+
+function previewOnly() {
+  settings.GEODIRECTORY_API_TOKEN = undefined;
+  settings.GEODIRECTORY_AUTOCOMPLETE_TOKEN = 'preview-only-token';
+}
 
 afterEach(() => {
+  settings.GEODIRECTORY_API_TOKEN = 'test-only-token';
+  settings.GEODIRECTORY_AUTOCOMPLETE_TOKEN = undefined;
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -124,4 +131,39 @@ it.each([
 ])('rejects incomplete or inconsistent details %o', async (patch) => {
   provider().mockResolvedValueOnce(Response.json({ results: [{ ...full, ...patch }] }));
   expect((await submit('d01f5p2', await pick())).status).toBe(502);
+});
+
+it('previews live labels separately from the sample address and rejects detail requests', async () => {
+  const request = provider();
+  const link = await pick();
+  previewOnly();
+  request.mockResolvedValueOnce(Response.json({ results: [example] }));
+  const result = await submit('d01f5p2');
+  const data = await result.json();
+  expect(data.preview).toBe(true);
+  expect(data.choices).toEqual([
+    { title: 'Apartment 1, Example Court, Dublin 1, CO. DUBLIN, D01 F5P2' },
+  ]);
+  expect(data.sample.address.addressLine1).toBe('12 Ranelagh Road');
+  expect(data.address).toBeUndefined();
+  expect(JSON.stringify(data)).not.toContain('preview-only-token');
+  expect((await submit('d01f5p2', link)).status).toBe(400);
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(request).toHaveBeenLastCalledWith(
+    'https://www.geoaddress-checked.ie/api/v3/search-address',
+    expect.objectContaining({
+      headers: expect.objectContaining({ Authorization: 'Bearer preview-only-token' }),
+    }),
+  );
+});
+it('keeps test data separate even when live autocomplete fails', async () => {
+  previewOnly();
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(null, { status: 401 })));
+  const response = await submit('Ranelagh');
+  expect(await response.json()).toMatchObject({
+    preview: true,
+    unavailable: true,
+    choices: [],
+    sample: { address: { addressLine1: '12 Ranelagh Road' } },
+  });
 });

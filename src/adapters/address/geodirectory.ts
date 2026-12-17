@@ -69,27 +69,40 @@ function decodeAddress(a: z.infer<typeof detail>) {
 export class GeoDirectoryUnavailable extends Error {}
 export class InvalidSelection extends Error {}
 
+async function post(
+  token: string,
+  endpoint: 'search-address' | 'search-identification',
+  body: Record<string, string>,
+) {
+  const response = await fetch(base + endpoint, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    redirect: 'error',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(6000),
+  });
+  // 401 includes exhausted credits (401007). Never forward provider errors or treat them as no matches.
+  if (!response.ok) throw new GeoDirectoryUnavailable();
+  return response.json();
+}
+
+export async function searchGeoDirectory(token: string, query: string) {
+  const { results } = suggestions.parse(
+    await post(token, 'search-address', { q: normaliseEircode(query) ?? query }),
+  );
+  return results
+    .map((a) => ({
+      title: [...lines(a), normaliseEircode(a.eircode ?? '')].filter(Boolean).join(', '),
+      identification: a.identification,
+    }))
+    .filter((a) => a.title);
+}
+
 export async function geoDirectory(
   config: { token: string; signingKey: string; userId: string },
   { query, link }: { query: string; link?: string },
 ) {
-  async function post(
-    endpoint: 'search-address' | 'search-identification',
-    body: Record<string, string>,
-  ) {
-    const response = await fetch(base + endpoint, {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + config.token, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      redirect: 'error',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(6000),
-    });
-    // 401 includes exhausted credits (401007). Never forward provider errors or treat them as no matches.
-    if (!response.ok) throw new GeoDirectoryUnavailable();
-    return response.json();
-  }
-
   // Bind billable selections to a recent suggestion for this user and query.
   function sign(identification: string, expires: string) {
     return createHmac('sha256', config.signingKey)
@@ -97,13 +110,11 @@ export async function geoDirectory(
       .digest('base64url');
   }
   if (!link) {
-    const { results } = suggestions.parse(
-      await post('search-address', { q: normaliseEircode(query) ?? query }),
-    );
+    const results = await searchGeoDirectory(config.token, query);
     const expires = String(Date.now() + 10 * 60_000);
     return {
       choices: results.map((a) => ({
-        title: [...lines(a), normaliseEircode(a.eircode ?? '')].filter(Boolean).join(', '),
+        title: a.title,
         link: [a.identification, expires, sign(a.identification, expires)].join('.'),
       })),
     };
@@ -116,7 +127,9 @@ export async function geoDirectory(
     !timingSafeEqual(Buffer.from(signature), Buffer.from(sign(identification, expires)))
   )
     throw new InvalidSelection();
-  const { results } = details.parse(await post('search-identification', { identification }));
+  const { results } = details.parse(
+    await post(config.token, 'search-identification', { identification }),
+  );
   const address = results[0];
   if (!address || address.identification !== identification) throw Error('Address mismatch');
   return { address: decodeAddress(address) };

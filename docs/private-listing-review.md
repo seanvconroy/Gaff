@@ -1,0 +1,23 @@
+# Private landlord listing review
+
+This path supersedes the earlier operator specification for new private whole-home listings only. Agencies, developments and editing existing homes keep their own paths.
+
+Sign in, offer existing drafts when present, then start with the property type. Each step saves to the account. Save and exit returns to Lettings. Returning from a preview edit goes directly to review.
+
+1. Property — type, Irish address lookup, confirmation and map, visibility, rooms, furnishings, facilities and rules, BER.
+2. Listing — upload at least three photos, choose a cover and order, review an editable description.
+3. Rental terms and publication — monthly rent and deposit, availability and minimum lease, contact preferences, renter preview. Verify identity once if needed immediately before publication.
+
+No introductory sections, imports, paid plan, preferred renter questionnaire or rent history. Dates describe availability. Only the explicit minimum lease and pet rule feed matching. See [P1 candidates](post-launch-p1.md).
+
+## Before release
+
+- Configure Autoaddress Capture for Ireland and test real premises, rural addresses, Eircodes and apartments. Confirm provider contracts and privacy disclosures. Test records are for local and staging review only.
+- Follow the date split in the Daft reference. Before public release resolve [SEAI online detail requirements](https://www.seai.ie/ber/ber-advertising) for the motif, certificate number and energy performance indicator when the number is omitted. Review the exemption path.
+- Exercise production-provider handoffs in a non-production environment, including identity cancellation and retry. Review both screen sizes and confirm exact address and private phone visibility.
+
+## Repeating the review
+
+Run `pnpm exec playwright test tests/e2e/private-listing.spec.ts` with the project's isolated E2E database. This creates a test account and a test listing. The review uses sample address results, a static map and test identity and AI providers. Set `PRIVATE_LISTING_REVIEW` to an output directory for desktop and mobile screenshots. Optionally point `PRIVATE_REVIEW_PHOTOS` at a directory containing `living.jpg`, `kitchen.jpg` and `bed.jpg`. Fixtures are never used as production address results.
+
+The release checks include returning to saved drafts, changing the address from review, declining public phone display, publishing only after identity verification, and checking the signed-out public page for street-address and Eircode disclosure.

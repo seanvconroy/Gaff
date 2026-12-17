@@ -151,9 +151,10 @@ const schema = z
     /**
      * UX-LT-9 (Q40): address search when adding a letting. "sample" is a made-up gazetteer for
      * local work and tests, never for production. "off" looks nothing up: the address is typed
-     * into the manual fields. Autoaddress joins this list once its DPA is signed (rule 10).
+     * into the manual fields. "streets" uses the local Irish place index.
      */
-    ADDRESS_SEARCH: z.enum(['off', 'sample']).default('sample'),
+    AUTOADDRESS_API_KEY: z.string().min(1).optional(),
+    ADDRESS_SEARCH: z.enum(['off', 'sample', 'streets']).default('sample'),
     /**
      * UX-LT-1, UX-AI-12: reading a pasted advert into a letting. "on" reads with the AI provider
      * above, as its `advert` task. "off" offers only "Fill it in myself": the manual route never

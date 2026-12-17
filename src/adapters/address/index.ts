@@ -1,18 +1,25 @@
 import { env } from '@/lib/env';
 import type { AddressSearch } from '@/ports/address-search';
 import { sampleAddressSearch } from './sample';
+import { streetSuggestions } from './streets';
 
-/**
- * No lookup at all: the address step shows its manual fields, and nothing typed leaves Gaff.
- * This is what production runs until Autoaddress is approved and its adapter is written (Q40).
- */
 export const noAddressSearch: AddressSearch = {
   name: 'off',
   suggest: async () => [],
-  lookUp: async () => null,
 };
 
-/** UX-LT-9: the address search in use (ADDRESS_SEARCH). */
 export function addressSearch(): AddressSearch {
-  return env().ADDRESS_SEARCH === 'sample' ? sampleAddressSearch : noAddressSearch;
+  const name = env().ADDRESS_SEARCH;
+  if (name === 'off') return noAddressSearch;
+  return {
+    name,
+    async suggest(query) {
+      // Only local/test environments can use the fictional postal records.
+      if (name === 'sample') {
+        const sample = await sampleAddressSearch.suggest(query);
+        if (sample.length) return sample;
+      }
+      return streetSuggestions(query);
+    },
+  };
 }

@@ -65,6 +65,12 @@ export const furnishing = {
 } as const;
 
 export const berRatings = [
+  'A0',
+  'A',
+  'B',
+  'C',
+  'D',
+  'E',
   'A1',
   'A2',
   'A3',
@@ -165,7 +171,17 @@ export function lettingFields(now: Date = new Date()) {
         .min(2, 'Enter the area, like Ranelagh, Dublin 6')
         .max(80, 'Keep the area under 80 characters'),
     ),
-    county: z.enum(counties, { error: 'Choose the county' }),
+    county: z.preprocess(
+      (value) => {
+        if (typeof value !== 'string') return value;
+        const name = value
+          .trim()
+          .replace(/^(?:county|co\.?)\s+/i, '')
+          .toLowerCase();
+        return counties.find((county) => county.toLowerCase() === name) ?? value;
+      },
+      z.enum(counties, { error: 'Enter an Irish county' }),
+    ),
     eircode: blankable(trimmed).transform((value, ctx) => {
       if (!value) return undefined;
       const eircode = normaliseEircode(value);

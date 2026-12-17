@@ -9,7 +9,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  */
 export const developmentCopy = {
   flow: 'Add a development',
-  /** On "Tell Gaff about the home": the way to add many alike homes. */
+  /** On the address step: the way to add many alike homes. */
   start: {
     several: 'Several alike in one development',
     severalLead: 'For a scheme of homes: add its types, and Gaff makes each home for you.',

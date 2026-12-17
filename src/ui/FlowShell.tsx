@@ -59,12 +59,14 @@ export function FlowShell({
         </div>
       </main>
       {/* data-flow-footer: the page keeps whatever has focus clear of the fixed bar. */}
-      <footer className={styles.footer} data-flow-footer="">
-        <div className={styles.footerInner}>
-          {back ? <div className={styles.back}>{back}</div> : null}
-          <div className={styles.primary}>{primary}</div>
-        </div>
-      </footer>
+      {primary != null || back ? (
+        <footer className={styles.footer} data-flow-footer="">
+          <div className={styles.footerInner}>
+            {back ? <div className={styles.back}>{back}</div> : null}
+            <div className={styles.primary}>{primary}</div>
+          </div>
+        </footer>
+      ) : null}
     </>
   );
   return (

@@ -60,7 +60,7 @@ test('M32 to M35, M75, UX-LS-17: an agency lists a scheme in minutes, and a rent
   await page.getByRole('button', { name: 'Enter it myself' }).click();
   await page.getByLabel('Address', { exact: true }).fill('Waterside Road');
   await page.getByLabel('Town or area').fill('Sandyford, Dublin 18');
-  await page.getByLabel('County').selectOption('Dublin');
+  await page.getByLabel('County').fill('Dublin');
   await atBothWidths(page, 'address');
   await next(page);
   await confirmThePin(page);

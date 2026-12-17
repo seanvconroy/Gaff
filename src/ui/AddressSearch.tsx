@@ -1,18 +1,19 @@
 'use client';
 
-import { MapPin, Search } from 'lucide-react';
+import { MapPin, Search, X } from 'lucide-react';
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { SHORTEST_ADDRESS_QUERY as SHORTEST } from '@/ports/address-search';
 import styles from './AddressSearch.module.css';
 import { controlClass, describedBy, type FieldBase, FieldFrame, fieldIds } from './Field';
 
 export interface AddressOption {
   id: string;
   label: string;
+  detail?: string;
 }
 
 /** The fewest characters worth looking up, and how long to wait after the last one. */
-const SHORTEST = 3;
-const PAUSE_MS = 200;
+const PAUSE_MS = 150;
 
 /**
  * Address search (section 8): one field that takes an Eircode or a typed address, with the
@@ -24,8 +25,9 @@ const PAUSE_MS = 200;
  * and a screen reader hears how many there are. `search` is whatever looks addresses up; this
  * component knows nothing about who does. Nothing typed is kept here after a result is picked.
  */
-export function AddressSearch({
+export function AddressSearch<T extends AddressOption>({
   name,
+  placeholder,
   label,
   hint,
   error,
@@ -36,8 +38,9 @@ export function AddressSearch({
   onQueryChange,
   foundWords = (count) => (count === 1 ? '1 address found' : `${count} addresses found`),
 }: Omit<FieldBase, 'width' | 'optional' | 'idScope'> & {
-  search: (query: string) => Promise<AddressOption[]>;
-  onPick: (option: AddressOption) => void;
+  placeholder?: string;
+  search: (query: string, signal: AbortSignal) => Promise<T[]>;
+  onPick: (option: T) => void;
   /** Under the field when nothing matches: what to do next, in a sentence. */
   notFound: ReactNode;
   defaultValue?: string;
@@ -49,37 +52,58 @@ export function AddressSearch({
   const ids = fieldIds(name);
   const listId = useId();
   const [query, setQuery] = useState(defaultValue);
-  const [options, setOptions] = useState<AddressOption[] | null>(null);
+  const [options, setOptions] = useState<T[] | null>(null);
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
-  /** Only the newest search's answer is shown, whichever comes back first. */
-  const latest = useRef(0);
+  const input = useRef<HTMLInputElement>(null);
+  const [failed, setFailed] = useState(false);
+
+  function change(text: string) {
+    setQuery(text);
+    onQueryChange?.(text);
+    setOptions(null);
+    setFailed(false);
+    setActive(-1);
+    setOpen(true);
+  }
 
   useEffect(() => {
     const typed = query.trim();
-    if (typed.length < SHORTEST) return;
-    const mine = ++latest.current;
+    if (!open || typed.length < SHORTEST) return;
+    const controller = new AbortController();
+    const { signal } = controller;
     const timer = setTimeout(() => {
-      search(typed).then(
+      search(typed, signal).then(
         (found) => {
-          if (mine !== latest.current) return;
-          setOptions(found);
-          setActive(-1);
+          if (!signal.aborted) {
+            setFailed(false);
+            setOptions(found);
+          }
         },
         () => {
-          if (mine === latest.current) setOptions([]);
+          if (!signal.aborted) setFailed(true);
         },
       );
     }, PAUSE_MS);
-    return () => clearTimeout(timer);
-  }, [query, search]);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [open, query, search]);
+
+  useEffect(() => {
+    if (open && active >= 0)
+      document.getElementById(listId + '-' + active)?.scrollIntoView({ block: 'nearest' });
+  }, [active, listId, open]);
 
   const typedEnough = query.trim().length >= SHORTEST;
   const shown = open && typedEnough ? (options ?? []) : [];
   const nothing = open && typedEnough && options !== null && options.length === 0;
 
-  function pick(option: AddressOption) {
+  function pick(option: T) {
     setOpen(false);
+    setActive(-1);
+    setOptions(null);
     setQuery(option.label);
     onPick(option);
   }
@@ -89,7 +113,9 @@ export function AddressSearch({
       if (shown.length === 0) return;
       event.preventDefault();
       const step = event.key === 'ArrowDown' ? 1 : -1;
-      setActive((at) => (at + step + shown.length) % shown.length);
+      setActive((at) =>
+        at === -1 && step === -1 ? shown.length - 1 : (at + step + shown.length) % shown.length,
+      );
     } else if (event.key === 'Enter') {
       // Enter picks the result in hand. It never sends the step with a half-typed address.
       event.preventDefault();
@@ -102,10 +128,19 @@ export function AddressSearch({
   }
 
   return (
-    <FieldFrame name={name} label={label} hint={hint} error={error}>
+    <FieldFrame
+      name={name}
+      label={label}
+      hint={hint}
+      error={error}
+      hideLabel={Boolean(placeholder)}
+    >
       <div className={styles.search}>
         <Search className={styles.icon} size={20} strokeWidth={1.75} aria-hidden="true" />
         <input
+          ref={input}
+          placeholder={placeholder}
+          maxLength={120}
           id={ids.input}
           name={name}
           type="text"
@@ -119,18 +154,26 @@ export function AddressSearch({
           aria-expanded={shown.length > 0}
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+          aria-activedescendant={shown[active] ? `${listId}-${active}` : undefined}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy(name, hint, error)}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            onQueryChange?.(event.target.value);
-            setOpen(true);
-            if (event.target.value.trim().length < SHORTEST) setOptions(null);
-          }}
+          onChange={(event) => change(event.target.value)}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
         />
+        {query && (
+          <button
+            className={styles.clear}
+            type="button"
+            aria-label="Clear search"
+            onClick={() => {
+              change('');
+              input.current?.focus();
+            }}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        )}
       </div>
       <ul
         id={listId}
@@ -151,12 +194,17 @@ export function AddressSearch({
             onClick={() => pick(option)}
           >
             <MapPin className={styles.pin} size={20} strokeWidth={1.75} aria-hidden="true" />
-            <span>{option.label}</span>
+            <span>
+              {option.label}
+              {option.detail && <span className={styles.detail}>{option.detail}</span>}
+            </span>
           </li>
         ))}
       </ul>
       <p className={styles.status} role="status">
-        {nothing ? (
+        {open && failed ? (
+          'Search unavailable'
+        ) : nothing && !error ? (
           notFound
         ) : shown.length > 0 ? (
           <span className="visually-hidden">{foundWords(shown.length)}</span>

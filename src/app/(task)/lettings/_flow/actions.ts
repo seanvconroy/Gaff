@@ -3,7 +3,6 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { z } from 'zod';
-import { addressSearch } from '@/adapters/address';
 import { addLettingCopy } from '@/copy/add-letting';
 import { lettingDetailsFormSchema } from '@/domain/criteria/criteria';
 import {
@@ -29,7 +28,6 @@ import { rentCheckFormSchema } from '@/domain/rent/rent-check';
 import { fieldErrors, formValues, invalid, type FormState } from '@/lib/forms';
 import { irishToday } from '@/lib/format';
 import { mapSettings } from '@/lib/map';
-import type { AddressSuggestion, PostalAddress } from '@/ports/address-search';
 import { ensureOwnHomes } from '@/server/accounts/contexts';
 import { testEnquiryDue } from '@/server/activation/activation';
 import { startPersonCheck } from '@/server/identity/person-checks';
@@ -46,7 +44,7 @@ import {
   loadHome,
   reachStep,
   saveAnswers,
-  startDraft,
+  startWithAddress,
 } from '@/server/lettings/drafts';
 import { setAdvertisedOn, startTakingEnquiries } from '@/server/lettings/go-live';
 import { letAgain } from '@/server/lettings/let-again';
@@ -74,7 +72,7 @@ const copy = addLettingCopy;
  * organisation of one is made here, silently, the first time something about the home is
  * saved: no name asked, no licence.
  */
-async function memberOrBecomeOne(): Promise<Member> {
+export async function memberOrBecomeOne(): Promise<Member> {
   const user = await currentUser();
   if (!user) redirect('/sign-in');
   let member = await findMember(user.id);
@@ -160,14 +158,15 @@ export async function saveStepAction(
     const patch = partialAnswers(step, values);
     if (Object.keys(patch).length > 0) {
       const member = await memberOrBecomeOne();
-      const home = id ?? (await startDraft(member, { origin: 'manual' })).id;
       try {
-        await saveAnswers(member, home, {
-          step,
-          patch,
-          advance: false,
-          draftedByAi: isGaffsDraft(home, patch.description, values.descriptionMark),
-        });
+        if (!id) await startWithAddress(member, patch, false);
+        else
+          await saveAnswers(member, id, {
+            step,
+            patch,
+            advance: false,
+            draftedByAi: isGaffsDraft(id, patch.description, values.descriptionMark),
+          });
       } catch (error) {
         if (!(error instanceof UserFacingError)) throw error;
       }
@@ -181,16 +180,19 @@ export async function saveStepAction(
   const parsed = stepSchemas[step]().safeParse(values);
   if (!parsed.success) return invalid(fieldErrors(parsed.error), values);
   const member = await memberOrBecomeOne();
-  const home = id ?? (await startDraft(member, { origin: 'manual' })).id;
-  let next;
+  let home, next;
   try {
     const patch = parsed.data as Partial<DraftAnswers>;
-    ({ next } = await saveAnswers(member, home, {
-      step,
-      patch,
-      advance: true,
-      draftedByAi: isGaffsDraft(home, patch.description, values.descriptionMark),
-    }));
+    if (!id) ({ id: home, next } = await startWithAddress(member, patch, true));
+    else {
+      home = id;
+      ({ next } = await saveAnswers(member, id, {
+        step,
+        patch,
+        advance: true,
+        draftedByAi: isGaffsDraft(id, patch.description, values.descriptionMark),
+      }));
+    }
   } catch (error) {
     return problem(error, values);
   }
@@ -270,18 +272,6 @@ export async function draftDescriptionAction(
     if (!(error instanceof UserFacingError)) throw error;
     return { ok: false, message: error.message };
   }
-}
-
-/** UX-LT-9: addresses that match what's typed. Nothing typed is kept or logged. */
-export async function suggestAddressesAction(query: string): Promise<AddressSuggestion[]> {
-  if (!(await currentUser())) return [];
-  return addressSearch().suggest(String(query).slice(0, 120));
-}
-
-/** UX-LT-9: the full postal address of the one that was picked. */
-export async function lookUpAddressAction(id: string): Promise<PostalAddress | null> {
-  if (!(await currentUser())) return null;
-  return addressSearch().lookUp(String(id).slice(0, 120));
 }
 
 /** UX-LT-10: one photo. Each is sent on its own, so one that fails doesn't stop the others. */

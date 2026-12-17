@@ -444,9 +444,7 @@ test('UX-NV-6, UX-FL-1, UX-FL-3: adding a letting opens full screen without the 
     await page.goto('/today');
     await expect(mainNav(page)).toBeVisible();
     await page.getByRole('link', { name: 'Add a letting' }).click();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Tell Gaff about the home' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Where is it?' })).toBeVisible();
 
     // UX-NV-6: no navigation, at either width: no bar, no tabs, no avatar.
     await expect(mainNav(page)).toHaveCount(0);
@@ -458,13 +456,13 @@ test('UX-NV-6, UX-FL-1, UX-FL-3: adding a letting opens full screen without the 
     const close = page.getByRole('link', { name: 'Close' });
     expect((await box(close)).x).toBeLessThan(viewport.width / 2);
     await expect(page.getByText('Save and exit')).toHaveCount(0);
-    await page.getByRole('link', { name: 'Fill it in myself' }).click();
 
     // The first step: the progress in segments, and "Save and exit" on the right.
     await expect(page.getByRole('heading', { level: 1, name: 'Where is it?' })).toBeVisible();
     const progress = page.getByRole('list', { name: 'Add a letting' });
     await expect(progress.getByRole('listitem')).toHaveCount(7);
     await expect(progress.locator('[aria-current="step"]')).toContainText('Address');
+    await page.getByRole('button', { name: 'Enter it myself' }).click();
     const exit = page.getByRole('button', { name: 'Save and exit' });
     expect((await box(exit)).x).toBeGreaterThan(viewport.width / 2);
 
@@ -473,7 +471,7 @@ test('UX-NV-6, UX-FL-1, UX-FL-3: adding a letting opens full screen without the 
     const button = await box(primary);
     expect(button.y + button.height).toBeLessThanOrEqual(viewport.height);
     expect(button.y).toBeGreaterThan(viewport.height - 80);
-    const back = page.getByRole('link', { name: 'Back' });
+    const back = page.getByRole('button', { name: 'Back' });
     expect((await box(back)).x).toBeLessThan(button.x);
     if (width === '390') expect(button.width).toBeGreaterThan(viewport.width / 2);
     else expect(button.width).toBeLessThan(200);
@@ -483,7 +481,6 @@ test('UX-NV-6, UX-FL-1, UX-FL-3: adding a letting opens full screen without the 
 
     // UX-FL-3: pressing the button with errors. No box at the top; each error is at its field;
     // focus goes to the first; a screen reader hears how many.
-    await page.getByRole('button', { name: 'Enter it myself' }).click();
     await primary.click();
     await expect(page.getByRole('status').filter({ hasText: 'another look' })).toHaveText(
       '3 things need another look',

@@ -49,11 +49,11 @@ async function asSystem<T extends pg.QueryResultRow>(sql: string, params: unknow
 /** Through the real steps, with the further facts given in the home step. Ends on Photos. */
 async function addHomeWithFacts(page: Page, address: string, shoot = false): Promise<void> {
   await page.goto('/lettings/new');
-  await page.getByRole('link', { name: 'Fill it in myself' }).click();
+
   await page.getByRole('button', { name: 'Enter it myself' }).click();
   await page.getByLabel('Address', { exact: true }).fill(address);
   await page.getByLabel('Town or area').fill('Ranelagh, Dublin 6');
-  await page.getByLabel('County').selectOption('Dublin');
+  await page.getByLabel('County').fill('Dublin');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await confirmThePin(page);
   await page.getByLabel('Rent a month').fill('1850');

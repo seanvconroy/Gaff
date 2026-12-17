@@ -130,6 +130,7 @@ describe('Production refuses anything that isn’t real (rules 7, 10; ADR-0005)'
   });
 
   it('UX-LT-9, UX-LT-10: refuses the made-up address search and the local photo store', () => {
+    expect(environmentProblems({ ...production, ADDRESS_SEARCH: 'streets' })).toEqual([]);
     expect(environmentProblems({ ...production, ADDRESS_SEARCH: 'sample' })).toEqual([
       'ADDRESS_SEARCH',
     ]);

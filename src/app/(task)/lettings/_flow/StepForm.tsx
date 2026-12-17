@@ -52,6 +52,7 @@ export function StepForm({
   check,
   title,
   lead,
+  back,
   primary = copy.next,
   pending = copy.saving,
   children,
@@ -64,6 +65,7 @@ export function StepForm({
   check?: (values: Record<string, string>) => Record<string, string>;
   title: string;
   lead?: ReactNode;
+  back?: ReactNode;
   primary?: ReactNode;
   pending?: string;
   children: (form: {
@@ -82,11 +84,12 @@ export function StepForm({
         frame.exit ? <FlowExitButton form={id}>{copy.saveAndExit}</FlowExitButton> : null
       }
       back={
-        frame.backHref ? (
+        back ??
+        (frame.backHref ? (
           <ButtonLink href={frame.backHref} variant="quiet">
             {copy.back}
           </ButtonLink>
-        ) : undefined
+        ) : undefined)
       }
       primary={
         <SubmitButton fullWidth="phone" pendingLabel={pending}>

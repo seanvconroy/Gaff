@@ -64,6 +64,10 @@ It takes about 20 minutes. Production uses the same steps with real providers; s
 
 Vercel deploys the repository's default branch, `claude/gaff-mvp`, as production. You can check this in **Settings**, **Environments**, **Production**, under **Branch Tracking**. Every push to that branch deploys again.
 
+### Private landlord listing addresses
+
+Set `AUTOADDRESS_API_KEY` on the server for Irish address and Eircode lookup. Confirm provider approval and test the integration before public launch. The test site can use `ADDRESS_SEARCH=sample` without a key for the same fictional records as the automated tests. Try `12 Ranelagh Road`. Production rejects sample mode and the private flow requires a live key. The street index below serves the older agency workflow.
+
 ## 3. Check it works
 
 1. **Health.** Open `https://<your-project>.vercel.app/api/health`, using the address under **Domains** on the project page.
@@ -345,7 +349,7 @@ Before the first real renter (see [launch-checklist.md](launch-checklist.md)):
   | `IDENTITY_PROVIDER`, `STRIPE_SECRET_KEY`, `STRIPE_IDENTITY_WEBHOOK_SECRET` | `stripe`, the live secret key and the live webhook's secret (see [The ID check](#the-id-check-stripe-identity)), or `none` until Stripe's DPA is signed |
   | `DOCUMENT_STORE`, `DOCUMENT_BUCKET` | `supabase`, and the bucket for chosen renters' work and income documents (`documents` unless set). Create it as **private**, in the same Ireland project, and never the photos' bucket (Gaff refuses that). Files are encrypted with `DATA_ENCRYPTION_KEY` before they're stored; nothing in the bucket is ever served to a browser; browsers send documents straight to it under `uploads/` with a signed upload, which Gaff reads, encrypts under a new key and deletes at once (BA-16, [ADR-0031](adr/0031-work-and-income-documents.md)). Production refuses `local`. Documents are read by the AI's `document` task: on Bedrock in the EU in production, and on the test copy with the Claude API, so the test copy takes made-up documents only. `INCOME_PROVIDER` is gone: remove it |
   | `PSRA_REGISTER_SOURCE`, `PSRA_REGISTER_URL` | `url`, and the address of the PSRA register's download, once its format has been checked (see "The PSRA register") |
-  | `ADDRESS_SEARCH` | `off`: the address is typed into the manual fields. Autoaddress is added once its DPA is signed (Q40) |
+  | `ADDRESS_SEARCH` | Use `streets` with the Irish place index loaded (`pnpm places:load`). Suggestions retain the typed house number. `off` gives manual entry only. Full postal lookup awaits Autoaddress (Q40). |
   | `ADVERT_READER` | `on` (the default): a pasted advert is read with the AI provider above, Claude on Bedrock in the EU, unless `AI_TASKS_OFF` names `advert`. `off`: adding a letting offers only "Fill it in myself". Nothing is ever fetched from a link (Q31) |
   | `PHOTO_STORE`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `PHOTO_BUCKET` | `supabase`, the project's address (`https://<ref>.supabase.co`), its service-role key, and the bucket for homes' photos (`homes` unless set). Create the bucket as **private** in the Ireland project: browsers load photos from Gaff's own address, which reads them from the bucket. Browsers send new photos straight to the bucket under `uploads/` with a signed upload, so the content policy names the project's address in `connect-src`: redeploy after setting these (ADR-0023). Photos of homes only, never anything personal |
   | `SEARCH_INDEXING` | `on`, in production only: search engines may index live homes' public pages and the pages of places with homes (`/to-rent/…`), `robots.txt` points at `/sitemap.xml`, and the sitemap lists them (UX-LS-11, M111, BA-12). With it off, the sitemap is empty. Leave it unset (`off`) on staging and preview deployments, so a test copy is never found. It is read at build time too, so redeploy after changing it |

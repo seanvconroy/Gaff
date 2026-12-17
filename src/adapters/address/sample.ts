@@ -57,12 +57,6 @@ export const sampleAddressSearch: AddressSearch = {
         return words.every((word) => text.includes(word));
       })
       .slice(0, 8)
-      .map((address) => ({ id: address.id, label: labelOf(address) }));
-  },
-  async lookUp(id) {
-    const found = sampleAddresses.find((address) => address.id === id);
-    if (!found) return null;
-    const { id: _id, ...address } = found;
-    return address;
+      .map(({ id, ...address }) => ({ id, label: labelOf(address), address }));
   },
 };

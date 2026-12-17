@@ -232,6 +232,7 @@ test('UX-E2E-1: an agency’s home, added from an advert, is found on Gaff and l
   // The agency pastes its advert; Gaff reads it, and the lister checks it and adds a photo.
   await page.goto('/lettings/new');
   await look(page, 'add-letting');
+  await page.getByRole('link', { name: 'Import an advert' }).click();
   await page
     .getByLabel('Paste your advert, or describe the home in your own words.')
     .fill(advert(address));

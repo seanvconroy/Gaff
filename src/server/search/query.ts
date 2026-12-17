@@ -1,3 +1,4 @@
+import { displayLine, displaySecond, displayCode } from '@/server/lettings/listing-display';
 import { type SQL, and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { type Tx, withSystem } from '@/db/client';
 import { developments, lettingPhotos, lettings, organisations, unitTypes } from '@/db/schema';
@@ -131,12 +132,12 @@ function publicRows() {
     select
       ${lettings.id} as letting_id,
       ${lettings.publicRef} as ref,
-      ${lettings.addressLine1} as address_line1,
-      ${lettings.addressLine2} as address_line2,
+      ${displayLine} as address_line1,
+      ${displaySecond} as address_line2,
       ${lettings.area} as area,
       ${lettings.county} as county,
-      ${lettings.eircode} as eircode,
-      gaff_address_words(${lettings.addressLine1}, ${lettings.addressLine2}, ${lettings.area}) as words,
+      ${displayCode} as eircode,
+      gaff_address_words(${displayLine}, ${displaySecond}, ${lettings.area}) as words,
       ${routingKey} as routing_key,
       ${publicLat} as lat,
       ${publicLng} as lng,

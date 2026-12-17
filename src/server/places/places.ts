@@ -186,7 +186,7 @@ const kindRank = sql`case ${places.kind}
   else 8 end`;
 
 /** The county's population (domain/places/counties.ts), as rankSuggestions breaks ties. */
-const countySize = sql`case ${places.county} ${sql.join(
+export const countySize = sql`case ${places.county} ${sql.join(
   Object.entries(COUNTY_POPULATION).map(
     ([county, people]) => sql`when ${county} then ${sql.raw(String(people))}`,
   ),

@@ -1,3 +1,5 @@
+import { listDrafts } from '@/server/lettings/drafts';
+import { DraftLinks } from '../../(task)/lettings/new/_private/Drafts';
 import { House, Plus } from 'lucide-react';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
@@ -41,7 +43,8 @@ export default async function LettingsPage({
     organisationKind: member.organisationKind,
     lettingIds: board.lettings.map((letting) => letting.id),
   });
-  if (onlyHome) redirect(onlyHome);
+  const drafts = member.organisationKind === 'private_landlord' ? await listDrafts(member) : [];
+  if (onlyHome && !drafts.length) redirect(onlyHome);
 
   const views = lettingsViews(viewer);
   const view = chosenView((await searchParams).view, views);
@@ -55,7 +58,7 @@ export default async function LettingsPage({
   const add = (variant: 'primary' | 'secondary') => (
     <ButtonLink href={addALetting} variant={variant}>
       <Plus size={20} strokeWidth={2} aria-hidden="true" />
-      Add a letting
+      {member.organisationKind === 'private_landlord' ? 'Create listing' : 'Add a letting'}
     </ButtonLink>
   );
 
@@ -66,10 +69,11 @@ export default async function LettingsPage({
         // UX-HM-6: a quiet button here; the primary button only in the empty state.
         actions={homes.length > 0 || developments.length > 0 ? add('secondary') : undefined}
       />
+      {drafts.length > 0 && <DraftLinks drafts={drafts} create />}
       {views.length > 1 ? <ViewSwitch path="/lettings" view={view} label="Whose homes" /> : null}
       {homes.length > 0 || developments.length > 0 ? (
         <LettingsList lettings={homes} needsYou={needsYou} now={now} developments={developments} />
-      ) : board.lettings.length > 0 ? (
+      ) : drafts.length ? null : board.lettings.length > 0 ? (
         // On a team, with homes, none of them this person's.
         <EmptyState icon={House} title="No homes of your own yet" action={add('primary')}>
           <p>Homes you add appear here. Your colleagues’ homes are under Everyone.</p>

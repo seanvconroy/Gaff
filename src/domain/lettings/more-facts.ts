@@ -89,6 +89,18 @@ export function normaliseBerNumber(value: string): string | null {
 
 /** What a letting keeps. Every field may be missing: a missing one was never given. */
 export const moreFactsSchema = z.strictObject({
+  listing: z
+    .object({
+      street: z.boolean(),
+      showPhone: z.boolean(),
+      depositCents: z.number().int().nonnegative(),
+      pets: z.boolean(),
+      single: z.number(),
+      double: z.number(),
+      twin: z.number(),
+      balcony: z.boolean(),
+    })
+    .optional(),
   ensuites: z.number().int().min(1).max(10).optional(),
   floorAreaSqm: z.number().int().min(MIN_FLOOR_AREA).max(MAX_FLOOR_AREA).optional(),
   floor: z.number().int().min(LOWEST_FLOOR).max(HIGHEST_FLOOR).optional(),
@@ -111,6 +123,7 @@ export type MoreFactKey = keyof MoreFacts;
 
 /** In the order they are asked and shown. */
 export const moreFactKeys = [
+  'listing',
   'ensuites',
   'floorAreaSqm',
   'floor',
@@ -200,6 +213,25 @@ export interface MoreFactLine {
  */
 export function moreFactLines(facts: MoreFacts): MoreFactLine[] {
   const lines: MoreFactLine[] = [];
+  if (facts.listing) {
+    const { depositCents, pets, single, double, twin, balcony } = facts.listing;
+    lines.push({
+      key: 'listing',
+      label: 'Deposit',
+      value: depositCents ? '€' + (depositCents / 100).toLocaleString('en-IE') : 'None',
+    });
+    if (pets) lines.push({ key: 'listing', label: 'Pets', value: 'Allowed' });
+    if (balcony && facts.outdoorSpace === 'garden')
+      lines.push({ key: 'listing', label: 'Balcony', value: 'Yes' });
+    const rooms = [
+      single && single + ' single',
+      double && double + ' double',
+      twin && twin + ' twin',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    if (rooms) lines.push({ key: 'listing', label: 'Bedroom types', value: rooms });
+  }
   if (facts.ensuites)
     lines.push({ key: 'ensuites', label: 'En-suites', value: String(facts.ensuites) });
   if (facts.floorAreaSqm) {
@@ -240,11 +272,14 @@ export function moreFactLines(facts: MoreFacts): MoreFactLine[] {
  * "1 en-suite", "75 m²", "2nd floor, with a lift", "Gas central heating", "Private garden",
  * "Washing machine and dryer", "Fibre broadband". The BER's number is beside the BER (UX-LS-8).
  */
-export function moreFactHighlights(
-  facts: MoreFacts,
-): Array<{ key: Exclude<MoreFactKey, 'tourUrl' | 'berNumber' | 'lift'>; text: string }> {
-  const out: Array<{ key: Exclude<MoreFactKey, 'tourUrl' | 'berNumber' | 'lift'>; text: string }> =
-    [];
+export function moreFactHighlights(facts: MoreFacts): Array<{
+  key: Exclude<MoreFactKey, 'tourUrl' | 'berNumber' | 'lift' | 'listing'>;
+  text: string;
+}> {
+  const out: Array<{
+    key: Exclude<MoreFactKey, 'tourUrl' | 'berNumber' | 'lift' | 'listing'>;
+    text: string;
+  }> = [];
   if (facts.ensuites) {
     out.push({
       key: 'ensuites',

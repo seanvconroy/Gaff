@@ -1,3 +1,5 @@
+import { Start } from '../../../new/_private/Start';
+import { requirePerson } from '@/server/context/current-person';
 import type { Metadata } from 'next';
 import { photosGoStraightToStore } from '@/server/lettings/photos';
 import { notFound, redirect } from 'next/navigation';
@@ -27,7 +29,6 @@ import {
   resumeHref,
   screenFromSlug,
   screenHref,
-  startHref,
 } from '@/domain/lettings/links';
 import { availableWindow } from '@/domain/lettings/new-letting';
 import { previewBer, previewFacts } from '@/domain/lettings/preview';
@@ -284,6 +285,15 @@ export default async function SetupStepPage({
   const screen = screenFromSlug(slug);
   if (!screen) notFound();
   const { member, home } = await flowHome(id);
+  if (home.answers.privateListing) {
+    if (
+      slug === 'pin' &&
+      home.answers.privateListing.step === 2 &&
+      mapSettings()?.provider === 'google'
+    )
+      return <Start person={await requirePerson()} draft={id} fresh={false} pinPage />;
+    redirect('/lettings/new?draft=' + id);
+  }
   const query = await searchParams;
   const from = fromOf(query.from);
   const lettingHref = `/lettings/${id}`;
@@ -324,11 +334,7 @@ export default async function SetupStepPage({
       leaveHref,
       step,
       exit,
-      backHref: before
-        ? screenHref(id, before, from)
-        : home.kind === 'draft' && home.origin === 'manual'
-          ? startHref(from)
-          : undefined,
+      backHref: before ? screenHref(id, before, from) : undefined,
     };
   };
 
@@ -400,7 +406,10 @@ export default async function SetupStepPage({
       // M135: with the map switched off there is no pin to place; the flow carries on.
       const settings = mapSettings();
       const pin = settings
-        ? await pinFor(member, id, { streets: settings.provider === 'static' })
+        ? await pinFor(member, id, {
+            streets: settings.provider === 'static',
+            loadedDraft: home.kind === 'draft' ? home.answers : undefined,
+          })
         : null;
       if (!settings || !pin) {
         redirect(

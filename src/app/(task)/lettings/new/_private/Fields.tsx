@@ -220,7 +220,6 @@ export function Fields({
             active={v.street}
             click={() => change({ street: true })}
           />
-          <p>Your Eircode stays private. The map shows an approximate location for both options.</p>
         </div>
       );
     case 4:

@@ -44,10 +44,41 @@ test('Private landlord can resume, review, verify once and publish without a ren
   await capture(2);
   await page.getByRole('option').first().click();
   await next();
-  await expect(page.getByRole('heading', { name: 'Check your property’s location' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Is the pin in the right spot?' })).toBeVisible();
+  const hint = page.getByText('Drag the map to move the pin');
+  await expect(hint).toBeVisible();
+  await expect(page.getByText(/10 metres|approximate location/)).toHaveCount(0);
   await capture(3);
+  const map = page.getByRole('group', { name: 'Map for placing the home’s pin' });
+  const rect = (await map.boundingBox())!;
+  const x = rect.x + rect.width / 2,
+    y = rect.y + rect.height / 2;
+  const road = map.locator('polyline').first();
+  const original = await road.getAttribute('points');
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 18, y + 15, { steps: 5 });
+  await page.mouse.up();
+  await expect(hint).toHaveCount(0);
+  await expect(road).not.toHaveAttribute('points', original!);
+  const moved = await road.getAttribute('points');
+  await click('Zoom out');
+  await expect(road).not.toHaveAttribute('points', moved!);
+  await click('Zoom in');
+  await expect(road).toHaveAttribute('points', moved!);
+  await button('Move the pin up').press('ArrowDown');
+  await expect(road).not.toHaveAttribute('points', moved!);
+  await expectAccessible(page);
   await next();
   await expect(button('Next')).toBeEnabled();
+  await expect(page.getByRole('button', { name: /Area only/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByRole('button', { name: /Street address/ })).toContainText(
+    '12 Ranelagh Road',
+  );
+  await expect(page.getByText(/D06 F2X3/)).toHaveCount(0);
   await capture(4);
   await next();
   await expect(button('Apartment')).toBeVisible();
@@ -123,7 +154,7 @@ test('Private landlord can resume, review, verify once and publish without a ren
   await capture(15);
   await click('Edit Public location');
   await next();
-  await expect(page.getByRole('heading', { name: 'Check your property’s location' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Is the pin in the right spot?' })).toBeVisible();
   await next();
   await click('Save changes');
   await click('Edit Rooms');
@@ -171,7 +202,7 @@ test('A landlord can confirm suggestions, edit the address and enter it manually
   const street = page.getByLabel('Street address', { exact: true });
   const town = page.getByLabel('City or town', { exact: true });
   const county = page.getByRole('combobox', { name: 'County' });
-  const code = page.getByLabel('Eircode (optional)', { exact: true });
+  const code = page.getByLabel('Eircode', { exact: true });
   await expect(button('Enter address manually')).toBeVisible();
   await button('Enter address manually').click();
   await expect(street).toHaveValue('');
@@ -209,6 +240,8 @@ test('A landlord can confirm suggestions, edit the address and enter it manually
   await expect(street).toHaveValue('13 Oaklands Drive');
   await expect(town).toHaveValue('Dublin 6');
   await expect(county).toHaveValue('Dublin');
+  await expect(county.locator('option:checked')).toHaveText('Dublin');
+  await expect(page.getByText(/Apartment, building or townland/)).toHaveCount(0);
   await expect(code).toHaveValue('D06 EN29');
   expect(queries).toEqual(['13 oaklands drive']);
   await expectAccessible(page);
@@ -246,6 +279,10 @@ test('A landlord can confirm suggestions, edit the address and enter it manually
   await code.fill('');
   await expect(button('Save and exit')).toHaveCount(0);
   await next.click();
+  await expect(code).toBeFocused();
+  await expect(page.getByText('Enter the property’s Eircode.')).toBeVisible();
+  await code.fill('h91f2x3');
+  await next.click();
   await expect(button('Save and exit')).toBeVisible();
   await button('Save and exit').click();
   await page.waitForURL(/\/lettings$/);
@@ -254,6 +291,6 @@ test('A landlord can confirm suggestions, edit the address and enter it manually
     .getByRole('link', { name: /Sea View/ })
     .first()
     .click();
-  await expect(page.getByRole('heading', { name: 'Check your property’s location' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Is the pin in the right spot?' })).toBeVisible();
   await expect(page.getByText('Sea View', { exact: false })).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import { addressInput } from './irish-address';
+import { addressInput, confirmAddress } from './irish-address';
 import { z } from 'zod';
 import { minimumStays } from '@/domain/criteria/criteria';
 import { tidyPhone } from '@/domain/organisations/phone';
@@ -10,8 +10,8 @@ export const listingOrder: readonly number[] = [1, 2, 3, 0, 4, 5, 6, 7, 8, 9, 10
 export const headings = [
   'What type of property are you letting?',
   'Enter your address',
-  'Check your property’s location',
-  'What location should renters see?',
+  'Is the pin in the right spot?',
+  'What address should renters see?',
   'How many rooms are there?',
   'Is your property furnished?',
   'What does your property offer?',
@@ -102,7 +102,9 @@ export type Listing = z.infer<typeof privateSchema>;
 export function resumeListing(saved?: Listing): Listing {
   if (!saved) return privateSchema.parse({ step: listingOrder[0] });
   // Earlier drafts could start with just a property type. Retain it for the details screen.
-  return saved.address ? saved : { ...saved, step: listingOrder[0]! };
+  return saved.address && confirmAddress(saved.address).success
+    ? saved
+    : { ...saved, step: listingOrder[0]! };
 }
 
 export const rooms = (v: Listing) => (v.type === 'studio' ? 0 : v.single + v.double + v.twin);
@@ -123,7 +125,7 @@ export function issue(
     case 1:
     case 2:
       if (!v.address) return 'Select an address or enter it manually.';
-      break;
+      return confirmAddress(v.address).error?.issues[0]?.message;
     case 4:
       if (v.type !== 'studio' && !rooms(v)) return 'Add at least one bedroom.';
       if (rooms(v) > 10) return 'You can list up to 10 bedrooms.';

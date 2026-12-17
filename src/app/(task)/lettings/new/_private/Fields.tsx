@@ -136,7 +136,7 @@ export function Fields({
   dates: { today: string; inAYear: string };
   profile: Profile;
   map: MapSettings | null;
-  pin: PinState | null;
+  pin: PinState | null | undefined;
   generate: () => void;
   thinking: boolean;
 }) {
@@ -165,46 +165,44 @@ export function Fields({
       );
     case 1:
       return <Address value={v} change={change} />;
-    case 2:
-      return (
-        <div className={s.stack}>
-          <div className={s.row}>
-            <MapPin />
-            <span>
-              {v.address?.addressLine1}
-              <small>
-                {[
-                  v.address?.addressLine2,
-                  publicLocation({ ...v, street: false }),
-                  v.address?.eircode,
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
-              </small>
-            </span>
+    case 2: {
+      const address = [publicLocation({ ...v, street: true }), v.address?.eircode, 'Ireland']
+        .filter(Boolean)
+        .join(', ');
+      if (!map || pin === null || failed)
+        return (
+          <div className={s.stack}>
+            <div className={s.row}>
+              <MapPin aria-hidden="true" />
+              {address}
+            </div>
+            <p role="status">The map is unavailable. Check the address above.</p>
           </div>
-          {pin && map && !failed && (
-            <>
-              <PinPicker
-                settings={map}
-                point={v.point ?? pin.point}
-                close={pin.from === 'street' || pin.from === 'pin'}
-                streets={pin.streets}
-                words={{
-                  ...mapWords,
-                  ...pinWords,
-                  label: pinWords.mapLabel,
-                  standIn: 'Illustrative map',
-                }}
-                onMove={(point) => change({ point })}
-                onFailed={() => setFailed(true)}
-              />
-              <p>Move the pin if needed. Renters see an approximate location.</p>
-            </>
-          )}
-          {failed && <p role="status">The map couldn’t load. Check the address above.</p>}
-        </div>
+        );
+      if (!pin)
+        return (
+          <div className={s.mapLoading} role="status">
+            Loading map…
+          </div>
+        );
+      return (
+        <PinPicker
+          address={address}
+          settings={map}
+          point={v.point ?? pin.point}
+          close={pin.from === 'street' || pin.from === 'pin'}
+          streets={pin.streets}
+          words={{
+            ...mapWords,
+            ...pinWords,
+            label: pinWords.mapLabel,
+            standIn: 'Illustrative map',
+          }}
+          onMove={(point) => change({ point })}
+          onFailed={() => setFailed(true)}
+        />
       );
+    }
     case 3:
       return (
         <div className={s.stack}>
@@ -217,7 +215,7 @@ export function Fields({
           />
           <Tile
             icon={MapPin}
-            label="Full address"
+            label="Street address"
             detail={publicLocation({ ...v, street: true })}
             active={v.street}
             click={() => change({ street: true })}

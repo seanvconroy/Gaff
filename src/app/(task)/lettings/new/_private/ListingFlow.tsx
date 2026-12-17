@@ -58,7 +58,8 @@ export function ListingFlow({
   const [thinking, think] = useState(false);
   const editing = !!v.editing;
   const [live, done] = useState('');
-  const [pin, setPin] = useState<PinState | null>(null);
+  // Undefined while locating the property, null if no map position is available.
+  const [pin, setPin] = useState<PinState | null>();
   const title = useRef<HTMLHeadingElement>(null);
   const step = v.step;
   const position = listingOrder.indexOf(step);
@@ -86,7 +87,7 @@ export function ListingFlow({
         if (!cancelled) setPin(p);
       })
       .catch(() => {
-        if (!cancelled) warn('Couldn’t load the pin. Go back and try again.');
+        if (!cancelled) setPin(null);
       });
     return () => {
       cancelled = true;
@@ -154,8 +155,9 @@ export function ListingFlow({
         return;
       }
       if (!fromReview && (to === 15 || listingOrder.indexOf(to) > position)) {
-        if (step === 1 && v.addressInput) {
-          const parsed = confirmAddress(v.addressInput);
+        const input = v.addressInput ?? v.address;
+        if (step === 1 && input) {
+          const parsed = confirmAddress(input);
           if (!parsed.success) {
             const problem = parsed.error.issues[0]!;
             warn(problem.message);
@@ -165,7 +167,7 @@ export function ListingFlow({
           next.address = parsed.data;
           next.addressInput = undefined;
           next.query = undefined;
-          next.point = undefined;
+          if (v.addressInput) next.point = undefined;
         }
         const problem = issue(next, step, photos.length);
         if (problem) {
@@ -181,7 +183,7 @@ export function ListingFlow({
         }
       }
       if (step === 1) {
-        setPin(null);
+        setPin(undefined);
         setSearchAgain(false);
       }
       if (next.step === 14) next.editing = false;
@@ -380,6 +382,7 @@ export function ListingFlow({
             disabled={
               blocked ||
               (step === 1 && !hasAddress) ||
+              (step === 2 && !!map && pin === undefined) ||
               ((step === 0 || step === 5 || step === 8 || step === 9) && !!currentError)
             }
             onClick={proceed}

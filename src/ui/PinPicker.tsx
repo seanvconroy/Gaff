@@ -1,12 +1,13 @@
 'use client';
 
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Minus, Plus } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, MapPin, Minus, Plus } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import {
   BIG_NUDGE_METRES,
   NUDGE_METRES,
   directionOf,
+  pointToSave,
   nudge,
   type Direction,
 } from '@/domain/map/pin';
@@ -30,6 +31,7 @@ export interface PickerStreet {
 }
 
 export interface PinMapProps {
+  navigation?: { zoom: number; onZoom: (zoom: number) => void };
   point: Point;
   /** Open close in (a pin that's placed, or a street that was found), or out at the area. */
   close: boolean;
@@ -80,10 +82,16 @@ function StaticPinMap({
   describedBy,
   onMove,
   words,
+  navigation,
 }: PinMapProps & { words: PinPickerWords }) {
   const root = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Size | null>(null);
-  const [camera, setCamera] = useState<Camera>(() => ({ ...point, scale: close ? CLOSE : FAR }));
+  const [freeCamera, setCamera] = useState<Camera>(() => ({
+    ...point,
+    scale: close ? CLOSE : FAR,
+  }));
+  const camera = navigation ? { ...point, scale: CLOSE * 2 ** (18 - navigation.zoom) } : freeCamera;
+  const pan = useRef<{ x: number; y: number; start: Point; moved: boolean } | null>(null);
   /** Where the pin is while it's being dragged. */
   const [dragged, setDragged] = useState<Point | null>(null);
   const dragging = useRef(false);
@@ -147,7 +155,36 @@ function StaticPinMap({
         className={styles.svg}
         role="group"
         aria-label={label}
+        onPointerDown={(event) => {
+          if (!navigation || !event.isPrimary || event.button !== 0) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          pan.current = { x: event.clientX, y: event.clientY, start: point, moved: false };
+        }}
+        onPointerMove={(event) => {
+          const origin = pan.current;
+          if (!origin || !event.isPrimary) return;
+          const dx = event.clientX - origin.x,
+            dy = event.clientY - origin.y;
+          if (!origin.moved && Math.hypot(dx, dy) < 3) return;
+          origin.moved = true;
+          onMove({
+            lat: origin.start.lat + dy * camera.scale,
+            lng: origin.start.lng - (dx * camera.scale) / cosAt(origin.start.lat),
+          });
+        }}
+        onPointerUp={(event) => {
+          if (!pan.current || !event.isPrimary) return;
+          if (!pan.current.moved) {
+            const to = where(event);
+            onMove(pointAt(to.x, to.y));
+          }
+          pan.current = null;
+        }}
+        onPointerCancel={() => {
+          pan.current = null;
+        }}
         onClick={(event) => {
+          if (navigation) return;
           // A tap on the map puts the pin there (M38): no dragging needed.
           if ((event.target as Element).closest('[data-pin]')) return;
           const rect = root.current!.getBoundingClientRect();
@@ -160,7 +197,7 @@ function StaticPinMap({
           </pattern>
         </defs>
         <rect width={size.w} height={size.h} className={styles.land} />
-        <rect width={size.w} height={size.h} fill="url(#picker-grid)" />
+        {!navigation && <rect width={size.w} height={size.h} fill="url(#picker-grid)" />}
         <g aria-hidden="true">
           {streets.map((street) =>
             street.line.map((run, i) => (
@@ -182,49 +219,53 @@ function StaticPinMap({
             </text>
           ))}
         </g>
-        <g
-          data-pin
-          transform={`translate(${shown.x} ${shown.y})`}
-          className={styles.pin}
-          role="button"
-          tabIndex={0}
-          aria-label={pinLabel}
-          aria-describedby={describedBy}
-          onKeyDown={(event) => {
-            const direction = directionOf(event.key);
-            if (!direction) return;
-            event.preventDefault();
-            onMove(nudge(point, direction, event.shiftKey ? BIG_NUDGE_METRES : NUDGE_METRES));
-          }}
-          onPointerDown={(event) => {
-            event.currentTarget.setPointerCapture(event.pointerId);
-            dragging.current = true;
-          }}
-          onPointerMove={(event) => {
-            if (!dragging.current) return;
-            const to = where(event);
-            setDragged(pointAt(to.x, to.y));
-          }}
-          onPointerUp={() => {
-            dragging.current = false;
-            if (dragged) onMove(dragged);
-            setDragged(null);
-          }}
-        >
-          {/* 44px to take hold of, around a pin whose tip is the point. */}
-          <rect x={-22} y={-44} width={44} height={48} className={styles.hitArea} />
-          <path d="M0 0 C -5 -11 -14 -17 -14 -27 a 14 14 0 1 1 28 0 C 14 -17 5 -11 0 0 Z" />
-          <circle cx={0} cy={-27} r={5} />
-        </g>
+        {!navigation && (
+          <g
+            data-pin
+            transform={`translate(${shown.x} ${shown.y})`}
+            className={styles.pin}
+            role="button"
+            tabIndex={0}
+            aria-label={pinLabel}
+            aria-describedby={describedBy}
+            onKeyDown={(event) => {
+              const direction = directionOf(event.key);
+              if (!direction) return;
+              event.preventDefault();
+              onMove(nudge(point, direction, event.shiftKey ? BIG_NUDGE_METRES : NUDGE_METRES));
+            }}
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture(event.pointerId);
+              dragging.current = true;
+            }}
+            onPointerMove={(event) => {
+              if (!dragging.current) return;
+              const to = where(event);
+              setDragged(pointAt(to.x, to.y));
+            }}
+            onPointerUp={() => {
+              dragging.current = false;
+              if (dragged) onMove(dragged);
+              setDragged(null);
+            }}
+          >
+            {/* 44px to take hold of, around a pin whose tip is the point. */}
+            <rect x={-22} y={-44} width={44} height={48} className={styles.hitArea} />
+            <path d="M0 0 C -5 -11 -14 -17 -14 -27 a 14 14 0 1 1 28 0 C 14 -17 5 -11 0 0 Z" />
+            <circle cx={0} cy={-27} r={5} />
+          </g>
+        )}
       </svg>
-      <div className={styles.zoom}>
-        <button type="button" aria-label={words.zoomIn} onClick={() => zoom(0.5)}>
-          <Plus size={20} strokeWidth={2} aria-hidden="true" />
-        </button>
-        <button type="button" aria-label={words.zoomOut} onClick={() => zoom(2)}>
-          <Minus size={20} strokeWidth={2} aria-hidden="true" />
-        </button>
-      </div>
+      {!navigation && (
+        <div className={styles.zoom}>
+          <button type="button" aria-label={words.zoomIn} onClick={() => zoom(0.5)}>
+            <Plus size={20} strokeWidth={2} aria-hidden="true" />
+          </button>
+          <button type="button" aria-label={words.zoomOut} onClick={() => zoom(2)}>
+            <Minus size={20} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <p className={styles.standIn}>{words.standIn}</p>
     </div>
   );
@@ -243,6 +284,7 @@ const moves: Array<{ direction: Direction; Icon: typeof ArrowUp }> = [
  */
 export function PinPicker({
   settings,
+  address,
   point,
   close,
   streets,
@@ -251,6 +293,8 @@ export function PinPicker({
   onFailed,
 }: {
   settings: MapSettings;
+  /** A confirmed address uses the map centre as the pin, with controls over the map. */
+  address?: string;
   point: Point;
   close: boolean;
   streets: PickerStreet[];
@@ -259,6 +303,13 @@ export function PinPicker({
   onFailed: () => void;
 }) {
   const hint = useId();
+  const [zoom, setZoom] = useState(close ? 19 : 15);
+  const [adjusted, setAdjusted] = useState(false);
+  const move = (next: Point) => {
+    if (!pointToSave(next)) return;
+    setAdjusted(true);
+    onMove(next);
+  };
   const page = useMapScheme();
   const scheme = mapScheme(page, settings.provider !== 'google' || Boolean(settings.mapIdDark));
   const props: PinMapProps = {
@@ -267,34 +318,90 @@ export function PinPicker({
     streets,
     label: words.label,
     pinLabel: words.pin,
-    describedBy: hint,
-    onMove,
+    ...(address
+      ? { navigation: { zoom, onZoom: setZoom }, onMove: move }
+      : { describedBy: hint, onMove }),
   };
+  const arrows = moves.map(({ direction, Icon }) => (
+    <button
+      key={direction}
+      type="button"
+      className={address ? styles.control : styles.move}
+      aria-label={words.moves[direction]}
+      onClick={() => props.onMove(nudge(point, direction, NUDGE_METRES))}
+    >
+      <Icon size={20} strokeWidth={2} aria-hidden="true" />
+    </button>
+  ));
   return (
     <div className={styles.picker}>
-      <div className={styles.frame} data-map-scheme={scheme} data-provider={settings.provider}>
+      <div
+        className={address ? styles.locationFrame : styles.frame}
+        data-map-scheme={scheme}
+        data-provider={settings.provider}
+      >
         {settings.provider === 'google' ? (
           <GooglePinMap {...props} settings={settings} scheme={scheme} onFailed={onFailed} />
         ) : (
           <StaticPinMap {...props} words={words} />
         )}
+        {address && (
+          <>
+            <span className={styles.address}>
+              <MapPin size={18} aria-hidden="true" />
+              {address}
+            </span>
+            <span className={styles.centrePin} aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 20 20">
+                <path
+                  fill="currentColor"
+                  d="M2 9Q2 8 3 7L9 2Q10 1 11 2L17 7Q18 8 18 9V17Q18 18 17 18H12V12H8V18H3Q2 18 2 17Z"
+                />
+              </svg>
+            </span>
+            {!adjusted && <span className={styles.dragHint}>Drag the map to move the pin</span>}
+            <div
+              className={styles.controls}
+              role="group"
+              aria-label={words.movesLabel}
+              onKeyDown={(event) => {
+                const direction = directionOf(event.key);
+                if (!direction) return;
+                event.preventDefault();
+                move(nudge(point, direction, event.shiftKey ? BIG_NUDGE_METRES : NUDGE_METRES));
+              }}
+            >
+              <button
+                className={styles.control}
+                type="button"
+                aria-label={words.zoomIn}
+                disabled={zoom >= 21}
+                onClick={() => setZoom(Math.min(21, zoom + 1))}
+              >
+                <Plus size={20} aria-hidden="true" />
+              </button>
+              <button
+                className={styles.control}
+                type="button"
+                aria-label={words.zoomOut}
+                disabled={zoom <= 7}
+                onClick={() => setZoom(Math.max(7, zoom - 1))}
+              >
+                <Minus size={20} aria-hidden="true" />
+              </button>
+              {arrows}
+            </div>
+          </>
+        )}
       </div>
-      <div className={styles.moves} role="group" aria-label={words.movesLabel}>
-        {moves.map(({ direction, Icon }) => (
-          <button
-            key={direction}
-            type="button"
-            className={styles.move}
-            aria-label={words.moves[direction]}
-            onClick={() => onMove(nudge(point, direction, NUDGE_METRES))}
-          >
-            <Icon size={20} strokeWidth={2} aria-hidden="true" />
-          </button>
-        ))}
-        <p id={hint} className={`${styles.hint} type-body-sm`}>
-          {words.keyboard}
-        </p>
-      </div>
+      {!address && (
+        <div className={styles.moves} role="group" aria-label={words.movesLabel}>
+          {arrows}
+          <p id={hint} className={`${styles.hint} type-body-sm`}>
+            {words.keyboard}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

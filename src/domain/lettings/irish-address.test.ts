@@ -34,7 +34,7 @@ it('uses an Irish county and leaves unknown places editable', () => {
   });
   expect(suggestedAddress(['ROSE COTTAGE'])).toMatchObject({ area: '', county: '' });
 });
-it('validates manual entries and normalises optional Eircodes only on confirmation', () => {
+it('validates manual entries and normalises required Eircodes only on confirmation', () => {
   const base = {
     addressLine1: '  13 Oaklands Drive  ',
     area: 'Dublin 6',
@@ -47,8 +47,9 @@ it('validates manual entries and normalises optional Eircodes only on confirmati
     county: 'Dublin',
     eircode: 'D06 EN29',
   });
-  expect(confirmAddress(base).success).toBe(true);
+  expect(confirmAddress(base).success).toBe(false);
+  expect(confirmAddress({ ...base, eircode: '   ' }).success).toBe(false);
   for (const field of [{ addressLine1: '' }, { county: '' }, { area: '' }, { eircode: '123' }]) {
-    expect(confirmAddress({ ...base, ...field }).success).toBe(false);
+    expect(confirmAddress({ ...base, eircode: 'D06 EN29', ...field }).success).toBe(false);
   }
 });

@@ -22,7 +22,7 @@ export function Address({ value, change }: Props) {
     change({ addressInput: { ...fields!, ...patch } });
   }
   function field(
-    key: Exclude<keyof AddressInput, 'county'>,
+    key: 'addressLine1' | 'area' | 'eircode',
     label: string,
     max: number,
     autocomplete: string,
@@ -35,8 +35,19 @@ export function Address({ value, change }: Props) {
           type="text"
           maxLength={max}
           autoComplete={autocomplete}
-          value={fields?.[key] ?? ''}
-          onChange={(e) => edit({ [key]: e.target.value })}
+          required
+          value={
+            key === 'addressLine1'
+              ? [fields?.addressLine1, fields?.addressLine2].filter(Boolean).join(', ')
+              : (fields?.[key] ?? '')
+          }
+          onChange={(e) =>
+            edit(
+              key === 'addressLine1'
+                ? { addressLine1: e.target.value, addressLine2: undefined }
+                : { [key]: e.target.value },
+            )
+          }
           onBlur={
             key === 'eircode'
               ? (e) => {
@@ -58,11 +69,11 @@ export function Address({ value, change }: Props) {
       </div>
       <div className={s.addressGroup}>
         {field('addressLine1', 'Street address', 120, 'address-line1')}
-        {field('addressLine2', 'Apartment, building or townland (optional)', 120, 'address-line2')}
         {field('area', 'City or town', 80, 'address-level2')}
         <label className={s.addressField}>
           <span>County</span>
           <select
+            required
             name="county"
             autoComplete="address-level1"
             value={fields.county}
@@ -71,15 +82,15 @@ export function Address({ value, change }: Props) {
             <option value="">Select a county</option>
             {counties.map((c) => (
               <option key={c} value={c}>
-                County {c}
+                {c}
               </option>
             ))}
           </select>
           <ChevronDown size={20} aria-hidden="true" />
         </label>
-        {field('eircode', 'Eircode (optional)', 12, 'postal-code')}
+        {field('eircode', 'Eircode', 12, 'postal-code')}
       </div>
-      <p>Your Eircode stays private. You’ll choose how much of your address renters see.</p>
+      <p>Your Eircode stays private.</p>
     </div>
   );
 }

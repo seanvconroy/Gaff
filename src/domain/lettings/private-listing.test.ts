@@ -42,6 +42,12 @@ describe('Whole property listings', () => {
       expect(resumeListing(draft)).toEqual(draft);
     }
   });
+  it('takes an older draft without an Eircode back to its address and blocks publishing', () => {
+    const old = { ...home, step: 14, address: { ...home.address!, eircode: undefined } };
+    expect(resumeListing(old)).toEqual({ ...old, step: 1 });
+    expect(firstProblem(old, 3)).toBe(1);
+    expect(issue(old, 1, 3)).toContain('Eircode');
+  });
   it('requires an applicable rating and accepts an empty number', () => {
     expect(issue({ ...home, scale: 'current', rating: 'B' }, 7, 0)).toBeUndefined();
     expect(issue({ ...home, scale: 'previous', rating: 'B' }, 7, 0)).toBeTruthy();

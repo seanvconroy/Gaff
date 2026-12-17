@@ -7,7 +7,7 @@ import { MAP_BOUNDS } from '@/domain/map/camera';
 import type { MapFailure } from '@/domain/map/counts';
 import { BIG_NUDGE_METRES, NUDGE_METRES, directionOf, nudge } from '@/domain/map/pin';
 import type { Scheme } from '@/domain/map/theme';
-import type { Point } from '@/domain/places/geo';
+import { IRELAND, type Point } from '@/domain/places/geo';
 import { GoogleLoader, MapWatch, literal, type GoogleSettings } from './GoogleLoader';
 import type { PinMapProps } from './PinPicker';
 import styles from './PinPicker.module.css';
@@ -78,6 +78,7 @@ export function GooglePinMap({
   scheme,
   point,
   close,
+  navigation,
   label,
   pinLabel,
   onMove,
@@ -95,13 +96,34 @@ export function GooglePinMap({
           colorScheme={dark ? 'DARK' : 'LIGHT'}
           defaultCenter={point}
           defaultZoom={close ? 18 : 15}
-          restriction={{ latLngBounds: literal(MAP_BOUNDS), strictBounds: false }}
-          gestureHandling="cooperative"
+          restriction={{
+            latLngBounds: literal(navigation ? IRELAND : MAP_BOUNDS),
+            strictBounds: false,
+          }}
+          gestureHandling={navigation ? 'greedy' : 'cooperative'}
+          {...(navigation && {
+            center: point,
+            zoom: navigation.zoom,
+            minZoom: 7,
+            maxZoom: 21,
+          })}
+          onCameraChanged={
+            navigation
+              ? ({ detail: { center, zoom } }) => {
+                  if (zoom !== navigation.zoom) navigation.onZoom(zoom);
+                  if (
+                    Math.abs(center.lat - point.lat) > 1e-8 ||
+                    Math.abs(center.lng - point.lng) > 1e-8
+                  )
+                    onMove(center);
+                }
+              : undefined
+          }
           disableDefaultUI
-          cameraControl
+          cameraControl={!navigation}
           cameraControlOptions={{ position: ControlPosition.RIGHT_TOP }}
           clickableIcons={false}
-          keyboardShortcuts
+          keyboardShortcuts={!navigation}
           tilt={0}
           heading={0}
           tiltInteractionEnabled={false}
@@ -113,8 +135,12 @@ export function GooglePinMap({
           }}
         >
           <MapWatch onReady={ready} onFailed={failed} />
-          <Follow point={point} />
-          <Pin point={point} pinLabel={pinLabel} onMove={onMove} />
+          {!navigation && (
+            <>
+              <Follow point={point} />
+              <Pin point={point} pinLabel={pinLabel} onMove={onMove} />
+            </>
+          )}
         </Map>
       </div>
     </GoogleLoader>

@@ -9,7 +9,6 @@
 .header,
 .nav,
 .between,
-.policy,
 .counter,
 .reviewRow {
   display: flex;
@@ -135,8 +134,7 @@
 }
 
 .row span,
-.counter span,
-.policy span {
+.counter span {
   flex: 1;
 }
 
@@ -262,14 +260,9 @@ aside.row {
   background-color: var(--color-surface-2);
 }
 
-.policy,
 .counter {
-  padding: var(--space-3) 0;
   min-height: var(--size-row);
   border-top: 1px solid var(--color-border);
-}
-
-.counter {
   font-size: var(--type-heading-size);
   padding: var(--space-5) 0;
 }
@@ -287,13 +280,6 @@ aside.row {
   min-width: 2ch;
   text-align: center;
   font-weight: var(--type-body-weight);
-}
-
-.policy input {
-  width: 24px;
-  height: 24px;
-  accent-color: var(--color-brand);
-  flex: none;
 }
 
 .field {
@@ -445,11 +431,6 @@ aside.row {
 
   .features .tile {
     min-height: 104px;
-  }
-
-  .policy {
-    gap: var(--space-2);
-    flex-wrap: wrap;
   }
 
   .chip {

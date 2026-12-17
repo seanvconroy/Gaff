@@ -22,7 +22,7 @@ export const headings = [
   'Describe your property',
   'How much is the rent?',
   'When is it available?',
-  'How can renters contact you?',
+  'Show your phone number on the listing?',
   'Review your listing',
 ] as const;
 export const scales = {

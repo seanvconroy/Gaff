@@ -9,7 +9,6 @@ import {
   Check,
   Plus,
   Minus,
-  Mail,
   Sparkles,
   type LucideIcon,
 } from 'lucide-react';
@@ -25,8 +24,6 @@ import { Address } from './Address';
 import s from './listing.module.css';
 
 export type Profile = {
-  name: string;
-  email: string;
   phone: string;
   verified: boolean;
   check?: string;
@@ -118,9 +115,9 @@ export function Fields({
   usedPhotos,
 }: {
   v: Listing;
+  profile: Profile;
   change: (p: Partial<Listing>) => void;
   dates: { today: string; inAYear: string };
-  profile: Profile;
   generate: () => void;
   thinking: boolean;
   undo?: () => void;
@@ -378,43 +375,28 @@ export function Fields({
     case 13:
       return (
         <div className={s.stack}>
-          <div className={s.row}>
-            <Mail />
-            <span>
-              {profile.name}
-              <small>{profile.email}</small>
-            </span>
+          <div className={s.choices} role="group" aria-label="Phone number visibility">
+            <Choice active={!v.showPhone} click={() => change({ showPhone: false })}>
+              Keep it private
+            </Choice>
+            <Choice
+              active={v.showPhone}
+              click={() => change({ showPhone: true, phone: v.phone || profile.phone })}
+            >
+              Show my number
+            </Choice>
           </div>
-          <p>Enquiries come through Gaff. Your email stays private.</p>
-          <label className={s.policy}>
-            Show my phone number on this listing
-            <input
-              type="checkbox"
-              checked={v.showPhone}
-              onChange={(e) => change({ showPhone: e.target.checked })}
+          {v.showPhone && (
+            <TextField
+              label="Phone number"
+              name="phone"
+              type="tel"
+              autoComplete="tel"
+              maxLength={32}
+              value={v.phone}
+              onChange={(e) => change({ phone: e.target.value })}
             />
-          </label>
-          {v.showPhone &&
-            (profile.phone ? (
-              <p>
-                {profile.phone} ·{' '}
-                <a href="/profile" target="_blank" rel="noreferrer">
-                  Edit in profile
-                </a>
-              </p>
-            ) : (
-              <label className={s.field}>
-                Phone number
-                <input
-                  type="tel"
-                  autoComplete="tel"
-                  maxLength={32}
-                  value={v.phone}
-                  onChange={(e) => change({ phone: e.target.value })}
-                />
-                <small>Saved to your profile when you publish.</small>
-              </label>
-            ))}
+          )}
         </div>
       );
     default:

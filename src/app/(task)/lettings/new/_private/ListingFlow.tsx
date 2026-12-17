@@ -319,6 +319,9 @@ export function ListingFlow({
               : 'Drag to reorder.'}
         </p>
       )}
+      {step === 13 && (
+        <p>Renters can message you through Gaff. You can also let them call you directly.</p>
+      )}
       {step === 14 && <p>Check what renters will see before you publish.</p>}
     </div>
   );

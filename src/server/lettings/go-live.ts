@@ -429,15 +429,12 @@ export async function publishPrivateIn(tx: Tx, member: Member, id: string, phone
     throw new UserFacingError('Switch to your private landlord account.');
   const gate = goLiveGate(org);
   if (!gate.open) throw new UserFacingError(goLiveCopy.held[gate.reason](org.name));
-  if (phone && !org.phone) await setListerPhoneIn(tx, member, phone);
-  if (phone && org.phone && phone !== org.phone)
-    throw new UserFacingError('Your number changed. Refresh and check your contact details.');
   const detail = await lettingDetailIn(tx, id);
   if (!detail || detail.photos.length < 3 || !detail.letting.berRating)
     throw new UserFacingError('Check your photos and BER.');
   await tx
     .update(lettings)
-    .set({ criteriaSetAt: new Date(), onGaff: true })
+    .set({ criteriaSetAt: new Date(), onGaff: true, listingPhone: phone })
     .where(eq(lettings.id, id));
   const decision = await recordDecision(tx, {
     member,

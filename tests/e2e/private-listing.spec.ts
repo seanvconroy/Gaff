@@ -12,7 +12,9 @@ for (const exact of [false, true])
       const button = (name: string) => page.getByRole('button', { name, exact: true });
       const click = async (name: string) => button(name).click();
       const next = () => click('Next');
-      const capture = async (n: number | 'type' | '12-custom' | 'calendar' | 'selected-date') => {
+      const capture = async (
+        n: number | 'type' | '12-custom' | 'calendar' | 'selected-date' | 'phone',
+      ) => {
         if (!output) return;
         await page.waitForTimeout(380);
         await page.evaluate(() => document.fonts.ready);
@@ -375,9 +377,47 @@ for (const exact of [false, true])
       }
       await capture(13);
       await next();
-      await expect(page.getByLabel('Show my phone number on this listing')).not.toBeChecked();
+      await expect(
+        page.getByRole('heading', { name: 'Show your phone number on the listing?' }),
+      ).toBeVisible();
+      const phoneField = page.getByRole('textbox', { name: 'Phone number' });
+      await expect(button('Keep it private')).toHaveAttribute('aria-pressed', 'true');
+      await expect(phoneField).toHaveCount(0);
+      await expect(page.getByText('Mary Byrne')).toHaveCount(0);
+      await expectAccessible(page);
       await capture(14);
+      await click('Show my number');
+      await phoneField.fill('123');
       await next();
+      await expect(page.getByText('Enter a valid phone number.')).toBeVisible();
+      await phoneField.fill('087 123 4567');
+      await capture('phone');
+      await expectAccessible(page);
+      await click('Keep it private');
+      await expect(phoneField).toHaveCount(0);
+      if (exact) {
+        await click('Show my number');
+        await expect(phoneField).toHaveValue('087 123 4567');
+      }
+      await next();
+      await expect(
+        page.getByText(exact ? 'Through Gaff and by phone · 087 123 4567' : 'Through Gaff', {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await click('Edit Enquiries');
+      if (exact) {
+        await expect(phoneField).toHaveValue('087 123 4567');
+        await phoneField.fill('087 765 4321');
+      } else {
+        await expect(phoneField).toHaveCount(0);
+      }
+      await click('Save changes');
+      await expect(
+        page.getByText(exact ? 'Through Gaff and by phone · 087 765 4321' : 'Through Gaff', {
+          exact: true,
+        }),
+      ).toBeVisible();
       await expect(button('Verify identity')).toBeVisible();
       if (exact)
         await expect(page.getByText('12 Ranelagh Road', { exact: false }).first()).toBeVisible();
@@ -413,6 +453,10 @@ for (const exact of [false, true])
       await expect(
         page.getByRole('link', { name: 'Watch the tour on ' + provider }),
       ).toHaveAttribute('href', url);
+      await expect(page.getByRole('link', { name: 'Enquire', exact: true }).first()).toBeVisible();
+      await expect(page.locator('a[href="tel:0871234567"]')).toHaveCount(0);
+      if (exact) await expect(page.locator('a[href="tel:0877654321"]').first()).toBeVisible();
+      else await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
       await expect(page.locator('body')).toContainText('Ranelagh');
       await expect(page.locator('body')).toContainText('A year or longer');
       await expect(page.locator('body')).not.toContainText('Not indoors');

@@ -1,0 +1,1 @@
+ALTER TABLE "lettings" ADD COLUMN "listing_phone" text;

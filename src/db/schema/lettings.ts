@@ -94,6 +94,8 @@ export const lettings = pgTable(
      * of them (UX-SR-16, Q65), and a home that doesn't say is shown as close (UX-SR-23).
      */
     moreFacts: jsonb().$type<MoreFacts>(),
+    /** Public contact chosen for this private listing. Kept out of search and AI property facts. */
+    listingPhone: text(),
     /** UX-LS-6: the home in the lister's own words. Screened for protected grounds (rule 3). */
     description: text(),
     /**

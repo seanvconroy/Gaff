@@ -5,11 +5,20 @@ import {
   ArrowRight,
   Image as ImageIcon,
   ImagePlus,
+  Star,
   LayoutGrid,
   Trash2,
   TriangleAlert,
 } from 'lucide-react';
-import { type DragEvent, useEffect, useId, useRef, useState } from 'react';
+import {
+  type DragEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from './Button';
 import { Menu, MenuItem } from './Menu';
 import styles from './PhotoUploader.module.css';
@@ -23,6 +32,13 @@ export interface UploadedPhoto {
   srcSet?: string;
   /** M44: a floor plan comes after the photos and is never the cover. A photo unless said. */
   kind?: 'photo' | 'floor_plan';
+}
+
+export interface GalleryPicker {
+  room: number;
+  busy: boolean;
+  add: (files: File[]) => Promise<void>;
+  receive: (photos: UploadedPhoto[]) => void;
 }
 
 export type UploadResult = { ok: true; photo: UploadedPhoto } | { ok: false; message: string };
@@ -99,7 +115,9 @@ export function PhotoUploader({
   problem,
   onCount,
   onPhotos,
+  galleryPicker,
 }: {
+  galleryPicker?: (options: GalleryPicker) => ReactNode;
   photos: readonly UploadedPhoto[];
   /** The most photos there can be. */
   max: number;
@@ -119,6 +137,8 @@ export function PhotoUploader({
   onCount?: (count: number) => void;
 }) {
   const [tiles, setTiles] = useState<Tile[]>(() => photosThenPlans(photos.map(done)));
+  const [editing, setEditing] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [said, setSaid] = useState('');
   const [over, setOver] = useState(false);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -131,14 +151,27 @@ export function PhotoUploader({
   const keptPlans = kept.filter((tile) => isPlan(tile.photo));
   const room = max - tiles.filter((tile) => tile.state !== 'failed').length;
   const count = kept.length;
+  const busy = editing || tiles.some((t) => t.state === 'uploading');
+  // While the QR sheet is open the phone owns the photo list. Retain failed local tiles.
+  const receive = useCallback((incoming: UploadedPhoto[]) => {
+    setTiles((now) => {
+      const saved = now.filter((t) => t.state === 'done');
+      if (
+        saved.length === incoming.length &&
+        saved.every((tile, i) => tile.key === incoming[i]?.id)
+      )
+        return now;
+      return [...incoming.map(done), ...now.filter((t) => t.state !== 'done')];
+    });
+  }, []);
   useEffect(() => {
     onPhotos?.(
       keptPhotos.map((t) => t.photo),
-      tiles.some((t) => t.state !== 'done' && t.state !== 'failed'),
+      busy,
     );
     // Only notify the consumer when the actual tiles change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tiles]);
+  }, [tiles, busy]);
   useEffect(() => {
     onCount?.(count);
     // Only the number matters: a new function each render mustn't call it again.
@@ -196,6 +229,7 @@ export function PhotoUploader({
       .filter((file) => file.type.startsWith('image/') || looksLikeHeic(file))
       .slice(0, room);
     if (taken.length === 0) return;
+    setSaveError('');
     const added = taken.map((file) => {
       made += 1;
       return { key: `new-${made}`, state: 'uploading' as const, file };
@@ -221,7 +255,16 @@ export function PhotoUploader({
       return [...ids.map((id) => byId.get(id)!).filter(Boolean), ...rest];
     });
     setSaid(what);
-    await reorder(ids);
+    setSaveError('');
+    setEditing(true);
+    try {
+      await reorder(ids);
+    } catch {
+      setTiles(tiles);
+      setSaveError('Couldn’t save the photo order. Please try again.');
+    } finally {
+      setEditing(false);
+    }
   }
 
   const isPlanId = (id: string) => keptPlans.some((tile) => tile.key === id);
@@ -246,10 +289,12 @@ export function PhotoUploader({
     const plan = isPlanId(dragging);
     // A floor plan can't be dragged among the photos, nor a photo among the floor plans.
     if (plan !== isPlanId(target)) return;
-    const group = (plan ? keptPlans : keptPhotos)
-      .map((tile) => tile.key)
-      .filter((id) => id !== dragging);
-    group.splice(group.indexOf(target), 0, dragging);
+    const group = (plan ? keptPlans : keptPhotos).map((tile) => tile.key);
+    const from = group.indexOf(dragging);
+    const to = group.indexOf(target);
+    if (from < 0 || to < 0) return;
+    group.splice(from, 1);
+    group.splice(to, 0, dragging);
     const ids = plan
       ? [...keptPhotos.map((tile) => tile.key), ...group]
       : [...group, ...keptPlans.map((tile) => tile.key)];
@@ -280,56 +325,74 @@ export function PhotoUploader({
   async function take(id: string) {
     replace(id, null);
     setSaid('Photo removed.');
-    await remove(id);
+    setSaveError('');
+    setEditing(true);
+    try {
+      await remove(id);
+    } catch {
+      setTiles(tiles);
+      setSaveError('Couldn’t remove the photo. Please try again.');
+    } finally {
+      setEditing(false);
+    }
   }
 
   const filesIn = (event: DragEvent) => Array.from(event.dataTransfer?.files ?? []);
 
   return (
-    <div className={styles.uploader}>
-      <div
-        className={`${styles.drop} ${over ? styles.over : ''}`}
-        onDragOver={(event) => {
-          if (dragging) return;
-          event.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(event) => {
-          if (dragging) return;
-          event.preventDefault();
-          setOver(false);
-          void add(filesIn(event));
-        }}
-      >
-        <ImagePlus className={styles.dropIcon} size={24} strokeWidth={1.75} aria-hidden="true" />
-        <p id={hintId} className={styles.dropText}>
-          {room > 0
-            ? `Drag photos here, or choose them. Up to ${max}, and the first is the cover.`
-            : `That’s ${max} photos, the most a home can have.`}
-        </p>
-        <Button
-          variant="secondary"
-          disabled={room <= 0}
-          aria-describedby={problem ? `${problemId} ${hintId}` : hintId}
-          onClick={() => input.current?.click()}
-        >
-          Choose photos
-        </Button>
-        <input
-          ref={input}
-          type="file"
-          hidden
-          multiple
-          accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*"
-          aria-label="Choose photos"
-          onChange={(event) => {
-            const files = Array.from(event.currentTarget.files ?? []);
-            event.currentTarget.value = '';
-            void add(files);
+    <div className={galleryPicker ? styles.gallery : styles.uploader}>
+      {galleryPicker ? (
+        galleryPicker({ room, busy, add, receive })
+      ) : (
+        <div
+          className={`${styles.drop} ${over ? styles.over : ''}`}
+          onDragOver={(event) => {
+            if (dragging) return;
+            event.preventDefault();
+            setOver(true);
           }}
-        />
-      </div>
+          onDragLeave={() => setOver(false)}
+          onDrop={(event) => {
+            if (dragging) return;
+            event.preventDefault();
+            setOver(false);
+            void add(filesIn(event));
+          }}
+        >
+          <ImagePlus className={styles.dropIcon} size={24} strokeWidth={1.75} aria-hidden="true" />
+          <p id={hintId} className={styles.dropText}>
+            {room > 0
+              ? `Drag photos here, or choose them. Up to ${max}, and the first is the cover.`
+              : `That’s ${max} photos, the most a home can have.`}
+          </p>
+          <Button
+            variant="secondary"
+            disabled={room <= 0}
+            aria-describedby={problem ? `${problemId} ${hintId}` : hintId}
+            onClick={() => input.current?.click()}
+          >
+            Choose photos
+          </Button>
+          <input
+            ref={input}
+            type="file"
+            hidden
+            multiple
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*"
+            aria-label="Choose photos"
+            onChange={(event) => {
+              const files = Array.from(event.currentTarget.files ?? []);
+              event.currentTarget.value = '';
+              void add(files);
+            }}
+          />
+        </div>
+      )}
+      {saveError && (
+        <p className={styles.problem} role="alert">
+          {saveError}
+        </p>
+      )}
       {problem ? (
         <p id={problemId} className={styles.problem}>
           <TriangleAlert size={20} strokeWidth={1.75} aria-hidden="true" />
@@ -377,7 +440,7 @@ export function PhotoUploader({
               <li
                 key={tile.key}
                 className={`${styles.tile} ${dragging === tile.key ? styles.lifted : ''}`}
-                draggable
+                draggable={!busy}
                 onDragStart={(event) => {
                   setDragging(tile.key);
                   event.dataTransfer.effectAllowed = 'move';
@@ -396,7 +459,15 @@ export function PhotoUploader({
                 <img
                   src={tile.photo.href}
                   srcSet={tile.photo.srcSet}
-                  sizes={tile.photo.srcSet ? '(min-width: 900px) 25vw, 50vw' : undefined}
+                  sizes={
+                    tile.photo.srcSet
+                      ? galleryPicker
+                        ? position === 0
+                          ? '(min-width: 700px) 640px, 100vw'
+                          : '(min-width: 700px) 320px, 50vw'
+                        : '(min-width: 900px) 25vw, 50vw'
+                      : undefined
+                  }
                   alt={name}
                   className={`${styles.photo} ${plan ? styles.plan : ''}`}
                   draggable={false}
@@ -404,39 +475,54 @@ export function PhotoUploader({
                 {plan ? (
                   <span className={styles.cover}>Floor plan</span>
                 ) : position === 0 ? (
-                  <span className={styles.cover}>Cover</span>
+                  <span className={styles.cover}>{galleryPicker ? 'Cover photo' : 'Cover'}</span>
                 ) : null}
-                <span className={styles.more}>
-                  <Menu label={name}>
-                    {position > 0 ? (
-                      <MenuItem icon={ArrowLeft} onSelect={() => move(tile.key, -1)}>
-                        Move earlier
-                      </MenuItem>
-                    ) : null}
-                    {position < group.length - 1 ? (
-                      <MenuItem icon={ArrowRight} onSelect={() => move(tile.key, 1)}>
-                        Move later
-                      </MenuItem>
-                    ) : null}
-                    {setKind ? (
-                      plan ? (
-                        <MenuItem icon={ImageIcon} onSelect={() => void mark(tile.key, 'photo')}>
-                          Mark as a photo
-                        </MenuItem>
-                      ) : (
+                {!busy && (
+                  <span className={styles.more}>
+                    <Menu label={name}>
+                      {galleryPicker && !plan && position > 0 && (
                         <MenuItem
-                          icon={LayoutGrid}
-                          onSelect={() => void mark(tile.key, 'floor_plan')}
+                          icon={Star}
+                          onSelect={() =>
+                            void putInOrder(
+                              [tile.key, ...kept.filter((t) => t !== tile).map((t) => t.key)],
+                              'Cover photo changed.',
+                            )
+                          }
                         >
-                          Mark as floor plan
+                          Make cover photo
                         </MenuItem>
-                      )
-                    ) : null}
-                    <MenuItem icon={Trash2} destructive onSelect={() => void take(tile.key)}>
-                      Remove
-                    </MenuItem>
-                  </Menu>
-                </span>
+                      )}
+                      {position > 0 ? (
+                        <MenuItem icon={ArrowLeft} onSelect={() => move(tile.key, -1)}>
+                          Move earlier
+                        </MenuItem>
+                      ) : null}
+                      {position < group.length - 1 ? (
+                        <MenuItem icon={ArrowRight} onSelect={() => move(tile.key, 1)}>
+                          Move later
+                        </MenuItem>
+                      ) : null}
+                      {setKind ? (
+                        plan ? (
+                          <MenuItem icon={ImageIcon} onSelect={() => void mark(tile.key, 'photo')}>
+                            Mark as a photo
+                          </MenuItem>
+                        ) : (
+                          <MenuItem
+                            icon={LayoutGrid}
+                            onSelect={() => void mark(tile.key, 'floor_plan')}
+                          >
+                            Mark as floor plan
+                          </MenuItem>
+                        )
+                      ) : null}
+                      <MenuItem icon={Trash2} destructive onSelect={() => void take(tile.key)}>
+                        Remove
+                      </MenuItem>
+                    </Menu>
+                  </span>
+                )}
               </li>
             );
           })}

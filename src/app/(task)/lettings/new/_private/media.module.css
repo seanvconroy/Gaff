@@ -1,0 +1,239 @@
+.drop,
+.bar,
+.transfer,
+.actions,
+.tour {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+}
+
+.drop,
+.transfer {
+  text-align: center;
+  place-items: center;
+  align-content: center;
+  gap: var(--space-4);
+}
+
+.drop {
+  min-height: clamp(300px, 42dvh, 480px);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  padding: var(--space-8) var(--space-4);
+}
+
+.drop .actions {
+  width: min(100%, 240px);
+}
+
+.art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  color: var(--color-brand-text);
+  height: 76px;
+  width: 88px;
+  margin-bottom: var(--space-3);
+}
+
+.art::before,
+.art::after {
+  content: '';
+  position: absolute;
+  inset: var(--space-2) var(--space-1);
+  border-radius: var(--radius-md);
+  z-index: -1;
+  background-color: var(--color-surface-0);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-raised);
+}
+
+.art::before {
+  background-color: var(--color-brand-bg);
+  transform: translate(-9%, -12%) rotate(-12deg);
+}
+
+.art::after {
+  transform: rotate(5deg);
+}
+
+.art svg {
+  transform: rotate(5deg);
+}
+
+.desktop {
+  display: none;
+}
+
+.drop > span,
+.bar > span,
+.problem,
+.transfer span,
+.previewLink {
+  color: var(--color-ink-muted);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-line);
+}
+
+.bar,
+.bar .actions,
+.saved,
+.previewLink,
+.url {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.bar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.selection {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  gap: var(--space-3);
+}
+
+.preview,
+.more {
+  aspect-ratio: 3 / 2;
+  background-color: var(--color-surface-2);
+  border-radius: var(--radius-md);
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-height: var(--size-control);
+}
+
+.preview {
+  overflow: hidden;
+}
+
+.preview span {
+  position: absolute;
+  inset-inline: var(--space-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background-color: var(--color-surface-2);
+}
+
+.preview button,
+.url button,
+.more {
+  color: inherit;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+}
+
+.more {
+  gap: var(--space-1);
+  align-content: center;
+  font-weight: var(--type-title-weight);
+}
+
+.preview button,
+.url button {
+  display: grid;
+  place-items: center;
+  width: var(--size-target);
+  height: var(--size-target);
+  background-color: var(--color-surface-0);
+  border-radius: var(--radius-pill);
+}
+
+.preview button {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  box-shadow: var(--shadow-raised);
+}
+
+.transfer span {
+  font-weight: var(--type-title-weight);
+}
+
+.tour label {
+  font-weight: var(--type-title-weight);
+}
+
+.tour label span {
+  color: var(--color-ink-muted);
+  font-weight: var(--type-body-weight);
+}
+
+.url {
+  padding-inline: var(--space-4) var(--space-1);
+  height: var(--size-control);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-ink-muted);
+}
+
+.url input {
+  min-width: 0;
+  flex: 1;
+  font: inherit;
+  color: var(--color-ink);
+  height: var(--size-control);
+  padding: 0;
+  border: 0;
+  outline: none;
+  background-color: transparent;
+}
+
+.url:focus-within {
+  outline: 2px solid var(--color-brand);
+  outline-offset: -1px;
+}
+
+.url:has([aria-invalid='true']) {
+  border-color: var(--color-danger);
+}
+
+.problem {
+  color: var(--color-danger);
+}
+
+.previewLink {
+  width: fit-content;
+  min-height: var(--size-target);
+  color: var(--color-brand-text);
+}
+
+.transfer p {
+  max-width: 38ch;
+}
+
+.drop[data-over='true'],
+.bar[data-over='true'],
+.selection[data-over='true'],
+.more:hover,
+.preview button:hover,
+.url button:hover {
+  background-color: var(--color-brand-bg);
+  border-color: var(--color-brand);
+}
+
+@media (width > 900px) {
+  .desktop {
+    display: block;
+  }
+
+  .handset {
+    display: none;
+  }
+}

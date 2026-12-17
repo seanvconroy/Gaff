@@ -164,3 +164,33 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+.gallery {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-4);
+}
+
+.gallery .grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.gallery .tile:first-child {
+  grid-column: 1 / -1;
+}
+
+.gallery .tile:not(.failed) {
+  aspect-ratio: 3 / 2;
+}
+
+.gallery .more {
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  border-radius: var(--radius-pill);
+}
+
+.gallery .cover {
+  inset-block-start: var(--space-3);
+  inset-inline-start: var(--space-3);
+}

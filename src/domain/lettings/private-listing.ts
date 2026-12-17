@@ -1,3 +1,4 @@
+import { videoTour, tourError } from './video-tour';
 import { addressInput, confirmAddress } from './irish-address';
 import { z } from 'zod';
 import { minimumStays } from '@/domain/criteria/criteria';
@@ -6,7 +7,7 @@ import { counties, lettingFields, parseEuroToCents } from './new-letting';
 
 // These IDs are persisted in existing drafts and used by the pin route and review links.
 // Change the journey order independently of those IDs.
-export const listingOrder: readonly number[] = [1, 2, 0, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+export const listingOrder: readonly number[] = [1, 2, 0, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14];
 export const headings = [
   'What type of property are you letting?',
   'Enter your address',
@@ -91,6 +92,7 @@ const privateFields = z.object({
   scale: z.enum(['current', 'previous']).optional(),
   rating: z.string().max(6).optional(),
   berNumber: z.string().max(9).default(''),
+  tourUrl: z.string().max(2048).optional(),
   description: z.string().max(4000).default(''),
   mark: z.string().max(64).optional(),
   rent: z.string().max(14).default(''),
@@ -114,6 +116,8 @@ export function resumeListing(saved?: Listing): Listing {
   // Keep old step IDs stable. Never turn a legacy street-only choice into a precise pin.
   if (saved.step === 3 || (saved.street && saved.locationConfirmed === undefined))
     saved = { ...saved, step: saved.step === 1 ? 1 : 2, street: false, locationConfirmed: false };
+  // Photo selection and arranging now share a single screen.
+  if (saved.step === 9) saved = { ...saved, step: 8 };
   // Earlier drafts could start with just a property type. Retain it for the details screen.
   return saved.address && confirmAddress(saved.address).success
     ? saved
@@ -158,6 +162,7 @@ export function issue(
       break;
     case 8:
     case 9:
+      if (v.tourUrl?.trim() && !videoTour(v.tourUrl)) return tourError;
       if (photos < 3) return 'Add at least three photos to continue.';
       break;
     case 10: {

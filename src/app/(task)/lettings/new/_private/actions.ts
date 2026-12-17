@@ -6,7 +6,7 @@ import { settlePersonIdentity } from '@/server/identity/provider-results';
 import { startPersonCheck } from '@/server/identity/person-checks';
 import { goLiveGateFor } from '@/server/lettings/go-live';
 import { draftDescription } from '@/server/lettings/drafted-description';
-import { persistPrivate } from '@/server/lettings/private-listing';
+import { persistPrivate, privateDraftMedia } from '@/server/lettings/private-listing';
 import { loadHome } from '@/server/lettings/drafts';
 import { pinFor } from '@/server/lettings/location';
 import { UserFacingError } from '@/server/errors';
@@ -56,4 +56,10 @@ export async function finishListing(id: string) {
     throw e;
   }
   return { error: 'Reopen this draft to publish it.' };
+}
+
+export async function draftPhotos(id: string) {
+  const home = await privateDraftMedia(await requireMember(), id);
+  if (!home) throw new UserFacingError('This draft is no longer available.');
+  return home.photos;
 }

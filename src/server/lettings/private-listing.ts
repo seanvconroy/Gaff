@@ -1,3 +1,4 @@
+import { videoTour } from '@/domain/lettings/video-tour';
 import { and, eq } from 'drizzle-orm';
 import { withOrg } from '@/db/client';
 import { lettingDrafts, organisations } from '@/db/schema';
@@ -24,6 +25,7 @@ export function privateAnswers(v: Listing, id: string | null) {
   const studio = v.type === 'studio';
   return draftAnswersSchema.parse({
     privateListing: v,
+    tourUrl: videoTour(v.tourUrl),
     ...v.address,
     propertyType: v.type,
     point: v.point,
@@ -59,6 +61,26 @@ export function privateAnswers(v: Listing, id: string | null) {
     },
   });
 }
+/** A QR code identifies a draft. Only its creator can use it to pick up the photos. */
+export async function privateDraftMedia(member: Member, id: string) {
+  if (
+    member.organisationKind !== 'private_landlord' ||
+    !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)
+  )
+    return null;
+  return withOrg(member.organisationId, async (tx) => {
+    const [row] = await tx
+      .select({ answers: lettingDrafts.answers })
+      .from(lettingDrafts)
+      .where(and(eq(lettingDrafts.id, id), eq(lettingDrafts.createdBy, member.userId)));
+    if (!row?.answers.privateListing) return null;
+    return {
+      address: row.answers.privateListing.address?.addressLine1,
+      photos: await photosIn(tx, { draftId: id }),
+    };
+  });
+}
+
 export async function privatePhone(member: Member) {
   const [org] = await withOrg(member.organisationId, (tx) =>
     tx

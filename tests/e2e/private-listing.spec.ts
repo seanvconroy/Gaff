@@ -38,7 +38,7 @@ for (const exact of [false, true])
       await expect(page.getByRole('heading', { name: 'Enter your address' })).toBeVisible();
       await expect(button('Save and exit')).toHaveCount(0);
       await expect(button('Back')).toHaveCount(0);
-      await expect(page.getByRole('progressbar', { name: 'Step 1 of 14' })).toBeVisible();
+      await expect(page.getByRole('progressbar', { name: 'Step 1 of 13' })).toBeVisible();
       await capture(1);
       const address = page.getByRole('combobox', { name: 'Eircode or address' });
       await address.fill('Ranelagh');
@@ -186,9 +186,25 @@ for (const exact of [false, true])
       await capture(8);
       await next();
       await expect(page.getByLabel('Choose photos')).toBeAttached();
+      await expectAccessible(page);
       await capture(9);
+      let uploader = page;
+      if (exact) {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await click('Add from phone');
+        await expect(page.getByRole('dialog').getByText(/Scan with your phone/)).toBeVisible();
+        const draft = new URL(page.url()).searchParams.get('draft');
+        expect(draft).toBeTruthy();
+        uploader = await page.context().newPage();
+        await uploader.setViewportSize({ width: 390, height: 844 });
+        const qr = page.getByRole('link', { name: /Open this draft’s photos/ });
+        const href = await qr.getAttribute('href');
+        expect(new URL(href!).searchParams.get('next')).toBe('/lettings/new/photos/' + draft);
+        await uploader.goto(href!);
+        await expect(uploader.getByRole('heading', { name: 'Add photos' })).toBeVisible();
+      }
       const files = process.env.PRIVATE_REVIEW_PHOTOS;
-      await page.getByLabel('Choose photos').setInputFiles(
+      await uploader.getByLabel('Choose photos').setInputFiles(
         files
           ? ['living', 'kitchen', 'bed'].map((name) => files + '/' + name + '.jpg')
           : [20, 90, 160].map((n) => ({
@@ -197,11 +213,56 @@ for (const exact of [false, true])
               buffer: aPng([n, 60, 150]),
             })),
       );
-      await expect(page.getByRole('list', { name: 'Photos' }).getByRole('img')).toHaveCount(3, {
-        timeout: 20000,
-      });
+      const selection = uploader.getByRole('dialog', { name: 'Upload photos' });
+      await expect(selection.getByText('3 photos selected')).toBeVisible();
+      await expect(selection.getByRole('img')).toHaveCount(3);
+      if (!exact) {
+        await capture(90);
+        await click('Remove selected photo 3');
+        await expect(selection.getByText('2 photos selected')).toBeVisible();
+        await selection
+          .getByLabel('Choose photos')
+          .setInputFiles(
+            files
+              ? [files + '/bed.jpg']
+              : [{ name: '160.png', mimeType: 'image/png', buffer: aPng([160, 60, 150]) }],
+          );
+      }
+      await selection.getByRole('button', { name: 'Upload', exact: true }).click();
+      if (exact) {
+        await expect(page.getByText('3 photos in your draft')).toBeVisible({ timeout: 20000 });
+        await click('Done');
+        await uploader.close();
+      }
+      const gallery = page.getByRole('list', { name: 'Photos' });
+      await expect(gallery.getByRole('img')).toHaveCount(3, { timeout: 20000 });
+      await expect(page.getByRole('heading', { name: 'Arrange your photos' })).toBeVisible();
+      if (!exact) {
+        const tiles = gallery.getByRole('listitem');
+        const original = await gallery.getByRole('img').nth(1).getAttribute('src');
+        await tiles.nth(1).dragTo(tiles.nth(2));
+        await expect(gallery.getByRole('img').nth(2)).toHaveAttribute('src', original!);
+        await expect(button('Next')).toBeEnabled();
+      }
+      const second = await gallery.getByRole('img').nth(1).getAttribute('src');
+      await click('Photo 2 of 3');
+      await page.getByRole('menuitem', { name: 'Make cover photo' }).click();
+      await expect(gallery.getByRole('img').first()).toHaveAttribute('src', second!);
+      await expect(button('Next')).toBeEnabled();
+      const tour = page.getByLabel('Video tour (optional)');
+      await tour.fill('https://youtube.com/channel/not-a-tour');
       await next();
-      await expect(page.getByRole('heading', { name: 'Choose your cover photo' })).toBeVisible();
+      await expect(page.getByText(/Enter a YouTube or Vimeo/)).toBeVisible();
+      const provider = exact ? 'Vimeo' : 'YouTube';
+      const url = exact
+        ? 'https://vimeo.com/123456789'
+        : 'https://www.youtube.com/watch?v=abc123def45';
+      await tour.fill(exact ? url : 'https://youtu.be/abc123def45?si=example');
+      await expect(page.getByRole('link', { name: 'Preview on ' + provider })).toHaveAttribute(
+        'href',
+        url,
+      );
+      await expectAccessible(page);
       await capture(10);
       await next();
       const desc = page.getByLabel('Property description');
@@ -227,6 +288,9 @@ for (const exact of [false, true])
         await expect(page.getByText('12 Ranelagh Road', { exact: false }).first()).toBeVisible();
       else await expect(page.getByText('12 Ranelagh Road', { exact: false })).toHaveCount(0);
       if (exact) await expect(page.getByText('Exempt', { exact: true })).toBeVisible();
+      await expect(
+        page.getByRole('link', { name: 'Watch the tour on ' + provider }),
+      ).toHaveAttribute('href', url);
       await capture(15);
       await click('Edit Public location');
       await next();
@@ -248,6 +312,9 @@ for (const exact of [false, true])
       await page.waitForURL(/\/homes\//);
       await page.context().clearCookies();
       await page.reload();
+      await expect(
+        page.getByRole('link', { name: 'Watch the tour on ' + provider }),
+      ).toHaveAttribute('href', url);
       await expect(page.locator('body')).toContainText('Ranelagh');
       await expect(page.locator('body')).toContainText('A year or longer');
       await expect(page.locator('body')).not.toContainText('Not indoors');

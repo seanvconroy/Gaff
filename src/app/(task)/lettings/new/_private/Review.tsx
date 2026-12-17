@@ -1,3 +1,4 @@
+import { tidyPhone } from '@/domain/organisations/phone';
 import { tourLink } from '@/domain/lettings/more-facts';
 import { videoTour } from '@/domain/lettings/video-tour';
 import {
@@ -100,7 +101,11 @@ export function Review({
         'BER',
         v.rating === 'exempt' ? 'Exempt' : [v.rating, v.berNumber].filter(Boolean).join(' · '),
       )}
-      {row(13, 'Enquiries', v.showPhone ? 'Through Gaff or ' + v.phone : 'Through Gaff')}
+      {row(
+        13,
+        'Enquiries',
+        v.showPhone ? 'Through Gaff and by phone · ' + tidyPhone(v.phone) : 'Through Gaff',
+      )}
     </div>
   );
 }

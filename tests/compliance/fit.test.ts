@@ -76,6 +76,8 @@ describe('UX-MT-3: the letting details line is Gaff’s, in fixed words, and can
         'hiddenStage',
         // BA-10: what took it off: a report or Gaff's checks. A code.
         'hiddenAfter',
+        // Only a number accepted by tidyPhone on publication, never free-form letting details.
+        'listingPhone',
         'myhomeUrl',
         // BA-15: a development's home's number or door ("Apartment 12"): part of its address.
         'unitLabel',

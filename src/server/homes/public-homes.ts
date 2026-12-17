@@ -219,9 +219,11 @@ const columns = {
   licenceLapsedAt: organisations.licenceLapsedAt,
   identityVerifiedAt: organisations.identityVerifiedAt,
   listingsPausedAt: organisations.listingsPausedAt,
-  phone: sql<
-    string | null
-  >`case when ${lettings.moreFacts} #>> '{listing,showPhone}' = 'false' then null else ${organisations.phone} end`,
+  phone: sql<string | null>`case
+    when ${lettings.moreFacts} #>> '{listing,showPhone}' = 'false' then null
+    when ${lettings.moreFacts} #>> '{listing,showPhone}' = 'true' then coalesce(${lettings.listingPhone}, ${organisations.phone})
+    else ${organisations.phone}
+  end`,
   logoKey: organisations.logoKey,
   // BA-15: the development and type it belongs to, by their public references.
   developmentRef: developments.publicRef,

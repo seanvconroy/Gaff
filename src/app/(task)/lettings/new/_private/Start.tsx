@@ -46,8 +46,8 @@ export async function Start({
   const home = member && draft ? await loadHome(member, draft) : null;
   if (draft && !home) redirect('/lettings/new');
   if (home && !home.answers.privateListing) redirect(resumeHref(home.id));
-  const phone = member ? await privatePhone(member) : '';
   const initial = resumeListing(home?.answers.privateListing);
+  const phone = member ? await privatePhone(member) : '';
   if (initial.step === 2 && mapSettings()?.provider === 'google' && !pinPage)
     redirect('/lettings/' + draft + '/setup/pin');
   if (initial.step === 14 && member) await settlePersonIdentity(member.userId);
@@ -57,11 +57,11 @@ export async function Start({
   return (
     <ListingFlow
       key={draft ?? 'new'}
-      initial={{ ...initial, phone: phone || initial.phone }}
+      initial={initial}
       draft={draft ?? null}
       leaveHref={member ? '/lettings' : '/'}
       initialPhotos={home?.photos ?? []}
-      profile={{ name: person.name, email: person.email, phone, verified, check: check?.status }}
+      profile={{ phone, verified, check: check?.status }}
       dates={availableWindow()}
       map={mapSettings()}
       direct={photosGoStraightToStore()}

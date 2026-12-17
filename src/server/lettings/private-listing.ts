@@ -1,7 +1,7 @@
 import { videoTour } from '@/domain/lettings/video-tour';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, isNotNull } from 'drizzle-orm';
 import { withOrg } from '@/db/client';
-import { lettingDrafts, organisations } from '@/db/schema';
+import { lettingDrafts, lettings, organisations } from '@/db/schema';
 import { draftAnswersSchema } from '@/domain/lettings/add-letting';
 import {
   deposit,
@@ -81,14 +81,28 @@ export async function privateDraftMedia(member: Member, id: string) {
   });
 }
 
+/** Only suggest a number the landlord has used for listings. Never use a sign-in mobile. */
 export async function privatePhone(member: Member) {
-  const [org] = await withOrg(member.organisationId, (tx) =>
-    tx
+  return withOrg(member.organisationId, async (tx) => {
+    const [last] = await tx
+      .select({ phone: lettings.listingPhone })
+      .from(lettings)
+      .where(
+        and(
+          eq(lettings.organisationId, member.organisationId),
+          isNotNull(lettings.listingPhone),
+          isNotNull(lettings.liveAt),
+        ),
+      )
+      .orderBy(desc(lettings.liveAt))
+      .limit(1);
+    if (last?.phone) return last.phone;
+    const [org] = await tx
       .select({ phone: organisations.phone })
       .from(organisations)
-      .where(eq(organisations.id, member.organisationId)),
-  );
-  return org?.phone ?? '';
+      .where(eq(organisations.id, member.organisationId));
+    return org?.phone ?? '';
+  });
 }
 export async function persistPrivate(
   member: Member,

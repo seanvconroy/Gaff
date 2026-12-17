@@ -407,6 +407,13 @@
       "when": 1797440909773,
       "tag": "0057_organisation_logo",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1797550623247,
+      "tag": "0058_private_listing_phone",
+      "breakpoints": true
     }
   ]
 }

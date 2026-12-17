@@ -54,7 +54,11 @@ export function Address({
         } catch {
           if (!abort.signal.aborted) {
             token.current = '';
-            setNotice('Address search is unavailable. Try again shortly.');
+            setNotice(
+              link
+                ? 'We couldn’t confirm this address. Try searching again, or save and exit to come back later.'
+                : 'Address search is unavailable. Try again shortly.',
+            );
           }
         }
       },

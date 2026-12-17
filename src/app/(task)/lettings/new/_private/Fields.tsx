@@ -173,7 +173,11 @@ export function Fields({
             <span>
               {v.address?.addressLine1}
               <small>
-                {[v.address?.addressLine2, v.address?.area, v.address?.county, v.address?.eircode]
+                {[
+                  v.address?.addressLine2,
+                  publicLocation({ ...v, street: false }),
+                  v.address?.eircode,
+                ]
                   .filter(Boolean)
                   .join(', ')}
               </small>
@@ -186,7 +190,12 @@ export function Fields({
                 point={v.point ?? pin.point}
                 close={pin.from === 'street' || pin.from === 'pin'}
                 streets={pin.streets}
-                words={{ ...mapWords, ...pinWords, label: pinWords.mapLabel }}
+                words={{
+                  ...mapWords,
+                  ...pinWords,
+                  label: pinWords.mapLabel,
+                  standIn: 'Illustrative map',
+                }}
                 onMove={(point) => change({ point })}
                 onFailed={() => setFailed(true)}
               />

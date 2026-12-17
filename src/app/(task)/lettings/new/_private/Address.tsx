@@ -1,41 +1,123 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { MapPin, Search, X } from 'lucide-react';
+import { ChevronDown, MapPin, Pencil, Search, X } from 'lucide-react';
 import type { Listing } from '@/domain/lettings/private-listing';
+import { addressCase, formattedAddress, type AddressInput } from '@/domain/lettings/irish-address';
+import { counties, normaliseEircode } from '@/domain/lettings/new-letting';
 import s from './listing.module.css';
 
-type Choice = { title: string; link?: string; address?: Listing['address'] };
-type ResponseData = {
-  choices?: Choice[];
+type Choice = {
+  title: string;
+  link?: string;
   address?: Listing['address'];
-  token?: string;
-  preview?: boolean;
-  sample?: Choice;
-  unavailable?: boolean;
+  prefill?: AddressInput;
 };
-export function Address({
-  value,
-  change,
-}: {
-  value: Listing;
-  change: (patch: Partial<Listing>) => void;
-}) {
+type ResponseData = { choices?: Choice[]; address?: Listing['address']; token?: string };
+type Props = { value: Listing; change: (patch: Partial<Listing>) => void };
+
+export function Address({ value, change }: Props) {
+  const fields = value.addressInput ?? value.address;
+  if (!fields) return <SearchAddress value={value} change={change} />;
+  function edit(patch: Partial<AddressInput>) {
+    change({ addressInput: { ...fields!, ...patch } });
+  }
+  function field(
+    key: Exclude<keyof AddressInput, 'county'>,
+    label: string,
+    max: number,
+    autocomplete: string,
+  ) {
+    return (
+      <label className={s.addressField}>
+        <span>{label}</span>
+        <input
+          name={key}
+          type="text"
+          maxLength={max}
+          autoComplete={autocomplete}
+          value={fields?.[key] ?? ''}
+          onChange={(e) => edit({ [key]: e.target.value })}
+          onBlur={
+            key === 'eircode'
+              ? (e) => {
+                  const code = normaliseEircode(e.target.value);
+                  if (code && code !== e.target.value) edit({ eircode: code });
+                }
+              : undefined
+          }
+        />
+      </label>
+    );
+  }
+  return (
+    <div className={s.stack}>
+      <div className={s.addressGroup}>
+        <div className={s.addressField}>
+          <span>Country</span>Ireland
+        </div>
+      </div>
+      <div className={s.addressGroup}>
+        {field('addressLine1', 'Street address', 120, 'address-line1')}
+        {field('addressLine2', 'Apartment, building or townland (optional)', 120, 'address-line2')}
+        {field('area', 'City or town', 80, 'address-level2')}
+        <label className={s.addressField}>
+          <span>County</span>
+          <select
+            name="county"
+            autoComplete="address-level1"
+            value={fields.county}
+            onChange={(e) => edit({ county: e.target.value })}
+          >
+            <option value="">Select a county</option>
+            {counties.map((c) => (
+              <option key={c} value={c}>
+                County {c}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={20} aria-hidden="true" />
+        </label>
+        {field('eircode', 'Eircode (optional)', 12, 'postal-code')}
+      </div>
+      <p>Your Eircode stays private. You’ll choose how much of your address renters see.</p>
+    </div>
+  );
+}
+
+function suggestionLabel(title: string, query: string) {
+  const parts = title
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const code = normaliseEircode(parts.at(-1) ?? '');
+  if (code) parts.pop();
+  const byCode = code && normaliseEircode(query) === code;
+  const lines = parts.map(addressCase);
+  const first = byCode ? code : lines.shift() || code || title;
+  const secondary = [...lines, ...(code && !byCode ? [code] : [])];
+  if (!secondary.some((line) => line.toLowerCase() === 'ireland')) secondary.push('Ireland');
+  return (
+    <span>
+      {first}
+      <small>{secondary.join(', ')}</small>
+    </span>
+  );
+}
+
+function SearchAddress({ value, change }: Props) {
   const [options, setOptions] = useState<Choice[]>([]);
-  const [sample, setSample] = useState<Choice>();
-  const [previewTitle, setPreviewTitle] = useState('');
   const [notice, setNotice] = useState('');
   const [active, setActive] = useState(-1);
   const [link, setLink] = useState('');
-  const token = useRef<string>('');
+  const token = useRef('');
   const input = useRef<HTMLInputElement>(null);
   const query = value.query ?? '';
-  const selected = !!value.address;
   const onChange = useRef(change);
   useEffect(() => {
     onChange.current = change;
   });
   useEffect(() => {
-    if (selected || query.trim().length < 3) return;
+    if (query.trim().length < 3) return;
     const abort = new AbortController();
     const timer = setTimeout(
       async () => {
@@ -50,19 +132,15 @@ export function Address({
           if (!response.ok) throw Error();
           const data: ResponseData = await response.json();
           if (abort.signal.aborted) return;
-          setSample(data.preview ? data.sample : undefined);
           if (data.token) token.current = data.token;
           if (data.address) {
-            onChange.current({ address: data.address, point: undefined });
-            setNotice('');
+            onChange.current({ addressInput: formattedAddress(data.address) });
           } else {
             setOptions(data.choices ?? []);
             setNotice(
-              data.unavailable
-                ? 'Live address search is unavailable. Try again shortly.'
-                : data.choices?.length
-                  ? ''
-                  : 'No match. Try the full Eircode or add the town.',
+              data.choices?.length
+                ? ''
+                : 'No matches. Try adding the town or enter your address manually.',
             );
           }
         } catch {
@@ -70,42 +148,36 @@ export function Address({
             token.current = '';
             setNotice(
               link
-                ? 'We couldn’t confirm this address. Try searching again, or save and exit to come back later.'
-                : 'Address search is unavailable. Try again shortly.',
+                ? 'We couldn’t retrieve this address. Try again or enter it manually.'
+                : 'Address search is unavailable. You can enter your address manually.',
             );
           }
         }
       },
-      link ? 0 : 180,
+      link ? 0 : 200,
     );
     return () => {
       clearTimeout(timer);
       abort.abort();
     };
-  }, [query, selected, link]);
+  }, [query, link]);
+
   function reset() {
-    setPreviewTitle('');
-    setSample(undefined);
     setActive(-1);
     setOptions([]);
     setNotice('');
     setLink('');
   }
   function pick(option: Choice) {
-    if (sample && !option.address && !option.link) {
-      setOptions([]);
-      setActive(-1);
-      setPreviewTitle(option.title);
-      return;
-    }
     reset();
-    if (option.address) change({ address: option.address, point: undefined, query: option.title });
-    else if (option.link) setLink(option.link);
+    if (option.link) setLink(option.link);
+    else if (option.prefill || option.address)
+      change({ addressInput: option.prefill ?? option.address });
   }
   return (
-    <div className={s.stack}>
+    <div className={s.addressSearch}>
       <div className={s.search}>
-        <Search size={22} />
+        <Search size={20} aria-hidden="true" />
         <input
           ref={input}
           type="text"
@@ -118,19 +190,24 @@ export function Address({
           autoComplete="off"
           maxLength={180}
           placeholder="Enter an Eircode or address"
-          value={previewTitle || query}
+          value={query}
           onChange={(e) => {
             reset();
-            change({ query: e.target.value, address: undefined, point: undefined });
+            change({ query: e.target.value });
           }}
           onKeyDown={(e) => {
             if (e.key === 'Escape') reset();
             if (!options.length) return;
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault();
-              setActive(
-                (active + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length,
-              );
+              const next =
+                e.key === 'ArrowDown'
+                  ? (active + 1) % options.length
+                  : active <= 0
+                    ? options.length - 1
+                    : active - 1;
+              setActive(next);
+              document.getElementById('addr-' + next)?.scrollIntoView({ block: 'nearest' });
             }
             if (e.key === 'Enter' && options[active]) {
               e.preventDefault();
@@ -143,7 +220,7 @@ export function Address({
             aria-label="Clear address"
             onClick={() => {
               reset();
-              change({ query: '', address: undefined, point: undefined });
+              change({ query: '' });
               input.current?.focus();
             }}
           >
@@ -151,7 +228,15 @@ export function Address({
           </button>
         )}
       </div>
-      <div role="listbox" aria-label="Addresses" id="addresses" hidden={!options.length}>
+      {notice && <p role="status">{notice}</p>}
+      {options.length > 0 && <small>Suggested</small>}
+      <div
+        role="listbox"
+        aria-label="Addresses"
+        id="addresses"
+        hidden={!options.length}
+        className={s.suggestions}
+      >
         {options.map((o, i) => (
           <button
             id={'addr-' + i}
@@ -161,37 +246,29 @@ export function Address({
             aria-selected={active === i}
             onClick={() => pick(o)}
           >
-            <MapPin size={20} />
-            {o.title}
+            <MapPin size={22} aria-hidden="true" />
+            {suggestionLabel(o.title, query)}
           </button>
         ))}
       </div>
-      {notice && <p role="status">{notice}</p>}
-      {sample && !selected && (
-        <div>
-          <p role="status">
-            {previewTitle
-              ? 'This address is a preview only. Use the sample address to continue testing.'
-              : 'Live suggestions are for preview only.'}
-          </p>
-          <button type="button" className={s.link} onClick={() => pick(sample)}>
-            Use sample address · {sample.address?.addressLine1}
-          </button>
-        </div>
-      )}
-      {value.address && (
-        <div className={s.row}>
-          <MapPin />
-          <span>
-            {value.address.addressLine1}
-            <small>
-              {[value.address.addressLine2, value.address.area, value.address.eircode]
-                .filter(Boolean)
-                .join(', ')}
-            </small>
-          </span>
-        </div>
-      )}
+      <button
+        className={s.option}
+        type="button"
+        onClick={() => {
+          const code = normaliseEircode(query);
+          change({
+            addressInput: {
+              addressLine1: code ? '' : query.trim().slice(0, 120),
+              area: '',
+              county: '',
+              eircode: code ?? undefined,
+            },
+          });
+        }}
+      >
+        <Pencil size={20} aria-hidden="true" />
+        Enter address manually
+      </button>
     </div>
   );
 }

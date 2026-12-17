@@ -1,12 +1,16 @@
+import { addressInput } from './irish-address';
 import { z } from 'zod';
 import { minimumStays } from '@/domain/criteria/criteria';
 import { tidyPhone } from '@/domain/organisations/phone';
 import { counties, lettingFields, parseEuroToCents } from './new-letting';
 
+// These IDs are persisted in existing drafts and used by the pin route and review links.
+// Change the journey order independently of those IDs.
+export const listingOrder: readonly number[] = [1, 2, 3, 0, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 export const headings = [
   'What type of property are you letting?',
-  'Where’s your property?',
-  'Is this the right address?',
+  'Enter your address',
+  'Check your property’s location',
   'What location should renters see?',
   'How many rooms are there?',
   'Is your property furnished?',
@@ -68,6 +72,7 @@ export const privateSchema = z.object({
   type: z.enum(['house', 'apartment', 'studio']).optional(),
   query: z.string().max(180).optional(),
   address: postal.optional(),
+  addressInput: addressInput.optional(),
   point: z
     .object({ lat: z.number().min(51.3).max(55.5), lng: z.number().min(-10.7).max(-5.3) })
     .optional(),
@@ -94,6 +99,12 @@ export const privateSchema = z.object({
   phone: z.string().max(32).default(''),
 });
 export type Listing = z.infer<typeof privateSchema>;
+export function resumeListing(saved?: Listing): Listing {
+  if (!saved) return privateSchema.parse({ step: listingOrder[0] });
+  // Earlier drafts could start with just a property type. Retain it for the details screen.
+  return saved.address ? saved : { ...saved, step: listingOrder[0]! };
+}
+
 export const rooms = (v: Listing) => (v.type === 'studio' ? 0 : v.single + v.double + v.twin);
 export function deposit(v: Listing) {
   return v.deposit === 'none' ? 0 : parseEuroToCents(v.deposit === 'month' ? v.rent : v.amount);
@@ -111,7 +122,7 @@ export function issue(
       break;
     case 1:
     case 2:
-      if (!v.address) return 'Choose the address from the search results.';
+      if (!v.address) return 'Select an address or enter it manually.';
       break;
     case 4:
       if (v.type !== 'studio' && !rooms(v)) return 'Add at least one bedroom.';
@@ -160,7 +171,7 @@ export function issue(
   }
 }
 export function firstProblem(v: Listing, photos: number) {
-  return headings.findIndex((_, i) => Boolean(issue(v, i, photos)));
+  return listingOrder.find((id) => issue(v, id, photos)) ?? -1;
 }
 export function listingTitle(v: Listing) {
   return v.type === 'studio' ? 'Studio' : rooms(v) + '-bed ' + v.type;

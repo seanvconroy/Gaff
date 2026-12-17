@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signUpLandlord, expectNoSidewaysScroll } from './support';
+import { signUpLandlord, expectAccessible, expectNoSidewaysScroll } from './support';
 import { aPng } from '../fixtures/photos';
 
 test('Private landlord can resume, review, verify once and publish without a rent history', async ({
@@ -10,7 +10,7 @@ test('Private landlord can resume, review, verify once and publish without a ren
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const click = async (name: string) => button(name).click();
   const next = () => click('Next');
-  const capture = async (n: number) => {
+  const capture = async (n: number | 'type') => {
     if (!output) return;
     await page.waitForTimeout(380);
     await page.evaluate(() => document.fonts.ready);
@@ -33,21 +33,30 @@ test('Private landlord can resume, review, verify once and publish without a ren
     }
   };
   await signUpLandlord(page, 'Mary Byrne', { verified: false });
-  await expect(button('Apartment')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Enter your address' })).toBeVisible();
+  await expect(button('Save and exit')).toHaveCount(0);
+  await expect(button('Back')).toHaveCount(0);
+  await expect(page.getByRole('progressbar', { name: 'Step 1 of 15' })).toBeVisible();
   await capture(1);
-  await click('Apartment');
-  await next();
   const address = page.getByRole('combobox', { name: 'Eircode or address' });
   await address.fill('Ranelagh');
   await expect(page.getByRole('option').first()).toBeVisible();
   await capture(2);
   await page.getByRole('option').first().click();
   await next();
-  await expect(page.getByRole('heading', { name: 'Is this the right address?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Check your property’s location' })).toBeVisible();
   await capture(3);
   await next();
   await expect(button('Next')).toBeEnabled();
   await capture(4);
+  await next();
+  await expect(button('Apartment')).toBeVisible();
+  await expect(button('Next')).toBeDisabled();
+  await click('Back');
+  await expect(page.getByRole('button', { name: /Area only/ })).toBeVisible();
+  await next();
+  await click('Apartment');
+  await capture('type');
   await next();
   await click('Add Double bedrooms');
   await click('Add Single bedrooms');
@@ -114,7 +123,7 @@ test('Private landlord can resume, review, verify once and publish without a ren
   await capture(15);
   await click('Edit Public location');
   await next();
-  await expect(page.getByRole('heading', { name: 'Is this the right address?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Check your property’s location' })).toBeVisible();
   await next();
   await click('Save changes');
   await click('Edit Rooms');
@@ -138,42 +147,113 @@ test('Private landlord can resume, review, verify once and publish without a ren
   await capture(18);
 });
 
-test('Autocomplete previews stay unconfirmed until a separate sample is chosen', async ({
+test('A landlord can confirm suggestions, edit the address and enter it manually during an outage', async ({
   page,
 }) => {
+  test.setTimeout(80000);
+  const output = process.env.PRIVATE_LISTING_REVIEW;
+  const capture = async (name: string) => {
+    if (!output) return;
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await expectNoSidewaysScroll(page);
+      await page.screenshot({
+        path: output + '/' + width + '-' + name + '.png',
+        animations: 'disabled',
+      });
+    }
+  };
   await signUpLandlord(page, 'Anne Byrne', { verified: false });
-  await page.getByRole('button', { name: 'Apartment', exact: true }).click();
-  const next = page.getByRole('button', { name: 'Next', exact: true });
-  await next.click();
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const next = button('Next');
+  await expect(button('Save and exit')).toHaveCount(0);
+  const input = page.getByRole('combobox', { name: 'Eircode or address' });
+  const street = page.getByLabel('Street address', { exact: true });
+  const town = page.getByLabel('City or town', { exact: true });
+  const county = page.getByRole('combobox', { name: 'County' });
+  const code = page.getByLabel('Eircode (optional)', { exact: true });
+  await expect(button('Enter address manually')).toBeVisible();
+  await button('Enter address manually').click();
+  await expect(street).toHaveValue('');
+  await capture('manual');
+  await button('Back').click();
   const queries: string[] = [];
   await page.route('**/api/lettings/capture', async (route) => {
-    queries.push(route.request().postDataJSON().query);
-    await route.fulfill({
-      json: {
-        preview: true,
-        choices: [{ title: 'General Post Office, Dublin, D01 F5P2' }],
-        sample: {
-          title: '12 Ranelagh Road, Ranelagh, Dublin 6',
-          address: {
-            addressLine1: '12 Ranelagh Road',
-            area: 'Ranelagh, Dublin 6',
-            county: 'Dublin',
-            eircode: 'D06 F2X3',
-          },
-        },
+    const query = route.request().postDataJSON().query;
+    queries.push(query);
+    if (query === 'No match') return route.fulfill({ json: { choices: [] } });
+    if (query === 'Offline') return route.fulfill({ status: 503 });
+    const choices = [
+      ['Dublin 6', 'D06 EN29'],
+      ['Dublin 4', 'D04 E6V3'],
+      ['Longford', 'N39 N2C4'],
+    ].map(([area, eircode]) => ({
+      title: ['13 Oaklands Drive', area, eircode].join(', '),
+      prefill: {
+        addressLine1: '13 Oaklands Drive',
+        area,
+        county: area === 'Longford' ? 'Longford' : 'Dublin',
+        eircode,
       },
+    }));
+    return route.fulfill({
+      json: { choices: query === 'd06en29' ? choices.slice(0, 1) : choices },
     });
   });
-  const input = page.getByRole('combobox', { name: 'Eircode or address' });
-  await input.fill('D01 F5P2');
-  await expect(page.getByRole('option')).toBeVisible();
+  await input.fill('13 oaklands drive');
+  await expect(page.getByRole('option')).toHaveCount(3);
+  await expect(page.getByText(/preview only|sample address/i)).toHaveCount(0);
+  await capture('results');
   await input.press('ArrowDown');
   await input.press('Enter');
-  await expect(input).toHaveValue('General Post Office, Dublin, D01 F5P2');
-  await expect(next).toBeDisabled();
-  await page.getByRole('button', { name: /Use sample address/ }).click();
-  await expect(next).toBeEnabled();
+  await expect(street).toHaveValue('13 Oaklands Drive');
+  await expect(town).toHaveValue('Dublin 6');
+  await expect(county).toHaveValue('Dublin');
+  await expect(code).toHaveValue('D06 EN29');
+  expect(queries).toEqual(['13 oaklands drive']);
+  await expectAccessible(page);
+  await capture('confirm');
+  await expect(button('Save and exit')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/lettings\/new$/);
+  await button('Back').click();
+  await input.fill('d06en29');
+  await expect(page.getByRole('option')).toHaveCount(1);
+  await expect(page.getByRole('option')).toContainText('D06 EN29');
+  await page.getByRole('option').click();
+  await street.fill('13A Oaklands Drive');
   await next.click();
-  await expect(page.getByRole('heading', { name: 'Is this the right address?' })).toBeVisible();
-  expect(queries).toEqual(['D01 F5P2']);
+  await expect(page.getByText('13A Oaklands Drive', { exact: false })).toBeVisible();
+  await button('Back').click();
+  await expect(street).toHaveValue('13A Oaklands Drive');
+  await button('Back').click();
+  await input.fill('No match');
+  await expect(page.getByText(/No matches/)).toBeVisible();
+  await expect(button('Enter address manually')).toBeVisible();
+  await button('Clear address').click();
+  await expect(input).toHaveValue('');
+  await button('Return to address').click();
+  await expect(street).toHaveValue('13A Oaklands Drive');
+  await button('Back').click();
+  await input.fill('Offline');
+  await expect(page.getByText(/search is unavailable/)).toBeVisible();
+  await button('Enter address manually').click();
+  await street.fill('Sea View');
+  await town.fill('Kinvara');
+  await county.selectOption('Galway');
+  await code.fill('invalid');
+  await next.click();
+  await expect(page.getByRole('alert').filter({ hasText: 'valid Eircode' })).toBeVisible();
+  await code.fill('');
+  await expect(button('Save and exit')).toHaveCount(0);
+  await next.click();
+  await expect(button('Save and exit')).toBeVisible();
+  await button('Save and exit').click();
+  await page.waitForURL(/\/lettings$/);
+  await page.goto('/lettings/new');
+  await page
+    .getByRole('link', { name: /Sea View/ })
+    .first()
+    .click();
+  await expect(page.getByRole('heading', { name: 'Check your property’s location' })).toBeVisible();
+  await expect(page.getByText('Sea View', { exact: false })).toBeVisible();
 });

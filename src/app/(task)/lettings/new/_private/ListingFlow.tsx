@@ -1,12 +1,19 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { CircleCheck, ShieldCheck } from 'lucide-react';
-import { type Listing, headings, issue, firstProblem } from '@/domain/lettings/private-listing';
+import {
+  type Listing,
+  headings,
+  issue,
+  firstProblem,
+  listingOrder,
+} from '@/domain/lettings/private-listing';
+import { confirmAddress } from '@/domain/lettings/irish-address';
 import { MAX_HOME_PHOTOS } from '@/domain/lettings/photos';
 import type { MapSettings } from '@/lib/map';
 import type { PinState } from '@/server/lettings/location';
 import { Button, ButtonLink } from '@/ui/Button';
-import { WordmarkImage } from '@/ui/Wordmark';
+import { Wordmark, WordmarkImage } from '@/ui/Wordmark';
 import { PhotoUploader, type UploadedPhoto } from '@/ui/PhotoUploader';
 import {
   uploadPhotoAction,
@@ -24,6 +31,7 @@ const parts = ['Your property', 'Your listing', 'Rental terms and publication'];
 const saveProblem = 'Couldn’t save your changes. Please try again.';
 export function ListingFlow({
   initial,
+  leaveHref,
   draft,
   initialPhotos,
   profile,
@@ -32,6 +40,7 @@ export function ListingFlow({
   direct,
 }: {
   initial: Listing;
+  leaveHref: string;
   draft: string | null;
   initialPhotos: UploadedPhoto[];
   profile: Profile;
@@ -52,6 +61,11 @@ export function ListingFlow({
   const [pin, setPin] = useState<PinState | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const step = v.step;
+  const position = listingOrder.indexOf(step);
+  const canSave = position > 0 && !!v.address;
+  const [searchAgain, setSearchAgain] = useState(false);
+  const hasAddress = !!(v.addressInput ?? v.address);
+  const confirming = step === 1 && hasAddress && !searchAgain;
   const phase = step < 8 ? 0 : step < 11 ? 1 : 2;
   const review = step === 14;
   const verify = review && !profile.verified;
@@ -63,7 +77,7 @@ export function ListingFlow({
   useEffect(() => {
     window.scrollTo(0, 0);
     title.current?.focus({ preventScroll: true });
-  }, [step, live]);
+  }, [step, live, confirming]);
   useEffect(() => {
     if (step !== 2 || !id || !map) return;
     let cancelled = false;
@@ -95,8 +109,15 @@ export function ListingFlow({
     warn('');
     generation.current++;
     const next = { ...v, ...patch };
+    if (patch.addressInput) {
+      next.address = undefined;
+      next.point = undefined;
+      setSearchAgain(false);
+    }
     set(next);
     clearTimeout(timer.current);
+    // Search and unconfirmed edits stay local until Next confirms the location.
+    if (!canSave) return;
     timer.current = setTimeout(() => {
       void store(next);
     }, 500);
@@ -116,7 +137,7 @@ export function ListingFlow({
     }
   }
   async function move(to: number, exit = false, fromReview = false) {
-    if (saving || uploading) return;
+    if (saving || uploading || (exit && !canSave)) return;
     generation.current++;
     wait(true);
     warn('');
@@ -128,12 +149,25 @@ export function ListingFlow({
         ...(step === 2 && !v.point && pin ? { point: pin.point } : {}),
       };
       if (exit) {
-        if (idRef.current || v.type) await store(v);
-        window.location.assign(idRef.current ? '/lettings' : '/');
+        await store(next);
+        window.location.assign(idRef.current ? '/lettings' : leaveHref);
         return;
       }
-      if (to > step && !fromReview) {
-        const problem = issue(v, step, photos.length);
+      if (!fromReview && (to === 15 || listingOrder.indexOf(to) > position)) {
+        if (step === 1 && v.addressInput) {
+          const parsed = confirmAddress(v.addressInput);
+          if (!parsed.success) {
+            const problem = parsed.error.issues[0]!;
+            warn(problem.message);
+            document.getElementsByName(String(problem.path[0]))[0]?.focus();
+            return;
+          }
+          next.address = parsed.data;
+          next.addressInput = undefined;
+          next.query = undefined;
+          next.point = undefined;
+        }
+        const problem = issue(next, step, photos.length);
         if (problem) {
           warn(problem);
           return;
@@ -146,7 +180,10 @@ export function ListingFlow({
           }
         }
       }
-      if (step === 1) setPin(null);
+      if (step === 1) {
+        setPin(null);
+        setSearchAgain(false);
+      }
       if (next.step === 14) next.editing = false;
       await store(next.step === 15 ? v : next);
       // A full document change keeps Google's script and CSP on the pin page alone.
@@ -185,8 +222,11 @@ export function ListingFlow({
   const stageSize = [8, 3, 4];
   const currentError = issue(v, step, photos.length);
   const finishEdit = editing && !review && step !== 1 && step !== 2;
-  const target = finishEdit ? 14 : step + 1;
-  const proceed = () => void move(target);
+  const target = finishEdit ? 14 : (listingOrder[position + 1] ?? 15);
+  const proceed = () => {
+    if (step === 1 && searchAgain) setSearchAgain(false);
+    else void move(target);
+  };
   if (live)
     return (
       <main className={s.shell}>
@@ -205,15 +245,25 @@ export function ListingFlow({
   return (
     <div className={s.shell}>
       <header className={s.header}>
-        <WordmarkImage />
-        <button disabled={blocked} className={s.exit} onClick={() => void move(step, true)}>
-          Save and exit
-        </button>
+        {canSave ? (
+          <>
+            <WordmarkImage />
+            <button disabled={blocked} className={s.exit} onClick={() => void move(step, true)}>
+              Save and exit
+            </button>
+          </>
+        ) : (
+          <Wordmark href={leaveHref} />
+        )}
       </header>
       <main className={s.body}>
         <div className={s.head}>
           <h1 className="type-display" tabIndex={-1} ref={title}>
-            {step === 4 && v.type === 'studio' ? 'How many bathrooms are there?' : headings[step]}
+            {confirming
+              ? 'Confirm your address'
+              : step === 4 && v.type === 'studio'
+                ? 'How many bathrooms are there?'
+                : headings[step]}
           </h1>
           {step === 6 && <p>Select all the facilities that apply.</p>}
           {step === 8 && <p>Add at least 3 photos. We recommend 5 or more.</p>}
@@ -250,7 +300,11 @@ export function ListingFlow({
           ) : (
             <Fields
               key={step}
-              v={v}
+              v={
+                step === 1 && searchAgain
+                  ? { ...v, address: undefined, addressInput: undefined }
+                  : v
+              }
               change={change}
               dates={dates}
               profile={profile}
@@ -285,9 +339,9 @@ export function ListingFlow({
       <footer className={s.footer}>
         <div
           className={s.progress}
-          aria-label={'Step ' + (step + 1) + ' of 15'}
+          aria-label={'Step ' + (position + 1) + ' of 15'}
           role="progressbar"
-          aria-valuenow={step + 1}
+          aria-valuenow={position + 1}
           aria-valuemax={15}
         >
           {parts.map((part, i) => (
@@ -295,13 +349,24 @@ export function ListingFlow({
               key={part}
               aria-label={part}
               max={stageSize[i]}
-              value={Math.max(0, step + 1 - stageStart[i]!)}
+              value={Math.max(0, position + 1 - stageStart[i]!)}
             />
           ))}
         </div>
         <div className={s.nav}>
-          {step > 0 && (!editing || step === 2 || step === 3) ? (
-            <button className={s.link} disabled={blocked} onClick={() => void move(step - 1)}>
+          {confirming || (position > 0 && (!editing || step === 2 || step === 3)) ? (
+            <button
+              className={s.link}
+              disabled={blocked}
+              onClick={() => {
+                if (confirming) {
+                  warn('');
+                  if (v.addressInput && !Object.values(v.addressInput).some(Boolean))
+                    change({ addressInput: undefined });
+                  else setSearchAgain(true);
+                } else void move(listingOrder[position - 1]!);
+              }}
+            >
               Back
             </button>
           ) : (
@@ -314,8 +379,8 @@ export function ListingFlow({
             variant="primary"
             disabled={
               blocked ||
-              ((step === 0 || step === 1 || step === 5 || step === 8 || step === 9) &&
-                !!currentError)
+              (step === 1 && !hasAddress) ||
+              ((step === 0 || step === 5 || step === 8 || step === 9) && !!currentError)
             }
             onClick={proceed}
           >
@@ -323,13 +388,15 @@ export function ListingFlow({
               ? 'Uploading…'
               : saving
                 ? 'Saving…'
-                : verify
-                  ? 'Verify identity'
-                  : review
-                    ? 'Publish listing'
-                    : finishEdit
-                      ? 'Save changes'
-                      : 'Next'}
+                : step === 1 && searchAgain
+                  ? 'Return to address'
+                  : verify
+                    ? 'Verify identity'
+                    : review
+                      ? 'Publish listing'
+                      : finishEdit
+                        ? 'Save changes'
+                        : 'Next'}
           </Button>
         </div>
       </footer>

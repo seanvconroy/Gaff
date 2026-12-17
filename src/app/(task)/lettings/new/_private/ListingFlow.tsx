@@ -361,22 +361,6 @@ export function ListingFlow({
                   change={(tourUrl) => change({ tourUrl })}
                   submitted={!!error}
                 />
-                {photos.length > 0 && !v.description.trim() && !editing && (
-                  <div className={s.between}>
-                    <small>
-                      {v.detailsOnly
-                        ? 'AI will use property details only.'
-                        : `Our AI provider uses up to ${photoLimit} photos to draft your description.`}
-                    </small>
-                    <button
-                      type="button"
-                      className={s.link}
-                      onClick={() => change({ detailsOnly: !v.detailsOnly })}
-                    >
-                      {v.detailsOnly ? 'Undo' : 'Use details only'}
-                    </button>
-                  </div>
-                )}
               </div>
             )
           ) : step === 2 ? (

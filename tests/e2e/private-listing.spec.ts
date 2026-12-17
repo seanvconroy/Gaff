@@ -300,13 +300,8 @@ for (const exact of [false, true])
       await tour.fill(exact ? url : 'https://youtu.be/abc123def45?si=example');
       await expect(page.getByRole('link', { name: /Preview on/ })).toHaveCount(0);
       await expect(page.getByRole('checkbox', { name: /Use photos to draft/ })).toHaveCount(0);
-      await expect(button('Use details only')).toBeVisible();
-      if (exact) {
-        await click('Use details only');
-        await expect(page.getByText(/AI will use property details only/)).toBeVisible();
-        await click('Undo');
-        await click('Use details only');
-      }
+      await expect(button('Use details only')).toHaveCount(0);
+      await expect(page.getByText(/Our AI provider uses/)).toHaveCount(0);
       await expectAccessible(page);
       await capture(10);
       await next();

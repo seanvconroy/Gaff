@@ -117,10 +117,42 @@ for (const exact of [false, true])
       await click('Furnished');
       await capture(6);
       await next();
-      for (const name of ['Washing machine', 'Dishwasher', 'Balcony', 'Broadband'])
+      const facilities = [
+        'Parking',
+        'Bike storage',
+        'Broadband',
+        'Lift',
+        'Washing machine',
+        'Tumble dryer',
+        'Dishwasher',
+        'Step-free access',
+        'Garden or patio',
+        'Balcony or terrace',
+        'Pets allowed',
+        'Smoking allowed',
+      ];
+      await expect(page.getByRole('heading', { name: 'House rules' })).toHaveCount(0);
+      for (const name of facilities) {
+        await expect(button(name)).toHaveAttribute('aria-pressed', 'false');
         await click(name);
-      await page.getByRole('group', { name: 'Pets' }).getByText('Allowed', { exact: true }).click();
-      await page.getByRole('group', { name: 'Smoking indoors' }).getByText('Not allowed').click();
+        await expect(button(name)).toHaveAttribute('aria-pressed', 'true');
+      }
+      if (!exact) {
+        await click('Pets allowed');
+        await click('Smoking allowed');
+      }
+      await expectAccessible(page);
+      for (const [width, cols] of [
+        [390, 2],
+        [768, 3],
+        [1280, 4],
+      ] as const) {
+        await page.setViewportSize({ width, height: 900 });
+        await expectNoSidewaysScroll(page);
+        const first = await button('Parking').boundingBox();
+        expect((await button(facilities[cols - 1]!).boundingBox())!.y).toBe(first!.y);
+        expect((await button(facilities[cols]!).boundingBox())!.y).toBeGreaterThan(first!.y);
+      }
       await capture(7);
       await next();
       await click('On or after 24 May 2026');
@@ -191,7 +223,17 @@ for (const exact of [false, true])
       await page.reload();
       await expect(page.locator('body')).toContainText('Ranelagh');
       await expect(page.locator('body')).toContainText('A year or longer');
-      await expect(page.locator('body')).toContainText('Not indoors');
+      await expect(page.locator('body')).not.toContainText('Not indoors');
+      await expect(page.locator('body')).not.toContainText('No pets');
+      await page
+        .getByRole('button', { name: /Show all \d+$/ })
+        .first()
+        .click();
+      const sheet = page.getByRole('dialog');
+      for (const name of facilities.slice(0, 10)) await expect(sheet).toContainText(name);
+      for (const name of ['Pets allowed', 'Smoking allowed'])
+        await expect(sheet.getByText(name)).toHaveCount(exact ? 1 : 0);
+      await page.keyboard.press('Escape');
       if (exact) {
         await expect(page.locator('body')).toContainText('12 Ranelagh Road');
         await expect(page.getByRole('link', { name: /Get directions/ })).toBeVisible();

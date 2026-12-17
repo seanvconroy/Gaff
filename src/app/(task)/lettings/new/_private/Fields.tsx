@@ -9,14 +9,6 @@ import {
   Check,
   Plus,
   Minus,
-  CarFront,
-  WashingMachine,
-  Droplets,
-  Wifi,
-  Trees,
-  Fence,
-  ArrowUpDown,
-  Utensils,
   Mail,
   Sparkles,
   type LucideIcon,
@@ -25,6 +17,8 @@ import { useState, type ReactNode } from 'react';
 import { minimumStays, describeStay } from '@/domain/criteria/criteria';
 import { facilities, scales, type Listing } from '@/domain/lettings/private-listing';
 import { furnishing } from '@/domain/lettings/new-letting';
+import { facilityLabels } from '@/domain/lettings/facilities';
+import { facilityIcons } from '@/ui/facility-icons';
 import { Address } from './Address';
 import s from './listing.module.css';
 
@@ -35,17 +29,14 @@ export type Profile = {
   verified: boolean;
   check?: string;
 };
-const features: Record<(typeof facilities)[number], [string, LucideIcon]> = {
-  parking: ['Parking', CarFront],
-  washing_machine: ['Washing machine', WashingMachine],
-  dryer: ['Tumble dryer', Droplets],
-  dishwasher: ['Dishwasher', Utensils],
-  broadband: ['Broadband', Wifi],
-  garden: ['Garden', Trees],
-  balcony: ['Balcony', Fence],
-  lift: ['Lift', ArrowUpDown],
-};
-export const featureNames = (v: Listing) => v.facilities.map((key) => features[key][0]);
+const tiles = [...facilities, 'pets', 'smoking'] as const;
+type TileKey = (typeof tiles)[number];
+const facilityKey = (key: TileKey) => (key === 'garden' ? 'gardenPatio' : key);
+function selected(v: Listing, key: TileKey) {
+  return key === 'pets' || key === 'smoking' ? v[key] === true : v.facilities.includes(key);
+}
+export const featureNames = (v: Listing) =>
+  tiles.filter((k) => selected(v, k)).map((k) => facilityLabels[facilityKey(k)]);
 function Tile({
   icon: Icon,
   label,
@@ -199,40 +190,24 @@ export function Fields({
       );
     case 6:
       return (
-        <div className={s.stack}>
-          <div className={s.features}>
-            {facilities.map((k) => (
-              <Tile
-                key={k}
-                label={features[k][0]}
-                icon={features[k][1]}
-                active={v.facilities.includes(k)}
-                click={() =>
+        <div className={s.features}>
+          {tiles.map((k) => (
+            <Tile
+              key={k}
+              label={facilityLabels[facilityKey(k)]}
+              icon={facilityIcons[facilityKey(k)]}
+              active={selected(v, k)}
+              click={() => {
+                // Removing permission returns it to unspecified. Older drafts can still have an explicit ban.
+                if (k === 'pets' || k === 'smoking') change({ [k]: v[k] ? undefined : true });
+                else
                   change({
                     facilities: v.facilities.includes(k)
                       ? v.facilities.filter((a) => a !== k)
                       : [...v.facilities, k],
-                  })
-                }
-              />
-            ))}
-          </div>
-          <h2 className="type-heading">House rules</h2>
-          {(['pets', 'smoking'] as const).map((k) => (
-            <div
-              role="group"
-              aria-label={k === 'pets' ? 'Pets' : 'Smoking indoors'}
-              className={s.policy}
-              key={k}
-            >
-              <span>{k === 'pets' ? 'Pets' : 'Smoking indoors'}</span>
-              <Choice active={v[k] === true} click={() => change({ [k]: true })}>
-                Allowed
-              </Choice>
-              <Choice active={v[k] === false} click={() => change({ [k]: false })}>
-                Not allowed
-              </Choice>
-            </div>
+                  });
+              }}
+            />
           ))}
         </div>
       );

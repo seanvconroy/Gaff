@@ -301,7 +301,7 @@ export function ListingFlow({
                   ? 'How many bathrooms are there?'
                   : headings[step]}
           </h1>
-          {step === 6 && <p>Select all the facilities that apply.</p>}
+          {step === 6 && <p>Select all that apply.</p>}
           {step === 8 && <p>Add at least 3 photos. We recommend 5 or more.</p>}
           {step === 9 && <p>Drag to reorder. The first photo appears in search results.</p>}
           {step === 14 && <p>Check what renters will see before you publish.</p>}

@@ -368,6 +368,7 @@ function furnishing(text: string): Furnishing[] | undefined {
 }
 
 function parking(text: string): true | undefined {
+  text = text.replace(/\b(?:bike|bicycle|cycle) parking\b/g, ' ');
   if (/\bno (?:car )?parking\b/.test(text)) return undefined;
   return /\b(?:parking|car space|parking space|driveway|garage|off[- ]street)\b/.test(text)
     ? true
@@ -381,16 +382,21 @@ function parking(text: string): true | undefined {
  */
 type Fact = Exclude<Must, 'parking' | 'pets'>;
 const FACT_WORDS: Record<Fact, RegExp> = {
-  outdoor:
-    /\b(?:balcony|patio|outdoor space|outside space|roof terrace|back ?yard|(?:shared|communal) gardens?)\b/,
-  garden:
-    /\b(?<!(?:shared|communal|botanic) )garden\b(?! (?:road|street|avenue|ave|court|view|lane|city|centre|center|hill|vale|park|terrace|square|place))/,
+  outdoor: /\b(?:outdoor space|outside space|back ?yard|(?:shared|communal) gardens?)\b/,
+  garden: /\b(?:private|own) garden\b/,
+  gardenPatio:
+    /\bpatio\b|\b(?<!(?:shared|communal|botanic) )garden\b(?! (?:road|street|avenue|ave|court|view|lane|city|centre|center|hill|vale|park|terrace|square|place))/,
   washer: /\b(?:washing machine|washer)\b/,
   dishwasher: /\bdish ?washer\b/,
   dryer: /\b(?:tumble )?dr[iy]er\b/,
   ensuite: /\ben[- ]?suite\b/,
-  access:
-    /\b(?:ground[- ]floor|lift|elevator|step[- ]free|no stairs|no steps|wheelchair[- ]access(?:ible)?)\b/,
+  access: /\bground[- ]floor\b/,
+  lift: /\b(?:lift|elevator)\b/,
+  stepFree: /\b(?:step[- ]free|no stairs|no steps|wheelchair[- ]access(?:ible)?)\b/,
+  bikeStorage: /\b(?:bike|bicycle|cycle) (?:storage|shed|parking|store)\b/,
+  balcony: /\b(?:balcony|roof terrace)\b/,
+  smoking: /\b(?<!no |non |non-)smoking (?:indoors )?(?:allowed|permitted)\b/,
+  broadband: /\b(?:broadband|wi[- ]?fi)\b/,
   fibre: /\bfib(?:re|er)\b/,
   tour: /\b(?:video|virtual|3d) (?:tour|viewing)s?\b/,
 };

@@ -73,12 +73,14 @@ export function Review({
       {row(5, 'Furnishing', furnishing[v.furnishing!])}
       {row(
         6,
-        'Facilities and rules',
+        'Facilities',
         [
           ...featureNames(v),
-          v.pets ? 'Pets allowed' : 'No pets',
-          v.smoking ? 'Smoking allowed' : 'No smoking indoors',
-        ].join(' · '),
+          v.pets === false ? 'No pets' : '',
+          v.smoking === false ? 'No smoking indoors' : '',
+        ]
+          .filter(Boolean)
+          .join(' · ') || 'None selected',
       )}
       {row(
         7,

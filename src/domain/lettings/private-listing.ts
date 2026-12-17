@@ -46,13 +46,15 @@ export const scales = {
 };
 export const facilities = [
   'parking',
+  'bikeStorage',
+  'broadband',
+  'lift',
   'washing_machine',
   'dryer',
   'dishwasher',
-  'broadband',
+  'stepFree',
   'garden',
   'balcony',
-  'lift',
 ] as const;
 export const postal = z.object({
   addressLine1: z.string().trim().min(1).max(120),
@@ -140,10 +142,6 @@ export function issue(
       break;
     case 5:
       if (!v.furnishing) return 'Choose a furnishing option.';
-      break;
-    case 6:
-      if (v.pets === undefined || v.smoking === undefined)
-        return 'Choose a pet and smoking policy.';
       break;
     case 7:
       if (v.scale === 'exempt') break;

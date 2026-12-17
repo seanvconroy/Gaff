@@ -273,9 +273,24 @@ function shapesCondition(shapes: readonly (readonly Point[])[]): SQL {
   return sql`(h.lat is not null and (${sql.join(inside, sql` or `)}))`;
 }
 
+function listingFlag(
+  key: 'gardenPatio' | 'balcony' | 'bikeStorage' | 'stepFree' | 'pets' | 'smoking',
+) {
+  return sql`((h.more_facts -> 'listing' -> ${key}::text) is not distinct from 'true'::jsonb)`;
+}
+const gardenPatio = sql`(coalesce(h.outdoor in ('garden','shared_garden','patio'),false) or ${listingFlag('gardenPatio')})`;
+const balcony = sql`(coalesce(h.outdoor = 'balcony',false) or ${listingFlag('balcony')})`;
+
 /** UX-SR-23: a home misses a fact asked for unless its lister said it has it (`saysOf`). */
 const factMisses: Record<FactPoint, SQL> = {
-  outdoor: sql`h.outdoor is null or h.outdoor = 'none'`,
+  outdoor: sql`(h.outdoor is null or h.outdoor = 'none') and not (${gardenPatio} or ${balcony})`,
+  gardenPatio: sql`not ${gardenPatio}`,
+  balcony: sql`not ${balcony}`,
+  bikeStorage: sql`not ${listingFlag('bikeStorage')}`,
+  stepFree: sql`not ${listingFlag('stepFree')}`,
+  smoking: sql`not ${listingFlag('smoking')}`,
+  lift: sql`h.lift is not true`,
+  broadband: sql`h.broadband is null`,
   garden: sql`h.outdoor is distinct from 'garden'`,
   washer: sql`h.appliances is null or not (h.appliances @> '["washing_machine"]'::jsonb)`,
   dishwasher: sql`h.appliances is null or not (h.appliances @> '["dishwasher"]'::jsonb)`,
@@ -288,7 +303,14 @@ const factMisses: Record<FactPoint, SQL> = {
 
 /** Q88: `saysOf(home, fact) === 'no'`: the lister said the home hasn't it (`farOff`). */
 const factSaysNo: Record<FactPoint, SQL> = {
-  outdoor: sql`h.outdoor = 'none'`,
+  outdoor: sql`h.outdoor = 'none' and not (${gardenPatio} or ${balcony})`,
+  gardenPatio: sql`h.outdoor is not null and not ${gardenPatio}`,
+  balcony: sql`h.outdoor is not null and not ${balcony}`,
+  bikeStorage: sql`false`,
+  stepFree: sql`false`,
+  smoking: sql`h.more_facts #> '{listing,smoking}' = 'false'::jsonb`,
+  lift: sql`h.lift = false`,
+  broadband: sql`false`,
   garden: sql`h.outdoor <> 'garden'`,
   washer: sql`not (h.appliances @> '["washing_machine"]'::jsonb)`,
   dishwasher: sql`not (h.appliances @> '["dishwasher"]'::jsonb)`,
@@ -378,11 +400,12 @@ function missesCondition(filters: SearchFilters, now: Date): SQL {
       sql`case when coalesce(${long}, false) or (${short} and coalesce(${lease}, 0) > 0) then 'far' end`,
     );
   }
-  // Assistance dogs are never pets (rule 3): "Pets considered" asks only about pets.
   if (filters.pets === true) {
-    points.push(sql`case when (h.criteria -> 'noPets') = 'true'::jsonb then 'pets' end`);
-    // Q88: the lister said no pets, so the home is no close match.
-    points.push(sql`case when (h.criteria -> 'noPets') = 'true'::jsonb then 'far' end`);
+    // A private listing must affirm permission to appear in pet-friendly results.
+    // Unknown permission never sets the separate noPets qualification rule.
+    const unavailable = sql`((h.criteria -> 'noPets') = 'true'::jsonb or (h.more_facts ? 'listing' and not ${listingFlag('pets')}))`;
+    points.push(sql`case when ${unavailable} then 'pets' end`);
+    points.push(sql`case when ${unavailable} then 'far' end`);
   }
   if (filters.type !== undefined) {
     points.push(

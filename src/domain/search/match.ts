@@ -53,11 +53,28 @@ import { inShapes } from './shapes';
 export type SearchFacts = Pick<
   MoreFacts,
   'outdoorSpace' | 'appliances' | 'ensuites' | 'floor' | 'lift' | 'broadband'
-> & { tour: boolean };
+> & {
+  tour: boolean;
+  listing?: Pick<
+    NonNullable<MoreFacts['listing']>,
+    'bikeStorage' | 'stepFree' | 'gardenPatio' | 'balcony' | 'pets' | 'smoking'
+  >;
+};
 
 /** What search reads of a home's more facts. */
 export function searchFactsOf(more: MoreFacts): SearchFacts {
+  const listing = more.listing;
   return {
+    ...(listing && {
+      listing: {
+        bikeStorage: listing.bikeStorage,
+        stepFree: listing.stepFree,
+        gardenPatio: listing.gardenPatio,
+        balcony: listing.balcony,
+        pets: listing.pets,
+        smoking: listing.smoking,
+      },
+    }),
     ...(more.outdoorSpace !== undefined ? { outdoorSpace: more.outdoorSpace } : {}),
     ...(more.appliances !== undefined ? { appliances: more.appliances } : {}),
     ...(more.ensuites !== undefined ? { ensuites: more.ensuites } : {}),
@@ -193,8 +210,31 @@ const includes = (list: readonly string[] | undefined, item: string): Said =>
 /** UX-SR-23: what a home says of each fact a search can ask for. */
 export function saysOf(home: SearchableHome, fact: FactPoint): Said {
   const { outdoorSpace, appliances, ensuites, floor, lift, broadband, tour } = home.facts;
+  const { listing } = home.facts;
   switch (fact) {
+    case 'bikeStorage':
+    case 'stepFree':
+      return listing?.[fact] ? 'yes' : 'not_said';
+    case 'smoking':
+      return listing?.smoking ? 'yes' : listing?.smoking === false ? 'no' : 'not_said';
+    case 'lift':
+      return lift === undefined ? 'not_said' : lift ? 'yes' : 'no';
+    case 'broadband':
+      return broadband ? 'yes' : 'not_said';
+    case 'gardenPatio':
+      if (
+        listing?.gardenPatio ||
+        outdoorSpace === 'garden' ||
+        outdoorSpace === 'shared_garden' ||
+        outdoorSpace === 'patio'
+      )
+        return 'yes';
+      return outdoorSpace === undefined ? 'not_said' : 'no';
+    case 'balcony':
+      if (listing?.balcony || outdoorSpace === 'balcony') return 'yes';
+      return outdoorSpace === undefined ? 'not_said' : 'no';
     case 'outdoor':
+      if (listing?.gardenPatio || listing?.balcony) return 'yes';
       return outdoorSpace === undefined ? 'not_said' : outdoorSpace === 'none' ? 'no' : 'yes';
     case 'garden':
       return outdoorSpace === undefined ? 'not_said' : outdoorSpace === 'garden' ? 'yes' : 'no';
@@ -322,8 +362,12 @@ export function missesOf(
       least: true,
     });
   }
-  // Assistance dogs are never pets (rule 3): "Pets considered" asks only about pets.
-  if (filters.pets === true && home.criteria?.noPets) misses.push({ point: 'pets' });
+  // Assistance dogs are never pets (rule 3): "Pets allowed" asks only about pets.
+  if (
+    filters.pets === true &&
+    (home.criteria?.noPets || (home.facts.listing && !home.facts.listing.pets))
+  )
+    misses.push({ point: 'pets' });
   if (filters.type !== undefined && !filters.type.some((type) => type === home.propertyType)) {
     misses.push({ point: 'type', propertyType: home.propertyType, asked: filters.type });
   }

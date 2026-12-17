@@ -1,3 +1,4 @@
+import { facilityLabels } from '@/domain/lettings/facilities';
 import { moreFactLines } from '@/domain/lettings/more-facts';
 import { firstNameOf } from '@/domain/accounts/first-run';
 import { homeWordingReason } from '@/domain/compliance/who-should-apply';
@@ -253,7 +254,7 @@ export function homeHighlights(home: HomeFacts): Highlight[] {
 
 /** What a feature is, for its icon (`src/ui/Features`). */
 export type FeatureKind =
-  | 'parking'
+  | keyof typeof facilityLabels
   | 'ensuites'
   | 'floor'
   | 'heating'
@@ -283,19 +284,37 @@ export function homeFeatures(home: HomeFacts): HomeFeature[] {
   const features: HomeFeature[] = [];
   if (home.more?.listing) {
     for (const detail of moreFactLines(home.more).filter((line) => line.key === 'listing'))
-      features.push({ kind: 'fact', text: detail.label + ' · ' + detail.value });
+      features.push(
+        detail.facility
+          ? { kind: detail.facility, text: facilityLabels[detail.facility] }
+          : { kind: 'fact', text: detail.label + ' · ' + detail.value },
+      );
   }
   const parking = parkingOptions[home.parking as keyof typeof parkingOptions];
-  if (parking && home.parking !== 'none') features.push({ kind: 'parking', text: parking });
+  if (parking && home.parking !== 'none')
+    features.push({
+      kind: 'parking',
+      text: home.more?.listing && home.parking === 'space' ? facilityLabels.parking : parking,
+    });
   for (const more of moreFactHighlights(home.more ?? {})) {
     if (more.key === 'floorAreaSqm') continue;
     if (more.key === 'appliances') {
       for (const appliance of home.more?.appliances ?? []) {
-        features.push({ kind: appliance, text: appliances[appliance] });
+        features.push({
+          kind: appliance,
+          text: home.more?.listing ? facilityLabels[appliance] : appliances[appliance],
+        });
       }
       continue;
     }
-    features.push({ kind: more.key, text: more.text });
+    if (
+      more.key === 'floor' &&
+      home.more?.listing &&
+      home.more.lift &&
+      home.more.floor === undefined
+    )
+      features.push({ kind: 'lift', text: facilityLabels.lift });
+    else features.push({ kind: more.key, text: more.text });
   }
   if (parking && home.parking === 'none') features.push({ kind: 'parking', text: parking });
   for (const fact of home.facts) {

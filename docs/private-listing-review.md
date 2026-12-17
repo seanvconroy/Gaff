@@ -6,11 +6,21 @@ Sign in, offer existing drafts when present, then start with the location. Searc
 
 Confirm the street address, city or town, county and required Eircode. Keep unit details on the street line. Preview the address and map together. New listings default to exact location. Use “Check or adjust pin” to place the pin privately and choose Done or Cancel. Switching off exact location hides the street and shows an approximate area until a viewing is booked. Both public options hide the Eircode.
 
-1. Property — Irish address search or manual entry, editable confirmation and map, visibility, property type, rooms, furnishings, facilities and rules, BER.
+1. Property — Irish address search or manual entry, editable confirmation and map, visibility, property type, rooms, furnishings, facilities, BER.
 2. Listing — upload at least three photos, choose a cover and order, review an editable description.
 3. Rental terms and publication — monthly rent and deposit, availability and minimum lease, contact preferences, renter preview. Verify identity once if needed immediately before publication.
 
-No introductory sections, imports, paid plan, preferred renter questionnaire or rent history. Dates describe availability. Only the explicit minimum lease and pet rule feed matching. See [P1 candidates](post-launch-p1.md).
+No introductory sections, imports, paid plan, preferred renter questionnaire or rent history. Dates describe availability. Facilities inform search and matching. Only explicit restrictions such as a minimum lease or an existing no-pets rule affect renter qualification. See [P1 candidates](post-launch-p1.md).
+
+## Facilities
+
+Choose any of the twelve tiles in a single grid. The same choices appear on the listing and in renter search.
+
+- Parking, bike storage, broadband, lift
+- Washing machine, tumble dryer, dishwasher, step-free access
+- Garden or patio, balcony or terrace, pets allowed, smoking allowed
+
+Leaving a permission unchecked makes no claim either way. Preserve explicit restrictions in existing drafts. A lift alone does not establish step-free access, and a garden or patio does not imply a private garden. Access-related filters apply to the current search only, in line with saved search privacy rules.
 
 ## Before release
 

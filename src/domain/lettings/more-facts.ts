@@ -1,3 +1,4 @@
+import { facilityLabels } from './facilities';
 import { z } from 'zod';
 
 /**
@@ -100,6 +101,10 @@ export const moreFactsSchema = z.strictObject({
       double: z.number(),
       twin: z.number(),
       balcony: z.boolean(),
+      gardenPatio: z.boolean().optional(),
+      bikeStorage: z.boolean().optional(),
+      stepFree: z.boolean().optional(),
+      smoking: z.boolean().optional(),
     })
     .optional(),
   ensuites: z.number().int().min(1).max(10).optional(),
@@ -204,6 +209,7 @@ function listed(words: readonly string[]): string {
 /** One fact as a label and its value, for the Home view, the preview and the AI's answers (R8). */
 export interface MoreFactLine {
   key: Exclude<MoreFactKey, 'tourUrl'>;
+  facility?: keyof typeof facilityLabels;
   label: string;
   value: string;
 }
@@ -215,15 +221,35 @@ export interface MoreFactLine {
 export function moreFactLines(facts: MoreFacts): MoreFactLine[] {
   const lines: MoreFactLine[] = [];
   if (facts.listing) {
-    const { depositCents, pets, single, double, twin, balcony } = facts.listing;
+    const { depositCents, single, double, twin } = facts.listing;
     lines.push({
       key: 'listing',
       label: 'Deposit',
       value: depositCents ? '€' + (depositCents / 100).toLocaleString('en-IE') : 'None',
     });
-    if (pets) lines.push({ key: 'listing', label: 'Pets', value: 'Allowed' });
-    if (balcony && facts.outdoorSpace === 'garden')
-      lines.push({ key: 'listing', label: 'Balcony', value: 'Yes' });
+    for (const facility of [
+      'bikeStorage',
+      'stepFree',
+      'gardenPatio',
+      'balcony',
+      'pets',
+      'smoking',
+    ] as const) {
+      if (!facts.listing[facility] || (facility === 'balcony' && facts.outdoorSpace === 'balcony'))
+        continue;
+      const permission = facility === 'pets' || facility === 'smoking';
+      lines.push({
+        key: 'listing',
+        facility,
+        label:
+          facility === 'pets'
+            ? 'Pets'
+            : facility === 'smoking'
+              ? 'Smoking indoors'
+              : facilityLabels[facility],
+        value: permission ? 'Allowed' : 'Yes',
+      });
+    }
     const rooms = [
       single && single + ' single',
       double && double + ' double',

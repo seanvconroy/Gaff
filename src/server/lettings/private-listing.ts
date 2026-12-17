@@ -34,7 +34,6 @@ export function privateAnswers(v: Listing, id: string | null) {
     broadband: f.includes('broadband') ? 'other' : undefined,
     lift: f.includes('lift') || undefined,
     appliances: f.filter((a) => a === 'washing_machine' || a === 'dishwasher' || a === 'dryer'),
-    outdoorSpace: f.includes('garden') ? 'garden' : f.includes('balcony') ? 'balcony' : undefined,
     berRating: v.scale === 'exempt' ? 'exempt' : v.scale && v.rating ? v.rating : undefined,
     berNumber: v.scale !== 'exempt' && v.berNumber.match(/^\d{9}$/) ? v.berNumber : undefined,
     description: v.description.trim() || undefined,
@@ -52,7 +51,11 @@ export function privateAnswers(v: Listing, id: string | null) {
       single: studio ? 0 : v.single,
       double: studio ? 0 : v.double,
       twin: studio ? 0 : v.twin,
+      bikeStorage: f.includes('bikeStorage'),
+      stepFree: f.includes('stepFree'),
+      gardenPatio: f.includes('garden'),
       balcony: f.includes('balcony'),
+      smoking: v.smoking,
     },
   });
 }

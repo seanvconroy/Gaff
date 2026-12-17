@@ -364,21 +364,10 @@ aside.row {
   grid-row: span 2;
 }
 
-.arrange ul[aria-label='Photos'] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.arrange ul[aria-label='Photos'] > li:first-child {
-  grid-column: span 2;
-  aspect-ratio: 16/9;
-}
-
-.arrange > div > div:first-child {
-  order: 1;
-}
-
-.upload > div > div:first-child {
-  padding: var(--space-16) var(--space-5);
+.media {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-6);
 }
 
 .footer {

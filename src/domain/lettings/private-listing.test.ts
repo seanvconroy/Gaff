@@ -36,7 +36,7 @@ describe('Whole property listings', () => {
     expect(firstProblem({ ...fresh, address: home.address, street: false }, 0)).toBe(0);
     expect(listingOrder.slice(0, 4)).toEqual([1, 2, 0, 4]);
     expect([...listingOrder].sort((a, b) => a - b)).toEqual(
-      headings.map((_, i) => i).filter((i) => i !== 3),
+      headings.map((_, i) => i).filter((i) => i !== 3 && i !== 9),
     );
   });
   it('resumes old type-only drafts at location without losing the property type', () => {
@@ -93,5 +93,8 @@ describe('Whole property listings', () => {
     expect(issue(home, 11, 0)).toBeUndefined();
     expect(issue(home, 8, 2)).toBeTruthy();
     expect(issue(home, 8, 3)).toBeUndefined();
+    expect(resumeListing({ ...home, step: 9 }).step).toBe(8);
+    expect(issue({ ...home, tourUrl: 'https://example.com' }, 8, 3)).toMatch(/YouTube or Vimeo/);
+    expect(issue({ ...home, tourUrl: 'https://vimeo.com/123' }, 8, 2)).toMatch(/three photos/);
   });
 });

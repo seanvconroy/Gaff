@@ -7,7 +7,7 @@ Sign in, offer existing drafts when present, then start with the location. Searc
 Confirm the street address, city or town, county and required Eircode. Keep unit details on the street line. Preview the address and map together. New listings default to exact location. Use “Check or adjust pin” to place the pin privately and choose Done or Cancel. Switching off exact location hides the street and shows an approximate area until a viewing is booked. Both public options hide the Eircode.
 
 1. Property — Irish address search or manual entry, editable confirmation and map, visibility, property type, rooms, furnishings, facilities, BER.
-2. Listing — upload at least three photos, choose a cover and order, review an editable description.
+2. Listing — add at least three photos from the current device or scan the QR code and sign in to the same Gaff account on a phone. Check the selection before uploading. On the same step, arrange the photos, choose a cover and optionally preview a YouTube or Vimeo tour. The next step is an editable description.
 3. Rental terms and publication — monthly rent and deposit, availability and minimum lease, contact preferences, renter preview. Verify identity once if needed immediately before publication.
 
 No introductory sections, imports, paid plan, preferred renter questionnaire or rent history. Dates describe availability. Facilities inform search and matching. Only explicit restrictions such as a minimum lease or an existing no-pets rule affect renter qualification. See [P1 candidates](post-launch-p1.md).

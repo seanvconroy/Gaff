@@ -1,4 +1,5 @@
 'use client';
+import { tourError } from '@/domain/lettings/video-tour';
 import { Location } from './Location';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CircleCheck, ShieldCheck } from 'lucide-react';
@@ -10,19 +11,12 @@ import {
   listingOrder,
 } from '@/domain/lettings/private-listing';
 import { confirmAddress } from '@/domain/lettings/irish-address';
-import { MAX_HOME_PHOTOS } from '@/domain/lettings/photos';
 import type { MapSettings } from '@/lib/map';
 import type { PinState } from '@/server/lettings/location';
 import { Button, ButtonLink } from '@/ui/Button';
 import { Wordmark, WordmarkImage } from '@/ui/Wordmark';
-import { PhotoUploader, type UploadedPhoto } from '@/ui/PhotoUploader';
-import {
-  uploadPhotoAction,
-  startPhotoUploadAction,
-  finishPhotoUploadAction,
-  reorderPhotosAction,
-  removePhotoAction,
-} from '../../_flow/actions';
+import type { UploadedPhoto } from '@/ui/PhotoUploader';
+import { Media, VideoTour } from './Media';
 import { finishListing, initialPin, savePrivate, suggestDescription } from './actions';
 import { Fields, type Profile } from './Fields';
 import { Review } from './Review';
@@ -184,6 +178,8 @@ export function ListingFlow({
         }
         const problem = issue(next, step, photos.length);
         if (problem) {
+          if (step === 8 && v.tourUrl?.trim() && problem === tourError)
+            document.getElementById('video-tour')?.focus();
           warn(problem);
           return;
         }
@@ -234,8 +230,8 @@ export function ListingFlow({
     }
   }
   const blocked = saving || uploading;
-  const stageStart = [0, 7, 10];
-  const stageSize = [7, 3, 4];
+  const stageStart = [0, 7, 9];
+  const stageSize = [7, 2, 4];
   const currentError = issue(v, step, photos.length);
   const finishEdit = editing && !review && step !== 1;
   const target = finishEdit ? 14 : (listingOrder[position + 1] ?? 15);
@@ -299,35 +295,45 @@ export function ListingFlow({
                 ? 'Confirm your address'
                 : step === 4 && v.type === 'studio'
                   ? 'How many bathrooms are there?'
-                  : headings[step]}
+                  : step === 8
+                    ? photos.length
+                      ? 'Arrange your photos'
+                      : 'Add photos of your ' + (v.type ?? 'property')
+                    : headings[step]}
           </h1>
           {step === 6 && <p>Select all that apply.</p>}
-          {step === 8 && <p>Add at least 3 photos. We recommend 5 or more.</p>}
-          {step === 9 && <p>Drag to reorder. The first photo appears in search results.</p>}
+          {step === 8 && (
+            <p>
+              {!photos.length
+                ? 'Add at least 3 photos. We recommend 5 or more.'
+                : photos.length < 3
+                  ? 'Add ' +
+                    (3 - photos.length) +
+                    ' more ' +
+                    (photos.length === 2 ? 'photo' : 'photos') +
+                    ' to continue.'
+                  : 'The first photo is your cover. Drag to reorder or use the photo menu.'}
+            </p>
+          )}
           {step === 14 && <p>Check what renters will see before you publish.</p>}
         </div>
         <fieldset disabled={saving} className={s.controls}>
-          {step === 8 || step === 9 ? (
+          {step === 8 ? (
             id && (
-              <div className={step === 9 ? s.arrange : s.upload}>
-                <PhotoUploader
+              <div className={s.media}>
+                <Media
+                  id={id}
+                  direct={direct}
                   photos={photos}
-                  max={MAX_HOME_PHOTOS}
-                  upload={uploadPhotoAction.bind(null, id)}
-                  direct={
-                    direct
-                      ? {
-                          start: startPhotoUploadAction.bind(null, id),
-                          finish: finishPhotoUploadAction.bind(null, id),
-                        }
-                      : undefined
-                  }
-                  remove={removePhotoAction.bind(null, id)}
-                  reorder={reorderPhotosAction.bind(null, id)}
                   onPhotos={(items, busy) => {
                     setPhotos(items);
                     upload(busy);
                   }}
+                />
+                <VideoTour
+                  value={v.tourUrl ?? ''}
+                  change={(tourUrl) => change({ tourUrl })}
+                  submitted={!!error}
                 />
               </div>
             )
@@ -379,7 +385,7 @@ export function ListingFlow({
             </span>
           </aside>
         )}
-        {error && (
+        {error && !(step === 8 && error === tourError) && (
           <p className={s.error} role="alert">
             {error}
           </p>
@@ -429,7 +435,7 @@ export function ListingFlow({
             {phase + 1} of 3 · {parts[phase]}
           </small>
           <Button
-            variant="primary"
+            variant={step === 8 && !photos.length ? 'secondary' : 'primary'}
             disabled={
               blocked ||
               (step === 1 && !hasAddress) ||
@@ -437,7 +443,8 @@ export function ListingFlow({
                 ((!!map && pin === undefined) ||
                   (!!pin && map?.provider === 'google' && !ready) ||
                   (v.street && (!map || !pin)))) ||
-              ((step === 0 || step === 5 || step === 8 || step === 9) && !!currentError)
+              (step === 8 && photos.length < 3) ||
+              ((step === 0 || step === 5) && !!currentError)
             }
             onClick={proceed}
           >

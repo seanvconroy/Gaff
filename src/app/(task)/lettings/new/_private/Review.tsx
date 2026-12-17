@@ -1,3 +1,5 @@
+import { tourLink } from '@/domain/lettings/more-facts';
+import { videoTour } from '@/domain/lettings/video-tour';
 import {
   type Listing,
   listingTitle,
@@ -21,6 +23,7 @@ export function Review({
   photos: UploadedPhoto[];
   edit: (step: number) => void;
 }) {
+  const tour = tourLink({ tourUrl: videoTour(v.tourUrl) });
   const row = (step: number, label: string, content: string) => (
     <div className={s.reviewRow}>
       <div>
@@ -34,12 +37,22 @@ export function Review({
   );
   return (
     <div className={s.review}>
-      <button className={s.collage} onClick={() => edit(9)} aria-label="Edit photos">
+      <button className={s.collage} onClick={() => edit(8)} aria-label="Edit photos">
         {photos.slice(0, 3).map((photo, i) => (
           // eslint-disable-next-line @next/next/no-img-element
           <img key={photo.id} src={photo.href} alt={i === 0 ? 'Cover photo' : 'Property photo'} />
         ))}
       </button>
+      {tour && (
+        <div className={s.reviewRow}>
+          <a href={tour.href} target="_blank" rel="noopener noreferrer" className={s.link}>
+            Watch the tour on {tour.host}
+          </a>
+          <button className={s.link} aria-label="Edit video tour" onClick={() => edit(8)}>
+            Edit
+          </button>
+        </div>
+      )}
       <div className={s.between}>
         <h2 className="type-title">
           {listingTitle(v)} in {v.address?.area}

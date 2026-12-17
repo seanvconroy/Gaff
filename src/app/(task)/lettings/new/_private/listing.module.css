@@ -303,6 +303,12 @@ aside.row {
   font-weight: var(--type-title-weight);
 }
 
+.field .berNumber {
+  height: var(--size-control);
+  padding-block: 0;
+  font-weight: var(--type-body-weight);
+}
+
 .field .money {
   font-size: var(--type-display-size);
   padding: var(--space-3) var(--space-5);

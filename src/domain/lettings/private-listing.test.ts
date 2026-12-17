@@ -67,7 +67,14 @@ describe('Whole property listings', () => {
     expect(issue({ ...home, scale: 'current', rating: 'A0', berNumber: '012' }, 7, 0)).toMatch(
       /nine/,
     );
-    expect(issue({ ...home, scale: 'exempt' }, 7, 0)).toBeUndefined();
+  });
+  it('only offers exemption on the current scale and preserves older exempt drafts', () => {
+    expect(issue({ ...home, rating: 'exempt' }, 7, 0)).toMatch(/issue date/);
+    expect(issue({ ...home, scale: 'previous', rating: 'exempt' }, 7, 0)).toBeTruthy();
+    expect(issue({ ...home, scale: 'current', rating: 'exempt' }, 7, 0)).toBeUndefined();
+    const saved = privateSchema.parse({ ...home, scale: 'exempt', berNumber: '123456789' });
+    expect(saved).toMatchObject({ scale: 'current', rating: 'exempt', berNumber: '' });
+    expect(issue(saved, 7, 0)).toBeUndefined();
   });
   it('keeps the Eircode private with either display setting', () => {
     expect(publicLocation(home)).toBe('Ranelagh, Dublin');

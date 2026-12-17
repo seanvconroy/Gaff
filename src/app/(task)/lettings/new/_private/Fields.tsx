@@ -214,43 +214,53 @@ export function Fields({
     case 7:
       return (
         <div className={s.stack}>
-          <h2 className="type-heading">When was the BER certificate issued?</h2>
-          <div className={s.choices}>
-            {(['previous', 'current', 'exempt'] as const).map((scale, i) => (
-              <Choice
-                key={scale}
-                active={v.scale === scale}
-                click={() => {
-                  if (v.scale !== scale) change({ scale, rating: undefined });
-                }}
-              >
-                {['Before 24 May 2026', 'On or after 24 May 2026', 'BER exempt'][i]}
-              </Choice>
-            ))}
+          <div className={s.field} role="group" aria-labelledby="ber-issue-date">
+            <span id="ber-issue-date">BER certificate issue date</span>
+            <div className={s.choices}>
+              {(['previous', 'current'] as const).map((scale, i) => (
+                <Choice
+                  key={scale}
+                  active={v.scale === scale}
+                  click={() => {
+                    if (v.scale !== scale) change({ scale, rating: undefined });
+                  }}
+                >
+                  {['Before 24 May 2026', 'On or after 24 May 2026'][i]}
+                </Choice>
+              ))}
+            </div>
           </div>
-          {v.scale && v.scale !== 'exempt' && (
+          {v.scale && (
             <>
-              <div className={s.choices} aria-label="BER rating" role="group">
-                {scales[v.scale].map((rating) => (
-                  <Choice
-                    key={rating}
-                    active={v.rating === rating}
-                    click={() => change({ rating })}
-                  >
-                    {rating}
-                  </Choice>
-                ))}
+              <div className={s.field} role="group" aria-labelledby="ber-rating">
+                <span id="ber-rating">BER rating</span>
+                <div className={s.choices}>
+                  {scales[v.scale].map((rating) => (
+                    <Choice
+                      key={rating}
+                      active={v.rating === rating}
+                      click={() =>
+                        change(rating === 'exempt' ? { rating, berNumber: '' } : { rating })
+                      }
+                    >
+                      {rating === 'exempt' ? 'BER exempt' : rating}
+                    </Choice>
+                  ))}
+                </div>
               </div>
-              <label className={s.field}>
-                BER number (optional)
-                <input
-                  inputMode="numeric"
-                  placeholder="9 digits"
-                  value={v.berNumber}
-                  maxLength={9}
-                  onChange={(e) => change({ berNumber: e.target.value.replace(/\D/g, '') })}
-                />
-              </label>
+              {v.rating !== 'exempt' && (
+                <label className={s.field}>
+                  BER number (optional)
+                  <input
+                    className={s.berNumber}
+                    inputMode="numeric"
+                    placeholder="9 digits"
+                    value={v.berNumber}
+                    maxLength={9}
+                    onChange={(e) => change({ berNumber: e.target.value.replace(/\D/g, '') })}
+                  />
+                </label>
+              )}
             </>
           )}
         </div>

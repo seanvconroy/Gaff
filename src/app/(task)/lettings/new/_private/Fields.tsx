@@ -13,12 +13,13 @@ import {
   Sparkles,
   type LucideIcon,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { minimumStays, describeStay } from '@/domain/criteria/criteria';
 import { facilities, scales, type Listing } from '@/domain/lettings/private-listing';
 import { furnishing } from '@/domain/lettings/new-letting';
 import { facilityLabels } from '@/domain/lettings/facilities';
 import { facilityIcons } from '@/ui/facility-icons';
+import { DateField } from '@/ui/Pickers';
 import { TextField } from '@/ui/Field';
 import { Address } from './Address';
 import s from './listing.module.css';
@@ -125,7 +126,6 @@ export function Fields({
   undo?: () => void;
   usedPhotos: boolean;
 }) {
-  const [calendar, setCalendar] = useState(v.available !== '' && v.available !== dates.today);
   switch (v.step) {
     case 0:
       return (
@@ -345,38 +345,23 @@ export function Fields({
     case 12:
       return (
         <div className={s.stack}>
-          <div className={s.choices}>
+          <div className={s.choices} role="group" aria-label="Available from">
             <Choice
-              active={v.available === dates.today && !calendar}
-              click={() => {
-                setCalendar(false);
-                change({ available: dates.today });
-              }}
+              active={v.available === dates.today}
+              click={() => change({ available: dates.today })}
             >
               Immediately
             </Choice>
-            <Choice
-              active={calendar}
-              click={() => {
-                setCalendar(true);
-                if (v.available === dates.today) change({ available: '' });
-              }}
-            >
-              Choose a date
-            </Choice>
+            <DateField
+              name="available"
+              label="Available from"
+              min={dates.today}
+              max={dates.inAYear}
+              value={v.available}
+              onChange={(available) => change({ available })}
+              choice={{ className: s.chip!, preset: dates.today }}
+            />
           </div>
-          {calendar && (
-            <label className={s.field}>
-              Available from
-              <input
-                type="date"
-                min={dates.today}
-                max={dates.inAYear}
-                value={v.available}
-                onChange={(e) => change({ available: e.target.value })}
-              />
-            </label>
-          )}
           <h2 className="type-heading">Minimum lease</h2>
           <div className={s.choices}>
             <Choice active={!v.lease} click={() => change({ lease: 0 })}>

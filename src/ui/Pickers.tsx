@@ -73,6 +73,7 @@ function PickerControl({
   popup,
   buttonRef,
   current,
+  choiceClassName,
   children,
 }: {
   field: PickerBase;
@@ -84,20 +85,26 @@ function PickerControl({
   popup: 'dialog' | 'listbox';
   buttonRef: RefObject<HTMLButtonElement | null>;
   current: string;
+  choiceClassName?: string;
   children: ReactNode;
 }) {
   const ids = fieldIds(field.name, field.idScope);
   const valueId = `${ids.input}-value`;
   return (
-    <FieldFrame {...field} width={field.fill ? undefined : (field.width ?? 'medium')}>
+    <FieldFrame
+      {...field}
+      hideLabel={!!choiceClassName}
+      width={choiceClassName || field.fill ? undefined : (field.width ?? 'medium')}
+    >
       <button
         ref={buttonRef}
         type="button"
         id={ids.input}
-        className={`${controlClass} ${styles.control}`}
+        className={choiceClassName ?? `${controlClass} ${styles.control}`}
         aria-haspopup={popup}
         aria-expanded={open}
-        aria-labelledby={`${ids.label} ${valueId}`}
+        aria-labelledby={choiceClassName ? valueId : `${ids.label} ${valueId}`}
+        aria-pressed={choiceClassName ? !empty : undefined}
         aria-describedby={describedBy(field.name, field.hint, field.error, field.idScope)}
         data-invalid={field.error ? '' : undefined}
         onClick={onOpen}
@@ -108,10 +115,16 @@ function PickerControl({
           }
         }}
       >
-        <span id={valueId} className={empty ? styles.placeholder : styles.value}>
-          {text}
-        </span>
-        {icon}
+        {choiceClassName ? (
+          <span id={valueId}>{text}</span>
+        ) : (
+          <>
+            <span id={valueId} className={empty ? styles.placeholder : styles.value}>
+              {text}
+            </span>
+            {icon}
+          </>
+        )}
       </button>
       <input type="hidden" name={field.name} value={current} />
       {children}
@@ -129,8 +142,11 @@ export function DateField({
   min,
   max,
   title = 'Choose a date',
+  choice,
   ...field
 }: PickerBase & {
+  /** Use the surrounding choice group's button style when a sibling selects a preset date. */
+  choice?: { className: string; preset: string };
   /** The earliest date that can be chosen, "2026-11-06". */
   min?: string;
   /** The latest date that can be chosen. */
@@ -147,6 +163,7 @@ export function DateField({
   const titleId = useId();
   const monthId = useId();
   const range = { min, max };
+  const showDate = !!current && current !== choice?.preset;
 
   // The day the arrows are on takes focus: as the calendar opens, and as the arrows move it.
   useEffect(() => {
@@ -191,8 +208,9 @@ export function DateField({
         setCursor(clampDate(current || irishToday(), range));
         setOpen(true);
       }}
-      text={current ? dayLabel(current) : (field.placeholder ?? 'Choose a date')}
-      empty={!current}
+      choiceClassName={choice?.className}
+      text={showDate ? dayLabel(current) : (field.placeholder ?? 'Choose a date')}
+      empty={!showDate}
       icon={<Calendar size={20} strokeWidth={1.75} aria-hidden="true" />}
       popup="dialog"
       buttonRef={button}

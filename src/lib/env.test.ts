@@ -31,6 +31,14 @@ const production = {
   SUPABASE_SERVICE_ROLE_KEY: 'k',
 };
 
+it('allows a single configured private address provider', () => {
+  const geo = { ...base, GEODIRECTORY_API_TOKEN: 'test-token' };
+  expect(environmentProblems(geo)).toEqual([]);
+  expect(environmentProblems({ ...geo, AUTOADDRESS_API_KEY: 'other-key' })).toEqual([
+    'GEODIRECTORY_API_TOKEN',
+  ]);
+});
+
 describe('Production refuses anything that isn’t real (rules 7, 10; ADR-0005)', () => {
   it('starts with real providers, no stand-ins, and an encryption key', () => {
     expect(environmentProblems(production)).toEqual([]);

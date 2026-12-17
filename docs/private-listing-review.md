@@ -12,7 +12,7 @@ No introductory sections, imports, paid plan, preferred renter questionnaire or 
 
 ## Before release
 
-- Configure Autoaddress Capture for Ireland and test real premises, rural addresses, Eircodes and apartments. Confirm provider contracts and privacy disclosures. Test records are for local and staging review only.
+- Configure [Irish address lookup](deploy.md) and test real premises, rural addresses, Eircodes and apartments through selection and draft resume. Confirm provider contracts and privacy disclosures. Test records are for local and staging review only.
 - Follow the date split in the Daft reference. Before public release resolve [SEAI online detail requirements](https://www.seai.ie/ber/ber-advertising) for the motif, certificate number and energy performance indicator when the number is omitted. Review the exemption path.
 - Exercise production-provider handoffs in a non-production environment, including identity cancellation and retry. Review both screen sizes and confirm exact address and private phone visibility.
 

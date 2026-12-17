@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import { capture } from '@/adapters/address/capture';
+import {
+  geoDirectory,
+  GeoDirectoryUnavailable,
+  InvalidSelection,
+} from '@/adapters/address/geodirectory';
 import { sampleAddressSearch } from '@/adapters/address/sample';
 import { env } from '@/lib/env';
 import { currentUser } from '@/server/auth/member';
@@ -7,7 +12,8 @@ import { currentUser } from '@/server/auth/member';
 export async function POST(request: Request) {
   if (!request.headers.get('content-type')?.startsWith('application/json'))
     return new Response(null, { status: 415 });
-  if (!(await currentUser())) return new Response(null, { status: 401 });
+  const user = await currentUser();
+  if (!user) return new Response(null, { status: 401 });
   const input = z
     .object({
       query: z.string().trim().min(3).max(180),
@@ -20,6 +26,13 @@ export async function POST(request: Request) {
   const send = (data: unknown) =>
     Response.json(data, { headers: { 'Cache-Control': 'private, no-store' } });
   try {
+    if (config.GEODIRECTORY_API_TOKEN)
+      return send(
+        await geoDirectory(
+          { token: config.GEODIRECTORY_API_TOKEN, signingKey: config.AUTH_SECRET, userId: user.id },
+          input.data,
+        ),
+      );
     if (config.AUTOADDRESS_API_KEY)
       return send(await capture(config.AUTOADDRESS_API_KEY, input.data));
     if (
@@ -32,7 +45,9 @@ export async function POST(request: Request) {
         ),
       });
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof InvalidSelection) return new Response(null, { status: 400 });
+    if (error instanceof GeoDirectoryUnavailable) return new Response(null, { status: 503 });
     return new Response(null, { status: 502 });
   }
   return new Response(null, { status: 503 });

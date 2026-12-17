@@ -153,6 +153,7 @@ const schema = z
      * local work and tests, never for production. "off" looks nothing up: the address is typed
      * into the manual fields. "streets" uses the local Irish place index.
      */
+    GEODIRECTORY_API_TOKEN: z.string().trim().min(1).optional(),
     AUTOADDRESS_API_KEY: z.string().min(1).optional(),
     ADDRESS_SEARCH: z.enum(['off', 'sample', 'streets']).default('sample'),
     /**
@@ -215,6 +216,13 @@ const schema = z
     DOCUMENT_BUCKET: z.string().min(1).default('documents'),
   })
   .superRefine((env, ctx) => {
+    if (env.GEODIRECTORY_API_TOKEN && env.AUTOADDRESS_API_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GEODIRECTORY_API_TOKEN'],
+        message: 'Configure only one private listing address provider',
+      });
+    }
     if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {
       ctx.addIssue({
         code: 'custom',

@@ -85,7 +85,7 @@ export function Review({
       {row(
         7,
         'BER',
-        v.scale === 'exempt' ? 'Exempt' : [v.rating, v.berNumber].filter(Boolean).join(' · '),
+        v.rating === 'exempt' ? 'Exempt' : [v.rating, v.berNumber].filter(Boolean).join(' · '),
       )}
       {row(13, 'Enquiries', v.showPhone ? 'Through Gaff or ' + v.phone : 'Through Gaff')}
     </div>

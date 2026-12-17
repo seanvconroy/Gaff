@@ -25,7 +25,7 @@ export const headings = [
   'Review your listing',
 ] as const;
 export const scales = {
-  current: ['A0', 'A', 'B', 'C', 'D', 'E', 'F', 'G'],
+  current: ['A0', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'exempt'],
   previous: [
     'A1',
     'A2',
@@ -64,7 +64,7 @@ export const postal = z.object({
   eircode: z.string().max(8).optional(),
 });
 const count = z.number().int().min(0).max(10);
-export const privateSchema = z.object({
+const privateFields = z.object({
   editing: z.boolean().optional(),
   step: z
     .number()
@@ -88,7 +88,7 @@ export const privateSchema = z.object({
   facilities: z.array(z.enum(facilities)).max(facilities.length).default([]),
   pets: z.boolean().optional(),
   smoking: z.boolean().optional(),
-  scale: z.enum(['current', 'previous', 'exempt']).optional(),
+  scale: z.enum(['current', 'previous']).optional(),
   rating: z.string().max(6).optional(),
   berNumber: z.string().max(9).default(''),
   description: z.string().max(4000).default(''),
@@ -101,6 +101,12 @@ export const privateSchema = z.object({
   showPhone: z.boolean().default(false),
   phone: z.string().max(32).default(''),
 });
+// Older drafts stored the exemption as a date choice, sometimes alongside a stale number.
+export const privateSchema = z.preprocess((draft) => {
+  if (draft && typeof draft === 'object' && 'scale' in draft && draft.scale === 'exempt')
+    return { ...draft, scale: 'current', rating: 'exempt', berNumber: '' };
+  return draft;
+}, privateFields);
 export type Listing = z.infer<typeof privateSchema>;
 export function resumeListing(saved?: Listing): Listing {
   if (!saved)
@@ -144,9 +150,10 @@ export function issue(
       if (!v.furnishing) return 'Choose a furnishing option.';
       break;
     case 7:
-      if (v.scale === 'exempt') break;
-      if (!v.scale || !scales[v.scale].includes(v.rating ?? ''))
+      if (!v.scale) return 'Select the BER certificate issue date.';
+      if (!scales[v.scale].includes(v.rating ?? ''))
         return 'Select the rating on your BER certificate.';
+      if (v.rating === 'exempt') break;
       if (v.berNumber && !/^\d{9}$/.test(v.berNumber)) return 'A BER number has nine digits.';
       break;
     case 8:

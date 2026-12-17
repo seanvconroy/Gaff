@@ -155,8 +155,34 @@ for (const exact of [false, true])
       }
       await capture(7);
       await next();
+      const issueDate = page.getByRole('group', { name: 'BER certificate issue date' });
+      const rating = page.getByRole('group', { name: 'BER rating' });
+      const number = page.getByLabel('BER number (optional)');
+      const exempt = rating.getByRole('button', { name: 'BER exempt' });
+      await expect(issueDate.getByText('BER certificate issue date')).toBeVisible();
+      await expect(issueDate.getByRole('button')).toHaveCount(2);
+      await expect(rating).toHaveCount(0);
+      await expect(number).toHaveCount(0);
+      await click('Before 24 May 2026');
+      await expect(rating.getByText('BER rating')).toBeVisible();
+      await expect(exempt).toHaveCount(0);
+      await click('B1');
       await click('On or after 24 May 2026');
-      await click('B');
+      await expect(rating.getByText('BER rating')).toBeVisible();
+      await expect(button('B1')).toHaveCount(0);
+      await number.fill('123456789');
+      await exempt.click();
+      await expect(exempt).toHaveAttribute('aria-pressed', 'true');
+      await expect(number).toHaveCount(0);
+      await click('Before 24 May 2026');
+      await expect(exempt).toHaveCount(0);
+      await next();
+      await expect(page.getByText('Select the rating on your BER certificate.')).toBeVisible();
+      await click('On or after 24 May 2026');
+      await expect(exempt).toHaveAttribute('aria-pressed', 'false');
+      await expect(number).toHaveValue('');
+      await click(exact ? 'BER exempt' : 'B');
+      await expectAccessible(page);
       await capture(8);
       await next();
       await expect(page.getByLabel('Choose photos')).toBeAttached();
@@ -200,6 +226,7 @@ for (const exact of [false, true])
       if (exact)
         await expect(page.getByText('12 Ranelagh Road', { exact: false }).first()).toBeVisible();
       else await expect(page.getByText('12 Ranelagh Road', { exact: false })).toHaveCount(0);
+      if (exact) await expect(page.getByText('Exempt', { exact: true })).toBeVisible();
       await capture(15);
       await click('Edit Public location');
       await next();

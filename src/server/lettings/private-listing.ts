@@ -9,6 +9,7 @@ import {
   rooms,
   type Listing,
 } from '@/domain/lettings/private-listing';
+import { confirmAddress } from '@/domain/lettings/irish-address';
 import { parseEuroToCents } from '@/domain/lettings/new-letting';
 import { tidyPhone } from '@/domain/organisations/phone';
 import type { Member } from '@/server/auth/member';
@@ -72,6 +73,8 @@ export async function persistPrivate(
   if (member.organisationKind !== 'private_landlord')
     throw new UserFacingError('Switch to your own homes to continue.');
   const v = privateSchema.parse(values);
+  if (!id && (v.step !== 2 || !v.address || !confirmAddress(v.address).success))
+    throw new UserFacingError('Confirm your address before saving.');
   return withOrg(member.organisationId, async (tx) => {
     if (id) {
       const [row] = await tx

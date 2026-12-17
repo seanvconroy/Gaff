@@ -2,9 +2,9 @@
 
 This path supersedes the earlier operator specification for new private whole-home listings only. Agencies, developments and editing existing homes keep their own paths.
 
-Sign in, offer existing drafts when present, then start with the property type. Each step saves to the account. Save and exit returns to Lettings. Returning from a preview edit goes directly to review.
+Sign in, offer existing drafts when present, then start with the location. Search and manual entry stay local until the landlord confirms an address. This creates the first draft and enables Save and exit on the map. Later changes save automatically. Save and exit returns to Lettings. Returning from a preview edit goes directly to review.
 
-1. Property — type, Irish address search or manual entry, editable confirmation and map, visibility, rooms, furnishings, facilities and rules, BER.
+1. Property — Irish address search or manual entry, editable confirmation and map, visibility, property type, rooms, furnishings, facilities and rules, BER.
 2. Listing — upload at least three photos, choose a cover and order, review an editable description.
 3. Rental terms and publication — monthly rent and deposit, availability and minimum lease, contact preferences, renter preview. Verify identity once if needed immediately before publication.
 

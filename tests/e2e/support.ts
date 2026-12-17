@@ -614,7 +614,7 @@ export async function addHomeThroughUi(
   // resumption of a pre-existing draft. Fresh private listings are exercised
   // end to end in private-listing.spec.ts, with verification at publication.
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-  if (await page.getByRole('heading', { name: 'What type of property are you letting?' }).count()) {
+  if (await page.getByRole('heading', { name: 'Enter your address' }).count()) {
     const [draft] = await asSystem<{ id: string }>(
       `insert into letting_drafts (organisation_id, created_by, step)
        select o.id, m.user_id, 'address' from organisations o

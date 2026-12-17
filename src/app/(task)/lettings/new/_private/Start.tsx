@@ -6,7 +6,7 @@ import { photosGoStraightToStore } from '@/server/lettings/photos';
 import { settlePersonIdentity } from '@/server/identity/provider-results';
 import { goLiveGateFor } from '@/server/lettings/go-live';
 import { personCheckOf } from '@/server/identity/person-checks';
-import { privateSchema } from '@/domain/lettings/private-listing';
+import { resumeListing } from '@/domain/lettings/private-listing';
 import { resumeHref } from '@/domain/lettings/links';
 import { availableWindow } from '@/domain/lettings/new-letting';
 import { mapSettings } from '@/lib/map';
@@ -47,7 +47,7 @@ export async function Start({
   if (draft && !home) redirect('/lettings/new');
   if (home && !home.answers.privateListing) redirect(resumeHref(home.id));
   const phone = member ? await privatePhone(member) : '';
-  const initial = home?.answers.privateListing ?? privateSchema.parse({ step: 0 });
+  const initial = resumeListing(home?.answers.privateListing);
   if (initial.step === 2 && mapSettings()?.provider === 'google' && !pinPage)
     redirect('/lettings/' + draft + '/setup/pin');
   if (initial.step === 14 && member) await settlePersonIdentity(member.userId);
@@ -59,6 +59,7 @@ export async function Start({
       key={draft ?? 'new'}
       initial={{ ...initial, phone: phone || initial.phone }}
       draft={draft ?? null}
+      leaveHref={member ? '/lettings' : '/'}
       initialPhotos={home?.photos ?? []}
       profile={{ name: person.name, email: person.email, phone, verified, check: check?.status }}
       dates={availableWindow()}

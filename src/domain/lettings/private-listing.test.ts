@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { privateSchema, issue, deposit, rooms, publicLocation } from './private-listing';
+import {
+  privateSchema,
+  firstProblem,
+  resumeListing,
+  listingOrder,
+  headings,
+  issue,
+  deposit,
+  rooms,
+  publicLocation,
+} from './private-listing';
 
 describe('Whole property listings', () => {
   const home = privateSchema.parse({
@@ -15,6 +25,22 @@ describe('Whole property listings', () => {
       county: 'Dublin',
       eircode: 'D06 F2X3',
     },
+  });
+  it('starts with location and validates in journey order while preserving saved step IDs', () => {
+    const fresh = resumeListing();
+    expect(fresh.step).toBe(1);
+    expect(firstProblem(fresh, 0)).toBe(1);
+    expect(firstProblem({ ...fresh, address: home.address }, 0)).toBe(0);
+    expect(listingOrder.slice(0, 5)).toEqual([1, 2, 3, 0, 4]);
+    expect([...listingOrder].sort((a, b) => a - b)).toEqual(headings.map((_, i) => i));
+  });
+  it('resumes old type-only drafts at location without losing the property type', () => {
+    const old = privateSchema.parse({ step: 0, type: 'studio' });
+    expect(resumeListing(old)).toEqual({ ...old, step: 1 });
+    for (const step of [0, 1, 2, 3, 4, 14]) {
+      const draft = { ...home, step };
+      expect(resumeListing(draft)).toEqual(draft);
+    }
   });
   it('requires an applicable rating and accepts an empty number', () => {
     expect(issue({ ...home, scale: 'current', rating: 'B' }, 7, 0)).toBeUndefined();

@@ -10,7 +10,7 @@ test('Private landlord can resume, review, verify once and publish without a ren
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const click = async (name: string) => button(name).click();
   const next = () => click('Next');
-  const capture = async (n: number) => {
+  const capture = async (n: number | 'type') => {
     if (!output) return;
     await page.waitForTimeout(380);
     await page.evaluate(() => document.fonts.ready);
@@ -33,10 +33,11 @@ test('Private landlord can resume, review, verify once and publish without a ren
     }
   };
   await signUpLandlord(page, 'Mary Byrne', { verified: false });
-  await expect(button('Apartment')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Enter your address' })).toBeVisible();
+  await expect(button('Save and exit')).toHaveCount(0);
+  await expect(button('Back')).toHaveCount(0);
+  await expect(page.getByRole('progressbar', { name: 'Step 1 of 15' })).toBeVisible();
   await capture(1);
-  await click('Apartment');
-  await next();
   const address = page.getByRole('combobox', { name: 'Eircode or address' });
   await address.fill('Ranelagh');
   await expect(page.getByRole('option').first()).toBeVisible();
@@ -48,6 +49,14 @@ test('Private landlord can resume, review, verify once and publish without a ren
   await next();
   await expect(button('Next')).toBeEnabled();
   await capture(4);
+  await next();
+  await expect(button('Apartment')).toBeVisible();
+  await expect(button('Next')).toBeDisabled();
+  await click('Back');
+  await expect(page.getByRole('button', { name: /Area only/ })).toBeVisible();
+  await next();
+  await click('Apartment');
+  await capture('type');
   await next();
   await click('Add Double bedrooms');
   await click('Add Single bedrooms');
@@ -157,8 +166,7 @@ test('A landlord can confirm suggestions, edit the address and enter it manually
   await signUpLandlord(page, 'Anne Byrne', { verified: false });
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const next = button('Next');
-  await button('House').click();
-  await next.click();
+  await expect(button('Save and exit')).toHaveCount(0);
   const input = page.getByRole('combobox', { name: 'Eircode or address' });
   const street = page.getByLabel('Street address', { exact: true });
   const town = page.getByLabel('City or town', { exact: true });
@@ -204,6 +212,8 @@ test('A landlord can confirm suggestions, edit the address and enter it manually
   await expect(code).toHaveValue('D06 EN29');
   expect(queries).toEqual(['13 oaklands drive']);
   await capture('confirm');
+  await expect(button('Save and exit')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/lettings\/new$/);
   await button('Back').click();
   await input.fill('d06en29');
   await expect(page.getByRole('option')).toHaveCount(1);
@@ -233,13 +243,16 @@ test('A landlord can confirm suggestions, edit the address and enter it manually
   await next.click();
   await expect(page.getByRole('alert').filter({ hasText: 'valid Eircode' })).toBeVisible();
   await code.fill('');
+  await expect(button('Save and exit')).toHaveCount(0);
+  await next.click();
+  await expect(button('Save and exit')).toBeVisible();
   await button('Save and exit').click();
   await page.waitForURL(/\/lettings$/);
   await page.goto('/lettings/new');
-  await page.getByRole('link', { name: /House/ }).first().click();
-  await expect(street).toHaveValue('Sea View');
-  await expect(county).toHaveValue('Galway');
-  await next.click();
+  await page
+    .getByRole('link', { name: /Sea View/ })
+    .first()
+    .click();
   await expect(page.getByRole('heading', { name: 'Check your property’s location' })).toBeVisible();
   await expect(page.getByText('Sea View', { exact: false })).toBeVisible();
 });

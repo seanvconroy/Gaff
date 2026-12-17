@@ -165,9 +165,7 @@ test('UX-AC-6, UX-AC-4, UX-AC-7: a private landlord reaches "Add your home" afte
 
     // Straight into adding the home: no business name, no licence, no workspace to set up.
     await expect(page).toHaveURL(/\/lettings\/new$/);
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'What type of property are you letting?' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Enter your address' })).toBeVisible();
     await expect(page.getByText(/licence|business name|workspace/i)).toHaveCount(0);
     await expectAccessible(page);
     await screenshot(page, `ux-ac-landlord-add-your-home-${width}`);

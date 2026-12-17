@@ -1,13 +1,19 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { CircleCheck, ShieldCheck } from 'lucide-react';
-import { type Listing, headings, issue, firstProblem } from '@/domain/lettings/private-listing';
+import {
+  type Listing,
+  headings,
+  issue,
+  firstProblem,
+  listingOrder,
+} from '@/domain/lettings/private-listing';
 import { confirmAddress } from '@/domain/lettings/irish-address';
 import { MAX_HOME_PHOTOS } from '@/domain/lettings/photos';
 import type { MapSettings } from '@/lib/map';
 import type { PinState } from '@/server/lettings/location';
 import { Button, ButtonLink } from '@/ui/Button';
-import { WordmarkImage } from '@/ui/Wordmark';
+import { Wordmark, WordmarkImage } from '@/ui/Wordmark';
 import { PhotoUploader, type UploadedPhoto } from '@/ui/PhotoUploader';
 import {
   uploadPhotoAction,
@@ -25,6 +31,7 @@ const parts = ['Your property', 'Your listing', 'Rental terms and publication'];
 const saveProblem = 'Couldn’t save your changes. Please try again.';
 export function ListingFlow({
   initial,
+  leaveHref,
   draft,
   initialPhotos,
   profile,
@@ -33,6 +40,7 @@ export function ListingFlow({
   direct,
 }: {
   initial: Listing;
+  leaveHref: string;
   draft: string | null;
   initialPhotos: UploadedPhoto[];
   profile: Profile;
@@ -53,6 +61,8 @@ export function ListingFlow({
   const [pin, setPin] = useState<PinState | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const step = v.step;
+  const position = listingOrder.indexOf(step);
+  const canSave = position > 0 && !!v.address;
   const [searchAgain, setSearchAgain] = useState(false);
   const hasAddress = !!(v.addressInput ?? v.address);
   const confirming = step === 1 && hasAddress && !searchAgain;
@@ -106,8 +116,8 @@ export function ListingFlow({
     }
     set(next);
     clearTimeout(timer.current);
-    // Keep a new suggestion in memory until the landlord edits, confirms or explicitly saves it.
-    if (patch.addressInput && !confirming) return;
+    // Search and unconfirmed edits stay local until Next confirms the location.
+    if (!canSave) return;
     timer.current = setTimeout(() => {
       void store(next);
     }, 500);
@@ -127,7 +137,7 @@ export function ListingFlow({
     }
   }
   async function move(to: number, exit = false, fromReview = false) {
-    if (saving || uploading) return;
+    if (saving || uploading || (exit && !canSave)) return;
     generation.current++;
     wait(true);
     warn('');
@@ -139,11 +149,11 @@ export function ListingFlow({
         ...(step === 2 && !v.point && pin ? { point: pin.point } : {}),
       };
       if (exit) {
-        if (idRef.current || v.type) await store(v);
-        window.location.assign(idRef.current ? '/lettings' : '/');
+        await store(next);
+        window.location.assign(idRef.current ? '/lettings' : leaveHref);
         return;
       }
-      if (to > step && !fromReview) {
+      if (!fromReview && (to === 15 || listingOrder.indexOf(to) > position)) {
         if (step === 1 && v.addressInput) {
           const parsed = confirmAddress(v.addressInput);
           if (!parsed.success) {
@@ -212,7 +222,7 @@ export function ListingFlow({
   const stageSize = [8, 3, 4];
   const currentError = issue(v, step, photos.length);
   const finishEdit = editing && !review && step !== 1 && step !== 2;
-  const target = finishEdit ? 14 : step + 1;
+  const target = finishEdit ? 14 : (listingOrder[position + 1] ?? 15);
   const proceed = () => {
     if (step === 1 && searchAgain) setSearchAgain(false);
     else void move(target);
@@ -235,10 +245,16 @@ export function ListingFlow({
   return (
     <div className={s.shell}>
       <header className={s.header}>
-        <WordmarkImage />
-        <button disabled={blocked} className={s.exit} onClick={() => void move(step, true)}>
-          Save and exit
-        </button>
+        {canSave ? (
+          <>
+            <WordmarkImage />
+            <button disabled={blocked} className={s.exit} onClick={() => void move(step, true)}>
+              Save and exit
+            </button>
+          </>
+        ) : (
+          <Wordmark href={leaveHref} />
+        )}
       </header>
       <main className={s.body}>
         <div className={s.head}>
@@ -323,9 +339,9 @@ export function ListingFlow({
       <footer className={s.footer}>
         <div
           className={s.progress}
-          aria-label={'Step ' + (step + 1) + ' of 15'}
+          aria-label={'Step ' + (position + 1) + ' of 15'}
           role="progressbar"
-          aria-valuenow={step + 1}
+          aria-valuenow={position + 1}
           aria-valuemax={15}
         >
           {parts.map((part, i) => (
@@ -333,12 +349,12 @@ export function ListingFlow({
               key={part}
               aria-label={part}
               max={stageSize[i]}
-              value={Math.max(0, step + 1 - stageStart[i]!)}
+              value={Math.max(0, position + 1 - stageStart[i]!)}
             />
           ))}
         </div>
         <div className={s.nav}>
-          {step > 0 && (confirming || !editing || step === 2 || step === 3) ? (
+          {confirming || (position > 0 && (!editing || step === 2 || step === 3)) ? (
             <button
               className={s.link}
               disabled={blocked}
@@ -348,7 +364,7 @@ export function ListingFlow({
                   if (v.addressInput && !Object.values(v.addressInput).some(Boolean))
                     change({ addressInput: undefined });
                   else setSearchAgain(true);
-                } else void move(step - 1);
+                } else void move(listingOrder[position - 1]!);
               }}
             >
               Back

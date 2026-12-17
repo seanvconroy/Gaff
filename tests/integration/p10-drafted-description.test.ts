@@ -344,7 +344,7 @@ describe('P11: "Drafted by AI" until the lister changes the words', () => {
   });
 });
 
-it('sends only consented draft thumbnails, keeps vision separate and falls back to facts', async () => {
+it('sends only matching draft thumbnails, keeps vision separate and falls back to facts', async () => {
   const member = await createTestMember({ kind: 'private_landlord' });
   const { id } = await persistPrivate(
     member,
@@ -393,4 +393,14 @@ it('sends only consented draft thumbnails, keeps vision separate and falls back 
     expect(await generate([], unsafe)).toMatchObject({ ok: false, reason: 'private_text' });
   }
   expect(sent).toHaveLength(count);
+  const draft = (await loadHome(member, id))!.answers.privateListing!;
+  const calls = inspect.mock.calls.length;
+  for (const change of [
+    { detailsOnly: true },
+    { detailsOnly: false, description: 'My own wording.' },
+  ]) {
+    await persistPrivate(member, id, { ...draft, ...change });
+    expect(await generate([added.photo.id])).toMatchObject({ ok: true, usedPhotos: false });
+    expect(inspect).toHaveBeenCalledTimes(calls);
+  }
 });

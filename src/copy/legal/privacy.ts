@@ -121,6 +121,9 @@ export const privacyDocument: LegalDocument = {
           'An AI assistant helps with parts of Gaff, such as answering questions about a home. We take names and contact details out of what is sent to the AI model wherever we can, and the companies that run the models don’t use it to train them.',
         ),
         p(
+          'When you create a private rental listing and continue from photos with an empty description, we send smaller copies of up to the first five photos to our AI provider to help draft it. We remove embedded metadata. Keep people, documents and personal details out of the pictures. Choose “Use details only” before continuing to exclude photos from the draft.',
+        ),
+        p(
           'No decision about you is made by a computer alone. Gaff never recommends, chooses or turns down anyone. A person decides who views a home, who is offered it and what is signed.',
         ),
       ],

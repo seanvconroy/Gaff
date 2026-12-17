@@ -51,9 +51,6 @@ export function ListingFlow({
   const [uploading, upload] = useState(false);
   const [error, warn] = useState('');
   const [saving, wait] = useState(false);
-  const [approved, approve] = useState<string[]>([]);
-  const candidates = photos.slice(0, photoLimit).map((photo) => photo.id);
-  const optedIn = candidates.length > 0 && candidates.join() === approved.join();
   const [previous, remember] = useState<Pick<Listing, 'description' | 'mark'>>();
   const [usedPhotos, showPhotoNote] = useState(false);
   const [thinking, think] = useState(false);
@@ -240,8 +237,7 @@ export function ListingFlow({
       set(next);
       remember(undefined);
       if (next.step === 10 && !v.description.trim() && step === 8)
-        void generate(optedIn ? approved : []);
-      approve([]);
+        void generate(next.detailsOnly ? [] : photos.slice(0, photoLimit).map((photo) => photo.id));
     } catch (e) {
       if (
         e &&
@@ -313,7 +309,7 @@ export function ListingFlow({
       {step === 8 && (
         <p>
           {!photos.length
-            ? 'Add at least 3 photos. We recommend 5 or more.'
+            ? 'Add at least 3 photos. Keep people and personal details out of shot.'
             : photos.length < 3
               ? 'Add ' +
                 (3 - photos.length) +
@@ -360,33 +356,27 @@ export function ListingFlow({
                     upload(busy);
                   }}
                 />
-                {photos.length > 0 && !v.description.trim() && !editing && (
-                  <label className={s.policy}>
-                    <span>
-                      <strong>Use photos to draft my description</strong>
-                      <small className={s.photoNote}>
-                        Gaff will share{' '}
-                        {photos.length > photoLimit
-                          ? 'the first ' + photoLimit + ' photos'
-                          : photos.length === 1
-                            ? 'this photo'
-                            : 'these photos'}{' '}
-                        at reduced size with our AI provider. Leave this off if they show people,
-                        documents or personal details.
-                      </small>
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={optedIn}
-                      onChange={(e) => approve(e.target.checked ? candidates : [])}
-                    />
-                  </label>
-                )}
                 <VideoTour
                   value={v.tourUrl ?? ''}
                   change={(tourUrl) => change({ tourUrl })}
                   submitted={!!error}
                 />
+                {photos.length > 0 && !v.description.trim() && !editing && (
+                  <div className={s.between}>
+                    <small>
+                      {v.detailsOnly
+                        ? 'AI will use property details only.'
+                        : `Our AI provider uses up to ${photoLimit} photos to draft your description.`}
+                    </small>
+                    <button
+                      type="button"
+                      className={s.link}
+                      onClick={() => change({ detailsOnly: !v.detailsOnly })}
+                    >
+                      {v.detailsOnly ? 'Undo' : 'Use details only'}
+                    </button>
+                  </div>
+                )}
               </div>
             )
           ) : step === 2 ? (

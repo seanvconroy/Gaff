@@ -685,8 +685,3 @@ a.row:hover,
   background-color: var(--color-ink-inverse);
   color: var(--color-ink);
 }
-
-.photoNote {
-  display: block;
-  margin-top: var(--space-1);
-}

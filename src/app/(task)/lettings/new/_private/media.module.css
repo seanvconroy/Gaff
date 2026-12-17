@@ -68,15 +68,13 @@
 
 .drop > span,
 .problem,
-.transfer span,
-.previewLink {
+.transfer span {
   color: var(--color-ink-muted);
   font-size: var(--type-body-sm-size);
   line-height: var(--type-body-sm-line);
 }
 
 .saved,
-.previewLink,
 .url {
   display: flex;
   align-items: center;
@@ -247,12 +245,6 @@
 
 .problem {
   color: var(--color-danger);
-}
-
-.previewLink {
-  width: fit-content;
-  min-height: var(--size-target);
-  color: var(--color-brand-text);
 }
 
 .transfer p {

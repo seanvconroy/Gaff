@@ -298,14 +298,16 @@ for (const exact of [false, true])
         ? 'https://vimeo.com/123456789'
         : 'https://www.youtube.com/watch?v=abc123def45';
       await tour.fill(exact ? url : 'https://youtu.be/abc123def45?si=example');
-      await expect(page.getByRole('link', { name: 'Preview on ' + provider })).toHaveAttribute(
-        'href',
-        url,
-      );
+      await expect(page.getByRole('link', { name: /Preview on/ })).toHaveCount(0);
+      await expect(page.getByRole('checkbox', { name: /Use photos to draft/ })).toHaveCount(0);
+      await expect(button('Use details only')).toBeVisible();
+      if (exact) {
+        await click('Use details only');
+        await expect(page.getByText(/AI will use property details only/)).toBeVisible();
+        await click('Undo');
+        await click('Use details only');
+      }
       await expectAccessible(page);
-      const consent = page.getByRole('checkbox', { name: /Use photos to draft/ });
-      await expect(consent).not.toBeChecked();
-      if (exact) await consent.check();
       await capture(10);
       await next();
       const desc = page.getByLabel('Property description');

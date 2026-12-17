@@ -1,22 +1,10 @@
 'use client';
 
-import {
-  Camera,
-  Check,
-  ExternalLink,
-  ImagePlus,
-  Laptop,
-  Plus,
-  Smartphone,
-  Trash2,
-  Video,
-  X,
-} from 'lucide-react';
+import { Camera, Check, ImagePlus, Laptop, Plus, Smartphone, Trash2, Video, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { signInPath } from '@/domain/auth/next-path';
 import { MAX_HOME_PHOTOS } from '@/domain/lettings/photos';
-import { tourLink } from '@/domain/lettings/more-facts';
 import { tourError, videoTour } from '@/domain/lettings/video-tour';
 import { Button } from '@/ui/Button';
 import { PhotoUploader, type GalleryPicker, type UploadedPhoto } from '@/ui/PhotoUploader';
@@ -43,8 +31,7 @@ export function VideoTour({
 }) {
   const [touched, touch] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const tour = tourLink({ tourUrl: videoTour(value) });
-  const invalid = !!value.trim() && !tour && (submitted || touched);
+  const invalid = !!value.trim() && !videoTour(value) && (submitted || touched);
   return (
     <div className={s.tour}>
       <label htmlFor="video-tour">
@@ -86,12 +73,6 @@ export function VideoTour({
         <span id="invalid-tour" role="alert" className={s.problem}>
           {tourError}
         </span>
-      )}
-      {tour && (
-        <a className={s.previewLink} href={tour.href} target="_blank" rel="noopener noreferrer">
-          Preview on {tour.host}
-          <ExternalLink size={16} aria-hidden="true" />
-        </a>
       )}
     </div>
   );

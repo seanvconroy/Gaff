@@ -157,6 +157,8 @@ export async function listDrafts(member: Member) {
   return rows.map((row) => ({
     id: row.id,
     addressLine1: row.answers.addressLine1 ?? null,
+    privateStep: row.answers.privateListing?.step,
+    propertyType: row.answers.propertyType,
     updatedAt: row.updatedAt,
   }));
 }
@@ -172,6 +174,7 @@ export async function startDraftIn(
     origin: DraftOrigin;
     answers?: DraftAnswers;
     review?: boolean;
+    initialStep?: FlowStep;
     previousLettingId?: string;
     /** For a home that was read: where each value came from (UX-AI-4). */
     reading?: DraftReading;
@@ -186,7 +189,7 @@ export async function startDraftIn(
       createdBy: member.userId,
       origin: input.origin,
       answers: draftAnswersSchema.parse(input.answers ?? {}),
-      step: input.review ? 'review' : null,
+      step: input.review ? 'review' : (input.initialStep ?? null),
       previousLettingId: input.previousLettingId ?? null,
       reading: input.reading ? draftReadingSchema.parse(input.reading) : null,
       inboundEmailId: input.inboundEmailId ?? null,
@@ -206,6 +209,26 @@ export async function startDraftIn(
     },
   });
   return { id };
+}
+
+/** A new manual address needs one insert, with both audit events in the same transaction. */
+export async function startWithAddress(member: Member, answers: DraftAnswers, advance: boolean) {
+  const next = stepAfter('address', { answers, photos: 0 }, 'manual');
+  return withOrg(member.organisationId, async (tx) => {
+    const { id } = await startDraftIn(tx, member, {
+      origin: 'manual',
+      answers,
+      initialStep: advance ? next : undefined,
+    });
+    await recordEvent(tx, {
+      organisationId: member.organisationId,
+      lettingId: id,
+      actor: { type: 'person', userId: member.userId },
+      type: 'letting.draft_saved',
+      data: { step: advance ? 'address' : 'review' },
+    });
+    return { id, next };
+  });
 }
 
 export async function startDraft(
@@ -253,7 +276,7 @@ export async function keepAdvertLinks(
 }
 
 /** The draft becomes a letting, with the same ID, the moment it has what a letting needs. */
-async function becomeLettingIn(
+export async function becomeLettingIn(
   tx: Tx,
   member: Member,
   draft: DraftRow,

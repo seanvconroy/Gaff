@@ -81,9 +81,7 @@ test('UX-GR-1 to UX-GR-3, UX-AG-13: a new agency admin completes the checklist s
   await expect(checklist(page).getByText('Invite your team')).toBeVisible();
   await expect(checklist(page).getByText(/Daft/)).toHaveCount(0);
   await checklist(page).getByRole('link', { name: 'Add a letting' }).click();
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Tell Gaff about the home' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Where is it?' })).toBeVisible();
 
   // It goes live, advertised on Daft. Forwarding is offered; closing it lands on the home.
   await createLettingThroughUi(page);

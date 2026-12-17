@@ -9,6 +9,7 @@ export function berBandOf(rating: string | null): BerBand | null {
   const text = (rating ?? '').trim().toLowerCase();
   if (!text) return null;
   if (text === 'exempt') return 'exempt';
+  if (text === 'a0') return 'a';
   const letter = text[0] as (typeof berBandLetters)[number];
   return /^[a-g][1-3]?$/.test(text) && berBandLetters.includes(letter) ? letter : null;
 }

@@ -1,0 +1,338 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { CircleCheck, ShieldCheck } from 'lucide-react';
+import { type Listing, headings, issue, firstProblem } from '@/domain/lettings/private-listing';
+import { MAX_HOME_PHOTOS } from '@/domain/lettings/photos';
+import type { MapSettings } from '@/lib/map';
+import type { PinState } from '@/server/lettings/location';
+import { Button, ButtonLink } from '@/ui/Button';
+import { WordmarkImage } from '@/ui/Wordmark';
+import { PhotoUploader, type UploadedPhoto } from '@/ui/PhotoUploader';
+import {
+  uploadPhotoAction,
+  startPhotoUploadAction,
+  finishPhotoUploadAction,
+  reorderPhotosAction,
+  removePhotoAction,
+} from '../../_flow/actions';
+import { finishListing, initialPin, savePrivate, suggestDescription } from './actions';
+import { Fields, type Profile } from './Fields';
+import { Review } from './Review';
+import s from './listing.module.css';
+
+const parts = ['Your property', 'Your listing', 'Rental terms and publication'];
+const saveProblem = 'Couldn’t save your changes. Please try again.';
+export function ListingFlow({
+  initial,
+  draft,
+  initialPhotos,
+  profile,
+  dates,
+  map,
+  direct,
+}: {
+  initial: Listing;
+  draft: string | null;
+  initialPhotos: UploadedPhoto[];
+  profile: Profile;
+  dates: { today: string; inAYear: string };
+  map: MapSettings | null;
+  direct: boolean;
+}) {
+  const [v, set] = useState(initial);
+  const [id, setId] = useState(draft);
+  const idRef = useRef(draft);
+  const [photos, setPhotos] = useState(initialPhotos);
+  const [uploading, upload] = useState(false);
+  const [error, warn] = useState('');
+  const [saving, wait] = useState(false);
+  const [thinking, think] = useState(false);
+  const editing = !!v.editing;
+  const [live, done] = useState('');
+  const [pin, setPin] = useState<PinState | null>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const step = v.step;
+  const phase = step < 8 ? 0 : step < 11 ? 1 : 2;
+  const review = step === 14;
+  const verify = review && !profile.verified;
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const generation = useRef(0);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    title.current?.focus({ preventScroll: true });
+  }, [step, live]);
+  useEffect(() => {
+    if (step !== 2 || !id || !map) return;
+    let cancelled = false;
+    initialPin(id)
+      .then((p) => {
+        if (!cancelled) setPin(p);
+      })
+      .catch(() => {
+        if (!cancelled) warn('Couldn’t load the pin. Go back and try again.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [step, id, map]);
+  function store(values: Listing) {
+    clearTimeout(timer.current);
+    const write = queue.current.then(async () => {
+      const saved = await savePrivate(idRef.current, values);
+      if (!idRef.current) {
+        idRef.current = saved.id;
+        setId(saved.id);
+        window.history.replaceState(null, '', '/lettings/new?draft=' + saved.id);
+      }
+    });
+    queue.current = write.catch(() => warn(saveProblem));
+    return write;
+  }
+  function change(patch: Partial<Listing>) {
+    warn('');
+    generation.current++;
+    const next = { ...v, ...patch };
+    set(next);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      void store(next);
+    }, 500);
+  }
+  async function generate() {
+    const request = ++generation.current;
+    think(true);
+    try {
+      const result = await suggestDescription(idRef.current!);
+      if (request !== generation.current) return;
+      if (result.ok) change({ step: 10, description: result.description, mark: result.mark });
+      else warn('AI drafting is unavailable. You can write your own description.');
+    } catch {
+      warn('Couldn’t draft a description. You can write your own.');
+    } finally {
+      think(false);
+    }
+  }
+  async function move(to: number, exit = false, fromReview = false) {
+    if (saving || uploading) return;
+    generation.current++;
+    wait(true);
+    warn('');
+    try {
+      const next = {
+        ...v,
+        step: to,
+        editing: fromReview || (editing && to !== 14),
+        ...(step === 2 && !v.point && pin ? { point: pin.point } : {}),
+      };
+      if (exit) {
+        if (idRef.current || v.type) await store(v);
+        window.location.assign(idRef.current ? '/lettings' : '/');
+        return;
+      }
+      if (to > step && !fromReview) {
+        const problem = issue(v, step, photos.length);
+        if (problem) {
+          warn(problem);
+          return;
+        }
+        if (to >= 14) {
+          const missing = firstProblem(v, photos.length);
+          if (missing >= 0) {
+            next.step = missing;
+            warn(issue(v, missing, photos.length) ?? 'Check this detail.');
+          }
+        }
+      }
+      if (step === 1) setPin(null);
+      if (next.step === 14) next.editing = false;
+      await store(next.step === 15 ? v : next);
+      // A full document change keeps Google's script and CSP on the pin page alone.
+      if (map?.provider === 'google' && (step === 2 || next.step === 2)) {
+        window.location.replace(
+          next.step === 2
+            ? '/lettings/' + idRef.current + '/setup/pin'
+            : '/lettings/new?draft=' + idRef.current,
+        );
+        return;
+      }
+      if (next.step === 15) {
+        const result = await finishListing(idRef.current!);
+        if (result.href) done(result.href);
+        else warn(result.error ?? saveProblem);
+        return;
+      }
+
+      set(next);
+      if (to === 10 && !v.description) void generate();
+    } catch (e) {
+      if (
+        e &&
+        typeof e === 'object' &&
+        'digest' in e &&
+        String(e.digest).startsWith('NEXT_REDIRECT')
+      )
+        throw e;
+      warn(saveProblem);
+    } finally {
+      wait(false);
+    }
+  }
+  const blocked = saving || uploading;
+  const stageStart = [0, 8, 11];
+  const stageSize = [8, 3, 4];
+  const currentError = issue(v, step, photos.length);
+  const finishEdit = editing && !review && step !== 1 && step !== 2;
+  const target = finishEdit ? 14 : step + 1;
+  const proceed = () => void move(target);
+  if (live)
+    return (
+      <main className={s.shell}>
+        <div className={s.body}>
+          <CircleCheck size={52} />
+          <h1 ref={title} tabIndex={-1} className="type-display">
+            Your listing is live
+          </h1>
+          <p>Renters can now find your property and send you enquiries.</p>
+          <ButtonLink variant="primary" href={live}>
+            View listing
+          </ButtonLink>
+        </div>
+      </main>
+    );
+  return (
+    <div className={s.shell}>
+      <header className={s.header}>
+        <WordmarkImage />
+        <button disabled={blocked} className={s.exit} onClick={() => void move(step, true)}>
+          Save and exit
+        </button>
+      </header>
+      <main className={s.body}>
+        <div className={s.head}>
+          <h1 className="type-display" tabIndex={-1} ref={title}>
+            {step === 4 && v.type === 'studio' ? 'How many bathrooms are there?' : headings[step]}
+          </h1>
+          {step === 6 && <p>Select all the facilities that apply.</p>}
+          {step === 8 && <p>Add at least 3 photos. We recommend 5 or more.</p>}
+          {step === 9 && <p>Drag to reorder. The first photo appears in search results.</p>}
+          {step === 14 && <p>Check what renters will see before you publish.</p>}
+        </div>
+        <fieldset disabled={saving} className={s.controls}>
+          {step === 8 || step === 9 ? (
+            id && (
+              <div className={step === 9 ? s.arrange : s.upload}>
+                <PhotoUploader
+                  photos={photos}
+                  max={MAX_HOME_PHOTOS}
+                  upload={uploadPhotoAction.bind(null, id)}
+                  direct={
+                    direct
+                      ? {
+                          start: startPhotoUploadAction.bind(null, id),
+                          finish: finishPhotoUploadAction.bind(null, id),
+                        }
+                      : undefined
+                  }
+                  remove={removePhotoAction.bind(null, id)}
+                  reorder={reorderPhotosAction.bind(null, id)}
+                  onPhotos={(items, busy) => {
+                    setPhotos(items);
+                    upload(busy);
+                  }}
+                />
+              </div>
+            )
+          ) : review ? (
+            <Review v={v} photos={photos} edit={(i) => void move(i, false, true)} />
+          ) : (
+            <Fields
+              key={step}
+              v={v}
+              change={change}
+              dates={dates}
+              profile={profile}
+              map={map}
+              pin={pin}
+              generate={() => void generate()}
+              thinking={thinking}
+            />
+          )}
+        </fieldset>
+        {verify && (
+          <aside className={s.row}>
+            <ShieldCheck />
+            <span>
+              Verify your identity to publish
+              <small>
+                {profile.check === 'not_passed'
+                  ? 'Verification didn’t finish. Try again when you’re ready.'
+                  : profile.check === 'in_progress'
+                    ? 'Your check is in progress. Refresh when it’s complete.'
+                    : 'This one-time check is saved to your profile. You’ll come back here to publish.'}
+              </small>
+            </span>
+          </aside>
+        )}
+        {error && (
+          <p className={s.error} role="alert">
+            {error}
+          </p>
+        )}
+      </main>
+      <footer className={s.footer}>
+        <div
+          className={s.progress}
+          aria-label={'Step ' + (step + 1) + ' of 15'}
+          role="progressbar"
+          aria-valuenow={step + 1}
+          aria-valuemax={15}
+        >
+          {parts.map((part, i) => (
+            <progress
+              key={part}
+              aria-label={part}
+              max={stageSize[i]}
+              value={Math.max(0, step + 1 - stageStart[i]!)}
+            />
+          ))}
+        </div>
+        <div className={s.nav}>
+          {step > 0 && (!editing || step === 2 || step === 3) ? (
+            <button className={s.link} disabled={blocked} onClick={() => void move(step - 1)}>
+              Back
+            </button>
+          ) : (
+            <span />
+          )}
+          <small>
+            {phase + 1} of 3 · {parts[phase]}
+          </small>
+          <Button
+            variant="primary"
+            disabled={
+              blocked ||
+              ((step === 0 || step === 1 || step === 5 || step === 8 || step === 9) &&
+                !!currentError)
+            }
+            onClick={proceed}
+          >
+            {uploading
+              ? 'Uploading…'
+              : saving
+                ? 'Saving…'
+                : verify
+                  ? 'Verify identity'
+                  : review
+                    ? 'Publish listing'
+                    : finishEdit
+                      ? 'Save changes'
+                      : 'Next'}
+          </Button>
+        </div>
+      </footer>
+    </div>
+  );
+}

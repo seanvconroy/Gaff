@@ -1,3 +1,4 @@
+import { privateSchema } from './private-listing';
 import { z } from 'zod';
 import { criteriaSchema, type Criteria } from '@/domain/criteria/criteria';
 import {
@@ -33,6 +34,7 @@ const keys = <T extends Record<string, unknown>>(record: T) =>
  * advert reader (WP-10) and "Let it again" each hand over one of these.
  */
 export const draftAnswersSchema = z.strictObject({
+  privateListing: privateSchema.optional(),
   addressLine1: z.string().min(1).max(120).optional(),
   addressLine2: z.string().min(1).max(120).optional(),
   area: z.string().min(1).max(80).optional(),
@@ -352,6 +354,7 @@ export function partialAnswers(
   const fields = lettingFields(now);
   const kept: Record<string, unknown> = {};
   for (const field of stepFields[step]) {
+    if (field === 'listing') continue;
     const typed = values[field];
     if (typed === undefined || typed.trim() === '') continue;
     const parsed = fields[field].safeParse(typed);

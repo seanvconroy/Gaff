@@ -98,6 +98,7 @@ export function PhotoUploader({
   setKind,
   problem,
   onCount,
+  onPhotos,
 }: {
   photos: readonly UploadedPhoto[];
   /** The most photos there can be. */
@@ -114,6 +115,7 @@ export function PhotoUploader({
   /** Something the person must put right here, in a sentence: shown under the button. */
   problem?: string;
   /** Told how many photos are kept, whenever that changes. */
+  onPhotos?: (photos: UploadedPhoto[], busy: boolean) => void;
   onCount?: (count: number) => void;
 }) {
   const [tiles, setTiles] = useState<Tile[]>(() => photosThenPlans(photos.map(done)));
@@ -129,6 +131,14 @@ export function PhotoUploader({
   const keptPlans = kept.filter((tile) => isPlan(tile.photo));
   const room = max - tiles.filter((tile) => tile.state !== 'failed').length;
   const count = kept.length;
+  useEffect(() => {
+    onPhotos?.(
+      keptPhotos.map((t) => t.photo),
+      tiles.some((t) => t.state !== 'done' && t.state !== 'failed'),
+    );
+    // Only notify the consumer when the actual tiles change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tiles]);
   useEffect(() => {
     onCount?.(count);
     // Only the number matters: a new function each render mustn't call it again.

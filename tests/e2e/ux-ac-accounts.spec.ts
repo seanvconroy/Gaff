@@ -6,6 +6,7 @@ import {
   answerPurpose,
   aRegisterEntry,
   createLettingThroughUi,
+  signedInEmail,
   expectAccessible,
   expectNoSidewaysScroll,
   latestCodeFor,
@@ -157,6 +158,7 @@ test('UX-AC-6, UX-AC-4, UX-AC-7: a private landlord reaches "Add your home" afte
     const page = await context.newPage();
     const email = uniqueEmail('mary');
     await signInWithGoogle(page, { name: 'Mary Byrne', email });
+    signedInEmail.set(page, email);
     await expect(page).toHaveURL(/\/welcome$/);
     await page.getByRole('radio', { name: 'I’m letting a home I own' }).check();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -164,7 +166,7 @@ test('UX-AC-6, UX-AC-4, UX-AC-7: a private landlord reaches "Add your home" afte
     // Straight into adding the home: no business name, no licence, no workspace to set up.
     await expect(page).toHaveURL(/\/lettings\/new$/);
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Tell Gaff about the home' }),
+      page.getByRole('heading', { level: 1, name: 'What type of property are you letting?' }),
     ).toBeVisible();
     await expect(page.getByText(/licence|business name|workspace/i)).toHaveCount(0);
     await expectAccessible(page);

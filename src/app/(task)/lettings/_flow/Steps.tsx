@@ -1,8 +1,8 @@
 'use client';
 
-import { Check } from 'lucide-react';
+import { Check, Building2 } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { z } from 'zod';
 import { addLettingCopy } from '@/copy/add-letting';
 import { developmentCopy } from '@/copy/developments';
@@ -16,7 +16,7 @@ import {
 } from '@/domain/lettings/add-letting';
 import { MAX_HOME_PHOTOS } from '@/domain/lettings/photos';
 import { fieldErrors, type FormState } from '@/lib/forms';
-import { ButtonLink } from '@/ui/Button';
+import { Button, ButtonLink } from '@/ui/Button';
 import { TextArea } from '@/ui/Field';
 import { FlowExit, FlowShell, FlowTitle } from '@/ui/FlowShell';
 import { Skeleton, SkeletonGroup } from '@/ui/Skeleton';
@@ -29,6 +29,7 @@ import {
 import { SubmitButton } from '@/ui/SubmitButton';
 import {
   AddressFields,
+  AddressFinder,
   DescriptionFields,
   type DescriptionDrafting,
   DetailsFields,
@@ -50,7 +51,7 @@ const problemsBy = (schema: () => z.ZodType) => (values: Record<string, string>)
 };
 
 /** Homes this organisation started and didn't finish, under the first screen (UX-FL-2). */
-function Drafts({
+export function Drafts({
   drafts,
 }: {
   drafts: ReadonlyArray<{ id: string; label: string; href: string }>;
@@ -73,14 +74,12 @@ function Drafts({
 }
 
 /** BA-15: the way to add many alike homes at once, beside "Fill it in myself". */
-function Several({ href }: { href: string }) {
+export function Several({ href }: { href: string }) {
   return (
-    <div className={styles.aside}>
-      <ButtonLink href={href} variant="quiet">
-        {developmentCopy.start.several}
-      </ButtonLink>
-      <p className={styles.muted}>{developmentCopy.start.severalLead}</p>
-    </div>
+    <Link href={href} className={styles.addressAction}>
+      <Building2 size={20} strokeWidth={1.75} aria-hidden="true" />
+      {developmentCopy.start.several}
+    </Link>
   );
 }
 
@@ -98,26 +97,24 @@ function ReadingNow() {
 }
 
 /**
- * Step 1, "Tell Gaff about the home" (UX-LT-1): one box for a pasted advert or a description,
+ * Optional advert import (UX-LT-1): one box for a pasted advert or a description,
  * one primary button, and the quiet way round it, "Fill it in myself". A Daft or MyHome link
  * is kept and never fetched (UX-LT-8); no other link is opened either (Q31).
  *
  * Continue reads what's in the box (UX-LT-2) and opens "Here's what Gaff found". While it
- * reads, the review's layout shows (UX-AI-13). If the reader is switched off (`readerOn`), the
- * screen offers only what works: "Fill it in myself", as its one primary button (UX-AI-12).
+ * reads, the review's layout shows (UX-AI-13).
  *
  * NOT BUILT YET: attaching a brochure, screenshots or photos (UX-LT-1). The reader carries text
  * only, and every value it keeps must point at the words it came from, so files wait until they
  * can be turned into text that can be checked (`advertFilesAreRead`). Until then there is no
  * attach button, rather than one that does nothing.
  */
-export function StartStep({
+export function ImportStep({
   frame,
   action,
   from,
   draftId,
   kept,
-  readerOn,
   drafts,
   several,
 }: {
@@ -133,27 +130,9 @@ export function StartStep({
   draftId: string | null;
   /** UX-LT-8: a link was just kept. */
   kept: boolean;
-  readerOn: boolean;
   /** Homes this organisation started and didn't finish, to carry on with (UX-FL-2). */
   drafts: ReadonlyArray<{ id: string; label: string; href: string }>;
 }) {
-  if (!readerOn) {
-    const manual = draftId ? screenHref(draftId, 'address', from) : firstAddressHref(from);
-    return (
-      <FlowShell
-        leave={{ kind: 'close', href: frame.leaveHref }}
-        primary={
-          <ButtonLink href={manual} variant="primary" fullWidth="phone">
-            {copy.start.manual}
-          </ButtonLink>
-        }
-      >
-        <FlowTitle title={copy.start.title} lead={copy.start.readerOff} />
-        {several ? <Several href={several} /> : null}
-        <Drafts drafts={drafts} />
-      </FlowShell>
-    );
-  }
   return (
     <StepForm
       id="start"
@@ -200,26 +179,101 @@ export function StartStep({
   );
 }
 
-/** Step 3, "Where is it?" (UX-LT-9). */
+/** Search is the first step. Only a confirmed or manually entered address can be saved. */
 export function AddressStep({
   frame,
   action,
-  values: start,
+  values,
   searchOn,
+  children,
 }: {
   frame: StepFrame;
   action: Action;
   values: Record<string, string>;
   searchOn: boolean;
+  children?: ReactNode;
 }) {
-  const check = (values: Record<string, string>): Record<string, string> =>
-    values.addressLine1 === undefined
-      ? { addressSearch: copy.address.choose }
-      : problemsBy(addressStepSchema)(values);
+  const [address, setAddress] = useState<Record<string, string> | null>(
+    !searchOn ||
+      values.addressLine1 ||
+      values.area ||
+      values.eircode ||
+      values.county ||
+      values.addressLine2
+      ? values
+      : null,
+  );
+  const [query, setQuery] = useState('');
+  const [typing, setTyping] = useState(false);
+  const [previous, setPrevious] = useState<Record<string, string>>({});
+  if (!address)
+    return (
+      <FlowShell
+        leave={{ kind: 'close', href: frame.leaveHref }}
+        progress={progressOf(frame)}
+        primary={null}
+        back={
+          frame.backHref ? (
+            <ButtonLink href={frame.backHref} variant="quiet">
+              {copy.back}
+            </ButtonLink>
+          ) : undefined
+        }
+      >
+        <FlowTitle title={copy.address.title} />
+        <div className={styles.addressOptions}>
+          <AddressFinder
+            initial={query}
+            onTyping={setTyping}
+            onChoose={(chosen) => {
+              setAddress(
+                chosen.addressLine1 &&
+                  chosen.addressLine1 === previous.addressLine1 &&
+                  !chosen.area &&
+                  !chosen.county
+                  ? previous
+                  : { ...chosen },
+              );
+              window.scrollTo(0, 0);
+            }}
+          />
+          {!typing && children}
+        </div>
+      </FlowShell>
+    );
   return (
-    <StepForm id="address" frame={frame} action={action} check={check} title={copy.address.title}>
-      {({ errors, values }) => (
-        <AddressFields values={values ?? start} errors={errors} searchOn={searchOn} />
+    <StepForm
+      id="address"
+      frame={frame}
+      action={action}
+      check={problemsBy(addressStepSchema)}
+      title={copy.address.confirm}
+      back={
+        searchOn ? (
+          <Button
+            variant="quiet"
+            onClick={(event) => {
+              const form = event.currentTarget.form;
+              if (!form) return;
+              const entered = Object.fromEntries(new FormData(form)) as Record<string, string>;
+              const text = entered.addressLine1 || entered.eircode || '';
+              setPrevious(entered);
+              setQuery(text);
+              setTyping(Boolean(text));
+              setAddress(null);
+              window.scrollTo(0, 0);
+            }}
+          >
+            {copy.back}
+          </Button>
+        ) : undefined
+      }
+    >
+      {({ errors, values: returned }) => (
+        <>
+          <AddressFields values={returned ?? address} errors={errors} searchOn={false} />
+          {!searchOn && children}
+        </>
       )}
     </StepForm>
   );

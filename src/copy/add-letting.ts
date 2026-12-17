@@ -15,7 +15,7 @@ export const addLettingCopy = {
   change: 'Change',
 
   start: {
-    title: 'Tell Gaff about the home',
+    title: 'Import an advert',
     box: 'Paste your advert, or describe the home in your own words.',
     /** UX-LT-1: for a brochure or screenshots, once files are read. Not shown until then. */
     attach: 'Attach a brochure, screenshots or photos',
@@ -45,10 +45,12 @@ export const addLettingCopy = {
 
   address: {
     title: 'Where is it?',
-    search: 'Eircode or address',
+    search: 'Address or Eircode',
+    confirm: 'Confirm your address',
+    again: 'Search again',
     manual: 'Enter it myself',
-    notFound: 'We can’t find that. Check the Eircode, or enter the address yourself.',
-    choose: 'Choose an address from the list, or enter it yourself',
+    notFound: 'No matches',
+    choose: 'Select an address',
     line1: 'Address',
     line2: 'Address line 2',
     area: 'Town or area',

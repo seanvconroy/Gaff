@@ -71,7 +71,7 @@ describe('R1: create a letting', () => {
 
   it.each([
     ['addressLine1', '', 'Enter the first line of the address'],
-    ['county', 'Antrim', 'Choose the county'],
+    ['county', 'Antrim', 'Enter an Irish county'],
     ['eircode', 'D06', 'Enter a valid Eircode'],
     ['rent', 'about 1800', 'Enter the monthly rent in euro'],
     ['rent', '50', 'between €100 and €20,000'],

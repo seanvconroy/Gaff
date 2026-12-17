@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { privateSchema, issue, deposit, rooms, publicLocation } from './private-listing';
+
+describe('Whole property listings', () => {
+  const home = privateSchema.parse({
+    step: 0,
+    type: 'apartment',
+    single: 1,
+    double: 2,
+    rent: '1,800',
+    address: {
+      addressLine1: 'Apartment 3',
+      addressLine2: 'Example Road',
+      area: 'Ranelagh',
+      county: 'Dublin',
+      eircode: 'D06 F2X3',
+    },
+  });
+  it('requires an applicable rating and accepts an empty number', () => {
+    expect(issue({ ...home, scale: 'current', rating: 'B' }, 7, 0)).toBeUndefined();
+    expect(issue({ ...home, scale: 'previous', rating: 'B' }, 7, 0)).toBeTruthy();
+    expect(
+      issue({ ...home, scale: 'previous', rating: 'B2', berNumber: '123456789' }, 7, 0),
+    ).toBeUndefined();
+    expect(issue({ ...home, scale: 'current', rating: 'A0', berNumber: '012' }, 7, 0)).toMatch(
+      /nine/,
+    );
+    expect(issue({ ...home, scale: 'exempt' }, 7, 0)).toBeUndefined();
+  });
+  it('keeps the Eircode private with either display setting', () => {
+    expect(publicLocation(home)).toBe('Ranelagh, Dublin');
+    expect(publicLocation({ ...home, street: true })).toBe(
+      'Apartment 3, Example Road, Ranelagh, Dublin',
+    );
+  });
+  it('combines bedroom types except for studios', () => {
+    expect(rooms(home)).toBe(3);
+    expect(rooms({ ...home, type: 'studio' })).toBe(0);
+  });
+  it('checks rent, deposit and photos independently', () => {
+    expect(deposit(home)).toBe(180000);
+    expect(deposit({ ...home, deposit: 'none' })).toBe(0);
+    expect(issue({ ...home, deposit: 'custom', amount: '1800.01' }, 11, 3)).toMatch(/deposit/);
+    expect(issue(home, 11, 0)).toBeUndefined();
+    expect(issue(home, 8, 2)).toBeTruthy();
+    expect(issue(home, 8, 3)).toBeUndefined();
+  });
+});

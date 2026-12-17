@@ -69,11 +69,10 @@ test('UX-LT-1, UX-LT-8 to UX-LT-15, UX-LT-22: a letting goes live from scratch, 
     const address = width === 390 ? '12 Ranelagh Road' : '14 Ranelagh Road';
     const eircode = width === 390 ? 'd06 f2x3' : 'D06 F2X5';
 
-    // Step 1 (UX-LT-1): one box, one primary button, and the quiet way round it.
+    // Start at the address, then choose the optional advert import.
     await page.getByRole('link', { name: 'Add a letting' }).click();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Tell Gaff about the home' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Where is it?' })).toBeVisible();
+    await page.getByRole('link', { name: 'Import an advert' }).click();
     const about = page.getByLabel('Paste your advert, or describe the home in your own words.');
     await expect(about).toBeVisible();
     await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
@@ -104,27 +103,17 @@ test('UX-LT-1, UX-LT-8 to UX-LT-15, UX-LT-22: a letting goes live from scratch, 
     ).toBeVisible();
     await expectAccessible(page);
     await screenshot(page, `ux-lt-01-start-link-kept-${width}`);
-    await page.getByRole('link', { name: 'Fill it in myself' }).click();
 
-    // Step 3, "Where is it?" (UX-LT-9): one search field. UX-FL-3: pressing Next with nothing
-    // marks the field, and there is no box at the top.
+    await page.getByRole('link', { name: 'Fill it in myself' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Where is it?' })).toBeVisible();
     const progress = page.getByRole('list', { name: 'Add a letting' });
     await expect(progress.getByRole('listitem')).toHaveCount(7);
     await expect(progress.locator('[aria-current="step"]')).toContainText('Address');
-    await next(page).click();
-    await expect(problems(page)).toHaveText('1 thing needs another look');
-    await expect(page.locator('#field-addressSearch-error')).toContainText(
-      'Choose an address from the list, or enter it yourself',
-    );
-    await expectNoErrorBox(page);
-    const search = page.getByRole('combobox', { name: 'Eircode or address' });
-    await expect(search).toBeFocused();
-    // An address that isn't found says what to do, under the field.
+    await expect(next(page)).toHaveCount(0);
+    const search = page.getByRole('combobox', { name: 'Address or Eircode' });
     await search.fill('Zzyzx Boulevard');
-    await expect(
-      page.getByText('We can’t find that. Check the Eircode, or enter the address yourself.'),
-    ).toBeVisible();
+    await expect(page.getByText('No matches')).toBeVisible();
+    await expect(page.locator('[aria-invalid=true]')).toHaveCount(0);
     // An Eircode finds the full postal address.
     await search.fill(eircode);
     const found = page.getByRole('option', { name: new RegExp(`^${address}`) });
@@ -392,11 +381,10 @@ test('UX-FL-2: Save and exit keeps what was typed, and Continue comes back to th
     // Nothing is kept on the first screen, so nothing there promises "Save and exit".
     await page.goto('/lettings/new?from=/today');
     await expect(page.getByRole('button', { name: 'Save and exit' })).toHaveCount(0);
-    await page.getByRole('link', { name: 'Fill it in myself' }).click();
     await page.getByRole('button', { name: 'Enter it myself' }).click();
     await page.getByLabel('Address', { exact: true }).fill(address);
     await page.getByLabel('Town or area').fill('Sandymount, Dublin 4');
-    await page.getByLabel('County').selectOption('Dublin');
+    await page.getByLabel('County').fill('Dublin');
     await next(page).click();
     await confirmThePin(page);
 
@@ -707,4 +695,58 @@ test('UX-LT-23: a closed letting is let again from the review screen, with every
     ]);
     await context.close();
   }
+});
+
+test('Address search distinguishes Oaklands Drive by locality and carries the number into confirmation', async ({
+  page,
+}) => {
+  await signUpOperator(page);
+  await page.goto('/lettings/new');
+  const search = page.getByRole('combobox', { name: 'Address or Eircode' });
+  await expectAccessible(page);
+  await screenshot(page, 'address-start');
+  await search.fill('13 oaklands');
+  await expect(page.getByRole('option', { name: /13 Oaklands Drive.*Rathgar/ })).toBeVisible();
+  await search.fill('13 oaklands drive');
+  await expect(page.getByRole('option', { name: /13 Oaklands Drive.*Sandymount/ })).toBeVisible();
+  await screenshot(page, 'address-oaklands');
+  await page.getByRole('option', { name: /13 Oaklands Drive.*Rathgar/ }).click();
+  await expect(page.getByLabel('Address', { exact: true })).toHaveValue('13 Oaklands Drive');
+  await expect(page.getByLabel('Town or area')).toHaveValue('Rathgar, Dublin 6');
+  await expect(page.getByLabel('County')).toHaveValue('Dublin');
+  await expect(page.getByRole('textbox', { name: 'Eircode (optional)' })).toHaveValue('');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await search.fill('13 oaklands dr rathgar');
+  await expect(page.getByRole('option')).toHaveCount(1);
+  await search.press('Enter');
+  await next(page).click();
+  await expect(page.getByRole('heading', { name: 'Where is it on the map?' })).toBeVisible();
+});
+
+test('Address search lets a lister enter a missing street or complete an Eircode', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUpOperator(page);
+  await page.goto('/lettings/new');
+  const search = page.getByRole('combobox', { name: 'Address or Eircode' });
+  await search.fill('13 Zzyzx Boulevard');
+  await expect(page.getByText('No matches')).toBeVisible();
+  await expect(next(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Enter it myself' }).click();
+  await expect(page.getByLabel('Address', { exact: true })).toHaveValue('13 Zzyzx Boulevard');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await search.fill('d06en29');
+  await page.getByRole('option', { name: /D06 EN29/ }).click();
+  await expect(page.getByLabel('Address', { exact: true })).toHaveValue('');
+  await expect(page.getByLabel('Town or area')).toHaveValue('Dublin 6');
+  await expect(page.getByLabel('County')).toHaveValue('Dublin');
+  await expect(page.getByLabel('Eircode (optional)')).toHaveValue('D06 EN29');
+  await page.getByLabel('Address', { exact: true }).fill('13 Oaklands Drive');
+  await page.getByLabel('County').fill('co. dublin');
+  await expectAccessible(page);
+  await screenshot(page, 'address-confirm-mobile');
+  await next(page).click();
+  await expect(page.getByRole('heading', { name: 'Where is it on the map?' })).toBeVisible();
 });

@@ -84,6 +84,7 @@ test('UX-LT-2, UX-LT-3, UX-LT-6, UX-AI-4: a pasted advert becomes "Here’s what
     const availableFrom = isoDateInDays(30);
 
     await page.goto('/lettings/new');
+    await page.getByRole('link', { name: 'Import an advert' }).click();
     await page.getByLabel(BOX).fill(advert(address, eircode, availableFrom));
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
@@ -224,6 +225,7 @@ test('Q31, UX-LT-8, UX-AI-12: a pasted link is not opened, words Gaff can’t ma
     const page = await context.newPage();
     await signUpOperator(page);
     await page.goto('/lettings/new');
+    await page.getByRole('link', { name: 'Import an advert' }).click();
     const box = page.getByLabel(BOX);
 
     // A link to anywhere is never fetched: the box says so, at the field, and asks for words.
@@ -246,7 +248,7 @@ test('Q31, UX-LT-8, UX-AI-12: a pasted link is not opened, words Gaff can’t ma
   }
 });
 
-test('UX-AI-12: with the reader switched off, the first screen offers only "Fill it in myself", and the manual route works', async ({
+test('UX-AI-12: with the reader switched off, address entry works without import', async ({
   browser,
   baseURL,
 }) => {
@@ -256,20 +258,18 @@ test('UX-AI-12: with the reader switched off, the first screen offers only "Fill
     const page = await context.newPage();
     await signUpOperator(page);
     await page.goto('/lettings/new');
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Tell Gaff about the home' }),
-    ).toBeVisible();
-    await expect(page.getByText('Gaff isn’t reading adverts just now.')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Where is it?' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Import an advert' })).toHaveCount(0);
     await expect(page.getByLabel(BOX)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Continue' })).toHaveCount(0);
     await expectAccessible(page);
     await screenshot(page, `ux-lt-01-reader-off-${width}`);
-    await page.getByRole('link', { name: 'Fill it in myself' }).click();
+
     await expect(page.getByRole('heading', { level: 1, name: 'Where is it?' })).toBeVisible();
     await page.getByRole('button', { name: 'Enter it myself' }).click();
     await page.getByLabel('Address', { exact: true }).fill(`${width} Leeson Street`);
     await page.getByLabel('Town or area').fill('Dublin 2');
-    await page.getByLabel('County').selectOption('Dublin');
+    await page.getByLabel('County').fill('Dublin');
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await confirmThePin(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Rent and date' })).toBeVisible();

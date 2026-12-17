@@ -416,3 +416,47 @@ export async function setAdvertisedOn(
     });
   });
 }
+
+// A verified individual publishes directly from the reviewed draft. Gate, promotion,
+// decision and outbox writes share a transaction. A failed gate leaves the draft intact.
+export async function publishPrivateIn(tx: Tx, member: Member, id: string, phone: string | null) {
+  const [org] = await tx
+    .select(gateColumns)
+    .from(organisations)
+    .where(eq(organisations.id, member.organisationId))
+    .for('update');
+  if (!org || org.kind !== 'private_landlord')
+    throw new UserFacingError('Switch to your private landlord account.');
+  const gate = goLiveGate(org);
+  if (!gate.open) throw new UserFacingError(goLiveCopy.held[gate.reason](org.name));
+  if (phone && !org.phone) await setListerPhoneIn(tx, member, phone);
+  if (phone && org.phone && phone !== org.phone)
+    throw new UserFacingError('Your number changed. Refresh and check your contact details.');
+  const detail = await lettingDetailIn(tx, id);
+  if (!detail || detail.photos.length < 3 || !detail.letting.berRating)
+    throw new UserFacingError('Check your photos and BER.');
+  await tx
+    .update(lettings)
+    .set({ criteriaSetAt: new Date(), onGaff: true })
+    .where(eq(lettings.id, id));
+  const decision = await recordDecision(tx, {
+    member,
+    kind: 'confirm_setup',
+    lettingId: id,
+    basis: {
+      criteria: countCriteria(detail.letting.criteria ?? { noPets: false }),
+      rentCheck: null,
+      viewingSlots: 0,
+      comparables: 0,
+      photos: detail.photos.length,
+      onGaff: true,
+    },
+  });
+  await goLive(tx, {
+    organisationId: member.organisationId,
+    lettingId: id,
+    decisionId: decision.id,
+    actor: { type: 'person', userId: member.userId },
+  });
+  return { id, ref: detail.letting.publicRef };
+}

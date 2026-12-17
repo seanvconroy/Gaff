@@ -1,3 +1,4 @@
+import { moreFactLines } from '@/domain/lettings/more-facts';
 import { firstNameOf } from '@/domain/accounts/first-run';
 import { homeWordingReason } from '@/domain/compliance/who-should-apply';
 import {
@@ -280,6 +281,10 @@ export const FEATURES_SHOWN = 6;
  */
 export function homeFeatures(home: HomeFacts): HomeFeature[] {
   const features: HomeFeature[] = [];
+  if (home.more?.listing) {
+    for (const detail of moreFactLines(home.more).filter((line) => line.key === 'listing'))
+      features.push({ kind: 'fact', text: detail.label + ' · ' + detail.value });
+  }
   const parking = parkingOptions[home.parking as keyof typeof parkingOptions];
   if (parking && home.parking !== 'none') features.push({ kind: 'parking', text: parking });
   for (const more of moreFactHighlights(home.more ?? {})) {

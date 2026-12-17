@@ -1,3 +1,4 @@
+import { displayLine, displaySecond, displayCode } from '@/server/lettings/listing-display';
 import { type SQL, and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { type Tx, withSystem } from '@/db/client';
 import {
@@ -185,9 +186,9 @@ const columns = {
   staleAt: lettings.staleAt,
   enquiriesCloseAt: lettings.enquiriesCloseAt,
   liveAt: lettings.liveAt,
-  addressLine1: lettings.addressLine1,
-  addressLine2: lettings.addressLine2,
-  eircode: lettings.eircode,
+  addressLine1: displayLine,
+  addressLine2: displaySecond,
+  eircode: displayCode,
   latitude: lettings.latitude,
   longitude: lettings.longitude,
   pointSource: lettings.pointSource,
@@ -212,7 +213,9 @@ const columns = {
   licenceLapsedAt: organisations.licenceLapsedAt,
   identityVerifiedAt: organisations.identityVerifiedAt,
   listingsPausedAt: organisations.listingsPausedAt,
-  phone: organisations.phone,
+  phone: sql<
+    string | null
+  >`case when ${lettings.moreFacts} #>> '{listing,showPhone}' = 'false' then null else ${organisations.phone} end`,
   logoKey: organisations.logoKey,
   // BA-15: the development and type it belongs to, by their public references.
   developmentRef: developments.publicRef,

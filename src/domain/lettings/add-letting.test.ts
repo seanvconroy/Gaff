@@ -164,7 +164,7 @@ describe('UX-LT-9 to UX-LT-11: each step reads its own answers', () => {
       addressStepSchema().parse({
         addressLine1: ' 12 Ranelagh Road ',
         area: 'Ranelagh, Dublin 6',
-        county: 'Dublin',
+        county: ' Co. dublin ',
         eircode: 'd06f2x3',
       }),
     ).toEqual({
@@ -188,7 +188,7 @@ describe('UX-LT-9 to UX-LT-11: each step reads its own answers', () => {
     expect(result.error?.issues.map((issue) => [issue.path[0], issue.message])).toEqual([
       ['addressLine1', 'Enter the first line of the address, like 12 Ranelagh Road'],
       ['area', 'Enter the area, like Ranelagh, Dublin 6'],
-      ['county', 'Choose the county'],
+      ['county', 'Enter an Irish county'],
     ]);
   });
 

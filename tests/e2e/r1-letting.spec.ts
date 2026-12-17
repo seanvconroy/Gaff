@@ -22,9 +22,8 @@ import { expectOverview, openHistory } from './journeys';
 test('R1: an operator creates a letting with viewing times', async ({ page }) => {
   await signUpOperator(page);
   await page.getByRole('link', { name: 'Add a letting' }).click();
-  await expect(page.getByRole('heading', { name: 'Tell Gaff about the home' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where is it?' })).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole('link', { name: 'Fill it in myself' }).click();
 
   // The address. Nothing can be skipped: an empty step says what it needs. UX-FL-3: the errors
   // are at their fields, with no box at the top; focus goes to the first, and a screen reader
@@ -39,7 +38,7 @@ test('R1: an operator creates a letting with viewing times', async ({ page }) =>
   await expect(page.getByLabel('Address', { exact: true })).toBeFocused();
   await page.getByLabel('Address', { exact: true }).fill('12 Ranelagh Road');
   await page.getByLabel('Town or area').fill('Ranelagh, Dublin 6');
-  await page.getByLabel('County').selectOption('Dublin');
+  await page.getByLabel('County').fill('Dublin');
   await page.getByRole('textbox', { name: 'Eircode (optional)' }).fill('d06 f2x3');
   await screenshot(page, '05-new-letting');
   await page.getByRole('button', { name: 'Next', exact: true }).click();

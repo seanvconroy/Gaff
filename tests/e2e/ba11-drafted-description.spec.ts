@@ -37,11 +37,11 @@ test('P10, P11: a lister drafts a description from the facts, changes a word, sa
 
     // The first steps of adding a letting, filled in by hand.
     await page.goto('/lettings/new');
-    await page.getByRole('link', { name: 'Fill it in myself' }).click();
+
     await page.getByRole('button', { name: 'Enter it myself' }).click();
     await page.getByLabel('Address', { exact: true }).fill(`${width} Harbour View`);
     await page.getByLabel('Town or area').fill('Ranelagh, Dublin 6');
-    await page.getByLabel('County').selectOption('Dublin');
+    await page.getByLabel('County').fill('Dublin');
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await confirmThePin(page);
     await page.getByLabel('Rent a month').fill('1850');

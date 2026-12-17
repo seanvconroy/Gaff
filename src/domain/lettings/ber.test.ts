@@ -3,6 +3,8 @@ import { berBandOf, berWords } from './ber';
 
 describe('UX-LS-8, UX-LS-12: the BER as its badge', () => {
   it('UX-LS-12: each rating is in its band of the scale, for the badge’s colour', () => {
+    expect(berBandOf('A0')).toBe('a');
+    expect(berBandOf('A')).toBe('a');
     expect(berBandOf('A1')).toBe('a');
     expect(berBandOf('b3')).toBe('b');
     expect(berBandOf('C2')).toBe('c');

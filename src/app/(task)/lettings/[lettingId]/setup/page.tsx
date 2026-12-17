@@ -16,6 +16,7 @@ export default async function ResumePage({
 }) {
   const { lettingId } = await params;
   const { home } = await flowHome(lettingId);
+  if (home.answers.privateListing) redirect('/lettings/new?draft=' + lettingId);
   const from = fromOf((await searchParams).from);
   if (home.kind === 'letting' && home.detail.letting.stage !== 'setup') {
     redirect(`/lettings/${lettingId}`);

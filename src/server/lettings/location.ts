@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { pinWhere } from '@/copy/map';
 import { type Tx, withOrg, withSystem } from '@/db/client';
 import { developments, lettingDrafts, lettings, places } from '@/db/schema';
-import { draftAnswersSchema, withAnswers } from '@/domain/lettings/add-letting';
+import { type DraftAnswers, draftAnswersSchema, withAnswers } from '@/domain/lettings/add-letting';
 import {
   addressArea,
   pinInArea,
@@ -47,6 +47,22 @@ interface PinHome {
   closed: boolean;
 }
 
+function draftPinHome(answers: DraftAnswers): PinHome | null {
+  if (!answers.addressLine1 || !answers.area || !answers.county) return null;
+  return {
+    kind: 'draft',
+    address: {
+      addressLine1: answers.addressLine1,
+      addressLine2: answers.addressLine2 ?? null,
+      area: answers.area,
+      county: answers.county,
+      eircode: answers.eircode ?? null,
+    },
+    point: answers.point ?? null,
+    closed: false,
+  };
+}
+
 async function pinHomeIn(tx: Tx, member: Member, id: string): Promise<PinHome | null> {
   const [development] = await tx
     .select()
@@ -73,19 +89,7 @@ async function pinHomeIn(tx: Tx, member: Member, id: string): Promise<PinHome | 
     .where(eq(lettingDrafts.id, id));
   if (draft) {
     const answers = draftAnswersSchema.parse(draft.answers);
-    if (!answers.addressLine1 || !answers.area || !answers.county) return null;
-    return {
-      kind: 'draft',
-      address: {
-        addressLine1: answers.addressLine1,
-        addressLine2: answers.addressLine2 ?? null,
-        area: answers.area,
-        county: answers.county,
-        eircode: answers.eircode ?? null,
-      },
-      point: answers.point ?? null,
-      closed: false,
-    };
+    return draftPinHome(answers);
   }
   const [letting] = await tx
     .select({
@@ -238,11 +242,13 @@ export async function streetsRound(point: Point): Promise<PinState['streets']> {
 export async function pinFor(
   member: Member,
   id: string,
-  options: { streets?: boolean } = {},
+  options: { streets?: boolean; loadedDraft?: DraftAnswers } = {},
 ): Promise<PinState | null> {
   const g = await loadGazetteer();
   return withOrg(member.organisationId, async (tx) => {
-    const home = await pinHomeIn(tx, member, id);
+    const home = options.loadedDraft
+      ? draftPinHome(options.loadedDraft)
+      : await pinHomeIn(tx, member, id);
     return home ? pinState(tx, member, home, g, options) : null;
   });
 }

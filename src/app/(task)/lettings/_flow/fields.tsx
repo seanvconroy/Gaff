@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { PencilLine } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import { addLettingCopy } from '@/copy/add-letting';
 import {
   MAX_OCCUPANTS_LIMIT,
@@ -20,14 +21,15 @@ import {
 } from '@/domain/lettings/more-facts';
 import {
   berRatings,
-  counties,
+  normaliseEircode,
   furnishing,
   parkingOptions,
   propertyTypes,
 } from '@/domain/lettings/new-letting';
 import { descriptionDraftFields } from '@/domain/lettings/drafted-description';
-import type { PostalAddress } from '@/ports/address-search';
-import { AddressSearch } from '@/ui/AddressSearch';
+import { dublinDistricts } from '@/domain/places/eircode';
+import type { AddressSuggestion, PostalAddress } from '@/ports/address-search';
+import { AddressSearch, type AddressOption } from '@/ui/AddressSearch';
 import { Button } from '@/ui/Button';
 import { Chips } from '@/ui/Chips';
 import { Disclosure } from '@/ui/Disclosure';
@@ -35,7 +37,7 @@ import { SelectField, TextArea, TextField } from '@/ui/Field';
 import { OptionRow } from '@/ui/OptionRow';
 import { DraftedByAi } from '@/ui/StatusPill';
 import { DateField } from '@/ui/Pickers';
-import { draftDescriptionAction, lookUpAddressAction, suggestAddressesAction } from './actions';
+import { draftDescriptionAction } from './actions';
 import styles from './flow.module.css';
 
 const copy = addLettingCopy;
@@ -59,102 +61,143 @@ const numbered = (from: number, to: number, chosen: string) => {
   return chosen && !list.includes(chosen) ? [...list, chosen] : list;
 };
 
-/**
- * Step 3, "Where is it?" (UX-LT-9): one search field for an Eircode or an address; picking a
- * result fills the full address. "Enter it myself" opens the same fields empty. Where no lookup
- * is connected, the fields are simply there.
- */
-export function AddressFields({ values, errors, searchOn }: GroupProps & { searchOn: boolean }) {
-  const hasAddress = Boolean(values.addressLine1 || values.area || values.eircode);
-  const hasProblem = ['addressLine1', 'addressLine2', 'area', 'county', 'eircode'].some(
-    (field) => errors[field],
-  );
-  const [open, setOpen] = useState(!searchOn || hasAddress || hasProblem);
-  const [picked, setPicked] = useState<{ at: number; address: PostalAddress } | null>(null);
-  const search = useCallback((query: string) => suggestAddressesAction(query), []);
-  const start = picked
-    ? {
-        addressLine1: picked.address.addressLine1,
-        addressLine2: picked.address.addressLine2 ?? '',
-        area: picked.address.area,
-        county: picked.address.county,
-        eircode: picked.address.eircode ?? '',
-      }
-    : values;
+function fromEircode(eircode: string): Partial<PostalAddress> {
+  const district = dublinDistricts.find((each) => each.routingKey === eircode.slice(0, 3));
+  return { eircode, ...(district ? { area: district.name, county: 'Dublin' } : {}) };
+}
 
+async function findAddresses(
+  query: string,
+  signal: AbortSignal,
+): Promise<Array<AddressOption & { address: Partial<PostalAddress> }>> {
+  const response = await fetch('/api/lettings/address', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(query),
+    signal,
+  });
+  if (!response.ok) throw new Error('Address search unavailable');
+  const results: AddressSuggestion[] = await response.json();
+  const eircode = normaliseEircode(query);
+  if (!results.length && eircode) {
+    // The routing key can identify a Dublin district, never an individual home.
+    const address = fromEircode(eircode);
+    return [
+      {
+        id: 'eircode',
+        label: eircode,
+        detail: [address.area, 'Add street address'].filter(Boolean).join(' · '),
+        address,
+      },
+    ];
+  }
+  return results.map(({ id, address, label }) => ({
+    id,
+    address,
+    label: address.addressLine1,
+    detail: label.slice(address.addressLine1.length + 2),
+  }));
+}
+
+export function AddressFinder({
+  onChoose,
+  initial = '',
+  onTyping,
+}: {
+  onTyping?: (typing: boolean) => void;
+  onChoose: (address: Partial<PostalAddress>) => void;
+  initial?: string;
+}) {
+  const [query, setQuery] = useState(initial);
+  function manual() {
+    const eircode = normaliseEircode(query.trim());
+    onChoose(eircode ? fromEircode(eircode) : { addressLine1: query.trim() });
+  }
   return (
     <>
-      {searchOn ? (
-        <AddressSearch
-          name="addressSearch"
-          label={copy.address.search}
-          search={search}
-          notFound={copy.address.notFound}
-          error={errors.addressSearch}
-          onPick={(option) => {
-            void lookUpAddressAction(option.id).then((address) => {
-              if (!address) return;
-              setPicked({ at: Date.now(), address });
-              setOpen(true);
-            });
-          }}
+      <AddressSearch
+        name="addressSearch"
+        label={copy.address.search}
+        placeholder={copy.address.search}
+        defaultValue={initial}
+        onQueryChange={(text) => {
+          setQuery(text);
+          onTyping?.(Boolean(text.trim()));
+        }}
+        search={findAddresses}
+        notFound={copy.address.notFound}
+        onPick={({ address }) => onChoose(address)}
+      />
+      <button type="button" className={styles.addressAction} onClick={manual}>
+        <PencilLine aria-hidden="true" size={20} strokeWidth={1.75} />
+        {copy.address.manual}
+      </button>
+    </>
+  );
+}
+
+/** A review sheet can search for a replacement without losing the current fields. */
+export function AddressFields({ values, errors, searchOn }: GroupProps & { searchOn: boolean }) {
+  const [picked, setPicked] = useState<Partial<PostalAddress> | null>(null);
+  const [searching, setSearching] = useState(false);
+  const start = picked ?? values;
+  return (
+    <>
+      {searchOn &&
+        (searching ? (
+          <AddressFinder
+            onChoose={(address) => {
+              setPicked(address);
+              setSearching(false);
+            }}
+          />
+        ) : (
+          <div>
+            <Button variant="quiet" onClick={() => setSearching(true)}>
+              {copy.address.again}
+            </Button>
+          </div>
+        ))}
+      <div key={JSON.stringify(picked)} className={styles.rows}>
+        <TextField
+          name="addressLine1"
+          label={copy.address.line1}
+          autoComplete="off"
+          defaultValue={start.addressLine1}
+          error={errors.addressLine1}
         />
-      ) : null}
-      {open ? (
-        // Picking another address fills the fields afresh.
-        <div key={picked?.at ?? 'typed'} className={styles.fields}>
-          <TextField
-            name="addressLine1"
-            label={copy.address.line1}
-            autoComplete="off"
-            defaultValue={start.addressLine1}
-            error={errors.addressLine1}
-          />
-          <TextField
-            name="addressLine2"
-            label={copy.address.line2}
-            optional
-            autoComplete="off"
-            defaultValue={start.addressLine2}
-            error={errors.addressLine2}
-          />
-          <TextField
-            name="area"
-            label={copy.address.area}
-            hint={copy.address.areaHint}
-            autoComplete="off"
-            defaultValue={start.area}
-            error={errors.area}
-          />
-          <SelectField
-            name="county"
-            label={copy.address.county}
-            width="medium"
-            defaultValue={start.county ?? ''}
-            error={errors.county}
-            options={[
-              { value: '', label: 'Choose…' },
-              ...counties.map((county) => ({ value: county, label: county })),
-            ]}
-          />
-          <TextField
-            name="eircode"
-            label={copy.address.eircode}
-            optional
-            width="short"
-            autoComplete="off"
-            autoCapitalize="characters"
-            defaultValue={start.eircode}
-            error={errors.eircode}
-          />
-        </div>
-      ) : (
-        <div>
-          <Button variant="quiet" onClick={() => setOpen(true)}>
-            {copy.address.manual}
-          </Button>
-        </div>
-      )}
+        <TextField
+          name="addressLine2"
+          label={copy.address.line2}
+          optional
+          autoComplete="off"
+          defaultValue={start.addressLine2}
+          error={errors.addressLine2}
+        />
+        <TextField
+          name="area"
+          label={copy.address.area}
+          autoComplete="off"
+          defaultValue={start.area}
+          error={errors.area}
+        />
+        <TextField
+          name="county"
+          label={copy.address.county}
+          autoComplete="address-level1"
+          defaultValue={start.county}
+          error={errors.county}
+        />
+        <TextField
+          name="eircode"
+          label={copy.address.eircode}
+          optional
+          autoComplete="off"
+          autoCapitalize="characters"
+          defaultValue={start.eircode}
+          error={errors.eircode}
+        />
+      </div>
     </>
   );
 }

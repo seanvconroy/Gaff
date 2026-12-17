@@ -292,6 +292,7 @@ async function query<T extends pg.QueryResultRow>(sql: string, params: unknown[]
  * test's, which may still be newer when a job hasn't sent this test's yet.
  */
 let currentSender: string | null = null;
+export const signedInEmail = new WeakMap<Page, string>();
 const fromCurrentSender = "($3::text is null or from_address like '%<' || $3 || '@%')";
 
 /** The newest link in mail the development outbox "sent" to this address. */
@@ -325,6 +326,7 @@ export async function latestCodeFor(
 
 /** Signs in through the real email-code flow (UX-SI-2): the address, then the six-digit code. */
 export async function signIn(page: Page, email: string): Promise<void> {
+  signedInEmail.set(page, email);
   await page.goto('/sign-in');
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -598,7 +600,7 @@ export function homeIdIn(url: string): string {
 
 /**
  * The first steps of "Add a letting", through the real screens (UX-LT-1, UX-LT-9): the first
- * screen (a Daft link is pasted there, where one is given: UX-LT-8), "Fill it in myself", the
+ * screen (with optional Daft link import, UX-LT-8), the
  * address in the manual fields, the rent and date, and the home. It ends on the photos step,
  * where the home has just become a letting in set-up.
  */
@@ -608,19 +610,37 @@ export async function addHomeThroughUi(
   daftUrl = '',
 ): Promise<void> {
   await page.goto('/lettings/new');
+  // Journeys needing a home in the old pre-publication setup state exercise
+  // resumption of a pre-existing draft. Fresh private listings are exercised
+  // end to end in private-listing.spec.ts, with verification at publication.
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  if (await page.getByRole('heading', { name: 'What type of property are you letting?' }).count()) {
+    const [draft] = await asSystem<{ id: string }>(
+      `insert into letting_drafts (organisation_id, created_by, step)
+       select o.id, m.user_id, 'address' from organisations o
+       join memberships m on m.organisation_id=o.id
+       join users u on u.id=m.user_id
+       where u.email=$1 and o.kind='private_landlord'
+       returning id`,
+      [signedInEmail.get(page)],
+    );
+    if (!draft) throw Error('Missing private landlord fixture');
+    await page.goto('/lettings/' + draft.id + '/setup/address');
+  }
   if (daftUrl) {
+    await page.getByRole('link', { name: 'Import an advert' }).click();
     await page
       .getByLabel('Paste your advert, or describe the home in your own words.')
       .fill(daftUrl);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByText('Gaff will use this link to match enquiries.')).toBeVisible();
+    await page.getByRole('link', { name: 'Fill it in myself' }).click();
   }
-  await page.getByRole('link', { name: 'Fill it in myself' }).click();
   await expect(page.getByRole('heading', { name: 'Where is it?' })).toBeVisible();
   await page.getByRole('button', { name: 'Enter it myself' }).click();
   await page.getByLabel('Address', { exact: true }).fill(address);
   await page.getByLabel('Town or area').fill('Ranelagh, Dublin 6');
-  await page.getByLabel('County').selectOption('Dublin');
+  await page.getByLabel('County').fill('Dublin');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await confirmThePin(page);
   await expect(page.getByRole('heading', { name: 'Rent and date' })).toBeVisible();

@@ -1,21 +1,17 @@
 'use client';
+import { facilityIcons } from '@/ui/facility-icons';
 
 import {
   ArrowUpDown,
   Bath,
   BedSingle,
   Building2,
-  CircleParking,
   Flower2,
   House,
   type LucideIcon,
-  PawPrint,
   Trees,
-  Utensils,
   Video,
-  WashingMachine,
   Wifi,
-  Wind,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { BBox } from '@/domain/places/geo';
@@ -133,17 +129,24 @@ const typeIcons: Record<SearchType, LucideIcon> = {
 const FIRST_FEATURES = 6;
 
 const mustIcons: Record<Must, LucideIcon> = {
-  pets: PawPrint,
-  parking: CircleParking,
+  pets: facilityIcons.pets,
+  parking: facilityIcons.parking,
   outdoor: Trees,
   garden: Flower2,
-  washer: WashingMachine,
-  dryer: Wind,
-  dishwasher: Utensils,
+  washer: facilityIcons.washing_machine,
+  dryer: facilityIcons.dryer,
+  dishwasher: facilityIcons.dishwasher,
   ensuite: Bath,
   access: ArrowUpDown,
   fibre: Wifi,
   tour: Video,
+  bikeStorage: facilityIcons.bikeStorage,
+  broadband: facilityIcons.broadband,
+  lift: facilityIcons.lift,
+  stepFree: facilityIcons.stepFree,
+  gardenPatio: facilityIcons.gardenPatio,
+  balcony: facilityIcons.balcony,
+  smoking: facilityIcons.smoking,
 };
 
 /** Q88: what a distance means to the search's place, for the Distance chip and its choices. */

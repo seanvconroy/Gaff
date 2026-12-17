@@ -26,7 +26,10 @@ export function factsLeftOut(home: {
 }): LeftOut[] {
   const { outdoorSpace, appliances, floor, lift, broadband } = home.more;
   const stated: Record<LeftOut, boolean> = {
-    outdoor: outdoorSpace !== undefined,
+    outdoor:
+      outdoorSpace !== undefined ||
+      !!home.more.listing?.balcony ||
+      !!home.more.listing?.gardenPatio,
     appliances: appliances !== undefined,
     parking: home.parking !== null,
     bathrooms: home.bathrooms !== null,

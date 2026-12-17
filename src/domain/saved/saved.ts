@@ -66,12 +66,18 @@ export const KEPT_FILTER_KEYS = [
   'ensuite',
   'fibre',
   'tour',
+  'bikeStorage',
+  'broadband',
+  'gardenPatio',
+  'balcony',
+  'smoking',
+
   'keywords',
   'ber',
 ] as const satisfies ReadonlyArray<(typeof filterKeys)[number]>;
 
 /** What a renter may search for that is never kept with a search (UX-MT-12, UX-SR-26). */
-export const NEVER_KEPT = ['access', 'listed'] as const satisfies ReadonlyArray<
+export const NEVER_KEPT = ['access', 'lift', 'stepFree', 'listed'] as const satisfies ReadonlyArray<
   (typeof filterKeys)[number]
 >;
 

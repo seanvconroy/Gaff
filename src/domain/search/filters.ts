@@ -104,6 +104,13 @@ export const musts = [
   'access',
   'fibre',
   'tour',
+  'bikeStorage',
+  'broadband',
+  'lift',
+  'stepFree',
+  'gardenPatio',
+  'balcony',
+  'smoking',
 ] as const;
 export type Must = (typeof musts)[number];
 /** UX-SR-16: the energy rating asked for, or better: "B" is any A or B. */
@@ -283,6 +290,14 @@ export const searchFiltersSchema = z
     fibre: z.literal(true).optional(),
     /** A link to a video or virtual tour. */
     tour: z.literal(true).optional(),
+    bikeStorage: z.literal(true).optional(),
+    broadband: z.literal(true).optional(),
+    lift: z.literal(true).optional(),
+    stepFree: z.literal(true).optional(),
+    gardenPatio: z.literal(true).optional(),
+    balcony: z.literal(true).optional(),
+    smoking: z.literal(true).optional(),
+
     /** Q84: every one of these is said in the home's description or its address. */
     keywords: z
       .array(keywordSchema)
@@ -334,6 +349,14 @@ export const filterKeys = [
   'access',
   'fibre',
   'tour',
+  'bikeStorage',
+  'broadband',
+  'lift',
+  'stepFree',
+  'gardenPatio',
+  'balcony',
+  'smoking',
+
   'keywords',
   'ber',
 ] as const satisfies readonly FilterKey[];
@@ -368,6 +391,14 @@ export const paramNames: Record<FilterKey, string> = {
   access: 'access',
   fibre: 'fibre',
   tour: 'tour',
+  bikeStorage: 'bikestorage',
+  broadband: 'broadband',
+  lift: 'lift',
+  stepFree: 'stepfree',
+  gardenPatio: 'gardenpatio',
+  balcony: 'balcony',
+  smoking: 'smoking',
+
   keywords: 'kw',
   ber: 'ber',
   listed: 'new',
@@ -402,7 +433,10 @@ export function wholeSearch(filters: SearchFilters): SearchFilters {
   if (whole.box || whole.shapes) delete whole.where;
   if (!whole.where) delete whole.within;
   if (whole.moveFrom !== undefined || whole.moveTo !== undefined) delete whole.moveWhen;
-  if (whole.garden) delete whole.outdoor;
+  if (whole.garden || whole.gardenPatio || whole.balcony) delete whole.outdoor;
+  if (whole.garden) delete whole.gardenPatio;
+  if (whole.fibre) delete whole.broadband;
+  if (whole.lift) delete whole.access;
   if (whole.furnishing?.length === furnishings.length) delete whole.furnishing;
   const pairs = [
     ['minRent', 'maxRent'],

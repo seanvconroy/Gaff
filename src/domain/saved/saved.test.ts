@@ -55,12 +55,12 @@ const SAVED = new Date('2026-11-17T12:00:00Z');
 const g = fixtureGazetteer();
 
 describe('UX-MT-12, UX-MT-13: a saved search keeps the chips, never the sentence', () => {
-  it('UX-MT-13, UX-SR-26: a saved search keeps every chip search has but the two never kept', () => {
+  it('UX-MT-13, UX-SR-26: a saved search keeps every chip search has except the excluded filters', () => {
     expect([...KEPT_FILTER_KEYS, ...NEVER_KEPT].sort()).toEqual([...filterKeys].sort());
   });
 
   it('UX-MT-12, UX-SR-26: "Ground floor or a lift" and "Listed" are never kept with a search', () => {
-    expect(NEVER_KEPT).toEqual(['access', 'listed']);
+    expect(NEVER_KEPT).toEqual(['access', 'lift', 'stepFree', 'listed']);
     // Q75: the lease is kept, both ends of it; what a search no longer holds is not.
     expect(KEPT_FILTER_KEYS).toContain('minLease');
     expect(KEPT_FILTER_KEYS).toContain('maxLease');

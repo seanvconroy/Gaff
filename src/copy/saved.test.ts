@@ -54,7 +54,7 @@ describe('UX-SR-10, UX-SR-47, Q83: the saved-search alert says exactly this', ()
         NOW,
         'Greystones, Co. Wicklow',
       ),
-    ).toBe('Greystones, Co. Wicklow · Up to €2,000 a month · 2+ bedrooms · Pets considered');
+    ).toBe('Greystones, Co. Wicklow · Up to €2,000 a month · 2+ bedrooms · Pets allowed');
   });
 
   it('UX-SR-29 to UX-SR-32, Q75: several places, and what is asked from and to', () => {
@@ -88,7 +88,7 @@ describe('UX-SR-10, UX-SR-47, Q83: the saved-search alert says exactly this', ()
         NOW,
         'Rathgar, Dublin 6',
       ),
-    ).toBe('Rathgar, Dublin 6 · Within 2 km · Lease up to 2 years · Pets considered · Parking');
+    ).toBe('Rathgar, Dublin 6 · Within 2 km · Lease up to 2 years · Pets allowed · Parking');
   });
 
   it('UX-SR-47: the alert, for one home', () => {

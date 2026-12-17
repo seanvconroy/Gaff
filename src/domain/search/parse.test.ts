@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureGazetteer } from '@/domain/places/fixture';
-import { filterKeys, searchFiltersSchema } from './filters';
+import { filterKeys, filtersFromParams, filtersToParams, searchFiltersSchema } from './filters';
 import { parseSearch } from './parse';
 
 const TODAY = '2026-11-17';
@@ -100,7 +100,7 @@ describe('UX-MT-12: anything else is dropped', () => {
   });
 
   it('UX-SR-25, UX-MT-12: step-free access or a lift is read as a fact about the home, never about the renter', () => {
-    expect(parse('step-free access with a lift')).toEqual({ access: true });
+    expect(parse('step-free access with a lift')).toEqual({ stepFree: true, lift: true });
     expect(parse('ground floor')).toEqual({ access: true });
     // Who is asking is never read: only words for the home.
     expect(parse('I use a wheelchair')).toEqual({});
@@ -262,9 +262,33 @@ describe('UX-SR-25: the box reads the new filters in a sentence', () => {
     expect(parse('duplexes or apartments')).toEqual({ type: ['apartment'] });
   });
 
+  it('round-trips the twelve private listing features through a search link', () => {
+    const filters = parse(
+      'parking, bike storage, broadband, lift, washing machine, tumble dryer, dishwasher, step-free access, garden or patio, balcony or terrace, pets allowed, smoking allowed',
+    );
+    expect(filters).toEqual({
+      parking: true,
+      bikeStorage: true,
+      broadband: true,
+      lift: true,
+      washer: true,
+      dryer: true,
+      dishwasher: true,
+      stepFree: true,
+      gardenPatio: true,
+      balcony: true,
+      pets: true,
+      smoking: true,
+    });
+    expect(filtersFromParams(Object.fromEntries(filtersToParams(filters)))).toEqual(filters);
+  });
+
   it('UX-SR-25: what the home must have', () => {
-    expect(parse('with a garden')).toEqual({ garden: true });
-    expect(parse('balcony')).toEqual({ outdoor: true });
+    expect(parse('with a garden')).toEqual({ gardenPatio: true });
+    expect(parse('private garden')).toEqual({ garden: true });
+    expect(parse('bike parking')).toEqual({ bikeStorage: true });
+    expect(parse('no smoking allowed')).toEqual({});
+    expect(parse('balcony')).toEqual({ balcony: true });
     expect(parse('shared garden')).toEqual({ outdoor: true });
     expect(parse('washing machine, tumble dryer and a dishwasher')).toEqual({
       washer: true,
@@ -320,7 +344,7 @@ describe('UX-SR-25: the box reads the new filters in a sentence', () => {
         g,
       ),
     ).toEqual({
-      filters: { beds: 2, minRent: 1800, maxRent: 2400, garden: true, ber: 'B' },
+      filters: { beds: 2, minRent: 1800, maxRent: 2400, gardenPatio: true, ber: 'B' },
       order: 'rent',
       understood: true,
     });

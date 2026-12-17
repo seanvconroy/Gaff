@@ -48,7 +48,15 @@ export function homeStructuredData({
   const euros = home.monthlyRentCents / 100;
   const street = structuredStreet(home, lister);
   const description = homeDescription(home.description).join('\n\n');
-  const pets = home.criteria ? { petsAllowed: !home.criteria.noPets } : {};
+  const pets = home.criteria?.noPets
+    ? { petsAllowed: false }
+    : home.more?.listing
+      ? home.more.listing.pets
+        ? { petsAllowed: true }
+        : {}
+      : home.criteria
+        ? { petsAllowed: true }
+        : {};
   return {
     '@context': 'https://schema.org',
     '@type': schemaType[home.propertyType] ?? 'Accommodation',

@@ -262,14 +262,29 @@ for (const [width, viewport] of widths) {
     // Q75: "Features" shows the six asked for most, then the rest behind "Show more".
     const features = sheet.getByRole('group', { name: 'Features', exact: true });
     await expect(features.getByRole('checkbox')).toHaveCount(6);
-    await expect(features.getByRole('checkbox', { name: 'Pets considered' })).toBeVisible();
+    await expect(features.getByRole('checkbox', { name: 'Pets allowed' })).toBeVisible();
     await expect(sheet.getByRole('group', { name: 'More features' })).toHaveCount(0);
     const more = sheet.getByRole('button', { name: 'Show more' });
     await expect(more).toHaveAttribute('aria-expanded', 'false');
     await more.click();
     await expect(
       sheet.getByRole('group', { name: 'More features' }).getByRole('checkbox'),
-    ).toHaveCount(5);
+    ).toHaveCount(12);
+    for (const label of [
+      'Parking',
+      'Washing machine',
+      'Tumble dryer',
+      'Dishwasher',
+      'Bike storage',
+      'Broadband',
+      'Lift',
+      'Step-free access',
+      'Garden or patio',
+      'Balcony or terrace',
+      'Smoking allowed',
+    ]) {
+      await expect(sheet.getByRole('checkbox', { name: label, exact: true })).toBeVisible();
+    }
     await expect(sheet.getByRole('button', { name: 'Show less' })).toHaveAttribute(
       'aria-expanded',
       'true',
@@ -315,7 +330,7 @@ test('UX-SR-38, Q75: a feature behind "Show more" stays asked for when it is out
   // Two features are one chip, which says how many.
   await bar(page).getByRole('button', { name: '2 features' }).click();
   const sheet = page.getByRole('dialog', { name: 'Features' });
-  // One of the five behind "Show more" is asked for, so they are in view to begin with.
+  // One of the features behind "Show more" is asked for, so they are in view to begin with.
   await expect(sheet.getByRole('checkbox', { name: 'Dishwasher' })).toBeChecked();
   await expect(sheet.getByRole('checkbox', { name: 'Parking' })).toBeChecked();
   await sheet.getByRole('button', { name: 'Show less' }).click();

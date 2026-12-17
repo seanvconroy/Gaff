@@ -1,51 +1,22 @@
 'use client';
 
-import {
-  Building2,
-  Car,
-  Check,
-  Flame,
-  ShowerHead,
-  Trees,
-  Utensils,
-  WashingMachine,
-  Wifi,
-  Wind,
-  type LucideIcon,
-} from 'lucide-react';
+import { Building2, Check, Flame, ShowerHead, Trees, type LucideIcon } from 'lucide-react';
+import { facilityIcons } from './facility-icons';
+import type { FeatureKind, HomeFeature } from '@/domain/homes/home-page';
+export type { FeatureKind, HomeFeature as Feature } from '@/domain/homes/home-page';
 import { useState } from 'react';
 import { Button } from './Button';
 import styles from './Features.module.css';
 import { Sheet } from './Sheet';
 
 /** What a feature is, for its icon. `fact` is anything in the lister's own words. */
-export type FeatureKind =
-  | 'parking'
-  | 'ensuites'
-  | 'floor'
-  | 'heating'
-  | 'outdoorSpace'
-  | 'washing_machine'
-  | 'dryer'
-  | 'dishwasher'
-  | 'broadband'
-  | 'fact';
-
-export interface Feature {
-  kind: FeatureKind;
-  text: string;
-}
-
+type Feature = HomeFeature;
 const icons: Record<FeatureKind, LucideIcon> = {
-  parking: Car,
+  ...facilityIcons,
   ensuites: ShowerHead,
   floor: Building2,
   heating: Flame,
   outdoorSpace: Trees,
-  washing_machine: WashingMachine,
-  dryer: Wind,
-  dishwasher: Utensils,
-  broadband: Wifi,
   fact: Check,
 };
 

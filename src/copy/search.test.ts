@@ -60,11 +60,11 @@ describe('UX-SR-3: the chips say what Gaff understood', () => {
       'Furnished',
       'Move in by 1 January 2027',
       'Lease up to 1 year',
-      'Pets considered',
+      'Pets allowed',
       'Parking',
     ]);
     expect(chipLabel('beds', { beds: 5 })).toBe('5+ bedrooms');
-    expect(chipLabel('pets', { pets: true })).toBe('Pets considered');
+    expect(chipLabel('pets', { pets: true })).toBe('Pets allowed');
   });
 
   it('M113, M57: says how far a "near" search reaches, and a map area', () => {
@@ -480,7 +480,7 @@ describe('UX-SR-32, Q75: lease length, furnishing, features and "Listed", in wor
     for (const type of searchTypes) expect(searchCopy.types[type]).toBeTruthy();
     expect(searchCopy.labels.minLease).toBe('Lease length');
     expect(searchCopy.labels.maxLease).toBe('Lease length');
-    expect(searchCopy.labels.pets).toBe('Pets considered');
+    expect(searchCopy.labels.pets).toBe('Pets allowed');
     // Nothing asks who the renter is: no "people", and no "Do you have a pet?".
     expect(JSON.stringify(searchCopy)).not.toMatch(
       /Do you have a pet|"People"|"How long"|Exactly this many|How long you plan to stay/,
@@ -532,7 +532,7 @@ describe('UX-SR-32, Q75: lease length, furnishing, features and "Listed", in wor
   it('Q75: the features asked for, on their one chip: its own name, or how many', () => {
     expect(searchCopy.groups.musts).toBe('Features');
     expect(featureWords({ parking: true })).toBe('Parking');
-    expect(featureWords({ pets: true })).toBe('Pets considered');
+    expect(featureWords({ pets: true })).toBe('Pets allowed');
     expect(featureWords({ parking: true, pets: true })).toBe('2 features');
     expect(featureWords({ washer: true, dryer: true, dishwasher: true, beds: 2 })).toBe(
       '3 features',

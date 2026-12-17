@@ -237,7 +237,7 @@ aside.row {
   font: inherit;
   color: inherit;
   padding: 0;
-  min-height: var(--size-target);
+  min-height: var(--size-control);
   min-width: 0;
   width: 100%;
   outline: 0;
@@ -599,10 +599,11 @@ a.row:hover,
 .addressField input,
 .addressField select {
   appearance: none;
+  height: var(--size-control);
   padding: 0;
-  margin: 0;
+  margin: calc(-1 * var(--space-3)) 0;
   border: none;
-  background-color: var(--color-surface-0);
+  background-color: transparent;
   font: inherit;
   color: inherit;
   min-width: 0;

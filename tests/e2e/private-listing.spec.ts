@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signUpLandlord, expectNoSidewaysScroll } from './support';
+import { signUpLandlord, expectAccessible, expectNoSidewaysScroll } from './support';
 import { aPng } from '../fixtures/photos';
 
 test('Private landlord can resume, review, verify once and publish without a rent history', async ({
@@ -211,6 +211,7 @@ test('A landlord can confirm suggestions, edit the address and enter it manually
   await expect(county).toHaveValue('Dublin');
   await expect(code).toHaveValue('D06 EN29');
   expect(queries).toEqual(['13 oaklands drive']);
+  await expectAccessible(page);
   await capture('confirm');
   await expect(button('Save and exit')).toHaveCount(0);
   await expect(page).toHaveURL(/\/lettings\/new$/);

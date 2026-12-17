@@ -1,3 +1,4 @@
+import type { PhotoReading } from '@/domain/lettings/description-photos';
 import type { TokenCounts } from '@/domain/ai/prices';
 import type { AiTask } from '@/domain/ai/tasks';
 import type { DraftItem, Fact } from '@/domain/answers/guardrails';
@@ -139,6 +140,7 @@ export interface AiProvider {
    * holds it to the facts and to the wording rules before anyone sees it.
    */
   draftDescription(request: DescriptionRequest): Promise<AiReply<DescriptionDraft>>;
+  inspectInteriors(images: readonly string[]): Promise<AiReply<PhotoReading>>;
   /**
    * What the reader found on a document. It is trusted for nothing: `checkDocumentReading`
    * (src/domain/documents/reading.ts) refuses any reading with a PPS or account number, or a

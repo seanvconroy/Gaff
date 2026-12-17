@@ -139,7 +139,7 @@ describe('ADR-0017: one implementation of each task, for either client', () => {
     expect(ai.promptVersion('advert')).toBe('advert@2');
     expect(ai.promptVersion('people')).toBe('people@1');
     expect(ai.promptVersion('wording')).toBe('wording@1');
-    expect(ai.promptVersion('description')).toBe('description@1');
+    expect(ai.promptVersion('description')).toBe('description@2');
   });
 });
 
@@ -328,4 +328,22 @@ describe('P37: reading a document, through the same adapter', () => {
     });
     expect(reply.output).toBeNull();
   });
+});
+
+it('isolates interior images from the writer and rejects free-form observations', async () => {
+  const { client, create } = clientReturning(
+    message(
+      {},
+      JSON.stringify({
+        sensitive: false,
+        observations: [{ photo: 1, clear: true, feature: 'text from a document' }],
+      }),
+    ),
+  );
+  const result = await anthropic(client).inspectInteriors(['thumbnail']);
+  expect(result.output).toBeNull();
+  const [params] = create.mock.calls[0] as unknown as Sent;
+  expect(params.messages[0]?.content).toEqual([
+    { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'thumbnail' } },
+  ]);
 });

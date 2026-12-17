@@ -85,6 +85,7 @@ export const addLettingCopy = {
       busy: 'Drafting…',
       drafted:
         'Drafted by AI from the facts you’ve given. Read it through and change anything that isn’t right. Renters see it only once you save.',
+      private_text: 'Remove personal details and any preferences about renters before using AI.',
       needs_facts:
         'Choose the type of home or the bedrooms first, and Gaff can draft a description from them.',
       unavailable:

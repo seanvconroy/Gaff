@@ -129,8 +129,8 @@ test('UX-AV-1, UX-AV-4 to UX-AV-8: a renter with no account asks to view, confir
     const { context, page: phone } = await visitor(browser, viewport);
     await phone.goto(home.homePath);
     await phone
-      .getByRole('complementary', { name: 'Ask to view' })
-      .getByRole('link', { name: 'Ask to view' })
+      .getByRole('complementary', { name: 'Enquire' })
+      .getByRole('link', { name: 'Enquire' })
       .click();
 
     // 1. Who should we reply to? A name and an email are enough (UX-AV-1).
@@ -242,8 +242,8 @@ test('UX-AV-2: a renter with a profile and kept answers asks in two taps', async
 
     // Tap 1.
     await phone
-      .getByRole('complementary', { name: 'Ask to view' })
-      .getByRole('link', { name: 'Ask to view' })
+      .getByRole('complementary', { name: 'Enquire' })
+      .getByRole('link', { name: 'Enquire' })
       .click();
     await expect(
       phone.getByRole('heading', { level: 1, name: `Send this to ${agency}?` }),
@@ -277,8 +277,8 @@ test('UX-AV-2: a renter with a profile and kept answers asks in two taps', async
     // UX-AV-9: "Ask to view" again opens their enquiry, not a second one.
     await phone.goto(home.homePath);
     await phone
-      .getByRole('complementary', { name: 'Ask to view' })
-      .getByRole('link', { name: 'Ask to view' })
+      .getByRole('complementary', { name: 'Enquire' })
+      .getByRole('link', { name: 'Enquire' })
       .click();
     await expect(phone).toHaveURL(/\/r\/[A-Za-z0-9_-]{43}/);
     await expect(phone.getByRole('heading', { name: /^Thanks/ })).toBeVisible();
@@ -319,8 +319,8 @@ test('UX-AV-3: what the renter told search is carried in, and nothing is sent un
   await expect(card).toHaveAttribute('href', `${home.homePath}?earliest=${earliest}`);
   await card.click();
   await phone
-    .getByRole('complementary', { name: 'Ask to view' })
-    .getByRole('link', { name: 'Ask to view' })
+    .getByRole('complementary', { name: 'Enquire' })
+    .getByRole('link', { name: 'Enquire' })
     .click();
   await phone.getByLabel('Your name').fill('Niamh Kelly');
   await phone.getByLabel('Your email').fill(renter);

@@ -18,6 +18,8 @@ export function SimilarHomes({
   savedRefs,
   back,
   className,
+  headingClassName = 'type-heading',
+  beside = true,
 }: {
   id: string;
   heading: string;
@@ -28,14 +30,18 @@ export function SimilarHomes({
   back: string;
   /** How the page sets the block apart: on a home's page, by a hairline like its other blocks. */
   className?: string;
+  /** The heading's size, where the page's own blocks have a larger one. */
+  headingClassName?: string;
+  /** In a column beside something, two across at most; false for the page's whole width. */
+  beside?: boolean;
 }) {
   if (homes.length === 0) return null;
   return (
     <section className={`${styles.section} ${className ?? ''}`} aria-labelledby={id}>
-      <h2 id={id} className="type-heading">
+      <h2 id={id} className={headingClassName}>
         {heading}
       </h2>
-      <HomeGrid labelledBy={id} beside>
+      <HomeGrid labelledBy={id} beside={beside}>
         {homes.map((home) => {
           const words = cardWords(home);
           const line = words.line;
@@ -49,6 +55,7 @@ export function SimilarHomes({
               line={words.where}
               when={words.available}
               listed={words.listed}
+              logo={home.logo}
               photo={home.cover}
               photos={home.photos}
               photosOf={line}

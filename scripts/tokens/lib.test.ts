@@ -56,6 +56,8 @@ const promised: Pair[] = [
     ['brand-text', bg, 'text'],
     ['focus', bg, 'ui'],
   ]),
+  // UX-LS-12: the rating written on each band of the BER badge, the same in both themes.
+  ...['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((band): Pair => ['ber-ink', `ber-${band}`, 'text']),
 ];
 
 describe('design tokens (ADR-0011)', () => {

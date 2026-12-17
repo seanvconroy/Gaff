@@ -155,18 +155,29 @@ test('M39, M40, M44: the further facts are asked in the home step and shown on t
     const { context, page: visitor } = await signedOut(browser, viewport);
     await visitor.goto(home.homePath);
     await expect(visitor.getByRole('heading', { level: 1 })).toContainText('14 Beechfield Terrace');
+    // UX-LS-12: the floor area ends the head's line of facts.
+    await expect(visitor.getByText(/ · 72 m²$/)).toBeVisible();
+    // UX-LS-14: the first six features, then all of them in a sheet, each appliance on its own.
+    const features = visitor.getByRole('region', { name: 'Features' });
+    await expect(features.getByRole('listitem')).toHaveCount(6);
+    await features.getByRole('button', { name: /^Show all \d+$/ }).click();
+    const all = visitor.getByRole('dialog', { name: 'Features' });
     for (const text of [
       '1 en-suite',
-      '72 m²',
       '2nd floor, with a lift',
       'Heat pump',
       'Balcony',
-      'Washing machine and dishwasher',
+      'Washing machine',
+      'Dishwasher',
       'Fibre broadband',
+      'BER number 104123456',
     ]) {
-      await expect(visitor.getByText(text, { exact: true }).first()).toBeAttached();
+      await expect(all.getByText(text, { exact: true })).toBeVisible();
     }
-    await expect(visitor.getByText('BER number 104123456')).toBeVisible();
+    await expectAccessible(visitor);
+    await screenshot(visitor, `ba14-home-page-features-${width}`);
+    await visitor.keyboard.press('Escape');
+    await expect(all).toBeHidden();
     const tour = visitor.getByRole('link', { name: /Watch the tour on Matterport/ });
     await expect(tour).toHaveAttribute('href', TOUR);
     await expect(tour).toHaveAttribute('rel', /noopener/);
@@ -211,7 +222,7 @@ test('UX-LP-5, M52: stopping enquiries now and at a time, then taking them again
   {
     const { context, page: visitor } = await signedOut(browser, phone);
     await visitor.goto(home.homePath);
-    await expect(visitor.getByRole('link', { name: 'Ask to view' })).toBeVisible();
+    await expect(visitor.getByRole('link', { name: 'Enquire' })).toBeVisible();
     await context.close();
   }
 
@@ -240,7 +251,7 @@ test('UX-LP-5, M52: stopping enquiries now and at a time, then taking them again
     const { context, page: visitor } = await signedOut(browser, viewport);
     await visitor.goto(home.homePath);
     await expect(visitor.getByText('This home is no longer taking enquiries')).toBeVisible();
-    await expect(visitor.getByRole('link', { name: 'Ask to view' })).toHaveCount(0);
+    await expect(visitor.getByRole('link', { name: 'Enquire' })).toHaveCount(0);
     await expectAccessible(visitor);
     await expectNoSidewaysScroll(visitor);
     await screenshot(visitor, `ba14-enquiries-closed-page-${width}`);
@@ -262,7 +273,7 @@ test('UX-LP-5, M52: stopping enquiries now and at a time, then taking them again
   await expect(page.getByText('Taking enquiries again.')).toBeVisible();
   const { context, page: visitor } = await signedOut(browser, phone);
   await visitor.goto(home.homePath);
-  await expect(visitor.getByRole('link', { name: 'Ask to view' })).toBeVisible();
+  await expect(visitor.getByRole('link', { name: 'Enquire' })).toBeVisible();
   await visitor.goto('/?where=ranelagh');
   await expect(visitor.locator(`a[href^="${home.homePath}"]`).first()).toBeVisible();
   await context.close();

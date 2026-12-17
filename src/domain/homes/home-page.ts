@@ -1,15 +1,20 @@
 import { firstNameOf } from '@/domain/accounts/first-run';
 import { homeWordingReason } from '@/domain/compliance/who-should-apply';
-import { type Criteria, lettingDetailsParts } from '@/domain/criteria/criteria';
+import {
+  type Criteria,
+  NO_PETS_DETAIL,
+  lettingDetailsParts,
+  stayOrLonger,
+} from '@/domain/criteria/criteria';
 import { kindOfHome } from '@/domain/frame/frame';
 import { contactDetailsIn } from '@/domain/listings/checks';
-import { type MoreFacts, moreFactHighlights } from '@/domain/lettings/more-facts';
+import { type MoreFacts, appliances, moreFactHighlights } from '@/domain/lettings/more-facts';
 import { furnishing, parkingOptions } from '@/domain/lettings/new-letting';
 import { previewBer } from '@/domain/lettings/preview';
 import { onGaffNeeds } from '@/domain/lettings/setup';
 import { goLiveGate, licenceToShow } from '@/domain/organisations/go-live-gate';
 import type { OrganisationKind } from '@/domain/organisations/kinds';
-import { formatDate, formatRent, irishToday } from '@/lib/format';
+import { formatDate, formatDayAndMonth, formatRent, irishToday } from '@/lib/format';
 
 /**
  * A home's public page on Gaff (UX-LS-1 to UX-LS-11, UX-LT-21): when there is one, at what
@@ -243,6 +248,91 @@ export function homeHighlights(home: HomeFacts): Highlight[] {
     if (text && passes(text)) highlights.push({ kind: 'fact', text });
   }
   return highlights;
+}
+
+/** What a feature is, for its icon (`src/ui/Features`). */
+export type FeatureKind =
+  | 'parking'
+  | 'ensuites'
+  | 'floor'
+  | 'heating'
+  | 'outdoorSpace'
+  | 'washing_machine'
+  | 'dryer'
+  | 'dishwasher'
+  | 'broadband'
+  | 'fact';
+export interface HomeFeature {
+  kind: FeatureKind;
+  text: string;
+}
+
+/** Q89: six features show; one button opens them all. */
+export const FEATURES_SHOWN = 6;
+
+/**
+ * UX-LS-2, Q89: what the home has, a short phrase each, under "Features": parking, en-suites,
+ * its floor and lift, heating, outdoor space, each appliance on its own, broadband, then
+ * anything else the lister said about the home. What the head of the page already says isn't
+ * said again: bedrooms, bathrooms, the type and the floor area are in its line of facts, the
+ * furnishing is in the letting details, and the BER is its badge. "No parking" is a fact worth
+ * knowing, so it stays, after what the home has.
+ */
+export function homeFeatures(home: HomeFacts): HomeFeature[] {
+  const features: HomeFeature[] = [];
+  const parking = parkingOptions[home.parking as keyof typeof parkingOptions];
+  if (parking && home.parking !== 'none') features.push({ kind: 'parking', text: parking });
+  for (const more of moreFactHighlights(home.more ?? {})) {
+    if (more.key === 'floorAreaSqm') continue;
+    if (more.key === 'appliances') {
+      for (const appliance of home.more?.appliances ?? []) {
+        features.push({ kind: appliance, text: appliances[appliance] });
+      }
+      continue;
+    }
+    features.push({ kind: more.key, text: more.text });
+  }
+  if (parking && home.parking === 'none') features.push({ kind: 'parking', text: parking });
+  for (const fact of home.facts) {
+    const text = fact.trim();
+    if (text && passes(text)) features.push({ kind: 'fact', text });
+  }
+  return features;
+}
+
+/**
+ * Q89: the head's line of facts ends with the floor area, where the lister gave it: "105 m²".
+ */
+export function homeFloorArea(home: Pick<HomeFacts, 'more'>): string | null {
+  return home.more?.floorAreaSqm ? `${home.more.floorAreaSqm} m²` : null;
+}
+
+/**
+ * UX-LS-5, UX-MT-3, Q89: "Letting details" as pairs, a label over its value, written by Gaff:
+ * the terms of the let, from the fixed criteria, the furnishing and the house rule. When the
+ * home is available is in the head of the page, as on its card, so it isn't said again here.
+ * Never "who it suits". Assistance dogs never count as pets, and the words say so wherever
+ * pets do (rule 3).
+ */
+export function homeLettingPairs(
+  home: Pick<HomeFacts, 'criteria' | 'noSmokingIndoors' | 'furnished'>,
+): Array<{ label: string; value: string }> {
+  const pairs: Array<{ label: string; value: string }> = [];
+  const { criteria } = home;
+  if (criteria?.moveInBy) {
+    pairs.push({ label: 'Move in', value: `By ${formatDayAndMonth(criteria.moveInBy)}` });
+  }
+  if (criteria?.minStayMonths) {
+    pairs.push({ label: 'Lease', value: stayOrLonger(criteria.minStayMonths) });
+  }
+  const furnished = furnishing[home.furnished as keyof typeof furnishing];
+  if (furnished) pairs.push({ label: 'Furnishing', value: furnished });
+  if (criteria?.maxOccupants) {
+    pairs.push({ label: 'People', value: `Up to ${criteria.maxOccupants}` });
+  }
+  if (criteria?.noPets) pairs.push({ label: 'Pets', value: NO_PETS_DETAIL });
+  if (home.noSmokingIndoors) pairs.push({ label: 'Smoking', value: 'Not indoors' });
+  return pairs;
 }
 
 /**

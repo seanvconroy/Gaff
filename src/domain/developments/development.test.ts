@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  berEnds,
   berRange,
   byDevelopment,
+  developmentFacts,
   developmentCounts,
   developmentCountsLine,
   developmentFactsSchema,
@@ -240,6 +242,30 @@ describe('M34, M75: the development’s page', () => {
     expect(berRange(['A3', 'A2', null, 'A2'])).toBe('A2 to A3');
     expect(berRange(['B1'])).toBe('B1');
     expect(berRange([null, 'exempt'])).toBeNull();
+  });
+
+  it('UX-LS-17: the badge shows the best and the worst BER of the homes', () => {
+    expect(berEnds(['A3', 'A2', null])).toEqual({ from: 'A2', to: 'A3' });
+    expect(berEnds(['B1'])).toEqual({ from: 'B1', to: 'B1' });
+    expect(berEnds([null])).toBeNull();
+  });
+
+  it('UX-LS-17: says what its homes are, as a home’s line of facts does', () => {
+    expect(
+      developmentFacts([
+        { propertyType: 'studio', bedrooms: 0 },
+        { propertyType: 'apartment', bedrooms: 1 },
+        { propertyType: 'apartment', bedrooms: 2 },
+      ]),
+    ).toBe('Studio to 2 bed · Apartments');
+    expect(
+      developmentFacts([
+        { propertyType: 'apartment', bedrooms: 2 },
+        { propertyType: 'house', bedrooms: 3 },
+      ]),
+    ).toBe('2 to 3 bed · Apartments and houses');
+    expect(developmentFacts([{ propertyType: 'house', bedrooms: 3 }])).toBe('3 bed · Houses');
+    expect(developmentFacts([])).toBe('');
   });
 });
 

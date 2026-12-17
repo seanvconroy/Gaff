@@ -173,7 +173,7 @@ Follow these steps when asked to build a wave, or a single package.
 ### Wave 3B. The marketplace
 
 **WP-20. Homes on Gaff.** Reads 5 (A home's page), 4 (Showing the home on Gaff).
-- Requirements: UX-LT-21, UX-LS-1 to UX-LS-11.
+- Requirements: UX-LT-21, UX-LS-1 to UX-LS-11, and UX-LS-12 to UX-LS-17 (a home's page rebuilt, Q89, 16 December 2026).
 - Deliver: a public page for each live letting that's switched on: gallery, title, action card, highlights, letting details, description, BER, the lister, "Report this listing" (the report itself lands in WP-26); the "has been let" state and removal after 30 days; sharing previews.
 - Done when: a live letting's page opens signed out at both widths and passes axe; switching "On gaff.ie" off removes it; a private landlord shows by first name only; the page holds no personal data.
 

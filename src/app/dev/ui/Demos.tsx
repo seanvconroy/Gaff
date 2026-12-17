@@ -26,6 +26,10 @@ import { SearchBar } from '@/ui/SearchBar';
 import { ListAndMap, useListAndMap } from '@/ui/ListAndMap';
 import { PinPicker } from '@/ui/PinPicker';
 import { type MapPins, SearchMap } from '@/ui/SearchMap';
+import { Features } from '@/ui/Features';
+import { HeartButton as Heart } from '@/ui/HeartButton';
+import { HomeMap } from '@/ui/HomeMap';
+import { ShareButton } from '@/ui/ShareButton';
 import { Sheet } from '@/ui/Sheet';
 import { ToastProvider, useToast } from '@/ui/Toast';
 import styles from './ui.module.css';
@@ -804,5 +808,98 @@ export function RangeSliderDemo() {
         {high === null ? 'No max' : formatEuro(high * 100)}
       </p>
     </div>
+  );
+}
+
+/** A made-up place with a few made-up streets, for the stand-in map on a home's page. */
+const homeMapPoint = { lat: 53.3263, lng: -6.2563 };
+const homeMapStreets = [
+  {
+    name: 'Sample Road',
+    line: [
+      [
+        { lat: 53.3263, lng: -6.2605 },
+        { lat: 53.3263, lng: -6.2521 },
+      ],
+    ],
+  },
+  {
+    name: 'Example Avenue',
+    line: [
+      [
+        { lat: 53.3285, lng: -6.2575 },
+        { lat: 53.3241, lng: -6.2551 },
+      ],
+    ],
+  },
+  {
+    name: 'Demo Terrace',
+    line: [
+      [
+        { lat: 53.3249, lng: -6.26 },
+        { lat: 53.3249, lng: -6.253 },
+      ],
+    ],
+  },
+];
+const homeMapWords = {
+  label: 'Map showing where 12 Sample Road is',
+  approximate: 'Approximate location',
+  zoomIn: 'Zoom in',
+  zoomOut: 'Zoom out',
+  failed: 'We couldn’t load the map. Try again in a moment.',
+};
+
+/**
+ * Q89: the parts of a home's page that need a browser: Share and Save over the photos, the
+ * features with their sheet, and the map, with a pin and as an area (a private landlord's home).
+ */
+export function HomePageDemos() {
+  const [saved, setSaved] = useState(false);
+  return (
+    <ToastProvider>
+      <div className={styles.fields}>
+        <div className={styles.row}>
+          <ShareButton
+            label="Share 12 Sample Road"
+            title="12 Sample Road, Ranelagh, Dublin 6"
+            copied="Link copied"
+          />
+          <Heart
+            label="Save 12 Sample Road"
+            saved={saved}
+            onPress={() => setSaved((now) => !now)}
+          />
+        </div>
+        <Features
+          title="Features"
+          showAll="Show all 8"
+          items={[
+            { kind: 'parking', text: 'A parking space' },
+            { kind: 'ensuites', text: '1 en-suite' },
+            { kind: 'floor', text: '2nd floor, with a lift' },
+            { kind: 'heating', text: 'Gas central heating' },
+            { kind: 'outdoorSpace', text: 'Balcony' },
+            { kind: 'washing_machine', text: 'Washing machine' },
+            { kind: 'dishwasher', text: 'Dishwasher' },
+            { kind: 'fact', text: 'Bins are collected on Tuesdays' },
+          ]}
+        />
+        <HomeMap
+          settings={{ provider: 'static' }}
+          point={homeMapPoint}
+          approximate={false}
+          streets={homeMapStreets}
+          words={homeMapWords}
+        />
+        <HomeMap
+          settings={{ provider: 'static' }}
+          point={homeMapPoint}
+          approximate
+          streets={homeMapStreets}
+          words={homeMapWords}
+        />
+      </div>
+    </ToastProvider>
   );
 }

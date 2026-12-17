@@ -54,17 +54,18 @@ describe('M119: Google’s hosts only where its map is', () => {
     }
   });
 
-  it('with Google’s map on, only Search, places’ pages and the pin add the Maps JavaScript API’s hosts', async () => {
+  it('with Google’s map on, only Search, places’ pages, homes’ pages and the pin add the Maps JavaScript API’s hosts', async () => {
     const found = await policies({ MAP_PROVIDER: 'google' });
     expect(found.map((p) => p.source)).toEqual([
       '/:path*',
       '/',
       '/to-rent/:path*',
+      '/homes/:ref',
+      '/developments/:ref',
       '/lettings/:lettingId/setup/pin',
     ]);
-    const [everywhere = '', search = '', places = '', pin = ''] = found.map((p) => p.policy);
-    expect(pin).toBe(search);
-    expect(places).toBe(search);
+    const [everywhere = '', search = '', ...others] = found.map((p) => p.policy);
+    for (const policy of others) expect(policy).toBe(search);
     expect(directive(everywhere, 'script-src')).toBe("script-src 'self' 'unsafe-inline'");
     const hosts = directive(search, 'script-src')!
       .split(' ')
@@ -121,11 +122,14 @@ describe('M119: Google’s hosts only where its map is', () => {
     const mapPages = [
       join('src', 'app', '(site)', 'page.tsx'),
       join('src', 'app', '(site)', '_search'),
+      // Q89: "Where it is", on a home's page and a development's.
+      join('src', 'app', '(site)', 'homes', '[ref]', 'page.tsx'),
+      join('src', 'app', '(site)', 'developments', '[ref]', 'page.tsx'),
       join('src', 'app', '(task)', 'lettings', '_flow', 'PinStep.tsx'),
       join('src', 'app', 'dev', 'ui'),
     ];
     const users = sourceFiles(join('src', 'app')).filter((file) =>
-      /from '@\/ui\/(GoogleLoader|GooglePinMap|GoogleSearchMap|PinPicker|SearchMap)'/.test(
+      /from '@\/ui\/(GoogleLoader|GooglePinMap|GoogleSearchMap|GoogleHomeMap|HomeMap|PinPicker|SearchMap)'/.test(
         readFileSync(file, 'utf8'),
       ),
     );

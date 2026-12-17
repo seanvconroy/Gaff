@@ -17,6 +17,8 @@ import { placedPoint } from '@/domain/map/pin';
 import { resetEnvForTests } from '@/lib/env';
 import { checkListing } from '@/server/trust/checks';
 import { findMember, type Member } from '@/server/auth/member';
+import { photoStore } from '@/adapters/photos';
+import { publicDevelopmentPage } from '@/server/developments/public';
 import { publicHomePage, publicHomesForSearch } from '@/server/homes/public-homes';
 import { goLiveGateFor, isShownOnGaff } from '@/server/lettings/go-live';
 import { setHomePoint } from '@/server/lettings/location';
@@ -26,6 +28,7 @@ import { seedTestCopy } from '@/server/dev/seed';
 import { keepSeededHomes } from '@/server/dev/seed-upkeep';
 import { sweepFreshness } from '@/server/lettings/freshness';
 import { seedListers } from '@/server/dev/seed-homes';
+import { developments as developmentsTable } from '@/db/schema';
 import { aPng } from '../fixtures/photos';
 import { aRegisterEntry } from './helpers';
 
@@ -35,6 +38,21 @@ import { aRegisterEntry } from './helpers';
  */
 
 const emails = seedListers.map((lister) => lister.person.email);
+const singles = seedListers.flatMap((lister) => lister.homes);
+const seedDevelopments = seedListers.flatMap((lister) => lister.developments ?? []);
+const developmentHomes = seedDevelopments.flatMap((d) => d.types.flatMap((type) => type.homes));
+/** Every home the seed makes: on their own, and in developments (BA-15). */
+const HOMES = singles.length + developmentHomes.length;
+/** Every picture the seed adds: homes', floor plans, developments' and their types'. */
+const PICTURES =
+  singles.reduce((n, home) => n + home.photos.length + (home.floorPlan ? 1 : 0), 0) +
+  seedDevelopments.reduce(
+    (n, development) =>
+      n +
+      development.photos.length +
+      development.types.reduce((t, type) => t + type.photos.length + (type.floorPlan ? 1 : 0), 0),
+    0,
+  );
 
 async function seededMembers(): Promise<Member[]> {
   const rows = await db()
@@ -155,18 +173,19 @@ describe('BA-4: the test copy’s seed', () => {
     expect(await db().select().from(users).where(inArray(users.email, emails))).toEqual([]);
   });
 
-  it('BA-4: seeds two confirmed agencies and a verified landlord, with nine live homes', async () => {
+  it('BA-4, BA-15: seeds two confirmed agencies and a verified landlord, with nine homes and two developments, all live', async () => {
     const report = await seedTestCopy();
+    expect(HOMES).toBe(22);
     expect(report).toMatchObject({
       listers: { created: 3, existing: 0, skipped: 0 },
-      homes: { added: 9, existing: 0, finished: 0, closed: 0, notLive: 0 },
-      pinsPlaced: 9,
-      viewingTimesAdded: 18,
+      homes: { added: HOMES, existing: 0, finished: 0, closed: 0, notLive: 0 },
+      developments: { created: 2, existing: 0, homes: developmentHomes.length },
+      // A pin for each home on its own, and one for each development, which its homes share.
+      pinsPlaced: singles.length + seedDevelopments.length,
+      viewingTimesAdded: HOMES * 2,
       registerLoaded: false,
     });
-    expect(report.photosAdded).toBe(
-      seedListers.flatMap((l) => l.homes).reduce((n, home) => n + home.photos.length, 0),
-    );
+    expect(report.photosAdded).toBe(PICTURES);
 
     const members = await seededMembers();
     expect(members.map((m) => m.organisationKind).sort()).toEqual([
@@ -187,8 +206,14 @@ describe('BA-4: the test copy’s seed', () => {
       if (org.kind === 'agency') {
         expect(org.confirmedAt, org.name).not.toBeNull();
         expect(['001236', '001239']).toContain(org.psraLicenceNumber);
+        // Q43, UX-LS-16: its office number, and its logo, made through the logo pipeline.
+        expect(org.phone, org.name).toMatch(/^020 91/);
+        expect(org.logoKey, org.name).not.toBeNull();
+        expect((await photoStore().get(org.logoKey!))?.contentType).toBe('image/png');
       } else {
         expect(org.identityVerifiedAt).not.toBeNull();
+        expect(org.phone).toBeNull();
+        expect(org.logoKey).toBeNull();
       }
     }
   }, 120_000);
@@ -206,11 +231,11 @@ describe('BA-4: the test copy’s seed', () => {
       )!;
       const rows = await withOrg(member.organisationId, (tx) =>
         tx
-          .select({ id: lettings.id })
+          .select({ id: lettings.id, developmentId: lettings.developmentId })
           .from(lettings)
           .where(eq(lettings.organisationId, member.organisationId)),
       );
-      for (const { id } of rows) {
+      for (const { id, developmentId } of rows) {
         homes += 1;
         const detail = (await getLetting(member, id))!;
         const address = detail.letting.addressLine1;
@@ -231,12 +256,15 @@ describe('BA-4: the test copy’s seed', () => {
           }),
           address,
         ).toEqual({ outcome: 'clear' });
-        expect(detail.photos.length, address).toBeGreaterThanOrEqual(3);
-        // BA-14: what renters ask is in the further facts now (floor, heating and the rest),
-        // with the free-text facts beside them: more than three in all, and four or more facts.
-        const more = Object.keys(readMoreFacts(detail.letting.moreFacts)).length;
-        expect(more, address).toBeGreaterThanOrEqual(4);
-        expect(detail.facts.length + more, address).toBeGreaterThan(3);
+        // UX-LS-12: photos enough to fill the page's grid of five.
+        expect(detail.photos.length, address).toBeGreaterThanOrEqual(5);
+        if (!developmentId) {
+          // BA-14: what renters ask is in the further facts now (floor, heating and the rest),
+          // with the free-text facts beside them: more than three in all, and four or more.
+          const more = Object.keys(readMoreFacts(detail.letting.moreFacts)).length;
+          expect(more, address).toBeGreaterThanOrEqual(4);
+          expect(detail.facts.length + more, address).toBeGreaterThan(3);
+        }
         expect(placedPoint(detail.letting), address).not.toBeNull();
         expect(
           detail.sessions.filter((s) => s.startsAt > new Date()).length,
@@ -255,7 +283,14 @@ describe('BA-4: the test copy’s seed', () => {
         expect(shown.get(ref)?.point, address).not.toBeNull();
         const page = await publicHomePage(ref);
         expect(page?.state, address).toBe('live');
-        if (page?.state === 'live') expect(page.home.photos.length).toBeGreaterThanOrEqual(3);
+        if (page?.state === 'live') {
+          expect(page.home.photos.length).toBeGreaterThanOrEqual(5);
+          // UX-LS-15: the page's map, with the home at its pin or, a landlord's, near it.
+          expect(page.where, address).not.toBeNull();
+          expect(page.where!.approximate).toBe(member.organisationKind === 'private_landlord');
+          // UX-LS-16: an agency's logo beside its homes; never a person's.
+          expect(page.home.logo === null).toBe(member.organisationKind === 'private_landlord');
+        }
         expect(lister).toBeDefined();
       }
       // The pin is where the lister put it, in the area its address names (M126).
@@ -270,11 +305,40 @@ describe('BA-4: the test copy’s seed', () => {
             ),
           ),
       );
+      // A development's homes share their development's pin, placed once.
       expect(pinned.map((e) => (e.data as { check: string }).check)).toEqual(
-        rows.map(() => 'inside'),
+        rows.filter((row) => !row.developmentId).map(() => 'inside'),
       );
     }
-    expect(homes).toBe(9);
+    expect(homes).toBe(HOMES);
+  });
+
+  it('BA-15, UX-LS-17: each development has its page, with its types, their photos, its pin and its agency', async () => {
+    const rows = await withSystem((tx) =>
+      tx
+        .select({ name: developmentsTable.name, ref: developmentsTable.publicRef })
+        .from(developmentsTable)
+        .where(
+          inArray(
+            developmentsTable.name,
+            seedDevelopments.map((d) => d.name),
+          ),
+        ),
+    );
+    expect(rows.map((row) => row.name).sort()).toEqual(seedDevelopments.map((d) => d.name).sort());
+    for (const row of rows) {
+      const seeded = seedDevelopments.find((d) => d.name === row.name)!;
+      const page = (await publicDevelopmentPage(row.ref))!;
+      expect(page.types.map((type) => type.name)).toEqual(seeded.types.map((t) => t.type.name));
+      expect(page.free).toBe(seeded.types.reduce((n, type) => n + type.homes.length, 0));
+      expect(page.point).not.toBeNull();
+      expect(page.logo).not.toBeNull();
+      expect(page.phone).toMatch(/^020 91/);
+      expect(page.photos).toHaveLength(
+        seeded.photos.length + seeded.types.reduce((n, type) => n + type.photos.length, 0),
+      );
+      for (const type of page.types) expect(type.photo, type.name).not.toBeNull();
+    }
   });
 
   it('BA-4: runs again without changing anything', async () => {
@@ -282,7 +346,8 @@ describe('BA-4: the test copy’s seed', () => {
     const report = await seedTestCopy();
     expect(report).toEqual({
       listers: { created: 0, existing: 3, skipped: 0 },
-      homes: { added: 0, existing: 9, finished: 0, closed: 0, notLive: 0 },
+      homes: { added: 0, existing: HOMES, finished: 0, closed: 0, notLive: 0 },
+      developments: { created: 0, existing: 2, homes: 0 },
       photosAdded: 0,
       pinsPlaced: 0,
       viewingTimesAdded: 0,
@@ -316,7 +381,7 @@ describe('BA-4: the test copy’s seed', () => {
     expect(report.photosAdded).toBe(0);
     expect(report.pinsPlaced).toBe(0);
     // Every live home had none ahead of then, so each gets two more.
-    expect(report.viewingTimesAdded).toBe(8 * 2);
+    expect(report.viewingTimesAdded).toBe((HOMES - 1) * 2);
 
     const detail = (await getLetting(agency!, first!.id))!;
     expect(detail.photos).toHaveLength(photosBefore + 1);
@@ -380,7 +445,7 @@ describe('BA-4: the test copy’s seed', () => {
         ),
     );
     // One home was closed by a tester, earlier in this file.
-    expect(live).toHaveLength(8);
+    expect(live).toHaveLength(HOMES - 1);
     // Three weeks with no deploy: nobody answered for the made-up listers, and one stepped back.
     const stale = live.find((home) => home.org === agency!.organisationId)!;
     await withSystem((tx) =>
@@ -390,7 +455,11 @@ describe('BA-4: the test copy’s seed', () => {
     const before = (await footprint())!;
 
     const day = new Date(Date.now() + 70 * 86_400_000);
-    expect(await keepSeededHomes(day)).toEqual({ homes: 8, cameBack: 1, viewingTimesAdded: 16 });
+    expect(await keepSeededHomes(day)).toEqual({
+      homes: HOMES - 1,
+      cameBack: 1,
+      viewingTimesAdded: (HOMES - 1) * 2,
+    });
     expect(await publicHomePage(stale.ref)).not.toBeNull();
     const shown = new Set((await publicHomesForSearch()).map((home) => home.home.ref));
     for (const home of live) expect(shown.has(home.ref), home.ref).toBe(true);
@@ -403,10 +472,14 @@ describe('BA-4: the test copy’s seed', () => {
       lettings: before.lettings,
       photos: before.photos,
       decisions: before.decisions,
-      sessions: before.sessions + 16,
+      sessions: before.sessions + (HOMES - 1) * 2,
     });
     // A second run that day adds nothing, and writes no event.
-    expect(await keepSeededHomes(day)).toEqual({ homes: 8, cameBack: 0, viewingTimesAdded: 0 });
+    expect(await keepSeededHomes(day)).toEqual({
+      homes: HOMES - 1,
+      cameBack: 0,
+      viewingTimesAdded: 0,
+    });
     expect((await footprint())!.events).toBe(after.events);
     // Run each day, the freshness sweep never has anyone to ask.
     for (const member of members) {

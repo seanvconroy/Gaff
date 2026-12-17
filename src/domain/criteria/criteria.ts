@@ -103,7 +103,7 @@ export function criteriaFormSchema(now: Date = new Date()) {
 }
 
 /** UX-MT-3: "A year or longer", as renters read a length of stay. */
-function stayOrLonger(months: number): string {
+export function stayOrLonger(months: number): string {
   const stay = describeStay(months);
   return `${stay.charAt(0).toUpperCase()}${stay.slice(1)} or longer`;
 }

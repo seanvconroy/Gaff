@@ -196,8 +196,8 @@ test('UX-LG-8 to UX-LG-11: a lister agrees at their first go-live, and a renter 
     // UX-LG-10 (GDPR Article 13): the screen that takes a name and an email links to the
     // lister's own notice, beside the flow, so nothing typed is lost.
     await visitor
-      .getByRole('complementary', { name: 'Ask to view' })
-      .getByRole('link', { name: 'Ask to view' })
+      .getByRole('complementary', { name: 'Enquire' })
+      .getByRole('link', { name: 'Enquire' })
       .click();
     await expect(
       visitor.getByRole('heading', { level: 1, name: 'Who should we reply to?' }),

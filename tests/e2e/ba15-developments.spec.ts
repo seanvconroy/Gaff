@@ -38,7 +38,7 @@ const photo = (name: string, colour: [number, number, number]) => ({
 
 const next = (page: Page) => page.getByRole('button', { name: 'Next', exact: true }).click();
 
-test('M32 to M35, M75: an agency lists a scheme in minutes, and a renter sees it as one thing', async ({
+test('M32 to M35, M75, UX-LS-17: an agency lists a scheme in minutes, and a renter sees it as one thing', async ({
   browser,
   page,
 }) => {
@@ -166,11 +166,27 @@ test('M32 to M35, M75: an agency lists a scheme in minutes, and a renter sees it
   await atBothWidths(renter, 'search');
   await renter.setViewportSize({ width: 390, height: 844 });
   await card.click();
-  await expect(renter.getByRole('heading', { level: 1, name: 'The Waterside' })).toBeVisible();
-  await expect(renter.getByText('4 free · from €2,650 a month')).toBeVisible();
+  // UX-LS-17: a home's page with "Choose a home" where a home has its letting details.
+  await expect(
+    renter.getByRole('heading', { level: 1, name: 'The Waterside, Sandyford, Dublin 18' }),
+  ).toBeVisible();
+  await expect(renter.getByText('2 bed · Apartments', { exact: true })).toBeVisible();
+  await expect(renter.locator('[data-ber][data-band="a"]')).toHaveText(/BER\s*A2/);
+  await expect(renter.getByText(/^4 homes available · /)).toBeVisible();
+  const choose = renter.getByRole('region', { name: 'Choose a home' });
+  const typeB = choose.getByRole('region', { name: 'Type B' });
+  await expect(typeB.getByText('2 bed · 2 bath · Apartment · 68 m²')).toBeVisible();
+  await expect(typeB.getByText('From €2,650 a month · 4 available')).toBeVisible();
+  await expect(typeB.getByRole('link')).toHaveCount(4);
+  const seeHomes = renter.getByRole('complementary', { name: 'See homes' });
+  await expect(seeHomes.getByText('From €2,650 a month')).toBeVisible();
+  await expect(seeHomes.getByRole('link', { name: 'See homes' })).toHaveAttribute('href', '#homes');
+  await expect(
+    renter.getByRole('region', { name: 'Where it is' }).locator('[data-pin]'),
+  ).toBeVisible();
   await atBothWidths(renter, 'public-page');
   await renter.setViewportSize({ width: 390, height: 844 });
-  await renter.getByRole('link', { name: /^Apartment 12 · floor 2/ }).click();
+  await typeB.getByRole('link', { name: /^Apartment 12 · 2nd floor/ }).click();
   await expect(
     renter.getByRole('heading', {
       level: 1,
@@ -178,9 +194,18 @@ test('M32 to M35, M75: an agency lists a scheme in minutes, and a renter sees it
     }),
   ).toBeVisible();
   await expect(renter.getByRole('link', { name: 'Part of The Waterside' })).toBeVisible();
+  // UX-LS-17: the rest of its development, as one card that opens it.
+  const more = renter.getByRole('region', { name: 'More homes in The Waterside' });
+  await expect(more.getByRole('link', { name: /The Waterside/ })).toHaveAttribute(
+    'href',
+    /^\/developments\/[0-9a-f]{12}$/,
+  );
+  await expect(more.getByText('From €2,650 a month · 3 available')).toBeVisible();
+  await atBothWidths(renter, 'home-in-development');
+  await renter.setViewportSize({ width: 390, height: 844 });
   await renter
-    .getByRole('complementary', { name: 'Ask to view' })
-    .getByRole('link', { name: 'Ask to view' })
+    .getByRole('complementary', { name: 'Enquire' })
+    .getByRole('link', { name: 'Enquire' })
     .click();
   await expect(
     renter.getByRole('heading', { level: 1, name: 'Who should we reply to?' }),

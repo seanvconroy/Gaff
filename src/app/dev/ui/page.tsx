@@ -91,7 +91,13 @@ import {
   SheetDemo,
   ThemeSwitch,
   ToastDemo,
+  HomePageDemos,
 } from './Demos';
+import { NO_PETS_DETAIL } from '@/domain/criteria/criteria';
+import { BerBadge } from '@/ui/BerBadge';
+import { DetailGrid } from '@/ui/DetailGrid';
+import { Lister } from '@/ui/Lister';
+import { TypeCard } from '@/ui/TypeCard';
 import testLogoSquare from './logos/test-logo-square.png';
 import testLogoWide from './logos/test-logo-wide.png';
 import styles from './ui.module.css';
@@ -1101,8 +1107,8 @@ export default function ComponentsPage() {
 
         <Section
           id="home-page"
-          title="A home’s page: gallery, action card, show more"
-          lead="The gallery swipes on a phone, with Previous and Next, and is a grid of five on a desktop; any photo opens full screen. The action card is fixed to the foot of a phone’s screen and held to the right on a desktop (shown here in place). Long text shows three lines, then Show more."
+          title="A home’s page: gallery, BER badge, details, features, map, lister, action card"
+          lead="The gallery swipes on a phone, with Previous and Next, and is a grid of five on a desktop; any photo opens full screen, and Share and Save sit over its corner. The BER badge is the rating on its band’s colour. Letting details are pairs. Features show six and open the rest in a sheet. The map shows the home’s pin, or an area for a home shown approximately. The action card is fixed to the foot of a phone’s screen and held to the right on a desktop (shown here in place). A development’s types are cards, each with its homes, or one card that opens the development."
         >
           <Example label="Gallery: six photos and a floor plan">
             <Gallery
@@ -1114,13 +1120,100 @@ export default function ComponentsPage() {
             />
           </Example>
           <div className={styles.columns}>
-            <Example label="Action card, with Call">
+            <Example label="Action card: an agency, with its logo and Call">
               <ActionCard
                 inPlace
                 price="€1,850 a month"
-                action={{ href: '#home-page', label: 'Ask to view' }}
-                call={{ label: 'Call', name: 'Call 01 234 5678', href: 'tel:012345678' }}
-                line="Free. You’ll hear back either way."
+                logo={{ src: testLogoSquare.src, name: 'Sherry FitzGerald' }}
+                action={{ href: '#home-page', label: 'Enquire' }}
+                call={{ label: 'Call 01 234 5678', href: 'tel:012345678' }}
+                by={{ label: 'Let by Sherry FitzGerald', href: '#home-page' }}
+              />
+            </Example>
+            <Example label="Action card: a private landlord who gave no number">
+              <ActionCard
+                inPlace
+                price="€1,400 a month"
+                action={{ href: '#home-page', label: 'Enquire' }}
+                by={{ label: 'Let by Mary', href: '#home-page' }}
+              />
+            </Example>
+          </div>
+          <Example label="BER badge: each band, a range, and exempt">
+            <div className={styles.row}>
+              {['A2', 'B3', 'C1', 'D2', 'E1', 'F', 'G'].map((rating) => (
+                <BerBadge key={rating} rating={rating} />
+              ))}
+              <BerBadge rating="A2" to="A3" />
+              <BerBadge rating="exempt" />
+            </div>
+          </Example>
+          <div className={styles.columns}>
+            <Example label="Detail grid: letting details">
+              <DetailGrid
+                details={[
+                  { label: 'Lease', value: 'A year or longer' },
+                  { label: 'Furnishing', value: 'Furnished' },
+                  { label: 'People', value: 'Up to 3' },
+                  { label: 'Pets', value: NO_PETS_DETAIL },
+                  { label: 'Smoking', value: 'Not indoors' },
+                ]}
+              />
+            </Example>
+            <Example label="Lister: an agency, and a private landlord">
+              <div className={styles.fields}>
+                <Lister
+                  name="Sherry FitzGerald"
+                  logo={{ src: testLogoWide.src }}
+                  line="PSRA licence 001234"
+                  call={{ label: 'Call 01 234 5678', href: 'tel:012345678' }}
+                />
+                <Lister
+                  name="Mary"
+                  mark={
+                    <StatusPill tone="success" large>
+                      Identity verified
+                    </StatusPill>
+                  }
+                />
+              </div>
+            </Example>
+          </div>
+          <Example label="Share, Save, features, and the map with a pin and as an area">
+            <HomePageDemos />
+          </Example>
+          <div className={styles.columns}>
+            <Example label="Type card: a type with its homes">
+              <TypeCard
+                id="demo-type"
+                name="Two-bed"
+                facts="2 bed · 2 bath · Apartment · 72 m²"
+                from="From €2,950 a month · 2 available"
+                photo={{ src: samplePhoto }}
+                homes={[
+                  {
+                    href: '#home-page',
+                    name: 'Apartment 8 · 2nd floor',
+                    rent: '€2,950 a month',
+                    when: 'Available now',
+                  },
+                  {
+                    href: '#home-page',
+                    name: 'Apartment 17 · 4th floor',
+                    rent: '€2,950 a month',
+                    when: 'Available from 30 December',
+                  },
+                ]}
+              />
+            </Example>
+            <Example label="Type card: a development, as one link">
+              <TypeCard
+                id="demo-development"
+                href="#home-page"
+                name="The Waterside"
+                facts="Studio to 2 bed · Apartments"
+                from="From €1,850 a month · 7 available"
+                photo={{ src: samplePhoto }}
               />
             </Example>
             <Example label="Show more">

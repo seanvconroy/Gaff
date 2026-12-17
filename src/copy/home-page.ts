@@ -5,20 +5,33 @@
  * (rule 3). The letting details are Gaff's own fixed words, from `src/domain/criteria`.
  */
 export const homePageCopy = {
-  askToView: 'Ask to view',
-  call: 'Call',
-  callName: (number: string) => `Call ${number}`,
-  /** UX-LS-4: the only line of its kind on the page. */
-  reassurance: 'Free. You’ll hear back either way.',
-  highlights: 'Highlights',
-  showAllHighlights: (count: number) => `Show all ${count}`,
+  /** Q89: the page's one primary action. It opens the home's questions (UX-AV). */
+  enquire: 'Enquire',
+  /** "Call 01 234 5678": the number is on the button, and a phone rings it. */
+  call: (number: string) => `Call ${number}`,
+  /** Q89: Share and Save, over the photos. */
+  share: (address: string) => `Share ${address}`,
+  linkCopied: 'Link copied',
+  features: 'Features',
+  showAllFeatures: (count: number) => `Show all ${count}`,
   lettingDetails: 'Letting details',
+  /** Q89: the map of where the home is. */
+  where: 'Where it is',
+  map: {
+    label: (address: string) => `Map showing where ${address} is`,
+    /** On the map of a home shown within about 150 metres (a private landlord's, M38). */
+    approximate: 'Approximate location',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    failed: 'We couldn’t load the map. Try again in a moment.',
+  },
+  /** BA-15, Q89: under the address of a home in a development, and over its other homes. */
+  moreHomes: (development: string) => `More homes in ${development}`,
   /** UX-MT-10: a signed-in renter's kept answers, beside the letting details. */
   yourAnswers: 'From the answers on your profile:',
   about: 'About this home',
   showMore: 'Show more',
   showLess: 'Show less',
-  ber: 'Energy rating',
   /** M40 (BA-14): under the rating, where the lister gave it. */
   berNumber: (number: string) => `BER number ${number}`,
   /** M44 (BA-14): a link out to a video or virtual tour. */
@@ -34,11 +47,11 @@ export const homePageCopy = {
     otherHomes: 'See homes on Gaff',
   },
   letBy: 'Let by',
+  /** In the action card: "Let by Liffey Quay". */
+  letByName: (name: string) => `Let by ${name}`,
   licence: (number: string) => `PSRA licence ${number}`,
   /** Q47, UX-TS-1: beside a private landlord's first name. */
   identityVerified: 'Identity verified',
-  /** "Ring Mary on 087 765 4321", under the lister, where they gave a number. */
-  ring: (name: string, number: string) => `Ring ${name} on ${number}`,
   report: 'Report this listing',
   /** M73, M74: up to three live homes like it nearby, on its page and once it's let. */
   similar: 'Similar homes nearby',

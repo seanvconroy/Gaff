@@ -1,32 +1,19 @@
 /*
- * The action card (section 8). Below 900px a bar fixed to the foot of the screen: the rent and
- * the line on the left, "Call" on the right, and the primary button the full width under them.
- * Above 900px a card held in view to the right of the content: the rent, the button, "Call",
- * then the line.
+ * The action card (section 8). Below 900px a bar fixed to the foot of the screen, in one row:
+ * the rent on the left, then "Call" as its icon and the primary button. Above 900px a card held
+ * in view to the right of the content: the rent with the lister's logo, the primary button,
+ * "Call" with its number, and who lets the home.
  */
 .card {
   position: fixed;
   z-index: 5;
   inset: auto 0 0;
-  display: grid;
-  grid-template-areas:
-    'price'
-    'line'
-    'action';
-  grid-template-columns: minmax(0, 1fr);
-  column-gap: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
   background-color: var(--color-surface-1);
   border-top: 1px solid var(--color-border);
-  box-shadow: var(--shadow-raised);
-}
-
-.card.withCall {
-  grid-template-areas:
-    'price call'
-    'line call'
-    'action action';
-  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 /* Clear of the tab bar, which is fixed to the foot of the screen below 900px. */
@@ -35,62 +22,74 @@
   padding-bottom: var(--space-3);
 }
 
+.top {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .price {
-  grid-area: price;
-  font-size: var(--type-heading-size);
-  line-height: var(--type-heading-line);
   font-weight: var(--type-heading-weight);
 }
 
-.line {
-  grid-area: line;
-  margin-bottom: var(--space-3);
-  color: var(--color-ink-muted);
+/* On a phone the logo is in the page's "Let by" block: the bar is the rent and the buttons. */
+.logo,
+.by,
+.callWords {
+  display: none;
+}
+
+.buttons {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+/* "Call" as its icon: a square the height of the button beside it. */
+.call {
+  width: var(--size-control);
+  padding-inline: 0;
 }
 
 .action {
-  grid-area: action;
+  min-width: calc(var(--size-field-short) - var(--space-4));
 }
 
-.call {
-  grid-area: call;
-  align-self: start;
-}
-
-/* On the component page: in the flow, with the card's edge. */
+/* On the component page: in the flow, with the card's edge, and no offset from the top bar. */
 .card.inPlace {
   position: relative;
   z-index: auto;
+  inset: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
 }
 
 /* Room at the foot of the page for the fixed bar: about its height. */
 .room {
-  height: calc(
-    var(--size-control) + var(--type-heading-line) + var(--type-body-line) + var(--space-12)
-  );
+  height: calc(var(--size-control) + var(--space-8));
 }
 
 @media (width > 900px) {
-  .card,
-  .card.withCall {
+  .card {
     position: sticky;
     inset: calc(var(--size-bar) + var(--space-6)) auto auto;
-    grid-template-areas:
-      'price'
-      'action'
-      'call'
-      'line';
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: var(--space-3);
+    display: grid;
+    gap: var(--space-4);
     padding: var(--space-6);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-raised);
   }
 
   .aboveTabBar {
     bottom: auto;
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    min-height: var(--space-10);
   }
 
   .price {
@@ -99,12 +98,45 @@
     font-weight: var(--type-title-weight);
   }
 
-  .line {
-    margin-bottom: 0;
+  /* Within one box, so a square mark and a wide wordmark both sit neatly, as on a card. */
+  .logo {
+    display: block;
+    flex: none;
+    width: auto;
+    max-width: calc(var(--size-choice-card) + var(--space-6));
+    height: auto;
+    max-height: var(--space-10);
+    object-fit: contain;
+  }
+
+  .buttons {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  /* The primary button first, whatever the order they are written in. */
+  .action {
+    order: -1;
+    min-width: 0;
   }
 
   .call {
-    align-self: stretch;
+    width: 100%;
+    padding-inline: var(--space-5);
+  }
+
+  .callWords {
+    display: inline;
+  }
+
+  .by {
+    display: block;
+    color: var(--color-ink-muted);
+    text-align: center;
+  }
+
+  .byLink {
+    color: inherit;
   }
 
   .room {

@@ -1,25 +1,54 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { registerSource } from '@/adapters/register';
 import { db, withOrg, withPerson } from '@/db/client';
-import { memberships, organisations, psraRegister, users } from '@/db/schema';
+import {
+  developments,
+  lettings,
+  memberships,
+  organisations,
+  psraRegister,
+  unitTypes,
+  users,
+} from '@/db/schema';
+import { unitTypeRentSchema, unitTypeSchema } from '@/domain/developments/development';
 import { newLettingSchema } from '@/domain/lettings/new-letting';
 import { env } from '@/lib/env';
 import { claimAgency, findRegisterEntryByLicence } from '@/server/accounts/agencies';
 import { ensureOwnHomes, type SignedInPerson } from '@/server/accounts/contexts';
 import { confirmAgency } from '@/server/accounts/staff';
 import { findMember, type Member } from '@/server/auth/member';
+import {
+  addUnitType,
+  changeDevelopment,
+  changeUnitType,
+  createDevelopment,
+  makeHomesOfType,
+  putTypeLive,
+  reachDevelopmentStep,
+  recordTypeRentCheck,
+  setTypeDetails,
+  sharedPhotos,
+} from '@/server/developments/developments';
 import type { Staff } from '@/server/auth/staff';
 import { keepIdentityIn, keptIdentityIn } from '@/server/identity/kept';
 import { createLetting } from '@/server/lettings/create-letting';
 import { startTakingEnquiries } from '@/server/lettings/go-live';
 import { setHomePoint } from '@/server/lettings/location';
-import { addPhoto } from '@/server/lettings/photos';
+import { addPhoto, setPhotoKind } from '@/server/lettings/photos';
 import { lettingDetailIn } from '@/server/lettings/queries';
 import { recordRentCheck } from '@/server/lettings/rent-check';
 import { setLettingDetails } from '@/server/lettings/set-criteria';
+import { setListerLogo } from '@/server/organisations/logo';
+import { setListerPhone } from '@/server/organisations/phone';
 import { refreshRegister } from '@/server/register/refresh';
-import { seedListers, type SeedHome, type SeedLister } from './seed-homes';
-import { seedPhoto } from './seed-photos';
+import {
+  seedListers,
+  type SeedDevelopment,
+  type SeedHome,
+  type SeedLister,
+  type SeedType,
+} from './seed-homes';
+import { seedFloorPlan, seedLogo, seedPhoto, type SeedPhoto } from './seed-photos';
 import { daysFrom, keepFresh, seededLettingOf, topUpViewings } from './seed-upkeep';
 
 /**
@@ -33,8 +62,11 @@ import { daysFrom, keepFresh, seededLettingOf, topUpViewings } from './seed-upke
  *
  * Safe to run on every deploy. It adds what is missing and changes nothing a tester made: a
  * seeded home that's there is only finished if an earlier run stopped part way, a photo or pin a
- * tester added stays, a closed letting stays closed, and the only thing each run adds to a live
- * home is viewing times, so there are always some ahead. Between deploys, the daily upkeep
+ * tester added stays, and a closed letting stays closed. A live home gets viewing times, so there
+ * are always some ahead, and the photos its list gained since it was made (the list only grows
+ * at its end; one a tester took away comes back at the next deploy). Agencies get their number
+ * and logo if they have none, and their developments (BA-15) are made the way an agency makes
+ * one, type by type. Between deploys, the daily upkeep
  * (./seed-upkeep.ts) keeps the homes it made available. It never runs in production.
  */
 
@@ -47,6 +79,8 @@ const SEED_TEAM = { name: 'Gaff test team', email: 'seed@team.gaff.test' };
 export interface SeedReport {
   listers: { created: number; existing: number; skipped: number };
   homes: { added: number; existing: number; finished: number; closed: number; notLive: number };
+  /** BA-15: developments made, and the homes made in them (also counted in `homes.added`). */
+  developments: { created: number; existing: number; homes: number };
   photosAdded: number;
   pinsPlaced: number;
   viewingTimesAdded: number;
@@ -159,14 +193,66 @@ async function seedPrivateLandlord(lister: SeedLister, now: Date): Promise<Seede
   return member ? { member, created } : null;
 }
 
-async function addPhotos(member: Member, lettingId: string, lister: SeedLister, home: SeedHome) {
+/** Adds these photos to a home, a development or a type, in order. */
+async function addPhotos(
+  member: Member,
+  homeId: string,
+  lister: SeedLister,
+  photos: readonly SeedPhoto[],
+) {
   let added = 0;
-  for (const photo of home.photos) {
-    const result = await addPhoto(member, lettingId, await seedPhoto(photo, lister.framing));
+  for (const photo of photos) {
+    const result = await addPhoto(member, homeId, await seedPhoto(photo, lister.framing));
     if (!result.ok) throw new Error(`A seed photo was refused: ${result.problem}`);
     added += 1;
   }
   return added;
+}
+
+/** M44: the lister's floor plan, added as a picture and marked as a plan, as a lister does. */
+async function addFloorPlan(member: Member, homeId: string, lister: SeedLister) {
+  const result = await addPhoto(member, homeId, await seedFloorPlan(lister.framing));
+  if (!result.ok) throw new Error(`A seed floor plan was refused: ${result.problem}`);
+  await setPhotoKind(member, homeId, result.photo.id, 'floor_plan');
+  return 1;
+}
+
+/**
+ * A seeded home's pictures, brought up to the seed's list: the photos it hasn't yet (the list
+ * only ever grows at its end, so a home an earlier seed made gets the later ones), and its
+ * floor plan. A picture a tester added stays, and counts: a home with pictures enough gets none.
+ */
+async function topUpPhotos(
+  member: Member,
+  lettingId: string,
+  lister: SeedLister,
+  home: SeedHome,
+  existing: { photos: number; floorPlans: number },
+) {
+  let added = await addPhotos(member, lettingId, lister, home.photos.slice(existing.photos));
+  if (home.floorPlan && existing.floorPlans === 0) {
+    added += await addFloorPlan(member, lettingId, lister);
+  }
+  return added;
+}
+
+/**
+ * Q43, Q89: an agency's office number and its logo, as its admin would give them. One a tester
+ * gave stays.
+ */
+async function seedListerDetails(member: Member, lister: SeedLister): Promise<void> {
+  const [organisation] = await withOrg(member.organisationId, (tx) =>
+    tx
+      .select({ phone: organisations.phone, logoKey: organisations.logoKey })
+      .from(organisations)
+      .where(eq(organisations.id, member.organisationId)),
+  );
+  if (!organisation) return;
+  if (lister.phone && !organisation.phone) await setListerPhone(member, lister.phone);
+  if (lister.logo && !organisation.logoKey) {
+    const set = await setListerLogo(member, await seedLogo(lister.logo));
+    if (!set.ok) throw new Error(`A seed logo was refused: ${set.problem}`);
+  }
 }
 
 function lettingFor(home: SeedHome, now: Date) {
@@ -210,6 +296,10 @@ async function seedHome(
     report.homes.closed += 1;
     return;
   }
+  report.photosAdded += await topUpPhotos(member, lettingId, lister, home, {
+    photos: detail.photos.length,
+    floorPlans: detail.floorPlans.length,
+  });
   if (letting.stage === 'setup') {
     if (!isNew) report.homes.finished += 1;
     if (!detail.setup.criteriaSet) {
@@ -217,9 +307,6 @@ async function seedHome(
         criteria: home.criteria,
         noSmokingIndoors: home.noSmokingIndoors,
       });
-    }
-    if (detail.photos.length === 0) {
-      report.photosAdded += await addPhotos(member, lettingId, lister, home);
     }
     if (letting.pointSource === null) {
       const pinned = await setHomePoint(member, lettingId, home.point, now);
@@ -237,12 +324,142 @@ async function seedHome(
   await keepFresh(member, lettingId, now);
 }
 
+/** The lister's development of this name, if the seed has made it. */
+export async function seededDevelopmentOf(
+  member: Member,
+  development: SeedDevelopment,
+): Promise<string | null> {
+  const [row] = await withOrg(member.organisationId, (tx) =>
+    tx
+      .select({ id: developments.id })
+      .from(developments)
+      .where(
+        and(
+          eq(developments.organisationId, member.organisationId),
+          eq(developments.name, development.name),
+        ),
+      )
+      .orderBy(asc(developments.createdAt))
+      .limit(1),
+  );
+  return row?.id ?? null;
+}
+
+/**
+ * BA-15: one type of home in a development, taken as far as live through the type's own steps:
+ * its rooms, its rent and how many, its photos and floor plan, each home with its number, the
+ * letting details and rent check given once, and the decision to put them live. Each step does
+ * only what isn't done: a home that's there isn't made again, and one already live is left.
+ */
+async function seedType(
+  member: Member,
+  lister: SeedLister,
+  developmentId: string,
+  type: SeedType,
+  now: Date,
+  report: SeedReport,
+): Promise<void> {
+  const input = unitTypeSchema().parse(type.type);
+  const [found] = await withOrg(member.organisationId, (tx) =>
+    tx
+      .select({ id: unitTypes.id })
+      .from(unitTypes)
+      .where(and(eq(unitTypes.developmentId, developmentId), eq(unitTypes.name, input.name))),
+  );
+  let typeId = found?.id;
+  if (!typeId) {
+    typeId = (await addUnitType(member, developmentId, input)).id;
+    await changeUnitType(
+      member,
+      typeId,
+      'rent',
+      unitTypeRentSchema().parse({ rent: type.rent, count: String(type.homes.length) }),
+    );
+    report.photosAdded += await addPhotos(member, typeId, lister, type.photos);
+    if (type.floorPlan) report.photosAdded += await addFloorPlan(member, typeId, lister);
+  }
+  const made = await withOrg(member.organisationId, (tx) =>
+    tx
+      .select({ id: lettings.id, unitLabel: lettings.unitLabel, stage: lettings.stage })
+      .from(lettings)
+      .where(eq(lettings.unitTypeId, typeId)),
+  );
+  const labels = new Set(made.map((home) => home.unitLabel));
+  const rows = type.homes
+    .filter((home) => !labels.has(home.unitLabel))
+    .map((home) => ({
+      unitLabel: home.unitLabel,
+      floor: home.floor,
+      availableFrom: daysFrom(now, home.freeInDays),
+    }));
+  let lettingIds = made.map((home) => home.id);
+  if (rows.length > 0) {
+    const added = await makeHomesOfType(member, typeId, rows);
+    lettingIds = [...lettingIds, ...added.lettingIds];
+    report.homes.added += rows.length;
+    report.developments.homes += rows.length;
+  }
+  report.homes.existing += made.length;
+  // Only homes still being set up are set up, so a second run changes nothing and logs nothing.
+  const settingUp = rows.length > 0 || made.some((home) => home.stage === 'setup');
+  if (settingUp) {
+    await setTypeDetails(member, typeId, {
+      criteria: type.criteria,
+      noSmokingIndoors: type.noSmokingIndoors,
+    });
+    await recordTypeRentCheck(member, typeId, { lastLet: 'never' });
+  }
+  for (const lettingId of lettingIds) {
+    report.viewingTimesAdded += await topUpViewings(member, lettingId, now);
+  }
+  if (settingUp) {
+    const outcome = await putTypeLive(member, typeId);
+    report.homes.notLive += outcome.held + outcome.notReady;
+  }
+  for (const lettingId of lettingIds) await keepFresh(member, lettingId, now);
+}
+
+/**
+ * BA-15 (M32 to M35): a made-up development, added as an agency adds one: its name, its address,
+ * its pin, what its homes share, its photos, then each type.
+ */
+async function seedDevelopment(
+  member: Member,
+  lister: SeedLister,
+  development: SeedDevelopment,
+  now: Date,
+  report: SeedReport,
+): Promise<void> {
+  let id = await seededDevelopmentOf(member, development);
+  if (!id) {
+    id = (await createDevelopment(member, { name: development.name })).id;
+    await changeDevelopment(member, id, 'address', development.address);
+    const pinned = await setHomePoint(member, id, development.point, now);
+    if (!pinned.ok) throw new Error('A seed pin was refused');
+    report.pinsPlaced += 1;
+    await changeDevelopment(member, id, 'facts', {
+      parking: development.parking,
+      description: development.description,
+    });
+    report.developments.created += 1;
+  } else {
+    report.developments.existing += 1;
+  }
+  const photos = await sharedPhotos(member, { developmentId: id });
+  if (photos.length === 0) {
+    report.photosAdded += await addPhotos(member, id, lister, development.photos);
+  }
+  await reachDevelopmentStep(member, id, 'types');
+  for (const type of development.types) await seedType(member, lister, id, type, now, report);
+}
+
 /** Seeds the test copy. Never runs in production. */
 export async function seedTestCopy(now: Date = new Date()): Promise<SeedReport> {
   if (env().GAFF_ENV === 'production') throw new Error('The seed never runs in production');
   const report: SeedReport = {
     listers: { created: 0, existing: 0, skipped: 0 },
     homes: { added: 0, existing: 0, finished: 0, closed: 0, notLive: 0 },
+    developments: { created: 0, existing: 0, homes: 0 },
     photosAdded: 0,
     pinsPlaced: 0,
     viewingTimesAdded: 0,
@@ -259,7 +476,11 @@ export async function seedTestCopy(now: Date = new Date()): Promise<SeedReport> 
       continue;
     }
     report.listers[seeded.created ? 'created' : 'existing'] += 1;
+    await seedListerDetails(seeded.member, lister);
     for (const home of lister.homes) await seedHome(seeded.member, lister, home, now, report);
+    for (const development of lister.developments ?? []) {
+      await seedDevelopment(seeded.member, lister, development, now, report);
+    }
   }
   return report;
 }

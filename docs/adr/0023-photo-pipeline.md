@@ -17,6 +17,7 @@ A home's photos are shown to renters on phones, on the home's page, in search an
 - **Floor plans** (M44) are pictures of kind `floor_plan`: added like a photo, marked from its menu, always after the photos, never the cover, shown whole.
 - **Two ways in.** With the local store (development, tests, the test copy) a photo goes through a server action, redrawn in the browser to at most 2,560 px so it stays under 4 MB. With Supabase Storage the browser sends it straight to the private bucket under `uploads/` with a signed address (`startPhotoUpload`), and Gaff reads it back, cleans it and deletes the original whatever the outcome (`finishPhotoUpload`). The nightly job deletes originals never finished after a day. The content policy's `connect-src` names the store's origin only then.
 - Photos are still served from Gaff's own address (`/media/...`); the bucket stays private.
+- **An agency's logo** (Q89, UX-LS-16) goes through a pipeline of its own beside this one (`src/server/organisations/logo-pipeline.ts`): its type read from its bytes, at least 64 px across, upright, laid on white so a dark logo reads in the dark theme, its plain edge cut away, and kept as one PNG that fits 480 by 240 px, with no metadata. It is kept in the same store under `homes/<organisation>/<random id>.png` (`photoKey`), which names nobody, on `organisations.logo_key`; a new one removes the old. Only an admin sets it (`setListerLogo`), never for a private landlord, and its event says only whether one was given.
 
 ## Consequences
 

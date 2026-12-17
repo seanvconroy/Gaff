@@ -62,7 +62,11 @@ test.afterAll(async () => {
 
 async function expectNoBrokenImages(page: Page): Promise<void> {
   const broken = await page.evaluate(async () => {
-    const images = [...document.images];
+    // Only images that are drawn: a lazy one that isn't (the gallery's sixth photo on a
+    // desktop, say) is never fetched, so waiting for it would never end. The rest are asked
+    // for now, wherever they are on the page.
+    const images = [...document.images].filter((image) => image.getClientRects().length > 0);
+    for (const image of images) image.loading = 'eager';
     await Promise.all(images.map((image) => image.decode().catch(() => null)));
     return images.filter((image) => image.naturalWidth === 0).map((image) => image.src);
   });
@@ -120,14 +124,21 @@ for (const journey of journeys) {
     await expect(page).toHaveURL(/\/homes\/[0-9a-f]{12}$/);
     const gallery = page.getByRole('region', { name: `Photos of ${journey.address}` });
     await expect(gallery).toBeVisible();
+    // Its photos and floor plan, as the seed gives them (five photos or more, UX-LS-12).
+    const seeded = seedListers
+      .flatMap((l) => l.homes)
+      .find((h) => h.letting.addressLine1 === journey.address)!;
+    const count = seeded.photos.length + (seeded.floorPlan ? 1 : 0);
     if (journey.width === '390') {
-      await expect(gallery.getByText('1 of 3')).toBeVisible();
+      await expect(gallery.getByText(`1 of ${count}`)).toBeVisible();
     } else {
-      for (const n of [1, 2, 3]) {
+      // The grid shows the first five; the rest open from "Show all".
+      for (const n of [1, 2, 3, 4, 5]) {
         await expect(
-          gallery.getByRole('button', { name: `Photo ${n} of 3, full screen` }),
+          gallery.getByRole('button', { name: `Photo ${n} of ${count}, full screen` }),
         ).toBeVisible();
       }
+      await expect(gallery.getByRole('button', { name: `Show all ${count} photos` })).toBeVisible();
     }
     await expectNoBrokenImages(page);
     await expectNoSidewaysScroll(page);

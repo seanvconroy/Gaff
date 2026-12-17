@@ -111,6 +111,8 @@ describe('UX-LT-21, UX-LS-1: the one public query for homes on Gaff', () => {
         'href',
         'lister',
         'liveAt',
+        // UX-LS-16: the agency's logo, named by the agency: null here, none given.
+        'logo',
         'phone',
         'photos',
         'ref',

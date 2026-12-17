@@ -6,6 +6,7 @@ import { nearbyTo, nearestHomes, searchCentre } from '@/domain/search/nearest';
 import { type Gazetteer, searchPlaces } from '@/domain/search/places';
 import { type SearchableHome, type SearchResults, searchFactsOf } from '@/domain/search/match';
 import {
+  type ListerLogo,
   type PlacedHome,
   publicHomesForSearch,
   publicHomesForSearchIn,
@@ -38,6 +39,8 @@ export interface HomeOnGaff extends SearchableHome {
    * reference), so search can show them as one card (`groupAlike`). Null: a home on its own.
    */
   alikeKey: string | null;
+  /** Q86, Q89: the logo of the agency that lists it, for its card. Null: none. */
+  logo: ListerLogo | null;
   alike: { developmentRef: string; developmentName: string; typeName: string } | null;
 }
 
@@ -75,6 +78,7 @@ function homeOnGaffOf({ home, addressLine2, eircode, point }: PlacedHome): HomeO
     cover: home.photos[0] ? { src: home.photos[0].small, alt: '' } : null,
     photos: home.photos.slice(0, CARD_PHOTOS).map((photo) => ({ src: photo.small })),
     alikeKey: home.unit?.typeRef ?? null,
+    logo: home.logo,
     alike: home.unit
       ? {
           developmentRef: home.unit.developmentRef,

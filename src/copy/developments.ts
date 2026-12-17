@@ -119,17 +119,19 @@ export const developmentCopy = {
 
   // The public side (M75).
   public: {
-    homesFree: (n: number) => `${plural(n, 'home', 'homes')} free`,
-    typeLine: (free: number, fromCents: number) => `${free} free · from ${formatRent(fromCents)}`,
+    /** Q89: in the head of the development's page: "8 homes available". */
+    homesAvailable: (n: number) => `${plural(n, 'home', 'homes')} available`,
+    /** Q89: the development's own block, where a home has its letting details. */
+    choose: 'Choose a home',
+    /** Q89: under a type's name on its card: "From €2,300 a month · 3 available". */
+    typeFrom: (fromCents: number, available: number) =>
+      `From ${formatRent(fromCents)} · ${available}\u00a0available`,
     floorArea: (sqm: number) => `${sqm} m²`,
+    /** Q89: its action card: the lowest rent, and the way to the homes. */
+    from: (rent: string) => `From ${rent}`,
+    seeHomes: 'See homes',
     about: 'About the development',
-    homes: 'Homes here',
-    ber: 'Energy rating',
-    parking: 'Parking',
     letBy: 'Let by',
-    whatNext: 'Open a home to ask to view it. You’ll hear back either way.',
-    homeLine: (unit: string, floor: number | null) =>
-      floor === null ? unit : `${unit} · ${floor === 0 ? 'ground floor' : `floor ${floor}`}`,
     notAvailable: {
       title: 'This development isn’t on Gaff',
       text: 'Its homes may have been let, or taken off Gaff.',

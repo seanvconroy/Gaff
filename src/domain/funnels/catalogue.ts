@@ -306,7 +306,7 @@ export const funnels = [
     split: 'Profile',
     steps: [
       { code: 'home_opened', label: 'Home opened', sources: [own] },
-      { code: 'pressed', label: '"Ask to view" pressed', sources: [own] },
+      { code: 'pressed', label: '"Enquire" pressed', sources: [own] },
       { code: 'sent', label: 'Sent', sources: [own], timedFrom: 'pressed' },
       { code: 'email_confirmed', label: 'Email confirmed', sources: [own], timedFrom: 'sent' },
     ],

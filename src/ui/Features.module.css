@@ -1,0 +1,36 @@
+/* What a home has: an icon and a few words each, two across on a desktop. */
+.features {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-4) var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.item svg {
+  flex: none;
+  color: var(--color-ink);
+}
+
+/* In the sheet: one column, whatever the width. */
+.all .list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (width > 900px) {
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

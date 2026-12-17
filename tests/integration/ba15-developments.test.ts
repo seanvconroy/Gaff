@@ -312,11 +312,26 @@ describe('M75: the public side', () => {
     expect(home!.home.more).toMatchObject({ floor: 1, floorAreaSqm: 68 });
     const ref = home!.unit!.developmentRef;
     const page = await publicDevelopmentPage(ref);
-    expect(page).toMatchObject({ name: 'The Waterside', free: 4, ber: 'A2', parking: 'space' });
+    expect(page).toMatchObject({
+      name: 'The Waterside',
+      free: 4,
+      ber: { from: 'A2', to: 'A2' },
+      parking: 'space',
+      // UX-LS-17: its action card's lowest rent, and the earliest a home is available.
+      fromRentCents: 265_000,
+      availableFrom: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      // UX-LS-15: the development's pin, as its lister placed it.
+      point: expect.objectContaining({ lat: expect.any(Number), lng: expect.any(Number) }),
+      // UX-LS-16: no logo given; the agency's number, where it gave one.
+      logo: null,
+    });
     expect(page!.types.map((t) => [t.name, t.free, t.fromRentCents])).toEqual([
       ['Type B', 4, 265_000],
     ]);
-    expect(page!.photos).toHaveLength(1);
+    // UX-LS-17: the gallery is the development's own photos, then each type's; each type's card
+    // has its first.
+    expect(page!.photos).toHaveLength(2);
+    expect(page!.types[0]!.photo?.src).toBe(page!.photos[1]!.src);
 
     // A let home drops out, as any home does.
     await closeLetting(agency, lettingIds[0]!, 'let');

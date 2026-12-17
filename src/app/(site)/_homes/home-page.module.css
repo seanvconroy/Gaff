@@ -8,6 +8,11 @@
   gap: var(--space-6);
 }
 
+/* On a phone the page ends clear of the action bar fixed to the foot of the screen. */
+.withBar {
+  padding-bottom: calc(var(--size-control) + var(--space-8));
+}
+
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -26,18 +31,6 @@
   gap: var(--space-2);
 }
 
-/* The title, with Save (the heart) at its top right. */
-.titleRow {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.save {
-  flex: none;
-}
-
 .title {
   font-size: var(--type-display-mobile-size);
   line-height: var(--type-display-mobile-line);
@@ -46,43 +39,36 @@
   overflow-wrap: anywhere;
 }
 
-.summary {
+/* What the home is, as its card says it, a size up. */
+.facts {
   font-size: var(--type-heading-size);
   line-height: var(--type-heading-line);
 }
 
-/* Blocks are held apart by space and a hairline, not boxes (UX-DS-12). */
+/* The BER's badge, then when the home is available and when it was listed. */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-1);
+}
+
+/* A block's heading: a size over the page's text, so the page is scanned by its headings. */
+.heading {
+  font-size: var(--type-title-size);
+  line-height: var(--type-title-line);
+  font-weight: var(--type-title-weight);
+}
+
+/* Blocks are held apart by space and a hairline, not boxes (UX-DS-12). A block reached by a
+   link on the page ("Let by …", "See available homes") stops clear of the top bar. */
 .block {
+  scroll-margin-top: calc(var(--size-bar) + var(--space-4));
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-5);
   padding-top: var(--space-8);
   border-top: 1px solid var(--color-border);
-}
-
-.highlights {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.highlight {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.highlight svg {
-  flex: none;
-  color: var(--color-ink-muted);
-}
-
-.details {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding-left: var(--space-5);
 }
 
 /* M44 (BA-14): the link out to a tour, and the closed page's way on (UX-LP-5). */
@@ -98,23 +84,6 @@
 .beside {
   display: grid;
   gap: var(--space-2);
-}
-
-.lister {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.listerName {
-  font-weight: var(--type-title-weight);
-}
-
-/* A private landlord's first name with "Identity verified" beside it (Q47). */
-.listerLine {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
 }
 
 .muted {
@@ -177,6 +146,10 @@
     gap: var(--space-8);
   }
 
+  .withBar {
+    padding-bottom: 0;
+  }
+
   .columns {
     grid-template-columns: minmax(0, 1fr) 360px;
     gap: var(--space-16);
@@ -187,9 +160,5 @@
     line-height: var(--type-display-line);
     font-weight: var(--type-display-weight);
     letter-spacing: var(--type-display-tracking);
-  }
-
-  .highlights {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

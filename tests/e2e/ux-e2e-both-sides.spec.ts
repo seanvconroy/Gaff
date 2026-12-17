@@ -266,8 +266,8 @@ test('UX-E2E-1: an agency’s home, added from an advert, is found on Gaff and l
   ).toBeVisible();
   await atBothWidths(renter.page, 'home-page');
   await renter.page
-    .getByRole('complementary', { name: 'Ask to view' })
-    .getByRole('link', { name: 'Ask to view' })
+    .getByRole('complementary', { name: 'Enquire' })
+    .getByRole('link', { name: 'Enquire' })
     .click();
   await expect(
     renter.page.getByRole('heading', { level: 1, name: 'Who should we reply to?' }),
@@ -550,8 +550,8 @@ test('UX-E2E-2: a private landlord confirms it’s them once, and lets a home to
   ).toBeVisible();
   await look(renter.page, 'home-page-landlord');
   await renter.page
-    .getByRole('complementary', { name: 'Ask to view' })
-    .getByRole('link', { name: 'Ask to view' })
+    .getByRole('complementary', { name: 'Enquire' })
+    .getByRole('link', { name: 'Enquire' })
     .click();
   await expect(
     renter.page.getByRole('heading', { level: 1, name: 'Send this to Mary?' }),

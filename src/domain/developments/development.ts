@@ -378,6 +378,36 @@ export function berRange(ratings: ReadonlyArray<string | null>): string | null {
 }
 
 /**
+ * Q89: what a development's homes are, in a line under its name, as a home's line of facts
+ * says what it is: "Studio to 2 bed · Apartments", "2 to 3 bed · Apartments and houses".
+ */
+export function developmentFacts(
+  types: ReadonlyArray<{ bedrooms: number; propertyType: string }>,
+): string {
+  if (types.length === 0) return '';
+  const beds = types.map((type) => (type.propertyType === 'studio' ? 0 : type.bedrooms));
+  const min = Math.min(...beds);
+  const max = Math.max(...beds);
+  const bed = (n: number) => (n === 0 ? 'Studio' : `${n} bed`);
+  const range = min === max ? bed(min) : `${min === 0 ? 'Studio' : min} to ${max} bed`;
+  const kinds = [
+    ...(types.some((type) => type.propertyType !== 'house') ? ['apartments'] : []),
+    ...(types.some((type) => type.propertyType === 'house') ? ['houses'] : []),
+  ].join(' and ');
+  return `${range} · ${kinds.charAt(0).toUpperCase()}${kinds.slice(1)}`;
+}
+
+/** Q89: the best and the worst BER among a development's homes, for its badge. */
+export function berEnds(
+  ratings: ReadonlyArray<string | null>,
+): { from: string; to: string } | null {
+  const range = berRange(ratings);
+  if (!range) return null;
+  const [from, to] = range.split(' to ');
+  return { from: from!, to: to ?? from! };
+}
+
+/**
  * Search: a development's alike homes are one card per type ("4 homes like this"), so a scheme
  * doesn't fill the results. This is its own step, after search has found and ordered its
  * homes: the matcher never sees it. A home outside a development, or alone of its type in

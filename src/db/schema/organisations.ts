@@ -84,6 +84,12 @@ export const organisations = pgTable(
      */
     phone: text(),
     /**
+     * Q86, Q89: an agency's or a landlord team's logo, as renters see it beside its homes: the
+     * key of one small picture in the photo store, made again from what was sent
+     * (src/server/organisations/logo-pipeline.ts). A private landlord has none. Null: no logo.
+     */
+    logoKey: text(),
+    /**
      * UX-LT-19, UX-LT-20: when mail first came through the organisation's forwarding rule: the
      * test enquiry coming back, or an enquiry from Daft or MyHome. Null: forwarding is still to
      * do. One rule in the operator's mailbox covers every home, so it is kept here, not on each

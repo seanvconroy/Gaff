@@ -54,6 +54,7 @@ test('M136: this is the map’s build: only the map’s pages let Google in, and
     '/lettings',
     '/lettings/00000000-0000-4000-8000-000000000000/setup/address',
     '/homes/000000000000',
+    '/homes/000000000000/ask',
     '/map-and-place-data',
   ]) {
     const page = await headersOf(path);
@@ -144,8 +145,10 @@ test('M120: a key Google refuses ends in Gaff’s sentence, not Google’s error
 
   // The next search, in the same document: Google's script won't say it again, so Gaff does,
   // at once, and doesn't wait 10 seconds for a map that can't draw.
-  // The place is taken out where it was chosen: its chip in the search box (UX-SR-35).
-  await page.getByRole('search').getByRole('button', { name: 'Remove Ranelagh, Dublin 6' }).click();
+  // The place is taken out where it is written: the search box is cleared and searched (UX-SR-66).
+  const search = page.getByRole('search');
+  await search.getByRole('button', { name: 'Clear the search box' }).click();
+  await search.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText(UNAVAILABLE)).toBeVisible({ timeout: 4000 });
   await expect(page.getByRole('heading', { name: /^(\d+|Over 1,000) homes?$/ })).toBeVisible();

@@ -205,7 +205,6 @@ aside.row {
 
 .search,
 .field input,
-.money,
 .body textarea {
   display: flex;
   align-items: center;
@@ -229,8 +228,7 @@ aside.row {
   min-width: var(--size-target);
 }
 
-.search input,
-.money input {
+.search input {
   flex: 1;
   border: 0;
   background-color: transparent;
@@ -243,8 +241,7 @@ aside.row {
   outline: 0;
 }
 
-.search:focus-within,
-.money:focus-within {
+.search:focus-within {
   outline: 2px solid var(--color-brand);
 }
 
@@ -307,11 +304,6 @@ aside.row {
   height: var(--size-control);
   padding-block: 0;
   font-weight: var(--type-body-weight);
-}
-
-.field .money {
-  font-size: var(--type-display-size);
-  padding: var(--space-3) var(--space-5);
 }
 
 .body textarea {

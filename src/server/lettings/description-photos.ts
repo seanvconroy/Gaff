@@ -19,7 +19,7 @@ export async function thumbnail(bytes: Buffer) {
   return clean.toString('base64');
 }
 
-// Consent binds to the photos visible on the previous screen. A concurrent upload,
+// Match the exact set shown on the previous screen. A concurrent upload,
 // deletion or cover change must never substitute a different image.
 export async function inspectDraftPhotos(
   member: Member,

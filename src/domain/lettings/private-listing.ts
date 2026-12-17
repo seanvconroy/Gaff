@@ -92,6 +92,7 @@ const privateFields = z.object({
   scale: z.enum(['current', 'previous']).optional(),
   rating: z.string().max(6).optional(),
   berNumber: z.string().max(9).default(''),
+  detailsOnly: z.boolean().optional(),
   tourUrl: z.string().max(2048).optional(),
   description: z.string().max(4000).default(''),
   mark: z.string().max(64).optional(),

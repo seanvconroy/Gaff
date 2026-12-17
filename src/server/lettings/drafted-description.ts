@@ -105,7 +105,11 @@ export async function draftDescription(
     if (text) {
       if (!safeForDescription(text, answers, names)) return { ok: false, reason: 'private_text' };
       facts.push({ id: 'landlord:text', text });
-    } else if (photos.length) {
+    } else if (
+      photos.length &&
+      !answers.privateListing.detailsOnly &&
+      !answers.description?.trim()
+    ) {
       facts.push(...(await inspectDraftPhotos(member, homeId, photos, now)));
     }
   }

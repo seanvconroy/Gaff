@@ -1,24 +1,14 @@
 'use client';
 
-import {
-  Camera,
-  Check,
-  ExternalLink,
-  ImagePlus,
-  Plus,
-  Smartphone,
-  Trash2,
-  Video,
-  X,
-} from 'lucide-react';
+import { Camera, Check, ImagePlus, Laptop, Plus, Smartphone, Trash2, Video, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { signInPath } from '@/domain/auth/next-path';
 import { MAX_HOME_PHOTOS } from '@/domain/lettings/photos';
-import { tourLink } from '@/domain/lettings/more-facts';
 import { tourError, videoTour } from '@/domain/lettings/video-tour';
 import { Button } from '@/ui/Button';
 import { PhotoUploader, type GalleryPicker, type UploadedPhoto } from '@/ui/PhotoUploader';
+import { Menu, MenuItem } from '@/ui/Menu';
 import { Sheet } from '@/ui/Sheet';
 import {
   uploadPhotoAction,
@@ -41,8 +31,7 @@ export function VideoTour({
 }) {
   const [touched, touch] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const tour = tourLink({ tourUrl: videoTour(value) });
-  const invalid = !!value.trim() && !tour && (submitted || touched);
+  const invalid = !!value.trim() && !videoTour(value) && (submitted || touched);
   return (
     <div className={s.tour}>
       <label htmlFor="video-tour">
@@ -84,12 +73,6 @@ export function VideoTour({
         <span id="invalid-tour" role="alert" className={s.problem}>
           {tourError}
         </span>
-      )}
-      {tour && (
-        <a className={s.previewLink} href={tour.href} target="_blank" rel="noopener noreferrer">
-          Preview on {tour.host}
-          <ExternalLink size={16} aria-hidden="true" />
-        </a>
       )}
     </div>
   );
@@ -219,7 +202,51 @@ function PhoneTransfer({
   );
 }
 
+function AddPhotos({
+  tile = false,
+  busy,
+  mobile,
+  browse,
+  transfer,
+}: {
+  tile?: boolean;
+  busy: boolean;
+  mobile: boolean;
+  browse: () => void;
+  transfer: () => void;
+}) {
+  const icon = <Plus size={tile ? 32 : 22} strokeWidth={1.6} aria-hidden="true" />;
+  const content = tile ? <>{icon}Add more</> : icon;
+  const label = tile ? 'Add more' : 'Add photos';
+  return (
+    <div className={tile ? s.addTile : s.addIcon} inert={busy}>
+      {!mobile && (
+        <div className={s.desktop}>
+          <Menu label={label} trigger={content}>
+            <MenuItem icon={Laptop} onSelect={browse}>
+              Add from computer
+            </MenuItem>
+            <MenuItem icon={Smartphone} onSelect={transfer}>
+              Add from phone
+            </MenuItem>
+          </Menu>
+        </div>
+      )}
+      <button
+        type="button"
+        className={mobile ? undefined : s.handset}
+        aria-label={label}
+        onClick={browse}
+      >
+        {content}
+      </button>
+    </div>
+  );
+}
+
 function Picker({
+  heading,
+  renderGrid,
   room,
   busy,
   add,
@@ -227,7 +254,7 @@ function Picker({
   id,
   count,
   mobile,
-}: { id: string; count: number; mobile: boolean } & GalleryPicker) {
+}: { heading?: ReactNode; id: string; count: number; mobile: boolean } & GalleryPicker) {
   const [selected, setSelected] = useState<File[]>([]);
   const [over, setOver] = useState(false);
   const [phone, setPhone] = useState(false);
@@ -274,7 +301,8 @@ function Picker({
   };
   const browse = () => input.current?.click();
   const full = room <= 0;
-  const compact = count > 0 || busy;
+  const canAdd = count > 0 && !full;
+  const source = { busy, mobile, browse, transfer: () => setPhone(true) };
   const fileInput = (
     <input
       ref={input}
@@ -292,24 +320,20 @@ function Picker({
   return (
     <>
       {!selected.length && fileInput}
-      <div className={compact ? s.bar : s.drop} data-over={over} {...drop}>
-        {compact ? (
-          <span role="status">
-            {busy ? 'Saving photos…' : count === 1 ? '1 photo' : count + ' photos'}
-            {full && !busy ? ' · Limit reached' : ''}
-          </span>
-        ) : (
+      {heading && (
+        <div className={s.heading}>
+          {heading}
+          {canAdd && <AddPhotos {...source} />}
+        </div>
+      )}
+      {!count && !busy && (
+        <div className={s.drop} data-over={over} {...drop}>
           <div className={s.art} aria-hidden="true">
             <Camera size={36} strokeWidth={1.6} />
           </div>
-        )}
-        {!full && (
           <div className={s.actions}>
-            <Button variant={compact ? 'secondary' : 'primary'} disabled={busy} onClick={browse}>
-              {compact && <Plus size={18} aria-hidden="true" />}
-              {compact ? (
-                'Add more'
-              ) : mobile ? (
+            <Button variant="primary" onClick={browse}>
+              {mobile ? (
                 'Choose photos'
               ) : (
                 <>
@@ -320,15 +344,28 @@ function Picker({
             </Button>
             {!mobile && (
               <div className={s.desktop}>
-                <Button fullWidth disabled={busy} onClick={() => setPhone(true)}>
+                <Button fullWidth onClick={source.transfer}>
                   <Smartphone size={17} aria-hidden="true" /> Add from phone
                 </Button>
               </div>
             )}
           </div>
-        )}
-        {!compact && !mobile && <span className={s.desktop}>or drag and drop photos here</span>}
-      </div>
+          {!mobile && <span className={s.desktop}>or drag and drop photos here</span>}
+        </div>
+      )}
+      {busy && (
+        <span className="visually-hidden" role="status">
+          Saving photos…
+        </span>
+      )}
+      {full && !busy && <span role="status">Photo limit reached</span>}
+      {renderGrid(
+        canAdd && (
+          <div data-over={over} {...drop}>
+            <AddPhotos tile {...source} />
+          </div>
+        ),
+      )}
       {!selected.length && problem && (
         <span className={s.problem} role="alert">
           {problem}
@@ -396,12 +433,14 @@ function Picker({
 }
 
 export function Media({
+  heading,
   id,
   direct,
   photos,
   onPhotos,
   mobile = false,
 }: {
+  heading?: ReactNode;
   id: string;
   direct: boolean;
   photos: UploadedPhoto[];
@@ -425,7 +464,7 @@ export function Media({
       reorder={reorderPhotosAction.bind(null, id)}
       onPhotos={onPhotos}
       galleryPicker={(options) => (
-        <Picker {...options} count={photos.length} id={id} mobile={mobile} />
+        <Picker {...options} heading={heading} count={photos.length} id={id} mobile={mobile} />
       )}
     />
   );

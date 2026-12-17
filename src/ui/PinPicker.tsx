@@ -290,6 +290,7 @@ export function PinPicker({
   streets,
   words,
   onMove,
+  onReady,
   onFailed,
 }: {
   settings: MapSettings;
@@ -300,6 +301,7 @@ export function PinPicker({
   streets: PickerStreet[];
   words: PinPickerWords;
   onMove: (point: Point) => void;
+  onReady?: () => void;
   onFailed: () => void;
 }) {
   const hint = useId();
@@ -341,7 +343,13 @@ export function PinPicker({
         data-provider={settings.provider}
       >
         {settings.provider === 'google' ? (
-          <GooglePinMap {...props} settings={settings} scheme={scheme} onFailed={onFailed} />
+          <GooglePinMap
+            {...props}
+            settings={settings}
+            scheme={scheme}
+            onFailed={onFailed}
+            onReady={onReady}
+          />
         ) : (
           <StaticPinMap {...props} words={words} />
         )}

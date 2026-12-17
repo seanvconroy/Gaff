@@ -45,6 +45,7 @@ export function privateAnswers(v: Listing, id: string | null) {
     availableFrom: v.available || undefined,
     listing: {
       street: v.street,
+      exactPin: !!(v.street && v.locationConfirmed && v.point),
       showPhone: v.showPhone,
       pets: !!v.pets,
       depositCents: deposit(v) ?? 0,

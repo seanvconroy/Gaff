@@ -1,3 +1,4 @@
+import { renterLine, viewingArea } from '@/domain/lettings/location-visibility';
 import { viewingCalendarFile } from '@/domain/viewings/choosing';
 import { loadRenterPage } from '@/server/renter/answers';
 
@@ -14,8 +15,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
     bookingId: page.booking.booking.id,
     startsAt: page.booking.slot.startsAt,
     endsAt: page.booking.slot.endsAt,
-    address: page.letting.addressLine1,
-    area: page.letting.area,
+    address: renterLine(page.letting, true),
+    area: viewingArea(page.letting),
     listerName: page.organisation.name,
   });
   return new Response(file, {

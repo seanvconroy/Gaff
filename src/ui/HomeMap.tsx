@@ -1,6 +1,6 @@
 'use client';
 
-import { Minus, Plus } from 'lucide-react';
+import { MapPin, Minus, Plus } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { mapScheme } from '@/domain/map/theme';
@@ -172,10 +172,16 @@ function StandInMap({
 
 export function HomeMap({
   settings,
+  previewAddress,
+  onReady,
+  onFailure,
   streets,
   ...props
 }: HomeMapProps & {
   settings: MapSettings;
+  previewAddress?: string;
+  onReady?: () => void;
+  onFailure?: () => void;
   /** For the stand-in alone: the streets round the point. */
   streets: readonly MapStreet[];
 }) {
@@ -206,6 +212,7 @@ export function HomeMap({
       data-map-scheme={scheme}
       data-provider={settings.provider}
       data-home-map=""
+      data-preview={previewAddress ? true : undefined}
     >
       {failed ? (
         <p className={styles.failed}>{props.words.failed}</p>
@@ -215,13 +222,22 @@ export function HomeMap({
             {...props}
             settings={settings}
             scheme={scheme}
-            onFailed={() => setFailed(true)}
+            onReady={onReady}
+            onFailed={() => {
+              setFailed(true);
+              onFailure?.();
+            }}
           />
         ) : null
       ) : (
         <StandInMap {...props} streets={streets} />
       )}
-      {props.approximate && !failed ? (
+      {previewAddress ? (
+        <div className={styles.address} aria-live="polite">
+          <MapPin size={18} aria-hidden="true" />
+          {previewAddress}
+        </div>
+      ) : props.approximate && !failed ? (
         <p className={styles.approximate}>{props.words.approximate}</p>
       ) : null}
     </div>

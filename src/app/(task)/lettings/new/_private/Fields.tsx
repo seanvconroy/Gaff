@@ -17,25 +17,14 @@ import {
   Fence,
   ArrowUpDown,
   Utensils,
-  MapPin,
-  Map,
   Mail,
   Sparkles,
   type LucideIcon,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { minimumStays, describeStay } from '@/domain/criteria/criteria';
-import {
-  facilities,
-  scales,
-  publicLocation,
-  type Listing,
-} from '@/domain/lettings/private-listing';
+import { facilities, scales, type Listing } from '@/domain/lettings/private-listing';
 import { furnishing } from '@/domain/lettings/new-letting';
-import { PinPicker } from '@/ui/PinPicker';
-import type { MapSettings } from '@/lib/map';
-import type { PinState } from '@/server/lettings/location';
-import { mapWords, pinWords } from '@/copy/map';
 import { Address } from './Address';
 import s from './listing.module.css';
 
@@ -126,8 +115,6 @@ export function Fields({
   change,
   dates,
   profile,
-  map,
-  pin,
   generate,
   thinking,
 }: {
@@ -135,12 +122,9 @@ export function Fields({
   change: (p: Partial<Listing>) => void;
   dates: { today: string; inAYear: string };
   profile: Profile;
-  map: MapSettings | null;
-  pin: PinState | null | undefined;
   generate: () => void;
   thinking: boolean;
 }) {
-  const [failed, setFailed] = useState(false);
   const [calendar, setCalendar] = useState(v.available !== '' && v.available !== dates.today);
   switch (v.step) {
     case 0:
@@ -165,63 +149,6 @@ export function Fields({
       );
     case 1:
       return <Address value={v} change={change} />;
-    case 2: {
-      const address = [publicLocation({ ...v, street: true }), v.address?.eircode, 'Ireland']
-        .filter(Boolean)
-        .join(', ');
-      if (!map || pin === null || failed)
-        return (
-          <div className={s.stack}>
-            <div className={s.row}>
-              <MapPin aria-hidden="true" />
-              {address}
-            </div>
-            <p role="status">The map is unavailable. Check the address above.</p>
-          </div>
-        );
-      if (!pin)
-        return (
-          <div className={s.mapLoading} role="status">
-            Loading map…
-          </div>
-        );
-      return (
-        <PinPicker
-          address={address}
-          settings={map}
-          point={v.point ?? pin.point}
-          close={pin.from === 'street' || pin.from === 'pin'}
-          streets={pin.streets}
-          words={{
-            ...mapWords,
-            ...pinWords,
-            label: pinWords.mapLabel,
-            standIn: 'Illustrative map',
-          }}
-          onMove={(point) => change({ point })}
-          onFailed={() => setFailed(true)}
-        />
-      );
-    }
-    case 3:
-      return (
-        <div className={s.stack}>
-          <Tile
-            icon={Map}
-            label="Area only"
-            detail={publicLocation({ ...v, street: false })}
-            active={!v.street}
-            click={() => change({ street: false })}
-          />
-          <Tile
-            icon={MapPin}
-            label="Street address"
-            detail={publicLocation({ ...v, street: true })}
-            active={v.street}
-            click={() => change({ street: true })}
-          />
-        </div>
-      );
     case 4:
       return (
         <div>

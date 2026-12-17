@@ -29,15 +29,25 @@ describe('Whole property listings', () => {
   it('starts with location and validates in journey order while preserving saved step IDs', () => {
     const fresh = resumeListing();
     expect(fresh.step).toBe(1);
+    expect(fresh.street).toBe(true);
+    expect(firstProblem({ ...fresh, address: home.address }, 0)).toBe(2);
+    expect(resumeListing({ ...fresh, step: 2, address: home.address }).street).toBe(true);
     expect(firstProblem(fresh, 0)).toBe(1);
-    expect(firstProblem({ ...fresh, address: home.address }, 0)).toBe(0);
-    expect(listingOrder.slice(0, 5)).toEqual([1, 2, 3, 0, 4]);
-    expect([...listingOrder].sort((a, b) => a - b)).toEqual(headings.map((_, i) => i));
+    expect(firstProblem({ ...fresh, address: home.address, street: false }, 0)).toBe(0);
+    expect(listingOrder.slice(0, 4)).toEqual([1, 2, 0, 4]);
+    expect([...listingOrder].sort((a, b) => a - b)).toEqual(
+      headings.map((_, i) => i).filter((i) => i !== 3),
+    );
   });
   it('resumes old type-only drafts at location without losing the property type', () => {
     const old = privateSchema.parse({ step: 0, type: 'studio' });
     expect(resumeListing(old)).toEqual({ ...old, step: 1 });
-    for (const step of [0, 1, 2, 3, 4, 14]) {
+    expect(resumeListing({ ...home, step: 3 })).toMatchObject({ step: 2, street: false });
+    expect(resumeListing({ ...home, step: 14, street: true })).toMatchObject({
+      step: 2,
+      street: false,
+    });
+    for (const step of [0, 1, 2, 4, 14]) {
       const draft = { ...home, step };
       expect(resumeListing(draft)).toEqual(draft);
     }

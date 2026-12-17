@@ -1,3 +1,4 @@
+import { renterLine } from '@/domain/lettings/location-visibility';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { Tx } from '@/db/client';
 import { lettingFacts, type lettings, viewingSessions } from '@/db/schema';
@@ -22,7 +23,7 @@ type Letting = typeof lettings.$inferSelect;
  */
 export async function factsFor(tx: Tx, letting: Letting): Promise<Fact[]> {
   const facts: Fact[] = [
-    { id: 'core:address', text: `Address: ${letting.addressLine1}, ${letting.area}` },
+    { id: 'core:address', text: `Address: ${renterLine(letting)}, ${letting.area}` },
     { id: 'core:rent', text: `Rent: ${formatRent(letting.monthlyRentCents)}` },
     { id: 'core:available', text: `Available from ${formatDate(letting.availableFrom)}` },
     ...describeKeyFacts({

@@ -4,7 +4,7 @@ This path supersedes the earlier operator specification for new private whole-ho
 
 Sign in, offer existing drafts when present, then start with the location. Search and manual entry stay local until the landlord confirms an address. This creates the first draft and enables Save and exit on the map. Later changes save automatically. Save and exit returns to Lettings. Returning from a preview edit goes directly to review.
 
-Confirm the street address, city or town, county and required Eircode. Keep unit details on the street line. Drag the map under the home pin, tap a point or use the arrow controls. The next screen previews the written address. Area only is selected by default. Both options keep the Eircode private and the public pin approximate.
+Confirm the street address, city or town, county and required Eircode. Keep unit details on the street line. Preview the address and map together. New listings default to exact location. Use “Check or adjust pin” to place the pin privately and choose Done or Cancel. Switching off exact location hides the street and shows an approximate area until a viewing is booked. Both public options hide the Eircode.
 
 1. Property — Irish address search or manual entry, editable confirmation and map, visibility, property type, rooms, furnishings, facilities and rules, BER.
 2. Listing — upload at least three photos, choose a cover and order, review an editable description.

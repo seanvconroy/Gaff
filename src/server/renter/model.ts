@@ -1,3 +1,4 @@
+import { renterLine, viewingArea } from '@/domain/lettings/location-visibility';
 import { answersBesideDetails } from '@/copy/fit';
 import { formatRatio } from '@/domain/applications/apply';
 import {
@@ -126,6 +127,8 @@ export function renterModel(
 ): RenterModel {
   const now = options.now ?? new Date();
   const { application, letting, organisation, tenancy, homeOffer } = page;
+  const confirmed = !!page.booking || application.status === 'accepted';
+  const address = renterLine(letting, confirmed);
   const days = viewingDays(page.slots, now);
   const placeSlot = page.offer ? page.slots.find((slot) => slot.id === page.offer!.slotId) : null;
   const status = application.status;
@@ -149,11 +152,11 @@ export function renterModel(
     lister: listerFrom(organisation),
     // UX-PP-5: for the tenant, the home's "From" is the day their tenancy starts.
     home: homeFrom(
-      letting,
+      { ...letting, addressLine1: address },
       status === 'accepted' ? (tenancy?.startDate ?? homeOffer?.startDate ?? null) : null,
     ),
-    address: letting.addressLine1,
-    place: `${letting.addressLine1}, ${letting.area}`,
+    address,
+    place: `${address}, ${confirmed ? viewingArea(letting) : letting.area}`,
     firstName: firstNameOf(application.fullName),
     fullName: application.fullName,
     email: application.email,

@@ -69,9 +69,8 @@ export const lettings = pgTable(
     eircode: text(),
     /**
      * M38, M125: where the home is, as the lister placed its pin. A private landlord's home is
-     * personal data: renters see it within about 150 metres (`publicPoint`), it never goes into
-     * an event or a log, and no address or geocoding service is asked for it. Null until the
-     * pin is placed: the home is in the list, but not on the map.
+     * personal data. Show a coarse point unless the listing permits an exact pin. Never put
+     * coordinates into an event or log. Null until the pin is placed.
      */
     latitude: doublePrecision(),
     longitude: doublePrecision(),

@@ -17,7 +17,7 @@ import styles from './HomeMap.module.css';
  * own. Google's buttons are off; Zoom in and Zoom out are Gaff's.
  */
 
-const PIN_ZOOM = 16;
+const PIN_ZOOM = 17;
 const AREA_ZOOM = 15;
 
 /** The area about an approximate point, in the brand's colour as the stand-in draws it. */
@@ -64,11 +64,17 @@ export function GoogleHomeMap({
   point,
   approximate,
   words,
+  onReady,
   onFailed,
-}: HomeMapProps & { settings: GoogleSettings; scheme: Scheme; onFailed: () => void }) {
+}: HomeMapProps & {
+  settings: GoogleSettings;
+  scheme: Scheme;
+  onReady?: () => void;
+  onFailed: () => void;
+}) {
   const dark = scheme === 'dark' && Boolean(settings.mapIdDark);
   const failed = useCallback((_kind: MapFailure) => onFailed(), [onFailed]);
-  const ready = useCallback(() => undefined, []);
+  const ready = useCallback(() => onReady?.(), [onReady]);
   return (
     <GoogleLoader settings={settings} onFailed={failed}>
       <div className={styles.map} role="group" aria-label={words.label}>

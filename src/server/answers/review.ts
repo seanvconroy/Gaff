@@ -1,3 +1,4 @@
+import { renterLine } from '@/domain/lettings/location-visibility';
 import { and, eq, inArray } from 'drizzle-orm';
 import { type Tx, withOrg } from '@/db/client';
 import {
@@ -295,7 +296,7 @@ export async function answerQuestions(
       renterName: row.application.fullName,
       operatorName: row.organisation.name,
       personName: member.name,
-      address: row.letting.addressLine1,
+      address: renterLine(row.letting),
       answers: answered,
     });
     await queueMessage(tx, {

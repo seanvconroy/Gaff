@@ -82,11 +82,17 @@ export function GooglePinMap({
   label,
   pinLabel,
   onMove,
+  onReady,
   onFailed,
-}: PinMapProps & { settings: GoogleSettings; scheme: Scheme; onFailed: () => void }) {
+}: PinMapProps & {
+  settings: GoogleSettings;
+  scheme: Scheme;
+  onReady?: () => void;
+  onFailed: () => void;
+}) {
   const dark = scheme === 'dark' && Boolean(settings.mapIdDark);
   const failed = useCallback((_kind: MapFailure) => onFailed(), [onFailed]);
-  const ready = useCallback(() => undefined, []);
+  const ready = useCallback(() => onReady?.(), [onReady]);
   return (
     <GoogleLoader settings={settings} onFailed={failed}>
       <div className={styles.map} role="group" aria-label={label}>

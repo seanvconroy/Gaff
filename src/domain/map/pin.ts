@@ -35,10 +35,8 @@ export function placedPoint(stored: StoredPoint): Point | null {
 export type ListerKind = 'agency' | 'landlord' | 'private_landlord';
 
 /**
- * M38, M125: the point renters see. A private landlord's home is a private person's property, so
- * it is personal data: like a home the live line's lister showed by street only, it is never
- * pinned to its door. Renters see it within about 150 metres (`approximate`). An agency's or a
- * landlord team's home is at its pin.
+ * M38, M125: default visibility for homes without permission to publish the exact pin.
+ * Private landlords show an area unless the listing explicitly allows precise display.
  */
 export function publicPoint(point: Point, lister: ListerKind): Point {
   return lister === 'private_landlord' ? approximate(point) : point;

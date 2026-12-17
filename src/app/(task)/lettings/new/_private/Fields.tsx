@@ -13,12 +13,14 @@ import {
   Sparkles,
   type LucideIcon,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { minimumStays, describeStay } from '@/domain/criteria/criteria';
 import { facilities, scales, type Listing } from '@/domain/lettings/private-listing';
 import { furnishing } from '@/domain/lettings/new-letting';
 import { facilityLabels } from '@/domain/lettings/facilities';
 import { facilityIcons } from '@/ui/facility-icons';
+import { DateField } from '@/ui/Pickers';
+import { TextField } from '@/ui/Field';
 import { Address } from './Address';
 import s from './listing.module.css';
 
@@ -77,28 +79,32 @@ function Choice({
   );
 }
 function Amount({
+  name,
   label,
   value,
   onChange,
 }: {
+  name: 'rent' | 'amount';
   label: string;
   value: string;
   onChange: (text: string) => void;
 }) {
   return (
-    <label className={s.field}>
-      {label}
-      <span className={s.money}>
-        €
-        <input
-          inputMode="decimal"
-          maxLength={14}
-          placeholder="0"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      </span>
-    </label>
+    <TextField
+      name={name}
+      label={
+        <>
+          {label}
+          <span className="visually-hidden"> in euro</span>
+        </>
+      }
+      prefix="€"
+      inputMode="decimal"
+      autoComplete="off"
+      maxLength={14}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
   );
 }
 export function Fields({
@@ -120,7 +126,6 @@ export function Fields({
   undo?: () => void;
   usedPhotos: boolean;
 }) {
-  const [calendar, setCalendar] = useState(v.available !== '' && v.available !== dates.today);
   switch (v.step) {
     case 0:
       return (
@@ -307,30 +312,29 @@ export function Fields({
     case 11:
       return (
         <div className={s.stack}>
-          <Amount label="Monthly rent" value={v.rent} onChange={(rent) => change({ rent })} />
-          <p>
-            <a
-              target="_blank"
-              rel="noopener noreferrer"
-              href="https://rtb.ie/renting/setting-and-reviewing-private-rents/"
-            >
-              Check the RTB rent-setting rules
-            </a>
-          </p>
-          <h2 className="type-heading">Deposit</h2>
-          <div className={s.choices}>
-            {(['month', 'none', 'custom'] as const).map((deposit, i) => (
-              <Choice
-                key={deposit}
-                active={deposit === v.deposit}
-                click={() => change({ deposit })}
-              >
-                {['One month’s rent', 'No deposit', 'Other amount'][i]}
-              </Choice>
-            ))}
+          <Amount
+            name="rent"
+            label="Monthly rent"
+            value={v.rent}
+            onChange={(rent) => change({ rent })}
+          />
+          <div className={s.field} role="group" aria-labelledby="deposit-choice">
+            <span id="deposit-choice">Deposit</span>
+            <div className={s.choices}>
+              {(['month', 'none', 'custom'] as const).map((deposit, i) => (
+                <Choice
+                  key={deposit}
+                  active={deposit === v.deposit}
+                  click={() => change({ deposit })}
+                >
+                  {['One month’s rent', 'No deposit', 'Other amount'][i]}
+                </Choice>
+              ))}
+            </div>
           </div>
           {v.deposit === 'custom' && (
             <Amount
+              name="amount"
               label="Deposit amount"
               value={v.amount}
               onChange={(amount) => change({ amount })}
@@ -341,38 +345,23 @@ export function Fields({
     case 12:
       return (
         <div className={s.stack}>
-          <div className={s.choices}>
+          <div className={s.choices} role="group" aria-label="Available from">
             <Choice
-              active={v.available === dates.today && !calendar}
-              click={() => {
-                setCalendar(false);
-                change({ available: dates.today });
-              }}
+              active={v.available === dates.today}
+              click={() => change({ available: dates.today })}
             >
               Immediately
             </Choice>
-            <Choice
-              active={calendar}
-              click={() => {
-                setCalendar(true);
-                if (v.available === dates.today) change({ available: '' });
-              }}
-            >
-              Choose a date
-            </Choice>
+            <DateField
+              name="available"
+              label="Available from"
+              min={dates.today}
+              max={dates.inAYear}
+              value={v.available}
+              onChange={(available) => change({ available })}
+              choice={{ className: s.chip!, preset: dates.today }}
+            />
           </div>
-          {calendar && (
-            <label className={s.field}>
-              Available from
-              <input
-                type="date"
-                min={dates.today}
-                max={dates.inAYear}
-                value={v.available}
-                onChange={(e) => change({ available: e.target.value })}
-              />
-            </label>
-          )}
           <h2 className="type-heading">Minimum lease</h2>
           <div className={s.choices}>
             <Choice active={!v.lease} click={() => change({ lease: 0 })}>

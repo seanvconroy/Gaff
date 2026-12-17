@@ -12,7 +12,7 @@ for (const exact of [false, true])
       const button = (name: string) => page.getByRole('button', { name, exact: true });
       const click = async (name: string) => button(name).click();
       const next = () => click('Next');
-      const capture = async (n: number | 'type') => {
+      const capture = async (n: number | 'type' | '12-custom' | 'calendar' | 'selected-date') => {
         if (!output) return;
         await page.waitForTimeout(380);
         await page.evaluate(() => document.fonts.ready);
@@ -319,11 +319,60 @@ for (const exact of [false, true])
       );
       await capture(11);
       await next();
-      await page.getByLabel('Monthly rent', { exact: false }).fill('2400');
+      const rent = page.getByLabel('Monthly rent');
+      const deposit = page.getByLabel('Deposit amount');
+      await expect(page.getByRole('link', { name: /RTB/ })).toHaveCount(0);
+      await expect(button('One month’s rent')).toHaveAttribute('aria-pressed', 'true');
+      await expect(deposit).toHaveCount(0);
+      await rent.fill('2400');
       await capture(12);
+      await click('Other amount');
+      await expect(rent).toHaveCSS('height', '48px');
+      await expect(deposit).toHaveCSS('height', '48px');
+      await deposit.fill('2400.01');
       await next();
+      await expect(page.getByRole('main').getByRole('alert')).toContainText(
+        'Enter a deposit up to one month’s rent.',
+      );
+      await deposit.fill('1200');
+      await capture('12-custom');
+      await expectAccessible(page);
+      if (!exact) {
+        await click('No deposit');
+        await expect(deposit).toHaveCount(0);
+        await click('One month’s rent');
+      }
+      await next();
+      await expect(page.locator('input[type=date]')).toHaveCount(0);
+      const availability = page.getByRole('group', { name: 'Available from' });
+      const calendar = page.getByRole('dialog', { name: 'Choose a date' });
       await click('Immediately');
+      await click('Choose a date');
+      await expect(calendar.getByRole('grid')).toBeVisible();
+      await expect(calendar.getByRole('button', { name: 'Previous month' })).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await expect(button('Choose a date')).toBeFocused();
+      await expect(button('Immediately')).toHaveAttribute('aria-pressed', 'true');
+      await button('Choose a date').press('ArrowDown');
+      await expect(calendar.locator('[aria-current=date]')).toBeFocused();
+      await page.keyboard.press('ArrowRight');
+      await capture('calendar');
+      await page.keyboard.press('Enter');
+      await expect(calendar).toBeHidden();
+      const chosen = availability.getByRole('button', { pressed: true });
+      await expect(chosen).toHaveText(/\d+ [A-Za-z]+/);
+      await expect(chosen).toBeFocused();
+      const chosenDay = await chosen.innerText();
+      await chosen.click();
+      await expect(calendar.getByRole('button', { name: chosenDay, exact: true })).toBeFocused();
+      await page.keyboard.press('Escape');
       await click('1 year');
+      await capture('selected-date');
+      await expectAccessible(page);
+      if (!exact) {
+        await click('Immediately');
+        await expect(button('Choose a date')).toHaveAttribute('aria-pressed', 'false');
+      }
       await capture(13);
       await next();
       await expect(page.getByLabel('Show my phone number on this listing')).not.toBeChecked();
@@ -337,6 +386,9 @@ for (const exact of [false, true])
       await expect(
         page.getByRole('link', { name: 'Watch the tour on ' + provider }),
       ).toHaveAttribute('href', url);
+      await expect(
+        page.getByText(exact ? '€1,200 deposit' : '€2,400 deposit', { exact: false }),
+      ).toBeVisible();
       await capture(15);
       await click('Edit Public location');
       await next();

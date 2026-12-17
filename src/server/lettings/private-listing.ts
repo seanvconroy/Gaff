@@ -45,6 +45,7 @@ export function privateAnswers(v: Listing, id: string | null) {
     availableFrom: v.available || undefined,
     listing: {
       street: v.street,
+      exactPin: !!(v.street && v.locationConfirmed && v.point),
       showPhone: v.showPhone,
       pets: !!v.pets,
       depositCents: deposit(v) ?? 0,
@@ -73,7 +74,7 @@ export async function persistPrivate(
   if (member.organisationKind !== 'private_landlord')
     throw new UserFacingError('Switch to your own homes to continue.');
   const v = privateSchema.parse(values);
-  if (!id && (v.step !== 2 || !v.address || !confirmAddress(v.address).success))
+  if ((!id && v.step !== 2) || !v.address || !confirmAddress(v.address).success)
     throw new UserFacingError('Confirm your address before saving.');
   return withOrg(member.organisationId, async (tx) => {
     if (id) {

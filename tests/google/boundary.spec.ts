@@ -122,11 +122,10 @@ test('M38, M119: "Where is it on the map?" is entered, and left, with a new docu
   const seen = watch(page);
   await signUpOperator(page);
   await page.goto('/lettings/new');
-  await page.getByRole('link', { name: 'Fill it in myself' }).click();
   await page.getByRole('button', { name: 'Enter it myself' }).click();
   await page.getByLabel('Address', { exact: true }).fill('40 Highfield Road');
   await page.getByLabel('Town or area').fill('Rathgar, Dublin 6');
-  await page.getByLabel('County').selectOption('Dublin');
+  await page.getByLabel('County').fill('Dublin');
   expect(seen.elsewhere).toEqual([]);
 
   // In, by the address step's redirect: the pin's page loads again in a document of its own.

@@ -126,7 +126,7 @@ describe('M119: Google’s hosts only where its map is', () => {
       join('src', 'app', '(site)', 'homes', '[ref]', 'page.tsx'),
       join('src', 'app', '(site)', 'developments', '[ref]', 'page.tsx'),
       join('src', 'app', '(task)', 'lettings', '_flow', 'PinStep.tsx'),
-      join('src', 'app', '(task)', 'lettings', 'new', '_private', 'Fields.tsx'),
+      join('src', 'app', '(task)', 'lettings', 'new', '_private', 'Location.tsx'),
       join('src', 'app', 'dev', 'ui'),
     ];
     const users = sourceFiles(join('src', 'app')).filter((file) =>

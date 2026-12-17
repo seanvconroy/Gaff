@@ -250,11 +250,10 @@ test('M38, M136: the lister places the pin on Google’s map with the buttons an
   const seen = watch(page);
   await signUpOperator(page);
   await page.goto('/lettings/new');
-  await page.getByRole('link', { name: 'Fill it in myself' }).click();
   await page.getByRole('button', { name: 'Enter it myself' }).click();
   await page.getByLabel('Address', { exact: true }).fill('40 Highfield Road');
   await page.getByLabel('Town or area').fill('Rathgar, Dublin 6');
-  await page.getByLabel('County').selectOption('Dublin');
+  await page.getByLabel('County').fill('Dublin');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   const pin = page.getByRole('button', { name: 'The home’s pin' });
   await expect(pin).toBeVisible({ timeout: 30_000 });

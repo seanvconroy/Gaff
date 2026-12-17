@@ -1,4 +1,9 @@
-import { displayLine, displaySecond, displayCode } from '@/server/lettings/listing-display';
+import {
+  displayLine,
+  displaySecond,
+  displayCode,
+  exactPin,
+} from '@/server/lettings/listing-display';
 import { type SQL, and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { type Tx, withSystem } from '@/db/client';
 import { developments, lettingPhotos, lettings, organisations, unitTypes } from '@/db/schema';
@@ -83,10 +88,10 @@ const snappedLng = sql`floor(${lettings.longitude} / (${f(APPROXIMATE_STEP_LAT)}
 const placed = sql`(${lettings.pointSource} is not null and ${lettings.latitude} is not null and ${lettings.longitude} is not null)`;
 const publicLat = sql<
   number | null
->`case when not ${placed} then null when ${organisations.kind} = 'private_landlord' then round((${snappedLat})::numeric, 6)::float8 else ${lettings.latitude} end`;
+>`case when not ${placed} then null when ${organisations.kind} = 'private_landlord' and not ${exactPin} then round((${snappedLat})::numeric, 6)::float8 else ${lettings.latitude} end`;
 const publicLng = sql<
   number | null
->`case when not ${placed} then null when ${organisations.kind} = 'private_landlord' then round((${snappedLng})::numeric, 6)::float8 else ${lettings.longitude} end`;
+>`case when not ${placed} then null when ${organisations.kind} = 'private_landlord' and not ${exactPin} then round((${snappedLng})::numeric, 6)::float8 else ${lettings.longitude} end`;
 /** "D06 F2X3" → "D06". */
 const routingKey = sql<
   string | null

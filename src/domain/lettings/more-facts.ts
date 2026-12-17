@@ -92,6 +92,7 @@ export const moreFactsSchema = z.strictObject({
   listing: z
     .object({
       street: z.boolean(),
+      exactPin: z.boolean().optional(),
       showPhone: z.boolean(),
       depositCents: z.number().int().nonnegative(),
       pets: z.boolean(),

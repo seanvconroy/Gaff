@@ -1,3 +1,4 @@
+import { renterLine } from '@/domain/lettings/location-visibility';
 import { and, asc, eq, gt, inArray, ne } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/db/client';
 import {
@@ -326,7 +327,7 @@ export async function removeViewingSession(
     const base = (application: { fullName: string }) => ({
       renterName: application.fullName,
       operatorName: organisation.name,
-      address: letting.addressLine1,
+      address: renterLine(letting),
       area: letting.area,
     });
     for (const { booking, application } of booked) {

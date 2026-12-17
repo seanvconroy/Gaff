@@ -1,4 +1,9 @@
-import { displayLine, displaySecond, displayCode } from '@/server/lettings/listing-display';
+import {
+  displayLine,
+  displaySecond,
+  displayCode,
+  exactPin,
+} from '@/server/lettings/listing-display';
 import { type SQL, and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { type Tx, withSystem } from '@/db/client';
 import {
@@ -186,6 +191,7 @@ const columns = {
   staleAt: lettings.staleAt,
   enquiriesCloseAt: lettings.enquiriesCloseAt,
   liveAt: lettings.liveAt,
+  exactPin,
   addressLine1: displayLine,
   addressLine2: displaySecond,
   eircode: displayCode,
@@ -390,7 +396,7 @@ export interface PlacedHome {
 
 function publicPointOf(row: Row): Point | null {
   const placed = placedPoint(row);
-  return placed ? publicPoint(placed, row.listerKind) : null;
+  return placed && !row.exactPin ? publicPoint(placed, row.listerKind) : placed;
 }
 
 /**
@@ -534,7 +540,7 @@ export async function publicHomePage(ref: string): Promise<PublicHomePage | null
 
 function whereOf(row: Row): { point: Point; approximate: boolean } | null {
   const point = publicPointOf(row);
-  return point ? { point, approximate: shownApproximately(row.listerKind) } : null;
+  return point ? { point, approximate: !row.exactPin && shownApproximately(row.listerKind) } : null;
 }
 
 /**

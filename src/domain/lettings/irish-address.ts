@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { counties, lettingFields, normaliseEircode } from './new-letting';
 
-// Incomplete edits can be resumed, but never stand in for the confirmed postal address.
+// Suggestions and older drafts may still be missing an Eircode.
 export const addressInput = z.object({
   addressLine1: z.string().max(120),
   addressLine2: z.string().max(120).optional(),
@@ -12,7 +12,18 @@ export const addressInput = z.object({
 export type AddressInput = z.infer<typeof addressInput>;
 
 export function confirmAddress(input: AddressInput) {
-  const { addressLine1, addressLine2, area, county, eircode } = lettingFields();
+  const { addressLine1, addressLine2, area, county } = lettingFields();
+  const eircode = z
+    .string()
+    .trim()
+    .min(1, 'Enter the property’s Eircode.')
+    .transform((value, ctx) => {
+      const code = normaliseEircode(value);
+      if (code) return code;
+      ctx.addIssue({ code: 'custom', message: 'Enter a valid Eircode, like D06 EN29.' });
+      return z.NEVER;
+    })
+    .prefault('');
   return z.object({ addressLine1, addressLine2, area, county, eircode }).safeParse(input);
 }
 

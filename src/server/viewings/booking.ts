@@ -1,3 +1,4 @@
+import { renterLine, viewingArea } from '@/domain/lettings/location-visibility';
 import { and, asc, count, eq } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/db/client';
 import {
@@ -92,7 +93,17 @@ export async function queueBookingMessages(
   input: {
     organisationId: string;
     operatorName: string;
-    letting: { id: string; addressLine1: string; area: string };
+    letting: Pick<
+      typeof lettings.$inferSelect,
+      | 'id'
+      | 'addressLine1'
+      | 'addressLine2'
+      | 'area'
+      | 'eircode'
+      | 'propertyType'
+      | 'bedrooms'
+      | 'moreFacts'
+    >;
     application: { id: string; fullName: string; email: string };
     bookingId: string;
     startsAt: Date;
@@ -109,8 +120,8 @@ export async function queueBookingMessages(
   const viewing = {
     renterName: application.fullName,
     operatorName: input.operatorName,
-    address: letting.addressLine1,
-    area: letting.area,
+    address: renterLine(letting, true),
+    area: viewingArea(letting),
     startsAt: input.startsAt,
     manageUrl,
   };

@@ -1,4 +1,4 @@
-import { addressInput } from './irish-address';
+import { addressInput, confirmAddress } from './irish-address';
 import { z } from 'zod';
 import { minimumStays } from '@/domain/criteria/criteria';
 import { tidyPhone } from '@/domain/organisations/phone';
@@ -6,12 +6,12 @@ import { counties, lettingFields, parseEuroToCents } from './new-letting';
 
 // These IDs are persisted in existing drafts and used by the pin route and review links.
 // Change the journey order independently of those IDs.
-export const listingOrder: readonly number[] = [1, 2, 3, 0, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+export const listingOrder: readonly number[] = [1, 2, 0, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 export const headings = [
   'What type of property are you letting?',
   'Enter your address',
-  'Check your property’s location',
-  'What location should renters see?',
+  'How should renters see your location?',
+  'What address should renters see?',
   'How many rooms are there?',
   'Is your property furnished?',
   'What does your property offer?',
@@ -77,6 +77,7 @@ export const privateSchema = z.object({
     .object({ lat: z.number().min(51.3).max(55.5), lng: z.number().min(-10.7).max(-5.3) })
     .optional(),
   street: z.boolean().default(false),
+  locationConfirmed: z.boolean().optional(),
   single: count.default(0),
   double: count.default(0),
   twin: count.default(0),
@@ -100,9 +101,15 @@ export const privateSchema = z.object({
 });
 export type Listing = z.infer<typeof privateSchema>;
 export function resumeListing(saved?: Listing): Listing {
-  if (!saved) return privateSchema.parse({ step: listingOrder[0] });
+  if (!saved)
+    return privateSchema.parse({ step: listingOrder[0], street: true, locationConfirmed: false });
+  // Keep old step IDs stable. Never turn a legacy street-only choice into a precise pin.
+  if (saved.step === 3 || (saved.street && saved.locationConfirmed === undefined))
+    saved = { ...saved, step: saved.step === 1 ? 1 : 2, street: false, locationConfirmed: false };
   // Earlier drafts could start with just a property type. Retain it for the details screen.
-  return saved.address ? saved : { ...saved, step: listingOrder[0]! };
+  return saved.address && confirmAddress(saved.address).success
+    ? saved
+    : { ...saved, step: listingOrder[0]! };
 }
 
 export const rooms = (v: Listing) => (v.type === 'studio' ? 0 : v.single + v.double + v.twin);
@@ -120,10 +127,13 @@ export function issue(
     case 0:
       if (!v.type) return 'Choose a property type.';
       break;
-    case 1:
     case 2:
+      if (v.street && (!v.point || !v.locationConfirmed))
+        return 'Confirm the property pin before showing its exact location.';
+      return;
+    case 1:
       if (!v.address) return 'Select an address or enter it manually.';
-      break;
+      return confirmAddress(v.address).error?.issues[0]?.message;
     case 4:
       if (v.type !== 'studio' && !rooms(v)) return 'Add at least one bedroom.';
       if (rooms(v) > 10) return 'You can list up to 10 bedrooms.';

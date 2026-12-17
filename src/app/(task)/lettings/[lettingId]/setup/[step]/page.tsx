@@ -1,3 +1,4 @@
+import { resumeListing } from '@/domain/lettings/private-listing';
 import { Start } from '../../../new/_private/Start';
 import { requirePerson } from '@/server/context/current-person';
 import type { Metadata } from 'next';
@@ -288,7 +289,7 @@ export default async function SetupStepPage({
   if (home.answers.privateListing) {
     if (
       slug === 'pin' &&
-      home.answers.privateListing.step === 2 &&
+      resumeListing(home.answers.privateListing).step === 2 &&
       mapSettings()?.provider === 'google'
     )
       return <Start person={await requirePerson()} draft={id} fresh={false} pinPage />;

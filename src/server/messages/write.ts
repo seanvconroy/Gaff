@@ -1,3 +1,4 @@
+import { displayLine } from '@/server/lettings/listing-display';
 import { and, eq, isNull } from 'drizzle-orm';
 import { type Tx, withOrg } from '@/db/client';
 import { applications, landlords, lettings } from '@/db/schema';
@@ -79,7 +80,7 @@ export async function writeToRenter(
     const [row] = await tx
       .select({
         lettingId: lettings.id,
-        address: lettings.addressLine1,
+        address: displayLine,
         email: applications.email,
       })
       .from(applications)

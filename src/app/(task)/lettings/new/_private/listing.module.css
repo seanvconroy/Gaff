@@ -623,3 +623,70 @@ a.row:hover,
   transform: translateY(-50%);
   pointer-events: none;
 }
+
+.mapLoading {
+  display: grid;
+  place-items: center;
+  height: clamp(400px, 100dvh - 322px, 580px);
+  background-color: var(--color-surface-2);
+  border-radius: var(--radius-xl);
+  color: var(--color-ink-muted);
+}
+
+.viewLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-ink-muted);
+  font-size: var(--type-body-sm-size);
+}
+
+.viewLabel + .link {
+  font-size: var(--type-body-sm-size);
+}
+
+.shareLocation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--size-control);
+  gap: var(--space-4);
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: var(--type-title-weight);
+  cursor: pointer;
+}
+
+.body .shareLocation small {
+  margin-top: var(--space-1);
+}
+
+.track {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: var(--size-control);
+  height: var(--space-8);
+  padding: var(--space-1);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-ink-muted);
+}
+
+.shareLocation[aria-checked='true'] .track {
+  justify-content: flex-end;
+  background-color: var(--color-primary);
+}
+
+.track span {
+  display: grid;
+  place-items: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-ink-inverse);
+  color: var(--color-ink);
+}

@@ -2,150 +2,210 @@ import { test, expect } from '@playwright/test';
 import { signUpLandlord, expectAccessible, expectNoSidewaysScroll } from './support';
 import { aPng } from '../fixtures/photos';
 
-test('Private landlord can resume, review, verify once and publish without a rent history', async ({
-  page,
-}) => {
-  test.setTimeout(120000);
-  const output = process.env.PRIVATE_LISTING_REVIEW;
-  const button = (name: string) => page.getByRole('button', { name, exact: true });
-  const click = async (name: string) => button(name).click();
-  const next = () => click('Next');
-  const capture = async (n: number | 'type') => {
-    if (!output) return;
-    await page.waitForTimeout(380);
-    await page.evaluate(() => document.fonts.ready);
-    for (const width of [390, 1280]) {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      await page.waitForTimeout(180);
-      if (n === 18 && width === 390) {
-        // Put fixed mobile controls at the foot of the full-page capture.
-        await page.setViewportSize({
-          width,
-          height: await page.evaluate(() => document.documentElement.scrollHeight),
-        });
+for (const exact of [false, true])
+  test(
+    'Private landlord can resume, review, verify once and publish with ' +
+      (exact ? 'exact location' : 'area only'),
+    async ({ page }) => {
+      test.setTimeout(120000);
+      const output = !exact && process.env.PRIVATE_LISTING_REVIEW;
+      const button = (name: string) => page.getByRole('button', { name, exact: true });
+      const click = async (name: string) => button(name).click();
+      const next = () => click('Next');
+      const capture = async (n: number | 'type') => {
+        if (!output) return;
+        await page.waitForTimeout(380);
+        await page.evaluate(() => document.fonts.ready);
+        for (const width of [390, 1280]) {
+          await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+          await page.waitForTimeout(180);
+          if (n === 18 && width === 390) {
+            // Put fixed mobile controls at the foot of the full-page capture.
+            await page.setViewportSize({
+              width,
+              height: await page.evaluate(() => document.documentElement.scrollHeight),
+            });
+          }
+          await expectNoSidewaysScroll(page);
+          await page.screenshot({
+            path: output + '/' + width + '-' + n + '.png',
+            fullPage: true,
+            style: 'footer{position:static!important}',
+          });
+        }
+      };
+      await signUpLandlord(page, 'Mary Byrne', { verified: false });
+      await expect(page.getByRole('heading', { name: 'Enter your address' })).toBeVisible();
+      await expect(button('Save and exit')).toHaveCount(0);
+      await expect(button('Back')).toHaveCount(0);
+      await expect(page.getByRole('progressbar', { name: 'Step 1 of 14' })).toBeVisible();
+      await capture(1);
+      const address = page.getByRole('combobox', { name: 'Eircode or address' });
+      await address.fill('Ranelagh');
+      await expect(page.getByRole('option').first()).toBeVisible();
+      await capture(2);
+      await page.getByRole('option').first().click();
+      await next();
+      await expect(
+        page.getByRole('heading', { name: 'How should renters see your location?' }),
+      ).toBeVisible();
+      const visibility = page.getByRole('switch', { name: 'Show exact location' });
+      await expect(visibility).toBeChecked();
+      await expect(page.getByText('12 Ranelagh Road', { exact: false })).toBeVisible();
+      await expect(page.locator('[data-home-map] [data-pin]')).toBeVisible();
+      await expect(page.getByText(/D06 F2X3/)).toHaveCount(0);
+      await expectAccessible(page);
+      await capture(3);
+      if (exact) await click('Confirm pin');
+      else {
+        await click('Check or adjust pin');
+        await expect(page.getByText(/D06 F2X3/)).toBeVisible();
+        await click('Cancel');
+        await expect(visibility).toBeChecked();
+        await click('Check or adjust pin');
+
+        const hint = page.getByText('Drag the map to move the pin');
+        await expect(hint).toBeVisible();
+        await expect(page.getByText(/10 metres|approximate location/)).toHaveCount(0);
+        const map = page.getByRole('group', { name: 'Map for placing the home’s pin' });
+        const rect = (await map.boundingBox())!;
+        const x = rect.x + rect.width / 2,
+          y = rect.y + rect.height / 2;
+        const road = map.locator('polyline').first();
+        const original = await road.getAttribute('points');
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + 18, y + 15, { steps: 5 });
+        await page.mouse.up();
+        await expect(hint).toHaveCount(0);
+        await expect(road).not.toHaveAttribute('points', original!);
+        const moved = await road.getAttribute('points');
+        await click('Zoom out');
+        await expect(road).not.toHaveAttribute('points', moved!);
+        await click('Zoom in');
+        await expect(road).toHaveAttribute('points', moved!);
+        await button('Move the pin up').press('ArrowDown');
+        await expect(road).not.toHaveAttribute('points', moved!);
+        await expectAccessible(page);
+        await click('Done');
+        await visibility.click();
+        await expect(visibility).not.toBeChecked();
+        await expect(page.locator('[data-home-map] [data-area]')).toBeVisible();
+        await expect(page.getByText(/12 Ranelagh Road|D06 F2X3/)).toHaveCount(0);
+        await capture(4);
+        await next();
       }
-      await expectNoSidewaysScroll(page);
-      await page.screenshot({
-        path: output + '/' + width + '-' + n + '.png',
-        fullPage: true,
-        style: 'footer{position:static!important}',
+      await expect(button('Apartment')).toBeVisible();
+      await expect(button('Next')).toBeDisabled();
+      await click('Back');
+      await expect(visibility).toBeChecked({ checked: exact });
+      await next();
+      await click('Apartment');
+      await capture('type');
+      await next();
+      await click('Add Double bedrooms');
+      await click('Add Single bedrooms');
+      await capture(5);
+      await click('Save and exit');
+      await page.waitForURL(/\/lettings$/);
+      await expect(page.getByRole('link', { name: /12 Ranelagh Road/ })).toBeVisible();
+      await page.goto('/lettings/new');
+      await capture(0);
+      await page.getByRole('link', { name: /12 Ranelagh Road/ }).click();
+      await expect(page.getByRole('heading', { name: 'How many rooms are there?' })).toBeVisible();
+      await next();
+      await click('Furnished');
+      await capture(6);
+      await next();
+      for (const name of ['Washing machine', 'Dishwasher', 'Balcony', 'Broadband'])
+        await click(name);
+      await page.getByRole('group', { name: 'Pets' }).getByText('Allowed', { exact: true }).click();
+      await page.getByRole('group', { name: 'Smoking indoors' }).getByText('Not allowed').click();
+      await capture(7);
+      await next();
+      await click('On or after 24 May 2026');
+      await click('B');
+      await capture(8);
+      await next();
+      await expect(page.getByLabel('Choose photos')).toBeAttached();
+      await capture(9);
+      const files = process.env.PRIVATE_REVIEW_PHOTOS;
+      await page.getByLabel('Choose photos').setInputFiles(
+        files
+          ? ['living', 'kitchen', 'bed'].map((name) => files + '/' + name + '.jpg')
+          : [20, 90, 160].map((n) => ({
+              name: n + '.png',
+              mimeType: 'image/png',
+              buffer: aPng([n, 60, 150]),
+            })),
+      );
+      await expect(page.getByRole('list', { name: 'Photos' }).getByRole('img')).toHaveCount(3, {
+        timeout: 20000,
       });
-    }
-  };
-  await signUpLandlord(page, 'Mary Byrne', { verified: false });
-  await expect(page.getByRole('heading', { name: 'Enter your address' })).toBeVisible();
-  await expect(button('Save and exit')).toHaveCount(0);
-  await expect(button('Back')).toHaveCount(0);
-  await expect(page.getByRole('progressbar', { name: 'Step 1 of 15' })).toBeVisible();
-  await capture(1);
-  const address = page.getByRole('combobox', { name: 'Eircode or address' });
-  await address.fill('Ranelagh');
-  await expect(page.getByRole('option').first()).toBeVisible();
-  await capture(2);
-  await page.getByRole('option').first().click();
-  await next();
-  await expect(page.getByRole('heading', { name: 'Check your property’s location' })).toBeVisible();
-  await capture(3);
-  await next();
-  await expect(button('Next')).toBeEnabled();
-  await capture(4);
-  await next();
-  await expect(button('Apartment')).toBeVisible();
-  await expect(button('Next')).toBeDisabled();
-  await click('Back');
-  await expect(page.getByRole('button', { name: /Area only/ })).toBeVisible();
-  await next();
-  await click('Apartment');
-  await capture('type');
-  await next();
-  await click('Add Double bedrooms');
-  await click('Add Single bedrooms');
-  await capture(5);
-  await click('Save and exit');
-  await page.waitForURL(/\/lettings$/);
-  await expect(page.getByRole('link', { name: /12 Ranelagh Road/ })).toBeVisible();
-  await page.goto('/lettings/new');
-  await capture(0);
-  await page.getByRole('link', { name: /12 Ranelagh Road/ }).click();
-  await expect(page.getByRole('heading', { name: 'How many rooms are there?' })).toBeVisible();
-  await next();
-  await click('Furnished');
-  await capture(6);
-  await next();
-  for (const name of ['Washing machine', 'Dishwasher', 'Balcony', 'Broadband']) await click(name);
-  await page.getByRole('group', { name: 'Pets' }).getByText('Allowed', { exact: true }).click();
-  await page.getByRole('group', { name: 'Smoking indoors' }).getByText('Not allowed').click();
-  await capture(7);
-  await next();
-  await click('On or after 24 May 2026');
-  await click('B');
-  await capture(8);
-  await next();
-  await expect(page.getByLabel('Choose photos')).toBeAttached();
-  await capture(9);
-  const files = process.env.PRIVATE_REVIEW_PHOTOS;
-  await page.getByLabel('Choose photos').setInputFiles(
-    files
-      ? ['living', 'kitchen', 'bed'].map((name) => files + '/' + name + '.jpg')
-      : [20, 90, 160].map((n) => ({
-          name: n + '.png',
-          mimeType: 'image/png',
-          buffer: aPng([n, 60, 150]),
-        })),
+      await next();
+      await expect(page.getByRole('heading', { name: 'Choose your cover photo' })).toBeVisible();
+      await capture(10);
+      await next();
+      const desc = page.getByLabel('Property description');
+      await expect(desc).toBeVisible();
+      await expect(button('Drafting…')).toHaveCount(0);
+      await desc.fill(
+        'A furnished two-bedroom apartment in Ranelagh, Dublin 6. The open-plan kitchen and living space opens onto a balcony. There’s a double bedroom, a single bedroom and a bathroom.',
+      );
+      await capture(11);
+      await next();
+      await page.getByLabel('Monthly rent', { exact: false }).fill('2400');
+      await capture(12);
+      await next();
+      await click('Immediately');
+      await click('1 year');
+      await capture(13);
+      await next();
+      await expect(page.getByLabel('Show my phone number on this listing')).not.toBeChecked();
+      await capture(14);
+      await next();
+      await expect(button('Verify identity')).toBeVisible();
+      if (exact)
+        await expect(page.getByText('12 Ranelagh Road', { exact: false }).first()).toBeVisible();
+      else await expect(page.getByText('12 Ranelagh Road', { exact: false })).toHaveCount(0);
+      await capture(15);
+      await click('Edit Public location');
+      await next();
+      await expect(
+        page.getByRole('heading', { name: 'How should renters see your location?' }),
+      ).toBeVisible();
+      await expect(visibility).toBeChecked({ checked: exact });
+      await click('Save changes');
+      await click('Edit Rooms');
+      await click('Save changes');
+      await click('Verify identity');
+      await click('The ID and selfie match');
+      await expect(button('Publish listing')).toBeVisible({ timeout: 15000 });
+      await capture(16);
+      await click('Publish listing');
+      await expect(page.getByText('Your listing is live')).toBeVisible({ timeout: 10000 });
+      await capture(17);
+      await page.getByRole('link', { name: 'View listing' }).click();
+      await page.waitForURL(/\/homes\//);
+      await page.context().clearCookies();
+      await page.reload();
+      await expect(page.locator('body')).toContainText('Ranelagh');
+      await expect(page.locator('body')).toContainText('A year or longer');
+      await expect(page.locator('body')).toContainText('Not indoors');
+      if (exact) {
+        await expect(page.locator('body')).toContainText('12 Ranelagh Road');
+        await expect(page.getByRole('link', { name: /Get directions/ })).toBeVisible();
+        await expect(page.getByText('Approximate location')).toHaveCount(0);
+      } else {
+        await expect(page.locator('body')).not.toContainText('12 Ranelagh Road');
+
+        await expect(page.getByText('Approximate location')).toBeVisible();
+        await expect(page.getByRole('link', { name: /Get directions/ })).toHaveCount(0);
+      }
+      await expect(page.locator('body')).not.toContainText('D06 F2X3');
+      await capture(18);
+    },
   );
-  await expect(page.getByRole('list', { name: 'Photos' }).getByRole('img')).toHaveCount(3, {
-    timeout: 20000,
-  });
-  await next();
-  await expect(page.getByRole('heading', { name: 'Choose your cover photo' })).toBeVisible();
-  await capture(10);
-  await next();
-  const desc = page.getByLabel('Property description');
-  await expect(desc).toBeVisible();
-  await expect(button('Drafting…')).toHaveCount(0);
-  await desc.fill(
-    'A furnished two-bedroom apartment in Ranelagh, Dublin 6. The open-plan kitchen and living space opens onto a balcony. There’s a double bedroom, a single bedroom and a bathroom.',
-  );
-  await capture(11);
-  await next();
-  await page.getByLabel('Monthly rent', { exact: false }).fill('2400');
-  await capture(12);
-  await next();
-  await click('Immediately');
-  await click('1 year');
-  await capture(13);
-  await next();
-  await expect(page.getByLabel('Show my phone number on this listing')).not.toBeChecked();
-  await capture(14);
-  await next();
-  await expect(button('Verify identity')).toBeVisible();
-  await expect(page.getByText('12 Ranelagh Road', { exact: false })).toHaveCount(0);
-  await capture(15);
-  await click('Edit Public location');
-  await next();
-  await expect(page.getByRole('heading', { name: 'Check your property’s location' })).toBeVisible();
-  await next();
-  await click('Save changes');
-  await click('Edit Rooms');
-  await click('Save changes');
-  await click('Verify identity');
-  await click('The ID and selfie match');
-  await expect(button('Publish listing')).toBeVisible({ timeout: 15000 });
-  await capture(16);
-  await click('Publish listing');
-  await expect(page.getByText('Your listing is live')).toBeVisible({ timeout: 10000 });
-  await capture(17);
-  await page.getByRole('link', { name: 'View listing' }).click();
-  await page.waitForURL(/\/homes\//);
-  await page.context().clearCookies();
-  await page.reload();
-  await expect(page.locator('body')).toContainText('Ranelagh');
-  await expect(page.locator('body')).toContainText('A year or longer');
-  await expect(page.locator('body')).toContainText('Not indoors');
-  await expect(page.locator('body')).not.toContainText('12 Ranelagh Road');
-  await expect(page.locator('body')).not.toContainText('D06 F2X3');
-  await capture(18);
-});
 
 test('A landlord can confirm suggestions, edit the address and enter it manually during an outage', async ({
   page,
@@ -171,7 +231,7 @@ test('A landlord can confirm suggestions, edit the address and enter it manually
   const street = page.getByLabel('Street address', { exact: true });
   const town = page.getByLabel('City or town', { exact: true });
   const county = page.getByRole('combobox', { name: 'County' });
-  const code = page.getByLabel('Eircode (optional)', { exact: true });
+  const code = page.getByLabel('Eircode', { exact: true });
   await expect(button('Enter address manually')).toBeVisible();
   await button('Enter address manually').click();
   await expect(street).toHaveValue('');
@@ -209,6 +269,8 @@ test('A landlord can confirm suggestions, edit the address and enter it manually
   await expect(street).toHaveValue('13 Oaklands Drive');
   await expect(town).toHaveValue('Dublin 6');
   await expect(county).toHaveValue('Dublin');
+  await expect(county.locator('option:checked')).toHaveText('Dublin');
+  await expect(page.getByText(/Apartment, building or townland/)).toHaveCount(0);
   await expect(code).toHaveValue('D06 EN29');
   expect(queries).toEqual(['13 oaklands drive']);
   await expectAccessible(page);
@@ -246,6 +308,10 @@ test('A landlord can confirm suggestions, edit the address and enter it manually
   await code.fill('');
   await expect(button('Save and exit')).toHaveCount(0);
   await next.click();
+  await expect(code).toBeFocused();
+  await expect(page.getByText('Enter the property’s Eircode.')).toBeVisible();
+  await code.fill('h91f2x3');
+  await next.click();
   await expect(button('Save and exit')).toBeVisible();
   await button('Save and exit').click();
   await page.waitForURL(/\/lettings$/);
@@ -254,6 +320,8 @@ test('A landlord can confirm suggestions, edit the address and enter it manually
     .getByRole('link', { name: /Sea View/ })
     .first()
     .click();
-  await expect(page.getByRole('heading', { name: 'Check your property’s location' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'How should renters see your location?' }),
+  ).toBeVisible();
   await expect(page.getByText('Sea View', { exact: false })).toBeVisible();
 });

@@ -46,6 +46,7 @@ import { ButtonLink } from '@/ui/Button';
 import { DetailGrid } from '@/ui/DetailGrid';
 import { Features } from '@/ui/Features';
 import { Gallery } from '@/ui/Gallery';
+import { DirectionsLink } from '@/ui/DirectionsLink';
 import { HomeMap, type MapStreet } from '@/ui/HomeMap';
 import { Lister } from '@/ui/Lister';
 import { Notice } from '@/ui/Notice';
@@ -414,6 +415,11 @@ function LiveHome({
                 streets={map.streets}
                 words={{ ...copy.map, label: copy.map.label(home.addressLine1) }}
               />
+              {!map.where.approximate && home.more?.listing?.exactPin && (
+                <DirectionsLink address={map.where.point.lat + ', ' + map.where.point.lng}>
+                  Get directions
+                </DirectionsLink>
+              )}
             </section>
           ) : null}
 

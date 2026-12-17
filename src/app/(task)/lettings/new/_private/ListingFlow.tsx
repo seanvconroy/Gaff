@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { Location } from './Location';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CircleCheck, ShieldCheck } from 'lucide-react';
 import {
   type Listing,
@@ -58,7 +59,17 @@ export function ListingFlow({
   const [thinking, think] = useState(false);
   const editing = !!v.editing;
   const [live, done] = useState('');
-  const [pin, setPin] = useState<PinState | null>(null);
+  // Undefined while locating the property, null if no map position is available.
+  const [pin, setPin] = useState<PinState | null>();
+  const [adjusting, adjust] = useState<Listing['point']>();
+  const adjustingPin = !!adjusting;
+  const [ready, setReady] = useState(false);
+  const loaded = useCallback(() => setReady(true), []);
+  const failed = useCallback(() => {
+    setReady(false);
+    adjust(undefined);
+    setPin(null);
+  }, []);
   const title = useRef<HTMLHeadingElement>(null);
   const step = v.step;
   const position = listingOrder.indexOf(step);
@@ -77,7 +88,7 @@ export function ListingFlow({
   useEffect(() => {
     window.scrollTo(0, 0);
     title.current?.focus({ preventScroll: true });
-  }, [step, live, confirming]);
+  }, [step, live, confirming, adjustingPin]);
   useEffect(() => {
     if (step !== 2 || !id || !map) return;
     let cancelled = false;
@@ -86,7 +97,7 @@ export function ListingFlow({
         if (!cancelled) setPin(p);
       })
       .catch(() => {
-        if (!cancelled) warn('Couldn’t load the pin. Go back and try again.');
+        if (!cancelled) setPin(null);
       });
     return () => {
       cancelled = true;
@@ -112,6 +123,7 @@ export function ListingFlow({
     if (patch.addressInput) {
       next.address = undefined;
       next.point = undefined;
+      next.locationConfirmed = false;
       setSearchAgain(false);
     }
     set(next);
@@ -146,7 +158,9 @@ export function ListingFlow({
         ...v,
         step: to,
         editing: fromReview || (editing && to !== 14),
-        ...(step === 2 && !v.point && pin ? { point: pin.point } : {}),
+        ...(step === 2 && !exit && to !== 1 && pin
+          ? { point: v.point ?? pin.point, locationConfirmed: true }
+          : {}),
       };
       if (exit) {
         await store(next);
@@ -154,8 +168,9 @@ export function ListingFlow({
         return;
       }
       if (!fromReview && (to === 15 || listingOrder.indexOf(to) > position)) {
-        if (step === 1 && v.addressInput) {
-          const parsed = confirmAddress(v.addressInput);
+        const input = v.addressInput ?? v.address;
+        if (step === 1 && input) {
+          const parsed = confirmAddress(input);
           if (!parsed.success) {
             const problem = parsed.error.issues[0]!;
             warn(problem.message);
@@ -165,7 +180,7 @@ export function ListingFlow({
           next.address = parsed.data;
           next.addressInput = undefined;
           next.query = undefined;
-          next.point = undefined;
+          if (v.addressInput) next.point = undefined;
         }
         const problem = issue(next, step, photos.length);
         if (problem) {
@@ -173,15 +188,16 @@ export function ListingFlow({
           return;
         }
         if (to >= 14) {
-          const missing = firstProblem(v, photos.length);
+          const missing = firstProblem(next, photos.length);
           if (missing >= 0) {
             next.step = missing;
-            warn(issue(v, missing, photos.length) ?? 'Check this detail.');
+            warn(issue(next, missing, photos.length) ?? 'Check this detail.');
           }
         }
       }
       if (step === 1) {
-        setPin(null);
+        setPin(undefined);
+        setReady(false);
         setSearchAgain(false);
       }
       if (next.step === 14) next.editing = false;
@@ -218,12 +234,26 @@ export function ListingFlow({
     }
   }
   const blocked = saving || uploading;
-  const stageStart = [0, 8, 11];
-  const stageSize = [8, 3, 4];
+  const stageStart = [0, 7, 10];
+  const stageSize = [7, 3, 4];
   const currentError = issue(v, step, photos.length);
-  const finishEdit = editing && !review && step !== 1 && step !== 2;
+  const finishEdit = editing && !review && step !== 1;
   const target = finishEdit ? 14 : (listingOrder[position + 1] ?? 15);
+  function setAdjustment(value: Listing['point']) {
+    setReady(false);
+    adjust(value);
+  }
+  const checkPin = step === 2 && pin && !v.point && !v.street;
   const proceed = () => {
+    if (adjusting) {
+      change({ point: adjusting, locationConfirmed: true });
+      setAdjustment(undefined);
+      return;
+    }
+    if (checkPin && pin) {
+      setAdjustment(pin.point);
+      return;
+    }
     if (step === 1 && searchAgain) setSearchAgain(false);
     else void move(target);
   };
@@ -248,7 +278,11 @@ export function ListingFlow({
         {canSave ? (
           <>
             <WordmarkImage />
-            <button disabled={blocked} className={s.exit} onClick={() => void move(step, true)}>
+            <button
+              disabled={blocked || !!adjusting}
+              className={s.exit}
+              onClick={() => void move(step, true)}
+            >
               Save and exit
             </button>
           </>
@@ -259,11 +293,13 @@ export function ListingFlow({
       <main className={s.body}>
         <div className={s.head}>
           <h1 className="type-display" tabIndex={-1} ref={title}>
-            {confirming
-              ? 'Confirm your address'
-              : step === 4 && v.type === 'studio'
-                ? 'How many bathrooms are there?'
-                : headings[step]}
+            {adjusting
+              ? 'Is the pin in the right spot?'
+              : confirming
+                ? 'Confirm your address'
+                : step === 4 && v.type === 'studio'
+                  ? 'How many bathrooms are there?'
+                  : headings[step]}
           </h1>
           {step === 6 && <p>Select all the facilities that apply.</p>}
           {step === 8 && <p>Add at least 3 photos. We recommend 5 or more.</p>}
@@ -295,6 +331,21 @@ export function ListingFlow({
                 />
               </div>
             )
+          ) : step === 2 ? (
+            <Location
+              v={v}
+              map={map}
+              pin={pin}
+              draft={adjusting}
+              setDraft={adjust}
+              edit={setAdjustment}
+              loaded={loaded}
+              failed={failed}
+              toggle={() => {
+                setReady(false);
+                change({ street: !v.street });
+              }}
+            />
           ) : review ? (
             <Review v={v} photos={photos} edit={(i) => void move(i, false, true)} />
           ) : (
@@ -308,8 +359,6 @@ export function ListingFlow({
               change={change}
               dates={dates}
               profile={profile}
-              map={map}
-              pin={pin}
               generate={() => void generate()}
               thinking={thinking}
             />
@@ -339,10 +388,10 @@ export function ListingFlow({
       <footer className={s.footer}>
         <div
           className={s.progress}
-          aria-label={'Step ' + (position + 1) + ' of 15'}
+          aria-label={'Step ' + (position + 1) + ' of ' + listingOrder.length}
           role="progressbar"
           aria-valuenow={position + 1}
-          aria-valuemax={15}
+          aria-valuemax={listingOrder.length}
         >
           {parts.map((part, i) => (
             <progress
@@ -354,11 +403,15 @@ export function ListingFlow({
           ))}
         </div>
         <div className={s.nav}>
-          {confirming || (position > 0 && (!editing || step === 2 || step === 3)) ? (
+          {confirming || (position > 0 && (!editing || step === 2)) ? (
             <button
               className={s.link}
               disabled={blocked}
               onClick={() => {
+                if (adjusting) {
+                  setAdjustment(undefined);
+                  return;
+                }
                 if (confirming) {
                   warn('');
                   if (v.addressInput && !Object.values(v.addressInput).some(Boolean))
@@ -367,7 +420,7 @@ export function ListingFlow({
                 } else void move(listingOrder[position - 1]!);
               }}
             >
-              Back
+              {adjusting ? 'Cancel' : 'Back'}
             </button>
           ) : (
             <span />
@@ -380,6 +433,10 @@ export function ListingFlow({
             disabled={
               blocked ||
               (step === 1 && !hasAddress) ||
+              (step === 2 &&
+                ((!!map && pin === undefined) ||
+                  (!!pin && map?.provider === 'google' && !ready) ||
+                  (v.street && (!map || !pin)))) ||
               ((step === 0 || step === 5 || step === 8 || step === 9) && !!currentError)
             }
             onClick={proceed}
@@ -388,15 +445,21 @@ export function ListingFlow({
               ? 'Uploading…'
               : saving
                 ? 'Saving…'
-                : step === 1 && searchAgain
-                  ? 'Return to address'
-                  : verify
-                    ? 'Verify identity'
-                    : review
-                      ? 'Publish listing'
-                      : finishEdit
-                        ? 'Save changes'
-                        : 'Next'}
+                : adjusting
+                  ? 'Done'
+                  : checkPin
+                    ? 'Check pin'
+                    : step === 2 && pin && !v.point
+                      ? 'Confirm pin'
+                      : step === 1 && searchAgain
+                        ? 'Return to address'
+                        : verify
+                          ? 'Verify identity'
+                          : review
+                            ? 'Publish listing'
+                            : finishEdit
+                              ? 'Save changes'
+                              : 'Next'}
           </Button>
         </div>
       </footer>

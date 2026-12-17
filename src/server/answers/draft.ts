@@ -1,3 +1,4 @@
+import { renterLine } from '@/domain/lettings/location-visibility';
 import { and, eq } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/db/client';
 import {
@@ -192,7 +193,7 @@ async function saveOutcome(
     const { subject, body } = answersEmail({
       renterName: application.fullName,
       operatorName: organisation.name,
-      address: letting.addressLine1,
+      address: renterLine(letting),
       answers,
       passedToPerson: toOperator.length > 0,
     });

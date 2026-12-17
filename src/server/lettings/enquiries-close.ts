@@ -1,3 +1,4 @@
+import { displayLine } from '@/server/lettings/listing-display';
 import { and, eq, isNull } from 'drizzle-orm';
 import { type Tx, withOrg } from '@/db/client';
 import { applications, inboundEmails, lettings, organisations } from '@/db/schema';
@@ -110,7 +111,7 @@ export async function answerAfterClose(
     .select({
       enquiriesCloseAt: lettings.enquiriesCloseAt,
       status: lettings.status,
-      addressLine1: lettings.addressLine1,
+      addressLine1: displayLine,
       area: lettings.area,
       operatorName: organisations.name,
     })

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mapEnv } from '../../playwright.google.config';
 import { isMapPage } from '../../src/lib/map-pages';
-import { expectAccessible, screenshot, signUpOperator } from '../e2e/support';
+import { expectAccessible, screenshot, signUpLandlord, signUpOperator } from '../e2e/support';
 import {
   COUNTY,
   SEARCH,
@@ -251,11 +251,10 @@ test('M38, M120: a lister whose browser can’t reach Google is told the pin can
   await blockOtherSites(page);
   await signUpOperator(page);
   await page.goto('/lettings/new');
-  await page.getByRole('link', { name: 'Fill it in myself' }).click();
   await page.getByRole('button', { name: 'Enter it myself' }).click();
   await page.getByLabel('Address', { exact: true }).fill('40 Highfield Road');
   await page.getByLabel('Town or area').fill('Rathgar, Dublin 6');
-  await page.getByLabel('County').selectOption('Dublin');
+  await page.getByLabel('County').fill('Dublin');
   // Nothing in the workspace has asked another site for anything.
   expect(seen.elsewhere).toEqual([]);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
@@ -273,4 +272,26 @@ test('M38, M120: a lister whose browser can’t reach Google is told the pin can
   // Next carries on without a pin.
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Rent and date' })).toBeVisible();
+});
+
+test('Private landlords can continue with area only if Google cannot load the pin', async ({
+  page,
+}) => {
+  await blockOtherSites(page);
+  await signUpLandlord(page);
+  const next = page.getByRole('button', { name: 'Next', exact: true });
+  await page.getByRole('combobox', { name: 'Eircode or address' }).fill('Ranelagh');
+  await page.getByRole('option').first().click();
+  await next.click();
+  await expect(page).toHaveURL(/\/setup\/pin$/);
+  await expect(page.getByText(/Reload to confirm the pin/)).toBeVisible({ timeout: 30000 });
+  const visibility = page.getByRole('switch', { name: 'Show exact location' });
+  await expect(visibility).toBeChecked();
+  await expect(next).toBeDisabled();
+  await visibility.click();
+  await expect(page.getByText(/12 Ranelagh Road|D06 F2X3/)).toHaveCount(0);
+  await next.click();
+  await expect(page.getByRole('button', { name: 'Apartment', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(visibility).not.toBeChecked();
 });

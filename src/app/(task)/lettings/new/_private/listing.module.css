@@ -518,3 +518,107 @@ a.row:hover,
 .counter:first-child {
   border-top: none;
 }
+
+.addressSearch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-height: min(390px, 42dvh);
+  align-content: start;
+}
+
+.addressSearch .search {
+  margin-bottom: var(--space-3);
+}
+
+.addressSearch .option {
+  padding: var(--space-3);
+  gap: var(--space-4);
+  line-height: var(--type-body-line);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.addressSearch .option svg {
+  background-color: var(--color-surface-2);
+  border-radius: var(--radius-md);
+  width: var(--size-target);
+  height: var(--size-target);
+  padding: var(--space-3);
+}
+
+.addressSearch .option small {
+  margin-top: var(--space-1);
+}
+
+.suggestions {
+  max-height: min(370px, 40dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.addressGroup {
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+
+.addressField {
+  display: grid;
+  position: relative;
+  padding: var(--space-3) var(--space-4);
+  line-height: var(--type-body-line);
+  cursor: text;
+}
+
+.addressField + .addressField {
+  border-top: 1px solid var(--color-border);
+}
+
+.addressField:first-child {
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
+
+.addressField:last-child {
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+
+.addressField:focus-within {
+  outline: 2px solid var(--color-brand);
+  outline-offset: -1px;
+  z-index: 1;
+}
+
+.addressField span {
+  color: var(--color-ink-muted);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-line);
+}
+
+.addressField input,
+.addressField select {
+  appearance: none;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background-color: var(--color-surface-0);
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  width: 100%;
+  outline: none;
+}
+
+.addressField select {
+  cursor: pointer;
+  padding-right: var(--space-8);
+}
+
+.addressGroup .addressField svg {
+  position: absolute;
+  right: var(--space-4);
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}

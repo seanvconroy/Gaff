@@ -1,3 +1,4 @@
+import { addressInput } from './irish-address';
 import { z } from 'zod';
 import { minimumStays } from '@/domain/criteria/criteria';
 import { tidyPhone } from '@/domain/organisations/phone';
@@ -5,8 +6,8 @@ import { counties, lettingFields, parseEuroToCents } from './new-letting';
 
 export const headings = [
   'What type of property are you letting?',
-  'Where’s your property?',
-  'Is this the right address?',
+  'Enter your address',
+  'Check your property’s location',
   'What location should renters see?',
   'How many rooms are there?',
   'Is your property furnished?',
@@ -68,6 +69,7 @@ export const privateSchema = z.object({
   type: z.enum(['house', 'apartment', 'studio']).optional(),
   query: z.string().max(180).optional(),
   address: postal.optional(),
+  addressInput: addressInput.optional(),
   point: z
     .object({ lat: z.number().min(51.3).max(55.5), lng: z.number().min(-10.7).max(-5.3) })
     .optional(),
@@ -111,7 +113,7 @@ export function issue(
       break;
     case 1:
     case 2:
-      if (!v.address) return 'Choose the address from the search results.';
+      if (!v.address) return 'Select an address or enter it manually.';
       break;
     case 4:
       if (v.type !== 'studio' && !rooms(v)) return 'Add at least one bedroom.';

@@ -20,6 +20,7 @@ function previewOnly() {
 }
 
 afterEach(() => {
+  settings.GAFF_ENV = 'test';
   settings.GEODIRECTORY_API_TOKEN = 'test-only-token';
   settings.GEODIRECTORY_AUTOCOMPLETE_TOKEN = undefined;
   vi.unstubAllGlobals();
@@ -57,7 +58,7 @@ async function pick(query = 'd01f5p2') {
   expect(data).toEqual({
     choices: [
       {
-        title: 'Apartment 1, Example Court, Dublin 1, CO. DUBLIN, D01 F5P2',
+        title: 'Apartment 1, Example Court, Dublin 1, Co. Dublin, D01 F5P2',
         link: expect.any(String),
       },
     ],
@@ -133,18 +134,27 @@ it.each([
   expect((await submit('d01f5p2', await pick())).status).toBe(502);
 });
 
-it('previews live labels separately from the sample address and rejects detail requests', async () => {
+it('returns editable address fields, with no samples or paid detail requests', async () => {
   const request = provider();
   const link = await pick();
   previewOnly();
   request.mockResolvedValueOnce(Response.json({ results: [example] }));
   const result = await submit('d01f5p2');
   const data = await result.json();
-  expect(data.preview).toBe(true);
-  expect(data.choices).toEqual([
-    { title: 'Apartment 1, Example Court, Dublin 1, CO. DUBLIN, D01 F5P2' },
-  ]);
-  expect(data.sample.address.addressLine1).toBe('12 Ranelagh Road');
+  expect(data).toEqual({
+    choices: [
+      {
+        title: 'Apartment 1, Example Court, Dublin 1, Co. Dublin, D01 F5P2',
+        prefill: {
+          addressLine1: 'Apartment 1',
+          addressLine2: 'Example Court',
+          area: 'Dublin 1',
+          county: 'Dublin',
+          eircode: 'D01 F5P2',
+        },
+      },
+    ],
+  });
   expect(data.address).toBeUndefined();
   expect(JSON.stringify(data)).not.toContain('preview-only-token');
   expect((await submit('d01f5p2', link)).status).toBe(400);
@@ -156,14 +166,52 @@ it('previews live labels separately from the sample address and rejects detail r
     }),
   );
 });
-it('keeps test data separate even when live autocomplete fails', async () => {
+it('returns an outage without samples if live autocomplete fails', async () => {
   previewOnly();
   vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(null, { status: 401 })));
   const response = await submit('Ranelagh');
-  expect(await response.json()).toMatchObject({
-    preview: true,
-    unavailable: true,
-    choices: [],
-    sample: { address: { addressLine1: '12 Ranelagh Road' } },
+  expect(response.status).toBe(503);
+  expect(await response.text()).toBe('');
+});
+
+it('formats a Dublin suggestion with a separate building number', async () => {
+  previewOnly();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValueOnce(
+      Response.json({
+        results: [
+          {
+            identification: '123',
+            addr_1: '13',
+            addr_2: 'OAKLANDS DRIVE',
+            addr_3: 'DUBLIN 6',
+            eircode: 'D06EN29',
+          },
+        ],
+      }),
+    ),
+  );
+  const response = await submit('d06en29');
+  expect(await response.json()).toEqual({
+    choices: [
+      {
+        title: '13 Oaklands Drive, Dublin 6, D06 EN29',
+        prefill: {
+          addressLine1: '13 Oaklands Drive',
+          area: 'Dublin 6',
+          county: 'Dublin',
+          eircode: 'D06 EN29',
+        },
+      },
+    ],
   });
+});
+
+it('never returns fictional records on staging when the provider is missing', async () => {
+  settings.GAFF_ENV = 'staging';
+  settings.GEODIRECTORY_API_TOKEN = undefined;
+  const response = await submit('Ranelagh');
+  expect(response.status).toBe(503);
+  expect(await response.text()).toBe('');
 });

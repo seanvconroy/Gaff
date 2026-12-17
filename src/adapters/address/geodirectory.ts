@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { counties, normaliseEircode } from '@/domain/lettings/new-letting';
+import { addressCase, formattedAddress, suggestedAddress } from '@/domain/lettings/irish-address';
 import { postal } from '@/domain/lettings/private-listing';
 
 const base = 'https://www.geoaddress-checked.ie/api/v3/';
@@ -52,18 +53,20 @@ function decodeAddress(a: z.infer<typeof detail>) {
   const county = counties.find((c) => c.toLowerCase() === region);
   const area = a.locality || a.post_town;
   const eircode = normaliseEircode(a.eircode ?? '');
-  if (!eircode) throw Error('Missing or invalid Eircode');
+  if (!eircode || !area || !county) throw Error('Incomplete address');
   const parts = lines(a).filter((line) => {
     const name = line.replace(/^(co\.?|county)\s+/i, '').toLowerCase();
     return name !== region && name !== area?.toLowerCase() && normaliseEircode(line) !== eircode;
   });
-  return postal.parse({
-    addressLine1: parts[0],
-    addressLine2: parts.slice(1).join(', ') || undefined,
-    area,
-    county,
-    eircode,
-  });
+  return postal.parse(
+    formattedAddress({
+      addressLine1: parts[0] ?? '',
+      addressLine2: parts.slice(1).join(', ') || undefined,
+      area,
+      county,
+      eircode,
+    }),
+  );
 }
 
 export class GeoDirectoryUnavailable extends Error {}
@@ -93,7 +96,10 @@ export async function searchGeoDirectory(token: string, query: string) {
   );
   return results
     .map((a) => ({
-      title: [...lines(a), normaliseEircode(a.eircode ?? '')].filter(Boolean).join(', '),
+      prefill: suggestedAddress(lines(a), a.eircode),
+      title: [...lines(a).map(addressCase), normaliseEircode(a.eircode ?? '')]
+        .filter(Boolean)
+        .join(', '),
       identification: a.identification,
     }))
     .filter((a) => a.title);

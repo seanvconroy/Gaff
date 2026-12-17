@@ -4,7 +4,7 @@ This path supersedes the earlier operator specification for new private whole-ho
 
 Sign in, offer existing drafts when present, then start with the property type. Each step saves to the account. Save and exit returns to Lettings. Returning from a preview edit goes directly to review.
 
-1. Property — type, Irish address lookup, confirmation and map, visibility, rooms, furnishings, facilities and rules, BER.
+1. Property — type, Irish address search or manual entry, editable confirmation and map, visibility, rooms, furnishings, facilities and rules, BER.
 2. Listing — upload at least three photos, choose a cover and order, review an editable description.
 3. Rental terms and publication — monthly rent and deposit, availability and minimum lease, contact preferences, renter preview. Verify identity once if needed immediately before publication.
 
@@ -12,7 +12,7 @@ No introductory sections, imports, paid plan, preferred renter questionnaire or 
 
 ## Before release
 
-- Configure [Irish address lookup](deploy.md) and test real premises, rural addresses, Eircodes and apartments through selection and draft resume. Confirm provider contracts and privacy disclosures. Test records are for local and staging review only.
+- Configure [Irish address lookup](deploy.md) and test real premises, rural addresses, Eircodes and apartments through selection and draft resume. Confirm provider contracts and privacy disclosures. Sample address records are limited to local development and automated tests.
 - Follow the date split in the Daft reference. Before public release resolve [SEAI online detail requirements](https://www.seai.ie/ber/ber-advertising) for the motif, certificate number and energy performance indicator when the number is omitted. Review the exemption path.
 - Exercise production-provider handoffs in a non-production environment, including identity cancellation and retry. Review both screen sizes and confirm exact address and private phone visibility.
 

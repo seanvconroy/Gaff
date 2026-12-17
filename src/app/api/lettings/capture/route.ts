@@ -28,22 +28,13 @@ export async function POST(request: Request) {
     Response.json(data, { headers: { 'Cache-Control': 'private, no-store' } });
   try {
     if (config.GEODIRECTORY_AUTOCOMPLETE_TOKEN && config.GAFF_ENV !== 'production') {
-      // Preview never issues a lookup link or accepts a request for billable details.
+      // Suggestions supply editable defaults only. This mode cannot request paid details.
       if (input.data.link) return new Response(null, { status: 400 });
-      const sample = (await sampleAddressSearch.suggest('12 Ranelagh Road'))[0];
-      const preview = {
-        preview: true,
-        sample: sample && { title: sample.label, address: sample.address },
-      };
-      try {
-        const results = await searchGeoDirectory(
-          config.GEODIRECTORY_AUTOCOMPLETE_TOKEN,
-          input.data.query,
-        );
-        return send({ ...preview, choices: results.map(({ title }) => ({ title })) });
-      } catch {
-        return send({ ...preview, unavailable: true, choices: [] });
-      }
+      const results = await searchGeoDirectory(
+        config.GEODIRECTORY_AUTOCOMPLETE_TOKEN,
+        input.data.query,
+      );
+      return send({ choices: results.map(({ title, prefill }) => ({ title, prefill })) });
     }
     if (config.GEODIRECTORY_API_TOKEN)
       return send(
@@ -54,10 +45,7 @@ export async function POST(request: Request) {
       );
     if (config.AUTOADDRESS_API_KEY)
       return send(await capture(config.AUTOADDRESS_API_KEY, input.data));
-    if (
-      ['development', 'test', 'staging'].includes(config.GAFF_ENV) &&
-      config.ADDRESS_SEARCH === 'sample'
-    ) {
+    if (['development', 'test'].includes(config.GAFF_ENV) && config.ADDRESS_SEARCH === 'sample') {
       return send({
         choices: (await sampleAddressSearch.suggest(input.data.query)).map(
           ({ label, address }) => ({ title: label, address }),

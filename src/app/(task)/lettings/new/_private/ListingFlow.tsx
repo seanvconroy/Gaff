@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CircleCheck, ShieldCheck } from 'lucide-react';
 import { type Listing, headings, issue, firstProblem } from '@/domain/lettings/private-listing';
+import { confirmAddress } from '@/domain/lettings/irish-address';
 import { MAX_HOME_PHOTOS } from '@/domain/lettings/photos';
 import type { MapSettings } from '@/lib/map';
 import type { PinState } from '@/server/lettings/location';
@@ -52,6 +53,9 @@ export function ListingFlow({
   const [pin, setPin] = useState<PinState | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const step = v.step;
+  const [searchAgain, setSearchAgain] = useState(false);
+  const hasAddress = !!(v.addressInput ?? v.address);
+  const confirming = step === 1 && hasAddress && !searchAgain;
   const phase = step < 8 ? 0 : step < 11 ? 1 : 2;
   const review = step === 14;
   const verify = review && !profile.verified;
@@ -63,7 +67,7 @@ export function ListingFlow({
   useEffect(() => {
     window.scrollTo(0, 0);
     title.current?.focus({ preventScroll: true });
-  }, [step, live]);
+  }, [step, live, confirming]);
   useEffect(() => {
     if (step !== 2 || !id || !map) return;
     let cancelled = false;
@@ -95,8 +99,15 @@ export function ListingFlow({
     warn('');
     generation.current++;
     const next = { ...v, ...patch };
+    if (patch.addressInput) {
+      next.address = undefined;
+      next.point = undefined;
+      setSearchAgain(false);
+    }
     set(next);
     clearTimeout(timer.current);
+    // Keep a new suggestion in memory until the landlord edits, confirms or explicitly saves it.
+    if (patch.addressInput && !confirming) return;
     timer.current = setTimeout(() => {
       void store(next);
     }, 500);
@@ -133,7 +144,20 @@ export function ListingFlow({
         return;
       }
       if (to > step && !fromReview) {
-        const problem = issue(v, step, photos.length);
+        if (step === 1 && v.addressInput) {
+          const parsed = confirmAddress(v.addressInput);
+          if (!parsed.success) {
+            const problem = parsed.error.issues[0]!;
+            warn(problem.message);
+            document.getElementsByName(String(problem.path[0]))[0]?.focus();
+            return;
+          }
+          next.address = parsed.data;
+          next.addressInput = undefined;
+          next.query = undefined;
+          next.point = undefined;
+        }
+        const problem = issue(next, step, photos.length);
         if (problem) {
           warn(problem);
           return;
@@ -146,7 +170,10 @@ export function ListingFlow({
           }
         }
       }
-      if (step === 1) setPin(null);
+      if (step === 1) {
+        setPin(null);
+        setSearchAgain(false);
+      }
       if (next.step === 14) next.editing = false;
       await store(next.step === 15 ? v : next);
       // A full document change keeps Google's script and CSP on the pin page alone.
@@ -186,7 +213,10 @@ export function ListingFlow({
   const currentError = issue(v, step, photos.length);
   const finishEdit = editing && !review && step !== 1 && step !== 2;
   const target = finishEdit ? 14 : step + 1;
-  const proceed = () => void move(target);
+  const proceed = () => {
+    if (step === 1 && searchAgain) setSearchAgain(false);
+    else void move(target);
+  };
   if (live)
     return (
       <main className={s.shell}>
@@ -213,7 +243,11 @@ export function ListingFlow({
       <main className={s.body}>
         <div className={s.head}>
           <h1 className="type-display" tabIndex={-1} ref={title}>
-            {step === 4 && v.type === 'studio' ? 'How many bathrooms are there?' : headings[step]}
+            {confirming
+              ? 'Confirm your address'
+              : step === 4 && v.type === 'studio'
+                ? 'How many bathrooms are there?'
+                : headings[step]}
           </h1>
           {step === 6 && <p>Select all the facilities that apply.</p>}
           {step === 8 && <p>Add at least 3 photos. We recommend 5 or more.</p>}
@@ -250,7 +284,11 @@ export function ListingFlow({
           ) : (
             <Fields
               key={step}
-              v={v}
+              v={
+                step === 1 && searchAgain
+                  ? { ...v, address: undefined, addressInput: undefined }
+                  : v
+              }
               change={change}
               dates={dates}
               profile={profile}
@@ -300,8 +338,19 @@ export function ListingFlow({
           ))}
         </div>
         <div className={s.nav}>
-          {step > 0 && (!editing || step === 2 || step === 3) ? (
-            <button className={s.link} disabled={blocked} onClick={() => void move(step - 1)}>
+          {step > 0 && (confirming || !editing || step === 2 || step === 3) ? (
+            <button
+              className={s.link}
+              disabled={blocked}
+              onClick={() => {
+                if (confirming) {
+                  warn('');
+                  if (v.addressInput && !Object.values(v.addressInput).some(Boolean))
+                    change({ addressInput: undefined });
+                  else setSearchAgain(true);
+                } else void move(step - 1);
+              }}
+            >
               Back
             </button>
           ) : (
@@ -314,8 +363,8 @@ export function ListingFlow({
             variant="primary"
             disabled={
               blocked ||
-              ((step === 0 || step === 1 || step === 5 || step === 8 || step === 9) &&
-                !!currentError)
+              (step === 1 && !hasAddress) ||
+              ((step === 0 || step === 5 || step === 8 || step === 9) && !!currentError)
             }
             onClick={proceed}
           >
@@ -323,13 +372,15 @@ export function ListingFlow({
               ? 'Uploading…'
               : saving
                 ? 'Saving…'
-                : verify
-                  ? 'Verify identity'
-                  : review
-                    ? 'Publish listing'
-                    : finishEdit
-                      ? 'Save changes'
-                      : 'Next'}
+                : step === 1 && searchAgain
+                  ? 'Return to address'
+                  : verify
+                    ? 'Verify identity'
+                    : review
+                      ? 'Publish listing'
+                      : finishEdit
+                        ? 'Save changes'
+                        : 'Next'}
           </Button>
         </div>
       </footer>

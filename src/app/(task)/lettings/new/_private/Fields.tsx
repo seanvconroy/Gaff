@@ -186,7 +186,12 @@ export function Fields({
                 point={v.point ?? pin.point}
                 close={pin.from === 'street' || pin.from === 'pin'}
                 streets={pin.streets}
-                words={{ ...mapWords, ...pinWords, label: pinWords.mapLabel }}
+                words={{
+                  ...mapWords,
+                  ...pinWords,
+                  label: pinWords.mapLabel,
+                  standIn: 'Illustrative map',
+                }}
                 onMove={(point) => change({ point })}
                 onFailed={() => setFailed(true)}
               />

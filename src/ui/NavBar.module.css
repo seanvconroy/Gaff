@@ -219,21 +219,11 @@
     justify-self: end;
   }
 
-  /*
-   * With Search's bar: the wordmark, the search in the middle, then the destinations beside the
-   * avatar. The search takes its width first and the two ends share what is left, so it sits
-   * in the middle wherever there is room and gives way first where there isn't.
-   */
+  /* Give the two ends identical space so the centre never depends on the account actions. */
   .bar[data-search] .inner {
-    grid-template-columns: minmax(max-content, 1fr) minmax(0, 560px) minmax(max-content, 1fr);
-    gap: var(--space-4);
+    grid-template-columns: minmax(0, 1fr) min(48%, 520px, 100% - 480px) minmax(0, 1fr);
+    gap: var(--space-3);
     max-width: none;
-  }
-
-  .bar[data-search] .inner:has(.nav) {
-    grid-template-columns:
-      minmax(max-content, 1fr) minmax(0, 560px) minmax(max-content, 1fr)
-      auto;
   }
 
   .search {
@@ -250,16 +240,21 @@
     gap: 0;
   }
 
-  .bar[data-search] .link {
-    padding: 0 var(--space-3);
+  .bar[data-search] .link,
+  .searchEnd > a {
+    font-size: var(--type-body-sm-size);
+    padding-inline: var(--space-2);
   }
 
-  .bar[data-search] .link[aria-current='page']::before {
-    inset-inline: var(--space-3);
+  .bar[data-search] [data-home-tab],
+  .searchEnd > a svg {
+    display: none;
   }
 
-  .bar[data-search] .inner:has(.nav) .end {
-    grid-column: 4;
+  .searchEnd {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
   }
 
   /* 48px for the filters and the space under them: the height Search's map counts on. */
@@ -276,5 +271,68 @@
 @media print {
   .bar {
     display: none;
+  }
+}
+
+@media (width <= 900px) {
+  .bar[data-search] {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .bar[data-search] .brand {
+    display: none;
+  }
+
+  .bar[data-search] .inner {
+    padding: var(--space-4) var(--space-4) 0;
+  }
+
+  .bar[data-search] .under {
+    padding-bottom: var(--space-2);
+  }
+
+  .bar[data-search] .link,
+  .nav[data-guest] .searchEnd > a {
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-1);
+    padding: 0;
+    min-height: var(--size-bar);
+    font-size: var(--type-caption-size);
+    line-height: var(--type-caption-line);
+    color: var(--color-ink-muted);
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+  }
+
+  .bar[data-search] .link[aria-current] {
+    color: var(--color-brand);
+  }
+
+  .bar[data-search] .link[aria-current]::before {
+    display: none;
+  }
+
+  .bar[data-search] .icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .searchEnd {
+    display: grid;
+    place-items: center stretch;
+  }
+
+  .nav[data-guest] .searchEnd > a {
+    min-height: var(--size-control);
+  }
+
+  .nav[data-guest] .searchEnd {
+    grid-column: span 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

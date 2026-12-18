@@ -2,6 +2,7 @@
 
 import { Search, X } from 'lucide-react';
 import {
+  type ReactNode,
   type FocusEvent,
   type KeyboardEvent,
   useCallback,
@@ -10,7 +11,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { buttonProps } from './Button';
 import { controlClass } from './Field';
 import { reducedMotion } from './motion';
 import { placeIcons, type PlaceOption, type PlaceSuggestions, withTyped } from './PlaceSearch';
@@ -85,7 +85,7 @@ export function SearchBar({
   examples = [],
   submitLabel,
   action,
-  primary = true,
+  distance,
   hidden = {},
   suggest,
   placeIn,
@@ -103,8 +103,7 @@ export function SearchBar({
   examples?: readonly SearchExample[];
   submitLabel: string;
   action: (formData: FormData) => void | Promise<void>;
-  /** The Search button is the view's one primary button, unless something else is (UX-DS-2). */
-  primary?: boolean;
+  distance?: ReactNode;
   /** Settings carried with the words, such as `rent=1`. */
   hidden?: Record<string, string>;
   /** Places for the part of the words that could be one; with '', what to offer before typing. */
@@ -124,6 +123,7 @@ export function SearchBar({
   const listId = useId();
   const form = useRef<HTMLFormElement>(null);
   const place = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [typed, setTyped] = useState(initial);
@@ -291,166 +291,187 @@ export function SearchBar({
       groups.slice(0, g).reduce((count, group) => count + group.options.length, 0),
   );
   return (
-    <form
-      ref={form}
-      action={action}
-      role="search"
-      aria-labelledby={labelledBy}
-      className={styles.form}
-      onSubmit={(event) => {
-        // Q88: the box still says where the search looks, so the page is already this search.
-        if (!atRest) return;
-        event.preventDefault();
-        setOpen(false);
-      }}
-    >
-      <div ref={field} className={styles.field} onBlur={leaves}>
-        <Search className={styles.icon} size={20} strokeWidth={1.75} aria-hidden="true" />
-        <input
-          name="words"
-          type="text"
-          role="combobox"
-          aria-labelledby={labelledBy}
-          className={`${controlClass} ${styles.input} ${byExample ? styles.byExample : ''}`}
-          placeholder={placeholder}
-          value={typed}
-          autoComplete="off"
-          spellCheck={false}
-          enterKeyHint="search"
-          maxLength={500}
-          aria-expanded={rows > 0}
-          aria-controls={listId}
-          aria-autocomplete="list"
-          aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-          onChange={(event) => {
-            write(event.target.value);
-            setOpen(true);
-          }}
-          onFocus={() => {
-            setOpen(true);
-            setFocused(true);
-          }}
-          onBlur={() => setFocused(false)}
-          onKeyDown={onKeyDown}
-        />
-        {byExample && !typed ? (
-          <span className={styles.examples} aria-hidden="true">
-            {[example.was, example.at].map((index, slot) => {
-              const shownExample = examples[index];
-              if (!shownExample) return null;
-              const leaving = slot === 0;
-              return (
-                <span
-                  key={`${index}-${leaving ? 'out' : 'in'}`}
-                  className={`${styles.example} ${
-                    leaving ? styles.leaving : example.moved ? styles.arriving : ''
-                  }`}
-                  // Once it has gone, it is taken away: only the one on show is in the box.
-                  onAnimationEnd={
-                    leaving ? () => setExample((now) => ({ ...now, was: -1 })) : undefined
-                  }
-                >
-                  <span className={styles.long}>{shownExample.long}</span>
-                  <span className={styles.short}>{shownExample.short}</span>
+    <div className={styles.shell}>
+      <form
+        ref={form}
+        action={action}
+        role="search"
+        aria-labelledby={labelledBy}
+        className={styles.form}
+        onSubmit={(event) => {
+          // Q88: the box still says where the search looks, so the page is already this search.
+          if (!atRest) return;
+          event.preventDefault();
+          setOpen(false);
+        }}
+      >
+        <div ref={field} className={styles.field} onBlur={leaves}>
+          <input
+            name="words"
+            ref={input}
+            type="text"
+            role="combobox"
+            aria-labelledby={labelledBy}
+            className={`${controlClass} ${styles.input} ${byExample ? styles.byExample : ''}`}
+            placeholder={placeholder}
+            value={typed}
+            autoComplete="off"
+            spellCheck={false}
+            enterKeyHint="search"
+            maxLength={500}
+            aria-expanded={rows > 0}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+            onChange={(event) => {
+              write(event.target.value);
+              setOpen(true);
+            }}
+            onFocus={() => {
+              setOpen(true);
+              setFocused(true);
+            }}
+            onBlur={() => setFocused(false)}
+            onKeyDown={onKeyDown}
+          />
+          {byExample && !typed ? (
+            <span className={styles.examples} aria-hidden="true">
+              {[example.was, example.at].map((index, slot) => {
+                const shownExample = examples[index];
+                if (!shownExample) return null;
+                const leaving = slot === 0;
+                return (
+                  <span
+                    key={`${index}-${leaving ? 'out' : 'in'}`}
+                    className={`${styles.example} ${
+                      leaving ? styles.leaving : example.moved ? styles.arriving : ''
+                    }`}
+                    // Once it has gone, it is taken away: only the one on show is in the box.
+                    onAnimationEnd={
+                      leaving ? () => setExample((now) => ({ ...now, was: -1 })) : undefined
+                    }
+                  >
+                    <span className={styles.long}>{shownExample.long}</span>
+                    <span className={styles.short}>{shownExample.short}</span>
+                  </span>
+                );
+              })}
+            </span>
+          ) : null}
+          {typed ? (
+            <button
+              type="button"
+              className={styles.clear}
+              aria-label={words.clear}
+              // Before the field loses focus, so the list doesn't close and reopen.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                write('');
+                input.current?.focus();
+                setOpen(true);
+              }}
+            >
+              <X size={18} strokeWidth={2} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+        <div ref={panel} className={styles.panel} hidden={!shown} onBlur={leaves}>
+          <ul id={listId} role="listbox" aria-labelledby={labelledBy} className={styles.list}>
+            {sentence ? (
+              <li
+                id={`${listId}-0`}
+                role="option"
+                aria-selected={active === 0}
+                className={styles.option}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => send()}
+              >
+                <Search
+                  className={styles.optionIcon}
+                  size={20}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span className={styles.words}>
+                  <span className={styles.description}>{words.searchFor}</span>{' '}
+                  <span className={styles.name}>{understood.join(' · ')}</span>
                 </span>
+              </li>
+            ) : null}
+            {groups.map((group, g) => {
+              const headingId = `${listId}-group-${g}`;
+              return (
+                <li key={`${group.label}-${g}`} role="presentation" className={styles.group}>
+                  <span id={headingId} role="presentation" className={styles.groupLabel}>
+                    {near ? words.didYouMean : group.label}
+                  </span>
+                  <ul role="group" aria-labelledby={headingId} className={styles.options}>
+                    {group.options.map((option, i) => {
+                      const at = starts[g]! + i;
+                      const Icon = placeIcons[option.icon];
+                      return (
+                        <li
+                          key={option.id}
+                          id={`${listId}-${at}`}
+                          role="option"
+                          aria-selected={at === active}
+                          className={styles.option}
+                          // Before the field loses focus, so the press isn't lost as the list closes.
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => send(option)}
+                        >
+                          <Icon
+                            className={styles.optionIcon}
+                            size={20}
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                          <span className={styles.words}>
+                            <span className={styles.name}>
+                              {withTyped(option.name, query ?? '')}
+                            </span>
+                            {option.description ? (
+                              <>
+                                {/* A screen reader hears the name, then where it is. */}{' '}
+                                <span className={styles.description}>{option.description}</span>
+                              </>
+                            ) : null}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </li>
               );
             })}
-          </span>
-        ) : null}
-        {typed ? (
-          <button
-            type="button"
-            className={styles.clear}
-            aria-label={words.clear}
-            // Before the field loses focus, so the list doesn't close and reopen.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => write('')}
-          >
-            <X size={18} strokeWidth={2} aria-hidden="true" />
-          </button>
-        ) : null}
-      </div>
-      <div ref={panel} className={styles.panel} hidden={!shown} onBlur={leaves}>
-        <ul id={listId} role="listbox" aria-labelledby={labelledBy} className={styles.list}>
-          {sentence ? (
-            <li
-              id={`${listId}-0`}
-              role="option"
-              aria-selected={active === 0}
-              className={styles.option}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => send()}
-            >
-              <Search
-                className={styles.optionIcon}
-                size={20}
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <span className={styles.words}>
-                <span className={styles.description}>{words.searchFor}</span>{' '}
-                <span className={styles.name}>{understood.join(' · ')}</span>
-              </span>
-            </li>
-          ) : null}
-          {groups.map((group, g) => {
-            const headingId = `${listId}-group-${g}`;
-            return (
-              <li key={`${group.label}-${g}`} role="presentation" className={styles.group}>
-                <span id={headingId} role="presentation" className={styles.groupLabel}>
-                  {near ? words.didYouMean : group.label}
-                </span>
-                <ul role="group" aria-labelledby={headingId} className={styles.options}>
-                  {group.options.map((option, i) => {
-                    const at = starts[g]! + i;
-                    const Icon = placeIcons[option.icon];
-                    return (
-                      <li
-                        key={option.id}
-                        id={`${listId}-${at}`}
-                        role="option"
-                        aria-selected={at === active}
-                        className={styles.option}
-                        // Before the field loses focus, so the press isn't lost as the list closes.
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => send(option)}
-                      >
-                        <Icon
-                          className={styles.optionIcon}
-                          size={20}
-                          strokeWidth={1.75}
-                          aria-hidden="true"
-                        />
-                        <span className={styles.words}>
-                          <span className={styles.name}>{withTyped(option.name, query ?? '')}</span>
-                          {option.description ? (
-                            <>
-                              {/* A screen reader hears the name, then where it is. */}{' '}
-                              <span className={styles.description}>{option.description}</span>
-                            </>
-                          ) : null}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </li>
-            );
-          })}
-        </ul>
-        {/* It names what wasn't found, which may be a letter behind what is typed. */}
-        {nothing ? <p className={styles.note}>{words.notFound(answer?.for ?? '')}</p> : null}
-      </div>
-      <button type="submit" {...buttonProps(primary ? 'primary' : 'secondary')}>
-        {submitLabel}
-      </button>
-      <input ref={place} type="hidden" name="place" defaultValue="" />
-      {Object.entries(hidden).map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
-      <p className="visually-hidden" role="status">
-        {open && rows > 0 ? words.found(rows) : ''}
-      </p>
-    </form>
+          </ul>
+          {/* It names what wasn't found, which may be a letter behind what is typed. */}
+          {nothing ? <p className={styles.note}>{words.notFound(answer?.for ?? '')}</p> : null}
+        </div>
+        <button
+          type="submit"
+          className={styles.icon}
+          aria-label={submitLabel}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(event) => {
+            if (!initial && !typed.trim()) {
+              event.preventDefault();
+              input.current?.focus();
+              setOpen(true);
+            }
+          }}
+        >
+          <Search size={20} aria-hidden="true" />
+        </button>
+        <input ref={place} type="hidden" name="place" defaultValue="" />
+        {Object.entries(hidden).map(([name, value]) => (
+          <input key={name} type="hidden" name={name} value={value} />
+        ))}
+        <p className="visually-hidden" role="status">
+          {open && rows > 0 ? words.found(rows) : ''}
+        </p>
+      </form>
+      {atRest ? distance : null}
+    </div>
   );
 }

@@ -44,9 +44,12 @@ export function ListAndMap({
   list,
   map,
   words,
+  toolbar = false,
 }: {
   /** What stays above the list: a place's heading, say. */
   head?: ReactNode;
+  /** The page supplies its own view switch in the results toolbar at both widths. */
+  toolbar?: boolean;
   list: ReactNode;
   map: ReactNode;
   words: { showMap: string; showList: string };
@@ -59,12 +62,13 @@ export function ListAndMap({
     () => ({ expanded, toggleExpanded, setPending }),
     [expanded, toggleExpanded],
   );
-  const toMap = view === 'list';
+  const toMap = !toolbar && view === 'list';
   return (
     <State.Provider value={state}>
       <div
         className={styles.layout}
-        data-view={view}
+        data-view={toMap ? 'list' : 'map'}
+        data-toolbar={toolbar || undefined}
         data-map-open={toMap ? undefined : ''}
         data-expanded={expanded ? '' : undefined}
       >
@@ -75,21 +79,23 @@ export function ListAndMap({
           </div>
         </div>
         <div className={styles.map}>{map}</div>
-        <button
-          type="button"
-          className={styles.toggle}
-          onClick={() => {
-            setView(toMap ? 'map' : 'list');
-            window.scrollTo({ top: 0 });
-          }}
-        >
-          {toMap ? (
-            <MapIcon size={20} strokeWidth={2} aria-hidden="true" />
-          ) : (
-            <List size={20} strokeWidth={2} aria-hidden="true" />
-          )}
-          {toMap ? words.showMap : words.showList}
-        </button>
+        {!toolbar ? (
+          <button
+            type="button"
+            className={styles.toggle}
+            onClick={() => {
+              setView(toMap ? 'map' : 'list');
+              window.scrollTo({ top: 0 });
+            }}
+          >
+            {toMap ? (
+              <MapIcon size={20} strokeWidth={2} aria-hidden="true" />
+            ) : (
+              <List size={20} strokeWidth={2} aria-hidden="true" />
+            )}
+            {toMap ? words.showMap : words.showList}
+          </button>
+        ) : null}
       </div>
     </State.Provider>
   );

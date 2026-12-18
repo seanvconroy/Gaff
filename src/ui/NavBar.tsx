@@ -47,14 +47,9 @@ export interface NavDestination extends Destination {
  * - below: the wordmark and `end` at the top of the page, and the destinations in a tab bar
  *   fixed to the foot of the screen, each an icon over a one-word label that never wraps.
  *
- * Only the destinations differ between letting and renting. With none (a signed-out visitor) it
- * is a header alone. The page you're on is marked for screen readers as well as by colour, and a
- * count is read out in words ("Today 3 things need you").
- *
- * UX-SR-1 (Q69): on Search the header holds the search. `search` (the search bar) is in the top
- * bar's middle at 900px and up, with the destinations beside the avatar, and on a row of its own
- * under the wordmark below that. `under` (the filters) is one more row of the header, so the
- * homes and the map start together beneath it.
+ * Search keeps the wordmark and account controls on desktop and centres both search rows.
+ * On mobile, those two rows are the whole header. The account moves into the bottom bar,
+ * alongside the destinations or, for guests, Search and List a home.
  */
 export function NavBar({
   home,
@@ -75,6 +70,10 @@ export function NavBar({
 }) {
   const pathname = usePathname();
   const scrolled = useScrolled();
+  const guestSearch = search && !destinations.length;
+  const tabs: readonly NavDestination[] = guestSearch
+    ? [{ key: 'search' as const, label: 'Search', href: '/', pages: ['/'] }]
+    : destinations;
   return (
     <header
       className={styles.bar}
@@ -87,19 +86,33 @@ export function NavBar({
           <Wordmark href={home} />
         </div>
         {search ? <div className={styles.search}>{search}</div> : null}
-        {destinations.length > 0 ? (
+        {tabs.length > 0 ? (
           // data-bottom-bar: on a phone the page keeps whatever has focus clear of the tab bar.
-          <nav aria-label="Main" className={styles.nav} data-bottom-bar="">
+          <nav
+            aria-label="Main"
+            className={styles.nav}
+            data-guest={guestSearch ? '' : undefined}
+            data-bottom-bar=""
+          >
             <ul className={styles.list}>
-              {destinations.map((destination) => {
+              {tabs.map((destination) => {
                 const Icon = icons[destination.key];
                 const count = destination.count ?? 0;
                 return (
-                  <li key={destination.key} className={styles.item}>
+                  <li
+                    data-home-tab={search && destination.key === 'search' ? '' : undefined}
+                    key={destination.key}
+                    className={styles.item}
+                  >
                     <Link
                       href={destination.href}
                       className={styles.link}
-                      aria-current={isOnDestination(destination, pathname) ? 'page' : undefined}
+                      aria-current={
+                        (search && destination.key === 'search') ||
+                        isOnDestination(destination, pathname)
+                          ? 'page'
+                          : undefined
+                      }
                     >
                       <Icon
                         className={styles.icon}
@@ -120,10 +133,11 @@ export function NavBar({
                   </li>
                 );
               })}
+              {search ? <li className={styles.searchEnd}>{end}</li> : null}
             </ul>
           </nav>
         ) : null}
-        <div className={styles.end}>{end}</div>
+        {!search ? <div className={styles.end}>{end}</div> : null}
       </div>
       {under ? <div className={styles.under}>{under}</div> : null}
     </header>

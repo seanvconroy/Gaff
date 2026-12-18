@@ -78,9 +78,9 @@ test.describe('on a phone', () => {
     // In the list, the map hasn't loaded, been counted, or asked anyone for anything.
     expect(seen.elsewhere).toEqual([]);
     expect(seen.counted).toEqual([]);
-    await expect(mapStage(page)).toHaveAttribute('data-stage', 'waiting');
+    await expect(mapStage(page)).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Map', exact: true }).click();
+    await page.getByRole('link', { name: 'Map', exact: true }).click();
     await expect(page.getByText(UNAVAILABLE)).toBeVisible();
     await expect.poll(() => seen.counted).toEqual(['opened:phone', 'failed:script']);
 
@@ -108,7 +108,7 @@ test.describe('on a phone', () => {
     await expectAccessible(page);
     await screenshot(page, 'google/failed-phone');
     // The list is a tap away, with every home in it.
-    await page.getByRole('button', { name: 'List', exact: true }).click();
+    await page.getByRole('link', { name: 'List', exact: true }).click();
     await expect(fits(page).getByRole('listitem')).toHaveCount(3);
   });
 });
@@ -119,6 +119,7 @@ test('M120: when Google’s script never answers, Gaff says so and the list carr
   const seen = watch(page);
   const release = await stallGoogleScript(page);
   await page.goto(SEARCH);
+  await page.getByRole('link', { name: 'Map', exact: true }).click();
   await expect(mapStage(page)).toHaveAttribute('data-stage', 'loading');
   // The list is whole while the map waits.
   await expect(fits(page).getByRole('listitem')).toHaveCount(3);
@@ -134,6 +135,7 @@ test('M120: a key Google refuses ends in Gaff’s sentence, not Google’s error
   const seen = watch(page);
   await sendAKeyGoogleRefuses(page);
   await page.goto(SEARCH);
+  await page.getByRole('link', { name: 'Map', exact: true }).click();
   await expect(page.getByText(UNAVAILABLE)).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => seen.counted).toEqual(['opened:larger', 'failed:auth']);
   // Google's own error box went with the map.
@@ -149,9 +151,9 @@ test('M120: a key Google refuses ends in Gaff’s sentence, not Google’s error
   const search = page.getByRole('search');
   await search.getByRole('button', { name: 'Clear the search box' }).click();
   await search.getByRole('button', { name: 'Search', exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL('/?view=map');
   await expect(page.getByText(UNAVAILABLE)).toBeVisible({ timeout: 4000 });
-  await expect(page.getByRole('heading', { name: /^(\d+|Over 1,000) homes?$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Homes to rent in Ireland' })).toBeVisible();
   expect(seen.errors).toEqual([]);
 });
 
@@ -173,6 +175,7 @@ test('M120: a key refused while the pins wait to go on the map takes the map awa
   await holdBack(page, GOOGLE_VIEWPORT, 3000);
   // The pins come with the page (Q69): they are there before the map has finished starting.
   await page.goto(COUNTY);
+  await page.getByRole('link', { name: 'Map', exact: true }).click();
   await expect(fits(page).getByRole('listitem')).toHaveCount(4);
   expect(seen.counted.filter((count) => count.startsWith('failed'))).toEqual([]);
 
@@ -189,6 +192,7 @@ test('M120: a map that never finishes starting is given up on after 10 seconds, 
   const releaseConfig = await holdBack(page, GOOGLE_MAP_CONFIG);
   const releaseViewport = await holdBack(page, GOOGLE_VIEWPORT);
   await page.goto(COUNTY);
+  await page.getByRole('link', { name: 'Map', exact: true }).click();
   await expect(fits(page).getByRole('listitem')).toHaveCount(4);
 
   await expect(page.getByText(UNAVAILABLE)).toBeVisible({ timeout: 30_000 });
@@ -213,6 +217,7 @@ test('M120: a map opened in a tab nobody is looking at is given its 10 seconds o
   const releaseConfig = await holdBack(page, GOOGLE_MAP_CONFIG);
   const releaseViewport = await holdBack(page, GOOGLE_VIEWPORT);
   await page.goto(COUNTY);
+  await page.getByRole('link', { name: 'Map', exact: true }).click();
   await expect(mapStage(page)).toHaveAttribute('data-stage', 'loading');
   // Well past the 10 seconds: still waiting, and nothing counted as failed.
   await page.waitForTimeout(13_000);
@@ -235,6 +240,7 @@ test('M120: Google’s development-mode map (no billing) ends in Gaff’s senten
   const seen = watch(page);
   await sendNoKey(page);
   await page.goto(SEARCH);
+  await page.getByRole('link', { name: 'Map', exact: true }).click();
   await expect(page.getByText(UNAVAILABLE)).toBeVisible({ timeout: 30_000 });
   // Google calls no hook for this: its dialog is what gives it away.
   await expect.poll(() => seen.counted).toEqual(['opened:larger', 'failed:google']);

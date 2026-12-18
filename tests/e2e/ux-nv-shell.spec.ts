@@ -285,7 +285,8 @@ test('UX-NV-8: the account menu on the avatar holds the name and context, Profil
     .click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: 'What are you looking for?' })).toBeVisible();
-  await expect(mainNav(page).getByRole('link')).toHaveText(['Search', 'Saved', 'Enquiries']);
+  await expect(mainNav(page).getByRole('link')).toHaveText(['Saved', 'Enquiries']);
+  await expect(page.getByRole('search')).toBeVisible();
 
   await (await openAccountMenu(page)).getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
@@ -332,14 +333,24 @@ test('UX-NV-19, UX-NV-21: the renting side has the same bar, with Search, Saved 
     // Search is the public site's first screen, and where the renting side opens.
     await page.goto('/');
     await expect(page).toHaveURL(/\/$/);
-    await expect(nav.getByRole('link', { name: 'Search' })).toHaveAttribute('aria-current', 'page');
+    if (viewport.width <= 900) {
+      await expect(nav.getByRole('link', { name: 'Search' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      await expect(nav.getByRole('link')).toHaveText(['Search', 'Saved', 'Enquiries']);
+      await expect(nav.getByText('Account', { exact: true })).toBeVisible();
+    } else {
+      await expect(nav.getByRole('link')).toHaveText(['Saved', 'Enquiries']);
+      await expect(page.getByRole('search')).toBeVisible();
+    }
     await expect(page.getByRole('heading', { name: 'What are you looking for?' })).toBeVisible();
     await expectAccessible(page);
     await screenshot(page, `nv-renting-search-${width}`);
   }
 
   // UX-NV-8, UX-AC-13: a person who only rents sees the ways to let in the menu, and no
-  // agency settings. "List a home" is in the header beside it.
+  // agency settings. The header has no duplicate listing action.
   const menu = await openAccountMenu(page);
   await expect(page.getByRole('dialog', { name: 'Account' }).getByText('Renting')).toBeVisible();
   await expect(menu.getByRole('menuitem')).toHaveText([
@@ -359,11 +370,11 @@ test('UX-NV-19, UX-NV-21: the renting side has the same bar, with Search, Saved 
   await expect(nav.getByRole('link', { name: 'Enquiries 120 things need you' })).toBeVisible();
 });
 
-test('UX-NV-20: a signed-out visitor sees the wordmark, "List a home" and "Sign in", and signing in moves nothing', async ({
+test('UX-NV-20: guests have one listing action and one sign-in action, and search stays centred after sign-in', async ({
   page,
 }) => {
   test.slow();
-  const places: Record<string, { mark: number; signInRight: number; signInLeft: number }> = {};
+  const positions = new Map<string, number>();
   for (const [width, viewport] of widths) {
     await page.setViewportSize(viewport);
     await page.goto('/');
@@ -377,24 +388,30 @@ test('UX-NV-20: a signed-out visitor sees the wordmark, "List a home" and "Sign 
     const header = page.getByRole('banner');
     const listAHome = header.getByRole('link', { name: 'List a home' });
     const signInLink = header.getByRole('link', { name: 'Sign in' });
-    await expect(wordmark(page)).toHaveAttribute('href', '/');
     await expect(header.getByRole('link')).toHaveCount(3);
-    // No destinations until someone signs in, and so no tab bar.
-    await expect(mainNav(page)).toHaveCount(0);
-    // The three sit on one row: the wordmark on the left, then "List a home", then "Sign in".
-    const [mark, list, signInBox] = [
-      await box(wordmark(page)),
-      await box(listAHome),
-      await box(signInLink),
-    ];
-    expect(mark.x + mark.width).toBeLessThan(list.x);
-    expect(list.x + list.width).toBeLessThanOrEqual(signInBox.x);
-    expect(signInBox.y + signInBox.height).toBeLessThanOrEqual(64);
-    places[width] = {
-      mark: mark.x,
-      signInLeft: signInBox.x,
-      signInRight: signInBox.x + signInBox.width,
-    };
+    await expect(listAHome).toHaveCount(1);
+    await expect(signInLink).toHaveCount(1);
+    const list = await box(listAHome);
+    const signInBox = await box(signInLink);
+    const search = await box(header.getByRole('search'));
+    positions.set(width, search.x + search.width / 2);
+    expect(search.x + search.width / 2).toBeCloseTo(viewport.width / 2, 0);
+    expect(list.x + list.width).toBeLessThanOrEqual(signInBox.x + 1);
+    if (viewport.width > 900) {
+      await expect(wordmark(page)).toHaveAttribute('href', '/');
+      const mark = await box(wordmark(page));
+      expect(mark.x + mark.width).toBeLessThan(search.x);
+      expect(search.x + search.width).toBeLessThanOrEqual(list.x);
+      expect(signInBox.y + signInBox.height).toBeLessThanOrEqual(64);
+    } else {
+      await expect(wordmark(page)).toBeHidden();
+      await expect(mainNav(page).getByRole('link')).toHaveText([
+        'Search',
+        'List a home',
+        'Sign in',
+      ]);
+      expect(signInBox.y).toBeGreaterThanOrEqual(viewport.height - 65);
+    }
     await expectNoSidewaysScroll(page);
     await expectAccessible(page);
     await screenshot(page, `nv-signed-out-${width}`);
@@ -414,22 +431,24 @@ test('UX-NV-20: a signed-out visitor sees the wordmark, "List a home" and "Sign 
   await expect(page).toHaveURL(/\/sign-in\?next=%2Flettings%2Fnew$/);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 
-  // Signed in, "Sign in" has become the avatar, in its place, and nothing else has moved.
+  // The account replaces sign-in without shifting the search field.
   await signIn(page, uniqueEmail('aoife'));
   for (const [width, viewport] of widths) {
     await page.setViewportSize(viewport);
     await page.goto('/?rent=1');
     const header = page.getByRole('banner');
     await expect(header.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
-    await expect(header.getByRole('link', { name: 'List a home' })).toBeVisible();
-    const before = places[width]!;
+    await expect(header.getByRole('link', { name: 'List a home' })).toHaveCount(0);
     const account = await box(avatar(page));
-    expect((await box(wordmark(page))).x).toBe(before.mark);
-    // The avatar sits where "Sign in" was, at the same right-hand edge (its circle is 4px in).
-    expect(Math.abs(account.x + account.width - before.signInRight)).toBeLessThanOrEqual(4);
-    expect(account.x).toBeGreaterThanOrEqual(before.signInLeft);
-    const list = await box(header.getByRole('link', { name: 'List a home' }));
-    expect(list.x + list.width).toBeLessThanOrEqual(account.x);
+    const search = await box(header.getByRole('search'));
+    expect(search.x + search.width / 2).toBeCloseTo(positions.get(width)!, 0);
+    if (viewport.width > 900) {
+      expect(account.x).toBeGreaterThan(search.x + search.width);
+      expect(account.y + account.height).toBeLessThanOrEqual(64);
+    } else {
+      expect(account.y).toBeGreaterThanOrEqual(viewport.height - 65);
+    }
+    await expectNoSidewaysScroll(page);
   }
 });
 

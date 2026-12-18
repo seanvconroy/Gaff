@@ -180,7 +180,7 @@ test('M62, M58: other spellings go to the one address, and a filter makes the se
   // A place's page with a filter is that search, at the first screen's address.
   await page.goto(`${TRAMORE}?beds=3`);
   await expect(page).toHaveURL(/\/\?where=tramore&beds=3$/);
-  await expect(page.getByRole('list', { name: '1 home fits what you asked' })).toBeVisible();
+  await expect(page.getByRole('list', { name: '1 home' })).toBeVisible();
   // M58: the search for the place alone has its page as its canonical address.
   await page.goto('/?where=tramore');
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(

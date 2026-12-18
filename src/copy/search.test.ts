@@ -21,6 +21,7 @@ import {
   cardWhere,
   cardWords,
   chipLabel,
+  compactFilter,
   chipsOf,
   featureWords,
   fitHeading,
@@ -607,3 +608,19 @@ it.each([true, false])(
     expect(cardHeading(words).line).toBe(words.facts);
   },
 );
+
+describe('compact applied filters', () => {
+  it('keeps a single value and counts choices within the same group', () => {
+    expect(compactFilter('type', { type: ['house'] }, 'House')).toBe('House');
+    expect(compactFilter('type', { type: ['house', 'apartment'] }, 'House or apartment')).toBe(
+      '2 home types',
+    );
+    expect(compactFilter('furnishing', { furnishing: ['furnished', 'unfurnished'] }, '')).toBe(
+      '2 furnishing options',
+    );
+  });
+  it('keeps both ends of a range and the lower bound on beds', () => {
+    expect(compactFilter('rent', { minRent: 1500, maxRent: 2300 }, '')).toBe('€1,500–€2,300');
+    expect(compactFilter('beds', { beds: 2 }, '')).toBe('2+ beds');
+  });
+});

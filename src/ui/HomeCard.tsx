@@ -12,6 +12,7 @@ import styles from './HomeCard.module.css';
 export function HomeGrid({
   label,
   labelledBy,
+  comparison = false,
   beside = false,
   children,
 }: {
@@ -19,6 +20,8 @@ export function HomeGrid({
   label?: string;
   /** M57: in a column beside the search map, as many across as fit (at most two), not three. */
   beside?: boolean;
+  /** One comparison row per result, stacking at narrower list widths. */
+  comparison?: boolean;
   /** The id of the heading that names the list ("Live"). */
   labelledBy?: string;
   children: ReactNode;
@@ -26,6 +29,7 @@ export function HomeGrid({
   return (
     <ul
       className={styles.grid}
+      data-comparison={comparison || undefined}
       data-beside={beside || undefined}
       aria-label={label}
       aria-labelledby={labelledBy}
@@ -54,6 +58,7 @@ export function HomeCard({
   href,
   title,
   titleNote,
+  rentAboveTitle,
   facts,
   line,
   when,
@@ -75,6 +80,8 @@ export function HomeCard({
   title: string;
   /** What follows the title in the same line, at an ordinary weight: "a month". */
   titleNote?: string;
+  /** Keep rent first when the public address is the linked heading. */
+  rentAboveTitle?: { figure: string; per: string };
   /** What the home is, in ink under the title: "2 bed · 1 bath · Apartment". */
   facts?: string;
   /** One quiet line in words: "Viewings · 8 of 14 booked", or in search where the home is. */
@@ -121,6 +128,7 @@ export function HomeCard({
   const id = useId();
   const described = [
     tag ? `${id}-tag` : '',
+    rentAboveTitle ? `${id}-rent` : '',
     facts ? `${id}-facts` : '',
     line ? `${id}-line` : '',
     when ? `${id}-when` : '',
@@ -168,7 +176,13 @@ export function HomeCard({
             loading="lazy"
           />
         ) : null}
-        <Heading className={styles.heading}>
+        {rentAboveTitle ? (
+          <p id={`${id}-rent`} className={styles.heading}>
+            {rentAboveTitle.figure}
+            <span className={styles.titleNote}> {rentAboveTitle.per}</span>
+          </p>
+        ) : null}
+        <Heading className={rentAboveTitle ? styles.location : styles.heading}>
           <Link
             href={href}
             className={styles.title}
@@ -192,12 +206,12 @@ export function HomeCard({
           </p>
         ) : null}
         {line ? (
-          <p id={`${id}-line`} className={styles.line}>
+          <p id={`${id}-line`} className={`${styles.line} ${styles.location}`}>
             {line}
           </p>
         ) : null}
         {when ? (
-          <p id={`${id}-when`} className={styles.line}>
+          <p id={`${id}-when`} className={`${styles.line} ${styles.available}`}>
             {when}
           </p>
         ) : null}
@@ -207,7 +221,7 @@ export function HomeCard({
           </p>
         ))}
         {listed ? (
-          <p id={`${id}-listed`} className={styles.line}>
+          <p id={`${id}-listed`} className={`${styles.line} ${styles.posted}`}>
             {listed}
           </p>
         ) : null}

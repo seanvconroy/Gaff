@@ -19,9 +19,9 @@ export const RANELAGH_PIN = '€2,250 a month, 2-bed apartment · Ranelagh, Dubl
 /** The words searched for, which must never reach Google. */
 export const SEARCHED = ['where=', 'ranelagh'];
 
-/** The list of homes found, by its heading: "3 homes", or "3 homes fit what you asked". */
+/** The list of homes found, by its national heading or number of matches. */
 export const fits = (page: Page): Locator =>
-  page.getByRole('list', { name: /fits? what you asked$|^(\d+|Over 1,000) homes?$/ });
+  page.getByRole('list', { name: /^Homes (to rent )?in Ireland$|^(\d+|Over 1,000) homes?$/ });
 
 /** A phone, without the device list's browser choice (the project has made it). */
 const { defaultBrowserType: _browser, ...pixel } = devices['Pixel 7'];

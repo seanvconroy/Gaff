@@ -9,7 +9,6 @@ import {
   filtersFromParams,
   hasFilters,
   orderFromParams,
-  saysWhere,
   searchHref,
 } from '@/domain/search/filters';
 import { canonicalSearchPath } from '@/domain/search/place-pages';
@@ -19,7 +18,6 @@ import { enquiriesNeedingThem } from '@/server/renter/enquiries';
 import { savedHomeRefs } from '@/server/saved/homes';
 import { openKeptSearch } from '@/server/saved/searches';
 import { coldMark } from '@/server/ops/cold';
-import { nearbyForRequest } from '@/server/search/nearby';
 import { resolveSearch } from '@/server/search/where';
 import type { Saver } from '../(site)/_search/Results';
 import { SearchView } from '../(site)/_search/SearchView';
@@ -53,7 +51,7 @@ export async function generateMetadata({
  * A search is its address (UX-SR-12): the filters' values and nothing else. Nobody needs an
  * account, and nothing is recorded against anyone (UX-SR-11).
  *
- * UX-SR-8, M57 (BA-5, Q51): the map beside the results at 900px and up, and behind "Map" below
+ * UX-SR-8, M57 (BA-5, Q51): on demand, the map beside the results above 900px and on its own below
  * it, on Google Maps where it's set up (the stand-in otherwise). The list is complete without it.
  * There is no map for robots (M132), or where the map is switched off (M135).
  */
@@ -67,6 +65,7 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
   // search someone signed in to save.
   const opening =
     person?.side === 'renting' &&
+    query.view !== 'map' &&
     !hasFilters(filtersFromParams(query)) &&
     (await arrivingFromOutside())
       ? { needsThem: await enquiriesNeedingThem(person.userId) }
@@ -85,17 +84,15 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
   // M132: no map for robots, so Google's script never loads and no map load is billed for them.
   const robot = isLikelyBot((await headers()).get('user-agent'));
   const map = robot ? null : mapSettings();
-  // UX-SR-28: a search that names no place opens on the homes near the renter. A robot is
-  // nowhere, and the list it reads is every home.
-  const nearby = saysWhere(filters) || robot ? null : await nearbyForRequest();
+  // Location suggestions can use the rough county. A search without a place covers Ireland
+  // in both views, so opening the map never changes which homes match.
+  const showMap = Boolean(map && query.view === 'map');
   // WP-23: the hearts and "Save search" know what this person already keeps.
   const saver: Saver = person
     ? {
         signedIn: true,
         savedRefs: await savedHomeRefs(person.userId),
-        kept: searching
-          ? await openKeptSearch(person.userId, nearby ? { ...filters, box: nearby } : filters)
-          : null,
+        kept: searching ? await openKeptSearch(person.userId, filters) : null,
       }
     : { signedIn: false };
   return (
@@ -108,7 +105,7 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
       places={places}
       saver={saver}
       map={map}
-      nearby={nearby}
+      showMap={showMap}
       keepRent={rent === '1'}
       order={orderFromParams(query)}
       understood={
@@ -117,7 +114,7 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
           <p className={styles.unclear} role="status">
             {searchCopy.unclear}{' '}
             {maybe?.where ? (
-              <Link href={searchHref(maybe.filters, { rent: rent === '1' })}>
+              <Link href={searchHref(maybe.filters, { map: showMap, rent: rent === '1' })}>
                 {searchCopy.didYouMean(maybe.placeName)}
               </Link>
             ) : (

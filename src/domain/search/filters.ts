@@ -603,6 +603,8 @@ export function orderFromParams(params: Params): SearchOrder {
 
 /** What a search's address carries beside its filters. */
 export interface SearchKeep {
+  /** Presentation only. Never part of matching, pin queries or a saved search. */
+  map?: boolean;
   /** `rent=1`, for someone who chose renting without finishing first run. */
   rent?: boolean;
   /** UX-SR-22: the order, when it isn't newest first. */
@@ -610,13 +612,14 @@ export interface SearchKeep {
 }
 
 /**
- * The address of a search (UX-SR-12), to share or reopen. `keep` carries the two settings that
- * aren't filters: the order of the results (UX-SR-22), and `rent=1`, for someone who chose
+ * The address of a search (UX-SR-12), to share or reopen. `keep` carries the settings that
+ * aren't filters: the view, the order of the results (UX-SR-22), and `rent=1`, for someone who chose
  * renting without finishing first run (src/domain/navigation/context.ts).
  */
 export function searchHref(filters: SearchFilters, keep: SearchKeep = {}): string {
   const params = new URLSearchParams(filtersToParams(filters));
   if (keep.order && keep.order !== 'newest') params.set(ORDER_PARAM, keep.order);
+  if (keep.map) params.set('view', 'map');
   if (keep.rent) params.set('rent', '1');
   const query = params.toString();
   return query ? `/?${query}` : '/';

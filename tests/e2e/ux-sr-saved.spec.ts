@@ -434,17 +434,19 @@ test('UX-SR-10, UX-SR-13: a drawn area is saved with its search, named on Saved,
   // A square round the middle of Dingle, as a search's address carries it, with two bedrooms.
   const square = 'spg}Hn}u}@?ovA~p@??nvA';
   await page.goto(`/?draw=${encodeURIComponent(square)}&beds=2`);
-  const chips = page.getByRole('list', { name: 'What Gaff understood' });
+  const results = page.getByRole('main');
   // Q75: where a search looks, a drawn area included, is said in the search box.
   await expect(page.getByRole('combobox', { name: 'What are you looking for?' })).toHaveValue(
     'Drawn area near Dingle',
   );
-  await chips.getByRole('button', { name: 'Save search' }).click();
+  await results.getByRole('button', { name: 'Save search' }).click();
   await saveFromSheet(page);
   await expect(page.getByRole('status').filter({ hasText: 'Search saved' })).toBeVisible();
-  await expect(
-    chips.getByRole('link', { name: 'Search saved. Open your saved searches' }),
-  ).toBeVisible();
+  await expect(results.getByText('Search saved.')).toBeVisible();
+  await expect(results.getByRole('link', { name: 'Manage alerts' })).toHaveAttribute(
+    'href',
+    '/saved',
+  );
 
   // Saved names it by the area it is near, and opens the same search, drawn on the map.
   await page.goto('/saved');
@@ -453,6 +455,7 @@ test('UX-SR-10, UX-SR-13: a drawn area is saved with its search, named on Saved,
   await expectAccessible(page);
   await saved.click();
   await expect(page).toHaveURL(/[?&]draw=/);
+  await page.getByRole('link', { name: 'Map', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible();
   // It is already saved: the chip says so.
   await expect(
@@ -544,9 +547,8 @@ test('UX-SR-43: a mail app’s own unsubscribe is one post, and opening its addr
   await page.goto('/?where=listowel&beds=1');
   await page.getByRole('button', { name: 'Save search' }).first().click();
   await saveFromSheet(page);
-  await expect(
-    page.getByRole('link', { name: 'Search saved. Open your saved searches' }),
-  ).toBeVisible();
+  await expect(page.getByRole('main').getByText('Search saved.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Manage alerts' })).toHaveAttribute('href', '/saved');
   await aHomeGoesLive({
     address: '2 Church Street',
     area: 'Listowel',

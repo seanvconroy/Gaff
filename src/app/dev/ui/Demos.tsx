@@ -1,6 +1,6 @@
 'use client';
 
-import { Bell, ChevronDown, Copy, Pencil, Share2, Trash2 } from 'lucide-react';
+import { ChevronDown, Copy, Pencil, Share2, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { listedRent } from '@/copy/map';
 import { formatEuro } from '@/lib/format';
@@ -10,7 +10,7 @@ import { AccountMenu } from '@/ui/AccountMenu';
 import { type AddressOption, AddressSearch } from '@/ui/AddressSearch';
 import { Button } from '@/ui/Button';
 import { Chips } from '@/ui/Chips';
-import { FilterChips, filterChipClass, filterChipWideOnly } from '@/ui/FilterChips';
+import { FilterChips } from '@/ui/FilterChips';
 import { HeartButton } from '@/ui/HeartButton';
 import { Keywords } from '@/ui/Keywords';
 import { CodeInput } from '@/ui/CodeInput';
@@ -573,7 +573,6 @@ function SearchBoxParts() {
         ]}
         submitLabel="Search"
         action={() => toast.show({ message: 'Searched' })}
-        primary={false}
         suggest={findDemoPlaces}
         placeIn={(typed) => (/\d/.test(typed) ? null : typed.trim().toLowerCase())}
         reads={(typed) => (/2.?bed/i.test(typed) ? ['2+ bedrooms'] : [])}
@@ -588,25 +587,18 @@ function SearchBoxParts() {
       <FilterChips
         label="What Gaff understood"
         filtersLabel="Filters"
-        extra={
-          <button
-            type="button"
-            className={filterChipClass}
-            onClick={() => toast.show({ message: 'Save search pressed' })}
-          >
-            <Bell size={16} strokeWidth={2} aria-hidden="true" />
-            <span>
-              Save<span className={filterChipWideOnly}> search</span>
-            </span>
-          </button>
-        }
-        count={4}
-        countSuffix="in use"
+        moreLabel="More applied filters"
         chips={[
-          { key: 'maxRent', label: 'Up to €2,400 a month' },
-          { key: 'beds', label: '2+ bedrooms' },
-          { key: 'moveIn', label: 'Move in', applied: false },
-          { key: 'musts', label: '2 features' },
+          { key: 'maxRent', title: 'Price', label: 'Up to €2,400', applied: true, pinned: true },
+          { key: 'beds', title: 'Bedrooms', label: '2+ beds', applied: true, pinned: true },
+          { key: 'moveIn', title: 'Move in', label: 'Move in', applied: false, pinned: 'desktop' },
+          {
+            key: 'musts',
+            title: 'Features',
+            label: '2 features',
+            detail: 'Parking, Pets allowed',
+            applied: true,
+          },
         ]}
         onFilters={() => toast.show({ message: 'Filters pressed' })}
         onChip={(key) => toast.show({ message: `Chip pressed: ${key}` })}

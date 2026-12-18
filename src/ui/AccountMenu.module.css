@@ -19,3 +19,38 @@
   overflow-wrap: anywhere;
   color: var(--color-ink-muted);
 }
+
+.tab {
+  display: none;
+}
+
+.wide {
+  display: flex;
+}
+
+@media (width <= 900px) {
+  .wide {
+    display: none;
+  }
+
+  .tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    font-family: var(--type-body-family);
+    font-size: var(--type-caption-size);
+    line-height: var(--type-caption-line);
+    font-weight: var(--type-title-weight);
+    color: var(--color-ink-muted);
+  }
+
+  .account:has(.tab) {
+    margin: 0;
+  }
+
+  .account:has(.tab) > button {
+    width: 100%;
+    height: var(--size-bar);
+  }
+}

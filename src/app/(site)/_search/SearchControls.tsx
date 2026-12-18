@@ -3,6 +3,7 @@ import { facilityIcons } from '@/ui/facility-icons';
 
 import {
   ArrowUpDown,
+  ChevronDown,
   Bath,
   BedSingle,
   Building2,
@@ -14,7 +15,6 @@ import {
   Wifi,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import type { BBox } from '@/domain/places/geo';
 import {
   type FormEvent,
   type ReactNode,
@@ -25,11 +25,11 @@ import {
   useState,
 } from 'react';
 import {
-  bedWords,
+  compactFilter,
   chipsOf,
   featureWords,
+  moveWords,
   plusWords,
-  rentWords,
   searchCopy,
   withinWords,
 } from '@/copy/search';
@@ -49,7 +49,6 @@ import {
   type Must,
   musts,
   paramNames,
-  saysWhere,
   type SearchFilters,
   searchHref,
   type SearchKeep,
@@ -75,13 +74,9 @@ import styles from './search.module.css';
  * UX-SR-3, UX-SR-17 to UX-SR-19, Q75: the chips that say what a search asks, and the controls
  * behind them. Where a search looks isn't here: it is in the search bar (`SearchField`).
  *
- * Q88: how far round the place to look is here, as its own chip, "Distance", first on the bar
- * while the search has a place that can take one: "This area only", or a distance past it, as
- * Rightmove and Zoopla ask it. It is in the Filters sheet too, first.
- *
- * The bar: "Filters", which opens every filter in one sheet, in the order people decide; then
- * Price and Bedrooms, which are always there (Q84); then a chip for whatever else is in use.
- * A chip opens its own choices, beside itself above 900px and as a sheet below it.
+ * Distance sits in the search bar for places that can take it. The row starts with Price,
+ * Bedrooms and, on desktop, Move in. Each additional group opens its own editor, including
+ * from the overflow sheet. Filters always opens all of them.
  *
  * Nothing here opens a list to pick from: a rent is typed, a number of rooms is stepped to, a
  * date is picked from a calendar, and everything else is a chip to press. What is asked from
@@ -89,10 +84,7 @@ import styles from './search.module.css';
  * fit as each choice is made ("Show closest homes" when none does), and "Clear". Pressing the
  * button makes the search's address from the controls' values alone (UX-SR-12).
  *
- * The count is asked of Gaff with the same values a search's address holds, and nothing else:
- * except that a search which names no place is counted where its homes are shown, in the box
- * near the renter that the list and the map opened on (UX-SR-28). The button's number is always
- * the number of homes its press shows.
+ * The count and the results use the same search. Without a chosen area both cover Ireland.
  */
 
 /** What a sheet shows: every filter, or the few asked together that a chip opens. */
@@ -113,13 +105,19 @@ const panels = {
 type OnePanel = keyof typeof panels;
 type Panel = 'all' | OnePanel;
 
-const panelOf = (key: FilterKey): OnePanel =>
-  (Object.keys(panels) as OnePanel[]).find((panel) =>
-    (panels[panel] as readonly FilterKey[]).includes(key),
-  )!;
-
-/** UX-SR-17: always on the bar, set or not. */
-const pinned = ['rent', 'beds'] as const satisfies readonly OnePanel[];
+const groupOrder = [
+  'rent',
+  'beds',
+  'type',
+  'furnishing',
+  'musts',
+  'baths',
+  'moveIn',
+  'listed',
+  'lease',
+  'keywords',
+  'ber',
+] as const satisfies readonly OnePanel[];
 const typeIcons: Record<SearchType, LucideIcon> = {
   apartment: Building2,
   studio: BedSingle,
@@ -178,19 +176,15 @@ const withoutKeys = (filters: SearchFilters, keys: readonly FilterKey[]): Search
   return rest;
 };
 
-/** The search to count: as its address has it, in the box the homes are shown in (`nearby`). */
-const queryOf = (filters: SearchFilters, nearby: BBox | null) =>
-  new URLSearchParams(
-    filtersToParams(nearby && !saysWhere(filters) ? { ...filters, box: nearby } : filters),
-  ).toString();
+const queryOf = (filters: SearchFilters) =>
+  new URLSearchParams(filtersToParams(filters)).toString();
 
 export function SearchControls({
   filters,
   keep,
   today,
   priceChart = false,
-  save,
-  nearby = null,
+  distanceOnly,
   distance = null,
 }: {
   filters: SearchFilters;
@@ -200,10 +194,8 @@ export function SearchControls({
   today: string;
   /** UX-SR-41 (Q79): the chart of rents over the price's boxes. Off unless the copy turns it on. */
   priceChart?: boolean;
-  /** "Save search", beside Filters (UX-SR-10). */
-  save?: ReactNode;
-  /** UX-SR-28: the box near the renter that a search naming no place shows its homes in. */
-  nearby?: BBox | null;
+  /** Only the distance control, in the location bar. */
+  distanceOnly?: boolean;
   /** Q88: what a distance means to the search's place. Null: no place, or one that takes none. */
   distance?: DistanceOf | null;
 }) {
@@ -219,59 +211,34 @@ export function SearchControls({
       if (opener?.isConnected) opener.focus();
     });
   };
-  const now = new Date();
-  const inUse = (keys: readonly FilterKey[]) => keys.some((key) => filters[key] !== undefined);
-  const pinnedLabel: Record<(typeof pinned)[number], () => string> = {
-    rent: () => rentWords(filters),
-    beds: () => bedWords(filters),
-  };
-  /** What has its own place on the bar, or none: where the search looks is in the search bar. */
-  const placed: readonly FilterKey[] = [
-    ...whereKeys,
-    ...pinned.flatMap((each) => panels[each] as readonly FilterKey[]),
-    ...musts,
-  ];
-  const others = chipsOf(
-    filters,
-    filterKeys.filter((key) => !placed.includes(key)),
-    now,
-  ).map((chip) => ({ key: panelOf(chip.key), label: chip.label, applied: true }));
-  const chips: FilterChip[] = [
-    // Q88: the distance round the place, while there is a place that can take one.
-    ...(distance
-      ? [
-          {
-            key: 'within',
-            label:
-              filters.within === undefined
-                ? searchCopy.labels.within
-                : distance.reach === 'near'
-                  ? withinWords(filters.within)
-                  : plusWords(filters.within),
-            applied: filters.within !== undefined,
-          },
-        ]
-      : []),
-    ...pinned.map((each) => {
-      const applied = inUse(panels[each]);
-      return {
-        key: each,
-        label: applied ? pinnedLabel[each]() : searchCopy.pinned[each],
+  const chips: FilterChip[] = groupOrder.flatMap((key) => {
+    const applied = panels[key].some((k) => filters[k] !== undefined);
+    const pinned = key === 'moveIn' ? 'desktop' : key === 'rent' || key === 'beds';
+    if (!applied && !pinned) return [];
+    const detail =
+      key === 'keywords'
+        ? filters.keywords?.join(', ')
+        : chipsOf(filters, panels[key], new Date(today + 'T12:00Z'))
+            .map((c) => c.label)
+            .join(', ');
+    const title = titles[key];
+    const label = applied
+      ? key === 'musts'
+        ? featureWords(filters)
+        : compactFilter(key, filters, detail || title)
+      : title;
+    return [
+      {
+        key,
+        title,
+        detail: applied ? detail : undefined,
+        label,
+        short: key === 'beds' && !applied ? 'Beds' : undefined,
         applied,
-      };
-    }),
-    // Q75: the features asked for are one chip, in the order of the sheet.
-    ...others.filter((chip) => orderOf(chip.key) < orderOf('musts')),
-    ...(inUse(musts) ? [{ key: 'musts', label: featureWords(filters), applied: true }] : []),
-    ...others.filter((chip) => orderOf(chip.key) > orderOf('musts')),
-  ];
-  // What "Filters" counts: each thing asked of a home, and not where the search looks.
-  const count =
-    chipsOf(
-      filters,
-      filterKeys.filter((key) => !(whereKeys as readonly FilterKey[]).includes(key)),
-      now,
-    ).length - Math.max(0, musts.filter((must) => filters[must]).length - 1);
+        pinned,
+      },
+    ];
+  });
   const go = (next: SearchFilters) => {
     if (panel) close();
     router.push(searchHref(wholeSearch(next), keep));
@@ -286,29 +253,45 @@ export function SearchControls({
   };
   return (
     <>
-      <FilterChips
-        label={searchCopy.understood}
-        filtersLabel={searchCopy.filters}
-        count={count}
-        countSuffix={searchCopy.inUse}
-        extra={save}
-        chips={chips}
-        onFilters={(button) => {
-          from.current = button;
-          setPanel('all');
-        }}
-        onChip={(key, button) => {
-          from.current = button;
-          setPanel(key as OnePanel);
-        }}
-      />
+      {distanceOnly ? (
+        <button
+          className={styles.distance}
+          type="button"
+          aria-haspopup="dialog"
+          onClick={(e) => {
+            from.current = e.currentTarget;
+            setPanel('within');
+          }}
+        >
+          {filters.within === undefined
+            ? searchCopy.labels.within
+            : distance?.reach === 'near'
+              ? withinWords(filters.within)
+              : plusWords(filters.within)}
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
+      ) : (
+        <FilterChips
+          label={searchCopy.understood}
+          filtersLabel={searchCopy.filters}
+          moreLabel={searchCopy.moreApplied}
+          chips={chips}
+          onFilters={(button) => {
+            from.current = button;
+            setPanel('all');
+          }}
+          onChip={(key, button) => {
+            from.current = button;
+            setPanel(key as OnePanel);
+          }}
+        />
+      )}
       {panel ? (
         <FilterSheet
           key={panel}
           panel={panel}
           anchor={panel === 'all' ? undefined : from}
           filters={filters}
-          nearby={nearby}
           distance={distance}
           today={today}
           priceChart={priceChart}
@@ -320,8 +303,6 @@ export function SearchControls({
     </>
   );
 }
-
-const orderOf = (panel: string) => Object.keys(panels).indexOf(panel);
 
 /** What the count says of the search the sheet holds. */
 interface Counted {
@@ -353,7 +334,6 @@ function FilterSheet({
   panel,
   anchor,
   filters,
-  nearby,
   distance,
   today,
   priceChart,
@@ -364,7 +344,6 @@ function FilterSheet({
   panel: Panel;
   anchor?: RefObject<HTMLElement | null>;
   filters: SearchFilters;
-  nearby: BBox | null;
   distance: DistanceOf | null;
   today: string;
   priceChart: boolean;
@@ -374,7 +353,7 @@ function FilterSheet({
 }) {
   const formId = useId();
   /** The search the controls hold now, as it would be counted. Null: a value is wrong. */
-  const [draft, setDraft] = useState<string | null>(() => queryOf(filters, nearby));
+  const [draft, setDraft] = useState<string | null>(() => queryOf(filters));
   const [counted, setCounted] = useState<{ query: string; answer: Counted } | null>(null);
 
   useEffect(() => {
@@ -425,11 +404,10 @@ function FilterSheet({
         id={formId}
         panel={panel}
         base={filters}
-        nearby={nearby}
         distance={distance}
         today={today}
         priceChart={priceChart}
-        onChange={(next) => setDraft(next ? queryOf(next, nearby) : null)}
+        onChange={(next) => setDraft(next ? queryOf(next) : null)}
         onShow={onShow}
       />
     </Sheet>
@@ -449,7 +427,6 @@ function FilterForm({
   id,
   panel,
   base,
-  nearby,
   distance,
   today,
   priceChart,
@@ -460,8 +437,6 @@ function FilterForm({
   panel: Panel;
   /** The search the controls start from. */
   base: SearchFilters;
-  /** The box the homes are shown in when the search names no place: the chart counts there too. */
-  nearby: BBox | null;
   /** Q88: what a distance means to the search's place, or null where there is none to ask. */
   distance: DistanceOf | null;
   today: string;
@@ -477,8 +452,9 @@ function FilterForm({
    */
   const held = useRef<Record<string, string>>({});
   const [others, setOthers] = useState(() =>
-    queryOf({ ...base, minRent: undefined, maxRent: undefined }, nearby),
+    queryOf({ ...base, minRent: undefined, maxRent: undefined }),
   );
+  const [latest, setLatest] = useState(base.moveTo ?? '');
   const [earliest, setEarliest] = useState(base.moveFrom ?? '');
   const [errors, setErrors] = useState<{ dates?: string }>({});
   const [allFeatures, setAllFeatures] = useState(() =>
@@ -517,6 +493,9 @@ function FilterForm({
       max,
       beds: text('beds'),
       baths: text('baths'),
+      // A relative date from a sentence or a saved search survives other filter edits.
+      // An explicit date range takes precedence in wholeSearch.
+      when: text('when'),
       earliest: from,
       latest: to,
       minlease: text('minlease'),
@@ -557,7 +536,7 @@ function FilterForm({
     const now = read();
     onChange(now);
     // What the price chart is counted over: the search as it stands, less its price.
-    if (now) setOthers(queryOf({ ...now, minRent: undefined, maxRent: undefined }, nearby));
+    if (now) setOthers(queryOf({ ...now, minRent: undefined, maxRent: undefined }));
   };
   /** A stepper or a calendar has a new value. */
   const hold = (name: string, value: string) => {
@@ -681,6 +660,17 @@ function FilterForm({
       ) : null}
       {shows('moveIn') ? (
         <Section heading={all ? searchCopy.groups.move : null}>
+          {base.moveWhen && !earliest && !latest ? (
+            <Chips
+              name="when"
+              type="checkbox"
+              legend={words.moveWhen}
+              hideLegend
+              wrap
+              options={[{ value: base.moveWhen, label: moveWords(base) }]}
+              defaultValue={base.moveWhen}
+            />
+          ) : null}
           <div className={styles.dates}>
             <DateField
               name="earliest"
@@ -701,7 +691,10 @@ function FilterForm({
               min={earliest && earliest > today ? earliest : today}
               defaultValue={base.moveTo ?? ''}
               placeholder={searchCopy.any}
-              onChange={(value) => hold('latest', value)}
+              onChange={(value) => {
+                setLatest(value);
+                hold('latest', value);
+              }}
             />
           </div>
           {errors.dates ? <FieldError id={`${id}-dates`}>{errors.dates}</FieldError> : null}

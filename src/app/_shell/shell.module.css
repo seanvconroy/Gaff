@@ -52,6 +52,7 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
+    padding-top: var(--space-1);
     padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
   }
 
@@ -86,5 +87,15 @@
   .aboveTabs {
     max-width: none;
     padding: 0;
+  }
+}
+
+.shell:has([data-search]) .main:not(:has([data-wide-page])) {
+  padding-top: var(--space-4);
+}
+
+@media (width <= 900px) {
+  .shell:has([data-search]) .main:not(:has([data-wide-page])) {
+    padding-top: var(--space-1);
   }
 }

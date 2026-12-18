@@ -1,9 +1,10 @@
 import { readMoreFacts } from '@/domain/lettings/more-facts';
 import { and, count, eq, gt, inArray } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { db, withOrg, withSystem } from '@/db/client';
 import {
   decisions,
+  developments,
   events,
   lettingPhotos,
   lettings,
@@ -17,8 +18,6 @@ import { placedPoint } from '@/domain/map/pin';
 import { resetEnvForTests } from '@/lib/env';
 import { checkListing } from '@/server/trust/checks';
 import { findMember, type Member } from '@/server/auth/member';
-import { photoStore } from '@/adapters/photos';
-import { publicDevelopmentPage } from '@/server/developments/public';
 import { publicHomePage, publicHomesForSearch } from '@/server/homes/public-homes';
 import { goLiveGateFor, isShownOnGaff } from '@/server/lettings/go-live';
 import { setHomePoint } from '@/server/lettings/location';
@@ -28,9 +27,8 @@ import { seedTestCopy } from '@/server/dev/seed';
 import { keepSeededHomes } from '@/server/dev/seed-upkeep';
 import { sweepFreshness } from '@/server/lettings/freshness';
 import { seedListers } from '@/server/dev/seed-homes';
-import { developments as developmentsTable } from '@/db/schema';
 import { aPng } from '../fixtures/photos';
-import { aRegisterEntry } from './helpers';
+import { aLiveLetting, createTestMember, createTestPerson } from './helpers';
 
 /**
  * BA-4: the test copy's seed, against the real database. The seeded homes are taken off Gaff
@@ -39,20 +37,8 @@ import { aRegisterEntry } from './helpers';
 
 const emails = seedListers.map((lister) => lister.person.email);
 const singles = seedListers.flatMap((lister) => lister.homes);
-const seedDevelopments = seedListers.flatMap((lister) => lister.developments ?? []);
-const developmentHomes = seedDevelopments.flatMap((d) => d.types.flatMap((type) => type.homes));
-/** Every home the seed makes: on their own, and in developments (BA-15). */
-const HOMES = singles.length + developmentHomes.length;
-/** Every picture the seed adds: homes', floor plans, developments' and their types'. */
-const PICTURES =
-  singles.reduce((n, home) => n + home.photos.length + (home.floorPlan ? 1 : 0), 0) +
-  seedDevelopments.reduce(
-    (n, development) =>
-      n +
-      development.photos.length +
-      development.types.reduce((t, type) => t + type.photos.length + (type.floorPlan ? 1 : 0), 0),
-    0,
-  );
+const HOMES = singles.length;
+const PICTURES = singles.reduce((n, home) => n + home.photos.length + (home.floorPlan ? 1 : 0), 0);
 
 async function seededMembers(): Promise<Member[]> {
   const rows = await db()
@@ -104,22 +90,6 @@ async function seededLettingIds(): Promise<string[]> {
   }
   return ids;
 }
-
-beforeAll(async () => {
-  // The sample register's two agencies, as the daily job's first refresh leaves them. The seed
-  // refreshes the register itself only when they're missing, which would touch other tests'.
-  await aRegisterEntry({
-    licenceNumber: '001239',
-    registeredName: 'Liffey Quay Estates Limited',
-    tradingName: 'Liffey Quay',
-    county: 'Dublin',
-  });
-  await aRegisterEntry({
-    licenceNumber: '001236',
-    registeredName: 'Corrib Homes Limited',
-    county: 'Galway',
-  });
-});
 
 afterAll(async () => {
   const ids = await seededLettingIds();
@@ -173,48 +143,36 @@ describe('BA-4: the test copy’s seed', () => {
     expect(await db().select().from(users).where(inArray(users.email, emails))).toEqual([]);
   });
 
-  it('BA-4, BA-15: seeds two confirmed agencies and a verified landlord, with nine homes and two developments, all live', async () => {
+  it('BA-4: seeds three verified private landlords with nine live individual homes', async () => {
     const report = await seedTestCopy();
-    expect(HOMES).toBe(22);
+    expect(HOMES).toBe(9);
     expect(report).toMatchObject({
       listers: { created: 3, existing: 0, skipped: 0 },
       homes: { added: HOMES, existing: 0, finished: 0, closed: 0, notLive: 0 },
-      developments: { created: 2, existing: 0, homes: developmentHomes.length },
-      // A pin for each home on its own, and one for each development, which its homes share.
-      pinsPlaced: singles.length + seedDevelopments.length,
+      agencyListingsRetired: 0,
+      pinsPlaced: HOMES,
       viewingTimesAdded: HOMES * 2,
-      registerLoaded: false,
     });
     expect(report.photosAdded).toBe(PICTURES);
 
     const members = await seededMembers();
-    expect(members.map((m) => m.organisationKind).sort()).toEqual([
-      'agency',
-      'agency',
-      'private_landlord',
-    ]);
-    const orgs = await db()
-      .select()
-      .from(organisations)
-      .where(
-        inArray(
-          organisations.id,
-          members.map((m) => m.organisationId),
-        ),
-      );
+    expect(members).toHaveLength(3);
+    const orgIds = members.map((member) => member.organisationId);
+    expect(
+      await withSystem((tx) =>
+        tx
+          .select({ id: developments.id })
+          .from(developments)
+          .where(inArray(developments.organisationId, orgIds)),
+      ),
+    ).toEqual([]);
+    const orgs = await db().select().from(organisations).where(inArray(organisations.id, orgIds));
     for (const org of orgs) {
-      if (org.kind === 'agency') {
-        expect(org.confirmedAt, org.name).not.toBeNull();
-        expect(['001236', '001239']).toContain(org.psraLicenceNumber);
-        // Q43, UX-LS-16: its office number, and its logo, made through the logo pipeline.
-        expect(org.phone, org.name).toMatch(/^020 91/);
-        expect(org.logoKey, org.name).not.toBeNull();
-        expect((await photoStore().get(org.logoKey!))?.contentType).toBe('image/png');
-      } else {
-        expect(org.identityVerifiedAt).not.toBeNull();
-        expect(org.phone).toBeNull();
-        expect(org.logoKey).toBeNull();
-      }
+      expect(org.kind).toBe('private_landlord');
+      expect(org.identityVerifiedAt).not.toBeNull();
+      expect(org.psraLicenceNumber).toBeNull();
+      expect(org.phone).toBeNull();
+      expect(org.logoKey).toBeNull();
     }
   }, 120_000);
 
@@ -224,18 +182,13 @@ describe('BA-4: the test copy’s seed', () => {
     for (const member of await seededMembers()) {
       const { gate } = await goLiveGateFor(member);
       expect(gate).toEqual({ open: true });
-      const lister = seedListers.find((l) =>
-        member.organisationKind === 'private_landlord'
-          ? l.kind === 'private_landlord'
-          : l.kind === 'agency',
-      )!;
       const rows = await withOrg(member.organisationId, (tx) =>
         tx
-          .select({ id: lettings.id, developmentId: lettings.developmentId })
+          .select({ id: lettings.id })
           .from(lettings)
           .where(eq(lettings.organisationId, member.organisationId)),
       );
-      for (const { id, developmentId } of rows) {
+      for (const { id } of rows) {
         homes += 1;
         const detail = (await getLetting(member, id))!;
         const address = detail.letting.addressLine1;
@@ -258,13 +211,14 @@ describe('BA-4: the test copy’s seed', () => {
         ).toEqual({ outcome: 'clear' });
         // UX-LS-12: photos enough to fill the page's grid of five.
         expect(detail.photos.length, address).toBeGreaterThanOrEqual(5);
-        if (!developmentId) {
-          // BA-14: what renters ask is in the further facts now (floor, heating and the rest),
-          // with the free-text facts beside them: more than three in all, and four or more.
-          const more = Object.keys(readMoreFacts(detail.letting.moreFacts)).length;
-          expect(more, address).toBeGreaterThanOrEqual(4);
-          expect(detail.facts.length + more, address).toBeGreaterThan(3);
-        }
+        expect(detail.letting.developmentId, address).toBeNull();
+        expect(detail.letting.unitTypeId, address).toBeNull();
+        expect(detail.letting.landlordId, address).toBeNull();
+        // BA-14: what renters ask is in the further facts now (floor, heating and the rest),
+        // with the free-text facts beside them: more than three in all, and four or more.
+        const more = Object.keys(readMoreFacts(detail.letting.moreFacts)).length;
+        expect(more, address).toBeGreaterThanOrEqual(4);
+        expect(detail.facts.length + more, address).toBeGreaterThan(3);
         expect(placedPoint(detail.letting), address).not.toBeNull();
         expect(
           detail.sessions.filter((s) => s.startsAt > new Date()).length,
@@ -285,13 +239,11 @@ describe('BA-4: the test copy’s seed', () => {
         expect(page?.state, address).toBe('live');
         if (page?.state === 'live') {
           expect(page.home.photos.length).toBeGreaterThanOrEqual(5);
-          // UX-LS-15: the page's map, with the home at its pin or, a landlord's, near it.
-          expect(page.where, address).not.toBeNull();
-          expect(page.where!.approximate).toBe(member.organisationKind === 'private_landlord');
-          // UX-LS-16: an agency's logo beside its homes; never a person's.
-          expect(page.home.logo === null).toBe(member.organisationKind === 'private_landlord');
+          expect(page.where?.approximate, address).toBe(true);
+          expect(page.home.logo).toBeNull();
+          expect(page.home.lister).toMatchObject({ kind: 'landlord', identityVerified: true });
+          expect(page.home.unit).toBeNull();
         }
-        expect(lister).toBeDefined();
       }
       // The pin is where the lister put it, in the area its address names (M126).
       const pinned = await withOrg(member.organisationId, (tx) =>
@@ -305,40 +257,11 @@ describe('BA-4: the test copy’s seed', () => {
             ),
           ),
       );
-      // A development's homes share their development's pin, placed once.
       expect(pinned.map((e) => (e.data as { check: string }).check)).toEqual(
-        rows.filter((row) => !row.developmentId).map(() => 'inside'),
+        rows.map(() => 'inside'),
       );
     }
     expect(homes).toBe(HOMES);
-  });
-
-  it('BA-15, UX-LS-17: each development has its page, with its types, their photos, its pin and its agency', async () => {
-    const rows = await withSystem((tx) =>
-      tx
-        .select({ name: developmentsTable.name, ref: developmentsTable.publicRef })
-        .from(developmentsTable)
-        .where(
-          inArray(
-            developmentsTable.name,
-            seedDevelopments.map((d) => d.name),
-          ),
-        ),
-    );
-    expect(rows.map((row) => row.name).sort()).toEqual(seedDevelopments.map((d) => d.name).sort());
-    for (const row of rows) {
-      const seeded = seedDevelopments.find((d) => d.name === row.name)!;
-      const page = (await publicDevelopmentPage(row.ref))!;
-      expect(page.types.map((type) => type.name)).toEqual(seeded.types.map((t) => t.type.name));
-      expect(page.free).toBe(seeded.types.reduce((n, type) => n + type.homes.length, 0));
-      expect(page.point).not.toBeNull();
-      expect(page.logo).not.toBeNull();
-      expect(page.phone).toMatch(/^020 91/);
-      expect(page.photos).toHaveLength(
-        seeded.photos.length + seeded.types.reduce((n, type) => n + type.photos.length, 0),
-      );
-      for (const type of page.types) expect(type.photo, type.name).not.toBeNull();
-    }
   });
 
   it('BA-4: runs again without changing anything', async () => {
@@ -347,30 +270,29 @@ describe('BA-4: the test copy’s seed', () => {
     expect(report).toEqual({
       listers: { created: 0, existing: 3, skipped: 0 },
       homes: { added: 0, existing: HOMES, finished: 0, closed: 0, notLive: 0 },
-      developments: { created: 0, existing: 2, homes: 0 },
+      agencyListingsRetired: 0,
       photosAdded: 0,
       pinsPlaced: 0,
       viewingTimesAdded: 0,
-      registerLoaded: false,
     });
     expect(await footprint()).toEqual(before);
   });
 
   it('BA-4: keeps what a tester changed, and tops up viewing times later on', async () => {
-    const [agency] = (await seededMembers()).filter((m) => m.organisationKind === 'agency');
-    const [first, second] = await withOrg(agency!.organisationId, (tx) =>
+    const landlord = (await seededMembers()).find((m) => m.email === 'ann.power@example.ie')!;
+    const [first, second] = await withOrg(landlord.organisationId, (tx) =>
       tx
         .select({ id: lettings.id })
         .from(lettings)
-        .where(eq(lettings.organisationId, agency!.organisationId))
+        .where(eq(lettings.organisationId, landlord.organisationId))
         .orderBy(lettings.createdAt),
     );
     // A tester adds a photo and moves a pin on one home, and closes another.
-    const photosBefore = (await getLetting(agency!, first!.id))!.photos.length;
-    expect((await addPhoto(agency!, first!.id, aPng([90, 140, 200]))).ok).toBe(true);
+    const photosBefore = (await getLetting(landlord, first!.id))!.photos.length;
+    expect((await addPhoto(landlord, first!.id, aPng([90, 140, 200]))).ok).toBe(true);
     const moved = { lat: 53.3251, lng: -6.2551 };
-    expect((await setHomePoint(agency!, first!.id, moved)).ok).toBe(true);
-    await withOrg(agency!.organisationId, (tx) =>
+    expect((await setHomePoint(landlord, first!.id, moved)).ok).toBe(true);
+    await withOrg(landlord.organisationId, (tx) =>
       tx.update(lettings).set({ status: 'withdrawn' }).where(eq(lettings.id, second!.id)),
     );
 
@@ -383,11 +305,11 @@ describe('BA-4: the test copy’s seed', () => {
     // Every live home had none ahead of then, so each gets two more.
     expect(report.viewingTimesAdded).toBe((HOMES - 1) * 2);
 
-    const detail = (await getLetting(agency!, first!.id))!;
+    const detail = (await getLetting(landlord, first!.id))!;
     expect(detail.photos).toHaveLength(photosBefore + 1);
     expect(placedPoint(detail.letting)).toEqual(moved);
-    expect((await getLetting(agency!, second!.id))!.letting.status).toBe('withdrawn');
-    const ahead = await withOrg(agency!.organisationId, (tx) =>
+    expect((await getLetting(landlord, second!.id))!.letting.status).toBe('withdrawn');
+    const ahead = await withOrg(landlord.organisationId, (tx) =>
       tx
         .select({ id: viewingSessions.id })
         .from(viewingSessions)
@@ -398,18 +320,18 @@ describe('BA-4: the test copy’s seed', () => {
 
   it('M49 (BA-13): each run counts as its listers saying every home is still available', async () => {
     const members = await seededMembers();
-    const [agency] = members.filter((m) => m.organisationKind === 'agency');
-    const [live] = await withOrg(agency!.organisationId, (tx) =>
+    const landlord = members[0]!;
+    const [live] = await withOrg(landlord.organisationId, (tx) =>
       tx
         .select({ id: lettings.id, ref: lettings.publicRef })
         .from(lettings)
         .where(
-          and(eq(lettings.organisationId, agency!.organisationId), eq(lettings.status, 'live')),
+          and(eq(lettings.organisationId, landlord.organisationId), eq(lettings.status, 'live')),
         )
         .limit(1),
     );
     // A home that stepped back while the test copy sat undeployed.
-    await withOrg(agency!.organisationId, (tx) =>
+    await withOrg(landlord.organisationId, (tx) =>
       tx.update(lettings).set({ staleAt: new Date() }).where(eq(lettings.id, live!.id)),
     );
     expect(await publicHomePage(live!.ref)).toBeNull();
@@ -429,10 +351,9 @@ describe('BA-4: the test copy’s seed', () => {
 
   it('BA-4, M49: between deploys, the daily upkeep keeps every seeded home on Gaff', async () => {
     const members = await seededMembers();
-    const [agency] = members.filter((m) => m.organisationKind === 'agency');
     const live = await withSystem((tx) =>
       tx
-        .select({ id: lettings.id, ref: lettings.publicRef, org: lettings.organisationId })
+        .select({ id: lettings.id, ref: lettings.publicRef })
         .from(lettings)
         .where(
           and(
@@ -447,7 +368,7 @@ describe('BA-4: the test copy’s seed', () => {
     // One home was closed by a tester, earlier in this file.
     expect(live).toHaveLength(HOMES - 1);
     // Three weeks with no deploy: nobody answered for the made-up listers, and one stepped back.
-    const stale = live.find((home) => home.org === agency!.organisationId)!;
+    const stale = live[0]!;
     await withSystem((tx) =>
       tx.update(lettings).set({ staleAt: new Date() }).where(eq(lettings.id, stale.id)),
     );
@@ -488,4 +409,40 @@ describe('BA-4: the test copy’s seed', () => {
       ).toEqual({ asked: 0, steppedBack: 0 });
     }
   }, 60_000);
+
+  it('unpublishes only the old agency samples and leaves other listings alone', async () => {
+    const team = await createTestPerson({ email: 'seed@team.gaff.test' });
+    const agency = await createTestMember();
+    await db()
+      .update(users)
+      .set({ email: 'ann@liffey-quay.test' })
+      .where(eq(users.id, agency.userId));
+    await db()
+      .update(organisations)
+      .set({ psraLicenceNumber: '001239', confirmedBy: team.id })
+      .where(eq(organisations.id, agency.organisationId));
+
+    const old = await aLiveLetting(agency, { addressLine1: '19 Millbrook Avenue' });
+    const unit = await aLiveLetting(agency, { addressLine1: 'Apartment 5, The Boatyard' });
+    const other = await aLiveLetting(agency);
+    const relet = await aLiveLetting(agency, { addressLine1: '19 Millbrook Avenue' });
+    await withOrg(agency.organisationId, (tx) =>
+      tx
+        .update(lettings)
+        .set({ previousLettingId: old.lettingId })
+        .where(eq(lettings.id, relet.lettingId)),
+    );
+
+    expect((await seedTestCopy()).agencyListingsRetired).toBe(2);
+    for (const { lettingId } of [old, unit]) {
+      expect((await getLetting(agency, lettingId))?.letting).toMatchObject({
+        onGaff: false,
+        status: 'live',
+      });
+    }
+    for (const { lettingId } of [other, relet]) {
+      expect((await getLetting(agency, lettingId))?.letting.onGaff).toBe(true);
+    }
+    expect((await seedTestCopy()).agencyListingsRetired).toBe(0);
+  });
 });

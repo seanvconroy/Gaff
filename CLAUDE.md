@@ -167,7 +167,7 @@ cp .env.example .env   # then set AUTH_SECRET
 pnpm install
 pnpm db:migrate        # apply migrations (also forces RLS, installs the job queue)
 pnpm places:load       # load the place index that search suggests from (once, and after it changes)
-pnpm db:seed           # optional: the test copy's made-up agencies, landlord and nine homes
+pnpm db:seed           # optional: the test copy's three private landlords and nine individual homes
 pnpm dev               # http://localhost:3000; sign-in links appear at /dev/outbox
 pnpm worker            # background jobs
 ```

@@ -1,13 +1,6 @@
-import { and, desc, eq, gt, inArray } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import { db, withOrg } from '@/db/client';
-import {
-  developments,
-  lettings,
-  memberships,
-  organisations,
-  users,
-  viewingSessions,
-} from '@/db/schema';
+import { lettings, memberships, organisations, users, viewingSessions } from '@/db/schema';
 import { viewingSessionSchema, type ViewingSession } from '@/domain/viewings/viewing-session';
 import { env } from '@/lib/env';
 import { irishToday } from '@/lib/format';
@@ -101,6 +94,7 @@ export async function seededLettingOf(member: Member, home: SeedHome): Promise<s
       .where(
         and(
           eq(lettings.organisationId, member.organisationId),
+          isNull(lettings.developmentId),
           eq(lettings.addressLine1, home.letting.addressLine1!),
         ),
       )
@@ -139,22 +133,6 @@ export async function keepFresh(
   return { live: true, cameBack: false };
 }
 
-/** BA-15: the homes of the lister's seeded developments, known by each development's name. */
-async function seededDevelopmentHomes(member: Member, lister: SeedLister): Promise<string[]> {
-  const names = (lister.developments ?? []).map((development) => development.name);
-  if (names.length === 0) return [];
-  const rows = await withOrg(member.organisationId, (tx) =>
-    tx
-      .select({ id: lettings.id })
-      .from(lettings)
-      .innerJoin(developments, eq(developments.id, lettings.developmentId))
-      .where(
-        and(eq(lettings.organisationId, member.organisationId), inArray(developments.name, names)),
-      ),
-  );
-  return rows.map((row) => row.id);
-}
-
 /** A made-up lister as the seed left them, or null where the seed hasn't made them. */
 async function seededMember(lister: SeedLister): Promise<Member | null> {
   const [found] = await db()
@@ -162,17 +140,7 @@ async function seededMember(lister: SeedLister): Promise<Member | null> {
     .from(users)
     .innerJoin(memberships, eq(memberships.userId, users.id))
     .innerJoin(organisations, eq(organisations.id, memberships.organisationId))
-    .where(
-      and(
-        eq(users.email, lister.person.email),
-        lister.kind === 'agency'
-          ? and(
-              eq(organisations.kind, 'agency'),
-              eq(organisations.psraLicenceNumber, lister.licenceNumber!),
-            )
-          : eq(organisations.kind, 'private_landlord'),
-      ),
-    )
+    .where(and(eq(users.email, lister.person.email), eq(organisations.kind, 'private_landlord')))
     .limit(1);
   return found ? findMember(found.userId, found.organisationId) : null;
 }
@@ -188,14 +156,9 @@ export async function keepSeededHomes(now: Date = new Date()): Promise<UpkeepRep
   for (const lister of seedListers) {
     const member = await seededMember(lister);
     if (!member) continue;
-    const lettingIds: string[] = [];
     for (const home of lister.homes) {
       const lettingId = await seededLettingOf(member, home);
-      if (lettingId) lettingIds.push(lettingId);
-    }
-    // BA-15: and the homes of its made-up developments.
-    lettingIds.push(...(await seededDevelopmentHomes(member, lister)));
-    for (const lettingId of lettingIds) {
+      if (!lettingId) continue;
       const kept = await keepFresh(member, lettingId, now);
       if (!kept.live) continue;
       report.homes += 1;

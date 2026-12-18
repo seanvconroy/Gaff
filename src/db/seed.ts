@@ -1,5 +1,5 @@
 /**
- * BA-4: seeds the test copy with made-up agencies, a private landlord and their homes
+ * BA-4: seeds the test copy with private landlords and their individual homes
  * (src/server/dev/seed.ts).
  *
  *   pnpm db:seed            seed this database now (never production)

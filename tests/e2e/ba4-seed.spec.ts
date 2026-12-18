@@ -74,7 +74,7 @@ async function expectNoBrokenImages(page: Page): Promise<void> {
 }
 
 const journeys = [
-  // An agency's home, in Galway.
+  // A private landlord's home in Galway.
   {
     width: '390',
     viewport: phone,

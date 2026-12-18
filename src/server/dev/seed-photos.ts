@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import sharp from 'sharp';
 
 /**
  * BA-4: the test copy's photos (data/seed-photos), real photos of homes, so the made-up homes
@@ -38,15 +39,26 @@ export function seedPhotoFile(photo: SeedPhoto, framing: Framing): string {
 
 /** The photo as a lister's phone would send it. */
 export async function seedPhoto(photo: SeedPhoto, framing: Framing): Promise<Buffer> {
-  return readFile(seedPhotoFile(photo, framing));
+  const file = seedPhotoFile(photo, framing);
+  if (framing === 'right') return readFile(file);
+  // Earlier copies still hold the agencies' full and left photos, even off Gaff. Give the
+  // new owners distinct crops so their listings pass the usual cross-lister check (M29).
+  const image = sharp(file);
+  const { width, height } = await image.metadata();
+  const w = Math.round(width * 0.8);
+  const h = Math.round(height * 0.8);
+  return image
+    .extract({
+      left: framing === 'full' ? width - w : 0,
+      top: framing === 'full' ? 0 : height - h,
+      width: w,
+      height: h,
+    })
+    .jpeg({ quality: 90 })
+    .toBuffer();
 }
 
 /** M44: a lister's floor plan, drawn for the test copy: one drawing a framing. */
 export async function seedFloorPlan(framing: Framing): Promise<Buffer> {
   return readFile(join(SEED_PHOTO_DIR, `floor-plan-${framing}.jpg`));
-}
-
-/** Q89: a made-up agency's made-up logo. */
-export async function seedLogo(name: string): Promise<Buffer> {
-  return readFile(join('data/seed-logos', `${name}.png`));
 }

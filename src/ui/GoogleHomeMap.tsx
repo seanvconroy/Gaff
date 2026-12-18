@@ -3,7 +3,7 @@
 
 import { AdvancedMarker, Map, useMap } from '@vis.gl/react-google-maps';
 import { Minus, Plus } from 'lucide-react';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useLayoutEffect } from 'react';
 import { MAP_BOUNDS } from '@/domain/map/camera';
 import type { MapFailure } from '@/domain/map/counts';
 import type { Scheme } from '@/domain/map/theme';
@@ -19,6 +19,19 @@ import styles from './HomeMap.module.css';
 
 const PIN_ZOOM = 17;
 const AREA_ZOOM = 15;
+
+/** Switching visibility changes the camera, not the Google map instance (a billable load). */
+function LocationCamera({
+  point: { lat, lng },
+  approximate,
+}: Pick<HomeMapProps, 'point' | 'approximate'>) {
+  const map = useMap();
+  useLayoutEffect(() => {
+    if (!map || mapRefused()) return;
+    map.moveCamera({ center: { lat, lng }, zoom: approximate ? AREA_ZOOM : PIN_ZOOM });
+  }, [map, lat, lng, approximate]);
+  return null;
+}
 
 /** The area about an approximate point, in the brand's colour as the stand-in draws it. */
 function Area({ point }: Pick<HomeMapProps, 'point'>) {
@@ -96,6 +109,7 @@ export function GoogleHomeMap({
           headingInteractionEnabled={false}
         >
           <MapWatch onReady={ready} onFailed={failed} />
+          <LocationCamera point={point} approximate={approximate} />
           {approximate ? (
             <Area point={point} />
           ) : (

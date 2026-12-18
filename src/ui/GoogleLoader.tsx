@@ -117,6 +117,36 @@ export function GoogleLoader({
 }
 
 /**
+ * Google can paint the map long before tilesloaded (which waits for every visible tile).
+ * At the deadline only, look for decoded base imagery under the centre of the map. A camera,
+ * the area circle, a marker or Google's logo alone aren't evidence that the map drew.
+ */
+function hasMapAtCentre(map: google.maps.Map): boolean {
+  if (!map.getBounds() || !map.getProjection()) return false;
+  const element = map.getDiv();
+  const view = element.getBoundingClientRect();
+  if (!view.width || !view.height) return false;
+  const x = view.left + view.width / 2;
+  const y = view.top + view.height / 2;
+  const visible = (image: HTMLImageElement) =>
+    image.complete &&
+    image.naturalWidth > 0 &&
+    (image.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true);
+  const tiles = Array.from(element.querySelectorAll<HTMLImageElement>('img[src*="/maps/vt?"]'));
+  // The initial static image can cover a late tile, but on its own may just be a placeholder.
+  if (!tiles.some(visible)) return false;
+  const initial = element.querySelector<HTMLImageElement>(
+    'img[src*="/maps/api/js/StaticMapService"]',
+  );
+  if (initial) tiles.push(initial);
+  return tiles.some((image) => {
+    if (!visible(image)) return false;
+    const box = image.getBoundingClientRect();
+    return box.left <= x && box.right > x && box.top <= y && box.bottom > y;
+  });
+}
+
+/**
  * Inside a <Map>: says when the map has drawn (M131), and when Google has drawn an error or
  * nothing at all (M120).
  */
@@ -133,6 +163,7 @@ export function MapWatch({
     const element = map.getDiv();
     let drawn = false;
     let failed = false;
+    let frame: number | undefined;
     const googleError = () => element.querySelector(GOOGLE_ERROR_VIEWS) !== null;
     const check = () => {
       if (failed || !googleError()) return;
@@ -148,7 +179,7 @@ export function MapWatch({
       drawn = true;
       drawnMaps.add(map);
       // Google's dialog can arrive with the tiles: give it a moment before calling the map ready.
-      requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
         check();
         if (!failed) onReady();
       });
@@ -163,6 +194,12 @@ export function MapWatch({
     const expired = () => {
       timer = undefined;
       if (drawn || failed || document.hidden) return;
+      check();
+      if (failed || mapRefused()) return;
+      if (hasMapAtCentre(map)) {
+        ready();
+        return;
+      }
       failed = true;
       onFailed('timeout');
     };
@@ -176,6 +213,7 @@ export function MapWatch({
     document.addEventListener('visibilitychange', looked);
     arm();
     return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
       observer.disconnect();
       tiles.remove();
       document.removeEventListener('visibilitychange', looked);

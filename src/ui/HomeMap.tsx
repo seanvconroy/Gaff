@@ -2,7 +2,8 @@
 
 import { MapPin, Minus, Plus } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { mapWords } from '@/copy/map';
 import { mapScheme } from '@/domain/map/theme';
 import type { Point } from '@/domain/places/geo';
 import type { MapSettings } from '@/lib/map';
@@ -190,6 +191,10 @@ export function HomeMap({
   const scheme = mapScheme(page, settings.provider !== 'google' || Boolean(settings.mapIdDark));
   const [near, setNear] = useState(false);
   const [failed, setFailed] = useState(false);
+  const fail = useCallback(() => {
+    setFailed(true);
+    onFailure?.();
+  }, [onFailure]);
 
   // Google's map is asked for only when the renter has scrolled near it: most never do.
   useEffect(() => {
@@ -223,14 +228,18 @@ export function HomeMap({
             settings={settings}
             scheme={scheme}
             onReady={onReady}
-            onFailed={() => {
-              setFailed(true);
-              onFailure?.();
-            }}
+            onFailed={fail}
           />
         ) : null
       ) : (
         <StandInMap {...props} streets={streets} />
+      )}
+      {previewAddress && settings.provider === 'static' && (
+        <span className={styles.credit}>
+          <a href="/map-and-place-data" target="_blank" rel="noreferrer">
+            {mapWords.placesCredit}
+          </a>
+        </span>
       )}
       {previewAddress ? (
         <div className={styles.address} aria-live="polite">

@@ -1,3 +1,4 @@
+import { listingAddress } from './location-visibility';
 import { videoTour, tourError } from './video-tour';
 import { addressInput, confirmAddress } from './irish-address';
 import { z } from 'zod';
@@ -194,19 +195,6 @@ export function issue(
 export function firstProblem(v: Listing, photos: number) {
   return listingOrder.find((id) => issue(v, id, photos)) ?? -1;
 }
-export function listingTitle(v: Listing) {
-  return v.type === 'studio' ? 'Studio' : rooms(v) + '-bed ' + v.type;
-}
 export function publicLocation(v: Listing) {
-  const a = v.address;
-  return a
-    ? [
-        v.street ? a.addressLine1 : null,
-        v.street ? a.addressLine2 : null,
-        a.area,
-        a.area.includes(a.county) ? null : a.county,
-      ]
-        .filter(Boolean)
-        .join(', ')
-    : '';
+  return v.address ? listingAddress(v.address, v.street) : '';
 }

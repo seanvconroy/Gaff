@@ -1,3 +1,4 @@
+import { withArea } from '@/domain/lettings/location-visibility';
 /**
  * UX-LP-5, M52 (BA-14): fixed wording sent to someone whose enquiry, from Daft or MyHome, arrived
  * after the home stopped taking enquiries. They aren't added to the letting, so this is the only
@@ -25,7 +26,7 @@ export function enquiriesClosedReply(input: {
     body: [
       hello(input.renterName),
       '',
-      `Thank you for your enquiry about ${input.address}, ${input.area}. ${input.operatorName} has stopped taking new enquiries for this home, so your enquiry hasn’t been added to it.`,
+      `Thank you for your enquiry about ${withArea(input.address, input.area)}. ${input.operatorName} has stopped taking new enquiries for this home, so your enquiry hasn’t been added to it.`,
       '',
       `You can see other homes to rent at ${input.searchUrl}`,
       '',

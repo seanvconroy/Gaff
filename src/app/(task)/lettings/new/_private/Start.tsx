@@ -20,11 +20,13 @@ export async function Start({
   draft,
   fresh,
   pinPage = false,
+  reviewPage = false,
 }: {
   person: CurrentPerson;
   draft?: string;
   fresh: boolean;
   pinPage?: boolean;
+  reviewPage?: boolean;
 }) {
   const { member } = person;
   if (member && !fresh && !draft) {
@@ -50,6 +52,10 @@ export async function Start({
   const phone = member ? await privatePhone(member) : '';
   if (initial.step === 2 && mapSettings()?.provider === 'google' && !pinPage)
     redirect('/lettings/' + draft + '/setup/pin');
+  if (reviewPage && (initial.step !== 14 || mapSettings()?.provider !== 'google'))
+    redirect('/lettings/new?draft=' + draft);
+  if (!reviewPage && initial.step === 14 && mapSettings()?.provider === 'google')
+    redirect('/lettings/' + draft + '/review');
   if (initial.step === 14 && member) await settlePersonIdentity(member.userId);
   const verified = member ? (await goLiveGateFor(member)).gate.open : false;
   const check =

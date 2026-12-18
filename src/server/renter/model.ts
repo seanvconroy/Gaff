@@ -1,4 +1,9 @@
-import { renterLine, viewingArea } from '@/domain/lettings/location-visibility';
+import {
+  renterLine,
+  viewingArea,
+  messageArea,
+  withArea,
+} from '@/domain/lettings/location-visibility';
 import { answersBesideDetails } from '@/copy/fit';
 import { formatRatio } from '@/domain/applications/apply';
 import {
@@ -152,11 +157,11 @@ export function renterModel(
     lister: listerFrom(organisation),
     // UX-PP-5: for the tenant, the home's "From" is the day their tenancy starts.
     home: homeFrom(
-      { ...letting, addressLine1: address },
+      { ...letting, addressLine1: address, area: confirmed ? letting.area : messageArea(letting) },
       status === 'accepted' ? (tenancy?.startDate ?? homeOffer?.startDate ?? null) : null,
     ),
     address,
-    place: `${address}, ${confirmed ? viewingArea(letting) : letting.area}`,
+    place: withArea(address, confirmed ? viewingArea(letting) : messageArea(letting)),
     firstName: firstNameOf(application.fullName),
     fullName: application.fullName,
     email: application.email,

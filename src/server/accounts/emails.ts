@@ -1,4 +1,4 @@
-import { displayLine } from '@/server/lettings/listing-display';
+import { displayTitle } from '@/server/lettings/listing-display';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { emailSender, gaffSender } from '@/adapters/email';
@@ -465,7 +465,7 @@ export async function sendAccountEmail(payload: unknown, attemptKey = ''): Promi
 async function sendReportOutcome(caseId: string, app: string): Promise<void> {
   const found = await withSystem(async (tx) => {
     const [decided] = await tx
-      .select({ decision: listingCases.decision, address: displayLine })
+      .select({ decision: listingCases.decision, address: displayTitle })
       .from(listingCases)
       .innerJoin(lettings, eq(lettings.id, listingCases.lettingId))
       .where(eq(listingCases.id, caseId));

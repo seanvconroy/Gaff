@@ -136,10 +136,10 @@ export async function mapCard(ref: string, now = new Date()): Promise<MapCard | 
   return {
     id: home.ref,
     href: home.href,
-    title: formatRent(home.home.monthlyRentCents),
-    per: rentParts(0).per,
-    facts: cardFacts(home.home),
-    line: cardWhere(home.home),
+    title: home.home.more?.listing ? cardWhere(home.home) : formatRent(home.home.monthlyRentCents),
+    per: home.home.more?.listing ? '' : rentParts(0).per,
+    facts: home.home.more?.listing ? formatRent(home.home.monthlyRentCents) : cardFacts(home.home),
+    line: home.home.more?.listing ? cardFacts(home.home) : cardWhere(home.home),
     free: availableFrom(home.home.availableFrom, irishToday(now)),
     photos: cardPhotosOf(home),
   };

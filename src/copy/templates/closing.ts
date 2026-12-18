@@ -1,3 +1,4 @@
+import { withArea } from '@/domain/lettings/location-visibility';
 import { formatDate } from '@/lib/format';
 
 /**
@@ -28,8 +29,8 @@ export function lettingClosedEmail(input: {
       hello(input.renterName),
       '',
       input.outcome === 'let'
-        ? `${input.address}, ${input.area}, has now been let, so ${input.operatorName} has closed enquiries for it. If you’ve agreed to rent it, ${input.operatorName} will be in touch with you directly.`
-        : `${input.operatorName} has decided not to let ${input.address}, ${input.area}, for now, so enquiries for it are closed.`,
+        ? `${withArea(input.address, input.area)}, has now been let, so ${input.operatorName} has closed enquiries for it. If you’ve agreed to rent it, ${input.operatorName} will be in touch with you directly.`
+        : `${input.operatorName} has decided not to let ${withArea(input.address, input.area)}, for now, so enquiries for it are closed.`,
       '',
       `Thank you for your interest. We’ll delete your details from Gaff by ${formatDate(input.deleteOn)}.`,
       '',

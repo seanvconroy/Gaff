@@ -1,4 +1,4 @@
-import { cardWords, saveLabel } from '@/copy/search';
+import { cardHeading, cardWords, saveLabel } from '@/copy/search';
 import { homePageHref } from '@/domain/search/links';
 import type { HomeOnGaff } from '@/server/search/homes';
 import { HomeCard, HomeGrid } from '@/ui/HomeCard';
@@ -49,10 +49,7 @@ export function SimilarHomes({
             <HomeCard
               key={home.id}
               href={homePageHref(home.id)}
-              title={words.rent.figure}
-              titleNote={words.rent.per}
-              facts={words.facts}
-              line={words.where}
+              {...cardHeading(words)}
               when={words.available}
               listed={words.listed}
               logo={home.logo}

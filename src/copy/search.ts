@@ -1,3 +1,4 @@
+import { listingAddress } from '@/domain/lettings/location-visibility';
 import { facilityLabels } from '@/domain/lettings/facilities';
 import {
   type BerBand,
@@ -508,7 +509,22 @@ const typeWords: Record<string, string> = {
 };
 
 /** UX-SR-6: where a home is, as its card says it: "Ranelagh, Dublin 6", "Bray, Co. Wicklow". */
-export function cardWhere(home: { area: string; county: string }): string {
+type CardLocation = {
+  area: string;
+  county: string;
+  addressLine1?: string;
+  more?: { listing?: { street: boolean } };
+  facts?: { listing?: { street: boolean } } | readonly string[];
+};
+function privateCardAddress(home: CardLocation) {
+  const listing =
+    home.more?.listing ?? (home.facts && 'listing' in home.facts ? home.facts.listing : undefined);
+  if (listing)
+    return listingAddress({ ...home, addressLine1: home.addressLine1 ?? '' }, listing.street);
+}
+export function cardWhere(home: CardLocation): string {
+  const address = privateCardAddress(home);
+  if (address) return address;
   if (` ${normalise(home.area)} `.includes(` ${normalise(home.county)} `)) return home.area;
   return `${home.area}, ${home.county === 'Dublin' ? 'Dublin' : `Co. ${home.county}`}`;
 }
@@ -517,12 +533,14 @@ export function cardWhere(home: { area: string; county: string }): string {
  * A home in one line, where it is named and not shown: what a heart saves, what a pin stands
  * for, an alert's subject. "2-bed apartment · Ranelagh, Dublin 6".
  */
-export function cardLine(home: {
-  bedrooms: number;
-  propertyType: string;
-  area: string;
-  county: string;
-}): string {
+export function cardLine(
+  home: CardLocation & {
+    bedrooms: number;
+    propertyType: string;
+  },
+): string {
+  const address = privateCardAddress(home);
+  if (address) return address;
   const kind =
     home.propertyType === 'studio' || home.bedrooms === 0
       ? 'Studio'
@@ -581,19 +599,18 @@ export function cardListed(liveAt: Date, now = new Date()): string {
  * where it has one.
  */
 export function cardWords(
-  home: {
+  home: CardLocation & {
     rentCents: number;
     bedrooms: number;
     bathrooms: number | null;
     propertyType: string;
-    area: string;
-    county: string;
     availableFrom: string;
     liveAt: Date;
   },
   now = new Date(),
 ) {
   return {
+    ...(privateCardAddress(home) && { listingTitle: cardWhere(home) }),
     rent: rentParts(home.rentCents),
     facts: cardFacts(home),
     where: cardWhere(home),
@@ -606,3 +623,11 @@ export function cardWords(
 
 /** The heart's name for a screen reader: "Save 2-bed apartment · Ranelagh, Dublin 6". */
 export const saveLabel = (line: string) => `Save ${line}`;
+
+/** Keep address-led listings consistent in results, Saved and similar homes. */
+export function cardHeading(words: ReturnType<typeof cardWords>) {
+  const { rent, listingTitle, where, facts } = words;
+  return listingTitle
+    ? { title: listingTitle, facts: rent.figure + ' ' + rent.per, line: facts }
+    : { title: rent.figure, titleNote: rent.per, facts, line: where };
+}

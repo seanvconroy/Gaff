@@ -314,6 +314,16 @@ function LiveHome({
           </>
         }
       />
+      {tour ? (
+        // M44: a link out to the tour. Gaff never loads or plays it.
+        <p className={styles.tour}>
+          <a href={tour.href} target="_blank" rel="noopener noreferrer nofollow">
+            {copy.tour(tour.host)}
+            <ExternalLink size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span className="visually-hidden">{copy.opensElsewhere}</span>
+          </a>
+        </p>
+      ) : null}
       <div className={styles.columns}>
         <div className={styles.content}>
           {/* Q89: a home card's lines in a card's order: where, what, and when. The rent is in
@@ -379,7 +389,7 @@ function LiveHome({
             </section>
           ) : null}
 
-          {features.length > 0 || tour ? (
+          {features.length > 0 ? (
             <section className={styles.block} aria-labelledby="features">
               <h2 id="features" className={styles.heading}>
                 {copy.features}
@@ -390,16 +400,6 @@ function LiveHome({
                 title={copy.features}
                 showAll={copy.showAllFeatures(features.length)}
               />
-              {tour ? (
-                // M44: a link out to the tour. Gaff never loads or plays it.
-                <p className={styles.tour}>
-                  <a href={tour.href} target="_blank" rel="noopener noreferrer nofollow">
-                    {copy.tour(tour.host)}
-                    <ExternalLink size={16} strokeWidth={1.75} aria-hidden="true" />
-                    <span className="visually-hidden">{copy.opensElsewhere}</span>
-                  </a>
-                </p>
-              ) : null}
             </section>
           ) : null}
 

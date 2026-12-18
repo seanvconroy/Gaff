@@ -1,4 +1,4 @@
-import { renterLine } from '@/domain/lettings/location-visibility';
+import { messageArea, renterLine } from '@/domain/lettings/location-visibility';
 import { and, eq, gt, inArray, isNull, ne } from 'drizzle-orm';
 import { withOrg } from '@/db/client';
 import {
@@ -135,7 +135,7 @@ export async function closeLetting(
           renterName: person.fullName,
           operatorName: organisation!.name,
           address: renterLine(letting),
-          area: letting.area,
+          area: messageArea(letting),
           outcome,
           deleteOn: deleteAfter,
         }),

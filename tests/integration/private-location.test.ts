@@ -2,6 +2,8 @@ import { and, eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 import { withOrg } from '@/db/client';
 import { lettings, messages, viewingSlots } from '@/db/schema';
+import { homeTitle } from '@/domain/homes/home-page';
+import { listLettings } from '@/server/lettings/queries';
 import { publicPoint } from '@/domain/map/pin';
 import { publicHomePage } from '@/server/homes/public-homes';
 import { setHomePoint } from '@/server/lettings/location';
@@ -58,7 +60,12 @@ it('respects the location choice on the home, search map, enquiry and viewing', 
       expect(pin).toMatchObject(location);
       const card = await mapCard(ref);
       expect(card).toBeTruthy();
-      expect(card?.line).toBe('Ranelagh, Dublin 6');
+      const title = street ? '12 Ranelagh Road, Ranelagh, Dublin 6' : 'Ranelagh, Dublin 6';
+      expect(card?.title).toBe(title);
+      expect(pin?.title).toBe(title);
+      expect(page?.state === 'live' && homeTitle(page.home.home)).toBe(title);
+      const dashboard = await listLettings(member);
+      expect(dashboard.find((item) => item.id === lettingId)?.addressLine1).toBe(title);
       expect(JSON.stringify([page, card])).not.toContain('D06 F2X3');
       expect(JSON.stringify(page).includes('12 Ranelagh Road')).toBe(street);
     }
@@ -72,12 +79,17 @@ it('respects the location choice on the home, search map, enquiry and viewing', 
         .where(and(eq(messages.applicationId, id), eq(messages.direction, 'outbound'))),
     );
     expect(replies).toHaveLength(2);
+    for (const reply of replies) {
+      expect(reply.subject).toContain('Ranelagh, Dublin 6');
+      expect(reply.body).not.toContain('Dublin 6, Ranelagh');
+    }
     const model = async () =>
       renterModel((await loadRenterPage(token))!, {
         providers: { identity: true },
         retentionDays: 30,
       });
     expect(JSON.stringify([replies, await model()])).not.toMatch(/12 Ranelagh Road|D06 F2X3/);
+    expect((await model()).place).toBe('Ranelagh, Dublin 6');
     const [slot] = await withOrg(org, (tx) =>
       tx.select().from(viewingSlots).where(eq(viewingSlots.lettingId, lettingId)),
     );

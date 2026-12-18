@@ -93,7 +93,7 @@ export function ListingFlow({
     title.current?.focus({ preventScroll: true });
   }, [step, live, confirming, adjustingPin]);
   useEffect(() => {
-    if (step !== 2 || !id || !map) return;
+    if ((step !== 2 && step !== 14) || !id || !map) return;
     let cancelled = false;
     initialPin(id)
       .then((p) => {
@@ -225,12 +225,18 @@ export function ListingFlow({
       }
       if (next.step === 14) next.editing = false;
       await store(next.step === 15 ? v : next);
-      // A full document change keeps Google's script and CSP on the pin page alone.
-      if (map?.provider === 'google' && (step === 2 || next.step === 2)) {
+      // A full document change keeps Google's map permissions off the input screens.
+      if (
+        map?.provider === 'google' &&
+        next.step !== 15 &&
+        (step === 2 || review || next.step === 2 || next.step === 14)
+      ) {
         window.location.replace(
           next.step === 2
             ? '/lettings/' + idRef.current + '/setup/pin'
-            : '/lettings/new?draft=' + idRef.current,
+            : next.step === 14
+              ? '/lettings/' + idRef.current + '/review'
+              : '/lettings/new?draft=' + idRef.current,
         );
         return;
       }
@@ -386,7 +392,15 @@ export function ListingFlow({
               toggle={() => change({ street: !v.street })}
             />
           ) : review ? (
-            <Review v={v} photos={photos} edit={(i) => void move(i, false, true)} />
+            <Review
+              v={v}
+              photos={photos}
+              today={dates.today}
+              map={previewMap}
+              pin={pin}
+              failed={failed}
+              edit={(i) => void move(i, false, true)}
+            />
           ) : (
             <Fields
               key={step}

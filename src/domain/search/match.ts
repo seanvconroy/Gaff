@@ -57,7 +57,7 @@ export type SearchFacts = Pick<
   tour: boolean;
   listing?: Pick<
     NonNullable<MoreFacts['listing']>,
-    'bikeStorage' | 'stepFree' | 'gardenPatio' | 'balcony' | 'pets' | 'smoking'
+    'street' | 'bikeStorage' | 'stepFree' | 'gardenPatio' | 'balcony' | 'pets' | 'smoking'
   >;
 };
 
@@ -67,6 +67,7 @@ export function searchFactsOf(more: MoreFacts): SearchFacts {
   return {
     ...(listing && {
       listing: {
+        street: listing.street,
         bikeStorage: listing.bikeStorage,
         stepFree: listing.stepFree,
         gardenPatio: listing.gardenPatio,

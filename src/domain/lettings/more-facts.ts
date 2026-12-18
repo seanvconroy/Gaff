@@ -214,6 +214,20 @@ export interface MoreFactLine {
   value: string;
 }
 
+export function bedroomTypes({
+  single,
+  double,
+  twin,
+}: {
+  single: number;
+  double: number;
+  twin: number;
+}) {
+  return [single && single + ' single', double && double + ' double', twin && twin + ' twin']
+    .filter(Boolean)
+    .join(', ');
+}
+
 /**
  * The facts as label and value pairs, in order. The tour link isn't one: it is a link out,
  * shown as a link (`tourLink`). A lift is said either way once the floor or the lift was given.
@@ -250,13 +264,7 @@ export function moreFactLines(facts: MoreFacts): MoreFactLine[] {
         value: permission ? 'Allowed' : 'Yes',
       });
     }
-    const rooms = [
-      single && single + ' single',
-      double && double + ' double',
-      twin && twin + ' twin',
-    ]
-      .filter(Boolean)
-      .join(', ');
+    const rooms = bedroomTypes({ single, double, twin });
     if (rooms) lines.push({ key: 'listing', label: 'Bedroom types', value: rooms });
   }
   if (facts.ensuites)

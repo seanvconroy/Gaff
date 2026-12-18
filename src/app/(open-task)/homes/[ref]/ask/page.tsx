@@ -6,7 +6,7 @@ import { answersAsValues } from '@/domain/criteria/answers';
 import { questionsFor } from '@/domain/criteria/criteria';
 import { signInProviders } from '@/domain/auth/methods';
 import { answersFromSearch, askPlan, carriedFilters } from '@/domain/enquiries/ask-to-view';
-import { homeHref, isPublicRef } from '@/domain/homes/home-page';
+import { homeHref, homeTitle, isPublicRef } from '@/domain/homes/home-page';
 import { answersToOffer } from '@/domain/profile/offer-back';
 import { filtersFromParams, filtersToParams } from '@/domain/search/filters';
 import { formatDate, formatDateTime, irishToday } from '@/lib/format';
@@ -99,7 +99,7 @@ export default async function AskToViewPage({
         .map((provider) => ({ id: provider, label: signInCopy.continueWith(provider) }))}
       attempt={newSignInAttempt()}
       homeHref={shown.href}
-      address={shown.home.addressLine1}
+      address={shown.home.more?.listing ? homeTitle(shown.home) : shown.home.addressLine1}
       operatorName={home.operatorName}
       privacyHref={`/privacy/${home.operatorSlug}`}
       criteria={home.criteria}
@@ -131,7 +131,9 @@ async function Sent({ homeRef, back, typed }: { homeRef: string; back: string; t
       }
     >
       <Outcome tone="success" title={copy.sent.title} headingLevel={1}>
-        {shown ? <p>{shown.home.addressLine1}</p> : null}
+        {shown ? (
+          <p>{shown.home.more?.listing ? homeTitle(shown.home) : shown.home.addressLine1}</p>
+        ) : null}
         {typed ? <p>{copy.sent.checkEmail}</p> : null}
         {home ? <p>{copy.sent.text(home.operatorName)}</p> : null}
         <p>

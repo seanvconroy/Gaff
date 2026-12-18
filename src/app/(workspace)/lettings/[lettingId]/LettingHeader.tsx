@@ -49,7 +49,8 @@ export function LettingHeader({
         <div className={styles.headerText}>
           <h1 className={`${styles.title} type-display`}>{letting.addressLine1}</h1>
           <p className={styles.status}>
-            {letting.area} · {status}
+            {letting.area && letting.area + ' · '}
+            {status}
           </p>
         </div>
         <div className={styles.menu}>{menu}</div>

@@ -1,3 +1,4 @@
+import { listingAddress, withArea } from '@/domain/lettings/location-visibility';
 import { facilityLabels } from '@/domain/lettings/facilities';
 import { moreFactLines } from '@/domain/lettings/more-facts';
 import { firstNameOf } from '@/domain/accounts/first-run';
@@ -187,8 +188,11 @@ function passes(text: string): boolean {
 }
 
 /** The title: the address, as renters know the home. */
-export function homeTitle(home: Pick<HomeFacts, 'addressLine1' | 'area'>): string {
-  return `${home.addressLine1}, ${home.area}`;
+export function homeTitle(
+  home: Pick<HomeFacts, 'addressLine1' | 'area' | 'more'> & { county?: string },
+): string {
+  if (home.more?.listing) return listingAddress(home, home.more.listing.street);
+  return withArea(home.addressLine1, home.area);
 }
 
 /** "€1,850 a month · 2-bed apartment · Furnished". */
@@ -283,12 +287,9 @@ export const FEATURES_SHOWN = 6;
 export function homeFeatures(home: HomeFacts): HomeFeature[] {
   const features: HomeFeature[] = [];
   if (home.more?.listing) {
-    for (const detail of moreFactLines(home.more).filter((line) => line.key === 'listing'))
-      features.push(
-        detail.facility
-          ? { kind: detail.facility, text: facilityLabels[detail.facility] }
-          : { kind: 'fact', text: detail.label + ' · ' + detail.value },
-      );
+    for (const { facility } of moreFactLines(home.more)) {
+      if (facility) features.push({ kind: facility, text: facilityLabels[facility] });
+    }
   }
   const parking = parkingOptions[home.parking as keyof typeof parkingOptions];
   if (parking && home.parking !== 'none')
@@ -339,10 +340,15 @@ export function homeFloorArea(home: Pick<HomeFacts, 'more'>): string | null {
  * pets do (rule 3).
  */
 export function homeLettingPairs(
-  home: Pick<HomeFacts, 'criteria' | 'noSmokingIndoors' | 'furnished'>,
+  home: Pick<HomeFacts, 'criteria' | 'noSmokingIndoors' | 'furnished' | 'more'>,
 ): Array<{ label: string; value: string }> {
   const pairs: Array<{ label: string; value: string }> = [];
   const { criteria } = home;
+  if (home.more?.listing) {
+    for (const { key, facility, label, value } of moreFactLines(home.more)) {
+      if (key === 'listing' && !facility) pairs.push({ label, value });
+    }
+  }
   if (criteria?.moveInBy) {
     pairs.push({ label: 'Move in', value: `By ${formatDayAndMonth(criteria.moveInBy)}` });
   }

@@ -101,6 +101,7 @@ export async function sendSavedSearchEmail(payload: unknown): Promise<void> {
     });
     return [
       {
+        listingTitle: words.listingTitle,
         kind: words.line.split(' · ')[0] ?? '',
         area: home.area,
         rent: formatRent(home.monthlyRentCents),

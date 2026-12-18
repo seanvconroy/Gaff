@@ -1,10 +1,11 @@
 import { listingAddress, withArea } from '@/domain/lettings/location-visibility';
 import { facilityLabels } from '@/domain/lettings/facilities';
-import { moreFactLines } from '@/domain/lettings/more-facts';
+import { bedroomTypes, moreFactLines } from '@/domain/lettings/more-facts';
 import { firstNameOf } from '@/domain/accounts/first-run';
 import { homeWordingReason } from '@/domain/compliance/who-should-apply';
 import {
   type Criteria,
+  describeStay,
   NO_PETS_DETAIL,
   lettingDetailsParts,
   stayOrLonger,
@@ -284,7 +285,7 @@ export const FEATURES_SHOWN = 6;
  * furnishing is in the letting details, and the BER is its badge. "No parking" is a fact worth
  * knowing, so it stays, after what the home has.
  */
-export function homeFeatures(home: HomeFacts): HomeFeature[] {
+export function homeFeatures(home: HomeFacts, privateHome = false): HomeFeature[] {
   const features: HomeFeature[] = [];
   if (home.more?.listing) {
     for (const { facility } of moreFactLines(home.more)) {
@@ -322,6 +323,16 @@ export function homeFeatures(home: HomeFacts): HomeFeature[] {
     const text = fact.trim();
     if (text && passes(text)) features.push({ kind: 'fact', text });
   }
+  if (privateHome && home.more?.listing) {
+    // Match the tile order in Create. Extra details from older listings come last.
+    const order: string[] = Object.keys(facilityLabels);
+    const rank = (feature: HomeFeature) => {
+      if (feature.kind === 'parking' && home.parking === 'none') return order.length;
+      const index = order.indexOf(feature.kind);
+      return index < 0 ? order.length : index;
+    };
+    features.sort((a, b) => rank(a) - rank(b));
+  }
   return features;
 }
 
@@ -341,10 +352,12 @@ export function homeFloorArea(home: Pick<HomeFacts, 'more'>): string | null {
  */
 export function homeLettingPairs(
   home: Pick<HomeFacts, 'criteria' | 'noSmokingIndoors' | 'furnished' | 'more'>,
+  privateHome = false,
 ): Array<{ label: string; value: string }> {
   const pairs: Array<{ label: string; value: string }> = [];
   const { criteria } = home;
-  if (home.more?.listing) {
+  const listing = home.more?.listing;
+  if (!privateHome && home.more?.listing) {
     for (const { key, facility, label, value } of moreFactLines(home.more)) {
       if (key === 'listing' && !facility) pairs.push({ label, value });
     }
@@ -352,11 +365,21 @@ export function homeLettingPairs(
   if (criteria?.moveInBy) {
     pairs.push({ label: 'Move in', value: `By ${formatDayAndMonth(criteria.moveInBy)}` });
   }
-  if (criteria?.minStayMonths) {
+  if (privateHome && (listing || criteria?.minStayMonths)) {
+    const months = criteria?.minStayMonths;
+    pairs.push({
+      label: 'Minimum lease',
+      value: months === 12 ? '1 year' : months ? describeStay(months) : 'No minimum lease',
+    });
+  } else if (criteria?.minStayMonths) {
     pairs.push({ label: 'Lease', value: stayOrLonger(criteria.minStayMonths) });
   }
   const furnished = furnishing[home.furnished as keyof typeof furnishing];
   if (furnished) pairs.push({ label: 'Furnishing', value: furnished });
+  if (privateHome && listing) {
+    const rooms = bedroomTypes(listing);
+    if (rooms) pairs.push({ label: 'Bedroom types', value: rooms });
+  }
   if (criteria?.maxOccupants) {
     pairs.push({ label: 'People', value: `Up to ${criteria.maxOccupants}` });
   }

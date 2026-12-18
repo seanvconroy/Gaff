@@ -405,3 +405,60 @@ describe('UX-LS-12 to UX-LS-14, Q89: the page in a card’s order, and each thin
     expect(features.map((feature) => feature.text)).not.toContain('Suits a professional couple');
   });
 });
+
+describe('Private homes on their own', () => {
+  const listing = {
+    street: false,
+    showPhone: false,
+    depositCents: 0,
+    single: 1,
+    double: 1,
+    twin: 0,
+    pets: false,
+    balcony: true,
+    bikeStorage: true,
+    stepFree: false,
+  };
+  const privateHome: HomeFacts = {
+    ...home,
+    criteria: null,
+    noSmokingIndoors: false,
+    parking: 'space',
+    facts: [],
+    more: { listing, lift: true, appliances: ['dishwasher'], broadband: 'other' },
+  };
+
+  it('keeps rent and deposit out of letting details and groups the rooms after furnishing', () => {
+    expect(homeLettingPairs(privateHome, true)).toEqual([
+      { label: 'Minimum lease', value: 'No minimum lease' },
+      { label: 'Furnishing', value: 'Furnished' },
+      { label: 'Bedroom types', value: '1 single, 1 double' },
+    ]);
+    expect(
+      homeLettingPairs({ ...privateHome, criteria: { minStayMonths: 12, noPets: false } }, true)[0],
+    ).toEqual({ label: 'Minimum lease', value: '1 year' });
+  });
+
+  it('omits bedroom types for studios and makes no lease claim for an older home', () => {
+    expect(
+      homeLettingPairs(
+        { ...privateHome, more: { listing: { ...listing, single: 0, double: 0 } } },
+        true,
+      ),
+    ).toHaveLength(2);
+    expect(homeLettingPairs({ ...privateHome, more: undefined }, true)).toEqual([
+      { label: 'Furnishing', value: 'Furnished' },
+    ]);
+  });
+
+  it('uses the creation order without inferring access or permissions', () => {
+    expect(homeFeatures(privateHome, true).map((f) => f.text)).toEqual([
+      'Parking',
+      'Bike storage',
+      'Broadband',
+      'Lift',
+      'Dishwasher',
+      'Balcony or terrace',
+    ]);
+  });
+});

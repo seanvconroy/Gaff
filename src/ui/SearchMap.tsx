@@ -13,7 +13,16 @@ import {
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { HomeLink, ResultMap, resultPosition } from './HomeLink';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   MAP_UNAVAILABLE,
   homesHere,
@@ -283,7 +292,12 @@ export function SearchMap({
   // M127: the map fits the search's area when the area changes, and at no other time. `fit`
   // is a new object only when a fit is wanted: the providers move the map when it changes.
   const key = cameraKey(area);
-  const [fit, setFit] = useState(() => ({ id: 0, box: startBox(area) }));
+  const resultMap = useContext(ResultMap);
+  const [fit, setFit] = useState<MapProviderProps['fit']>(() => {
+    const bounds = resultPosition()?.bounds;
+    // A previous viewport already includes the map padding.
+    return bounds ? { id: 0, box: bounds, padding: 0 } : { id: 0, box: startBox(area) };
+  });
   const [fittedKey, setFittedKey] = useState(key);
   /** The fit the map last had from the page, as a move of the renter's comes to rest. */
   const fitId = useRef(fit.id);
@@ -365,6 +379,7 @@ export function SearchMap({
   const onMoved = useCallback(
     (box: BBox, byRenter: boolean, settled: MapProjection | null) => {
       view.current = box;
+      resultMap?.remember(box);
       const element = container.current;
       // The pins are laid out for the view the map has come to rest on, by that view's own
       // projection: the last one heard of can be a frame, or a whole move, behind.
@@ -390,7 +405,7 @@ export function SearchMap({
         }
       }, AREA_DELAY_MS);
     },
-    [pinsIn, searchArea],
+    [pinsIn, searchArea, resultMap],
   );
 
   /** UX-SR-13: the drawn areas changed by the renter's hand: the search is these, at once. */
@@ -809,10 +824,10 @@ export function SearchMap({
             <ul className={styles.miniList}>
               {openHomes.map((home) => (
                 <li key={home.id}>
-                  <Link href={`/homes/${home.id}`} className={styles.miniRow} prefetch={false}>
+                  <HomeLink href={`/homes/${home.id}`} className={styles.miniRow} prefetch={false}>
                     <span>{listedRent(home)}</span>
                     <span className={styles.miniLine}>{home.title}</span>
-                  </Link>
+                  </HomeLink>
                 </li>
               ))}
             </ul>
@@ -852,7 +867,7 @@ export function SearchMap({
           ) : null}
           <div className={styles.miniBody}>
             <h2 className={styles.miniTitle}>
-              <Link href={card.href} className={styles.miniLink} prefetch={false}>
+              <HomeLink href={card.href} className={styles.miniLink} prefetch={false}>
                 {card.per && card.title.endsWith(card.per) ? (
                   <>
                     {card.title.slice(0, -card.per.length)}
@@ -861,7 +876,7 @@ export function SearchMap({
                 ) : (
                   card.title
                 )}
-              </Link>
+              </HomeLink>
             </h2>
             {card.facts ? <p>{card.facts}</p> : null}
             <p className={styles.miniLine}>{card.line}</p>

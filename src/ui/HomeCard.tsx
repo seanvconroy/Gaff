@@ -1,5 +1,5 @@
 import { House } from 'lucide-react';
-import Link from 'next/link';
+import { HomeLink } from './HomeLink';
 import { type ReactNode, useId } from 'react';
 import { type CardPhoto, CardPhotos } from './CardPhotos';
 import styles from './HomeCard.module.css';
@@ -183,7 +183,7 @@ export function HomeCard({
           </p>
         ) : null}
         <Heading className={rentAboveTitle ? styles.location : styles.heading}>
-          <Link
+          <HomeLink
             href={href}
             className={styles.title}
             aria-describedby={described || undefined}
@@ -198,7 +198,7 @@ export function HomeCard({
               text for the whole target, and failed it when a link in an open list lay across it.
             */}
             <span className={styles.reach} aria-hidden="true" />
-          </Link>
+          </HomeLink>
         </Heading>
         {facts ? (
           <p id={`${id}-facts`} className={`${styles.detail} ${styles.facts}`}>

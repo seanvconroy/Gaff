@@ -180,18 +180,18 @@ function Camera({
 
   // Only a new fit moves the map: `fit.id` changes when the page asks for one, and never
   // because the search changed in some other way.
-  const { id, box } = fit;
-  const asked = useRef(box);
+  const { id } = fit;
+  const asked = useRef(fit);
   useEffect(() => {
-    asked.current = box;
-  }, [box]);
+    asked.current = fit;
+  }, [fit]);
   /** A fit asked for while the map had no size (hidden behind the list, below 900px). */
   const waiting = useRef(false);
   const fitNow = useCallback(() => {
     if (!map) return;
     pageMoveAt.current = performance.now();
     // A map with no size is fitted when it's next shown.
-    waiting.current = !showBox(map, asked.current);
+    waiting.current = !showBox(map, asked.current.box, asked.current.padding);
   }, [map]);
   useEffect(() => {
     fitNow();
@@ -330,7 +330,10 @@ export function GoogleSearchMap({
         className={styles.google}
         mapId={dark ? settings.mapIdDark : settings.mapId}
         colorScheme={dark ? 'DARK' : 'LIGHT'}
-        defaultBounds={{ ...literal(props.fit.box), padding: fitPadding(besideTheList()) }}
+        defaultBounds={{
+          ...literal(props.fit.box),
+          padding: props.fit.padding ?? fitPadding(besideTheList()),
+        }}
         restriction={{ latLngBounds: literal(MAP_BOUNDS), strictBounds: false }}
         gestureHandling="greedy"
         // Google's own buttons are off: Zoom in and Zoom out are Gaff's (SearchMap). The map

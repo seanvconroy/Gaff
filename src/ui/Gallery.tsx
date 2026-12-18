@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LayoutGrid, X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Button } from './Button';
 import styles from './Gallery.module.css';
@@ -46,12 +46,16 @@ export function Gallery({
   photos,
   label,
   actions,
+  compact = false,
+  tour,
 }: {
   photos: readonly GalleryPhoto[];
   /** What the photos are of: the home's address. */
   label: string;
   /** Q89: Share and Save, over the photos' top right corner, as a card's heart is. */
   actions?: ReactNode;
+  compact?: boolean;
+  tour?: ReactNode;
 }) {
   const count = photos.length;
   const track = useRef<HTMLUListElement>(null);
@@ -75,7 +79,11 @@ export function Gallery({
 
   if (count === 0) return null;
   return (
-    <section className={styles.gallery} aria-label={`Photos of ${label}`}>
+    <section
+      className={styles.gallery}
+      data-compact={compact || undefined}
+      aria-label={`Photos of ${label}`}
+    >
       <ul ref={track} className={styles.track} data-count={Math.min(count, 5)} onScroll={onScroll}>
         {photos.map((photo, index) => (
           <li key={photo.src} className={styles.item}>
@@ -127,10 +135,12 @@ export function Gallery({
       {count > 1 ? (
         <div className={styles.showAll}>
           <Button variant="secondary" onClick={() => setOpen(0)}>
+            {compact && <LayoutGrid aria-hidden="true" size={18} />}
             {`Show all ${count} photos`}
           </Button>
         </div>
       ) : null}
+      {tour && <div className={styles.tour}>{tour}</div>}
       {actions ? <div className={styles.actions}>{actions}</div> : null}
       <FullScreen photos={photos} label={label} index={open} onChange={setOpen} />
     </section>

@@ -12,11 +12,13 @@ export function HeartButton({
   label,
   saved = false,
   onPress,
+  text,
 }: {
   /** "Save 2-bed apartment · Ranelagh, Dublin 6". */
   label: string;
   saved?: boolean;
   onPress: () => void;
+  text?: string;
 }) {
   return (
     <button
@@ -32,6 +34,7 @@ export function HeartButton({
         aria-hidden="true"
         className={saved ? styles.filled : undefined}
       />
+      {text && <span>{text}</span>}
     </button>
   );
 }

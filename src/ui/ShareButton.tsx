@@ -14,6 +14,7 @@ export function ShareButton({
   label,
   title,
   copied,
+  text,
 }: {
   /** "Share 19 Millbrook Avenue". */
   label: string;
@@ -21,6 +22,7 @@ export function ShareButton({
   title: string;
   /** "Link copied". */
   copied: string;
+  text?: string;
 }) {
   const toast = useToast();
   return (
@@ -39,6 +41,7 @@ export function ShareButton({
       }}
     >
       <Share size={20} strokeWidth={1.75} aria-hidden="true" />
+      {text && <span>{text}</span>}
     </button>
   );
 }

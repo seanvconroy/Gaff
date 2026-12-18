@@ -1,4 +1,5 @@
 import { List, Map as MapIcon, SearchX } from 'lucide-react';
+import { RestoreResults } from '@/ui/HomeLink';
 import { after } from 'next/server';
 import {
   availableFrom,
@@ -210,6 +211,7 @@ export async function Results({
 
   return (
     <div className={styles.results}>
+      <RestoreResults />
       {fits.length > 0 ? (
         <section className={styles.section} aria-labelledby="homes-fit">
           <div className={styles.heading}>

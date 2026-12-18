@@ -187,6 +187,7 @@ for (const exact of [false, true])
       await expect(exempt).toHaveAttribute('aria-pressed', 'false');
       await expect(number).toHaveValue('');
       await click(exact ? 'BER exempt' : 'B');
+      if (!exact) await number.fill('123456789');
       await expectAccessible(page);
       await capture(8);
       await next();
@@ -470,28 +471,39 @@ for (const exact of [false, true])
       await page.context().clearCookies();
       await page.reload();
       await expect(page.locator('h1')).toHaveText(heading);
-      await expect(page.locator('section[aria-labelledby="letting-details"]')).toContainText(
+      const contact = page.locator('[data-action-bar]');
+      await expect(contact).toContainText('€2,400 a month');
+      await expect(contact).toContainText(exact ? '€1,200 deposit' : '€2,400 deposit');
+      await expect(contact.getByText('Identity verified')).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Let by' })).toHaveCount(1);
+      await expect(page.locator('section[aria-labelledby="letting-details"]')).not.toContainText(
         'Deposit',
       );
+      if (!exact)
+        await expect(page.locator('[data-private-home] header')).toContainText(
+          'BER number 123456789',
+        );
       await expect(page.locator('section[aria-labelledby="letting-details"]')).toContainText(
         '1 single, 1 double',
       );
       await expect(page.locator('section[aria-labelledby="features"]')).not.toContainText(
-        /Deposit|Bedroom types|Watch the tour/,
+        /Deposit|Bedroom types|Video tour|BER number/,
       );
-      await expect(
-        page.getByRole('link', { name: 'Watch the tour on ' + provider }),
-      ).toHaveAttribute('href', url);
+      await expect(page.getByRole('link', { name: 'Video tour on ' + provider })).toHaveAttribute(
+        'href',
+        url,
+      );
       await expect(page.getByRole('link', { name: 'Enquire', exact: true }).first()).toBeVisible();
       await expect(page.locator('a[href="tel:0871234567"]')).toHaveCount(0);
       if (exact) await expect(page.locator('a[href="tel:0877654321"]').first()).toBeVisible();
       else await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
       await expect(page.locator('body')).toContainText('Ranelagh');
-      await expect(page.locator('body')).toContainText('A year or longer');
+      await expect(page.getByText('Minimum lease', { exact: true })).toBeVisible();
+      await expect(page.getByText('1 year', { exact: true })).toBeVisible();
       await expect(page.locator('body')).not.toContainText('Not indoors');
       await expect(page.locator('body')).not.toContainText('No pets');
       await page
-        .getByRole('button', { name: /Show all \d+$/ })
+        .getByRole('button', { name: /Show all \d+ features$/ })
         .first()
         .click();
       const sheet = page.getByRole('dialog');
@@ -510,9 +522,29 @@ for (const exact of [false, true])
         await expect(page.getByRole('link', { name: /Get directions/ })).toHaveCount(0);
       }
       await expect(page.locator('body')).not.toContainText('D06 F2X3');
+      for (const width of [320, 390, 900, 901, 1360]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expectNoSidewaysScroll(page);
+        await expect(contact).toBeVisible();
+        const phone = width <= 900;
+        await expect(page.locator('[data-top-bar]')).toBeVisible({ visible: !phone });
+        await expect(page.locator('main header').getByText(/deposit/)).toBeVisible({
+          visible: phone,
+        });
+        await expect(contact.getByText(/deposit/)).toBeVisible({ visible: !phone });
+        await expect(contact).toHaveCSS('position', phone ? 'fixed' : 'sticky');
+        if (phone) {
+          await page.evaluate(() => window.scrollTo(0, 0));
+          const photos = page.getByRole('region', { name: /^Photos of / }).first();
+          await expect.poll(async () => (await photos.boundingBox())?.y).toBe(0);
+          await expect(contact.getByRole('link', { name: 'Enquire' })).toBeInViewport();
+        }
+        if (width === 390 || width === 1360) await expectAccessible(page);
+      }
       await capture(18);
       const href = new URL(page.url()).pathname;
-      await page.goto('/');
+      await page.setViewportSize({ width: exact ? 1360 : 390, height: 844 });
+      await page.goto('/?max=3000');
       // A listing has a pin reference only when the renter opens the map.
       const result = page
         .getByRole('main')
@@ -523,6 +555,12 @@ for (const exact of [false, true])
       await expect(result.getByRole('heading')).toHaveText(heading);
       await expect(result).not.toContainText('D06 F2X3');
       if (!exact) await expect(result).not.toContainText('12 Ranelagh Road');
+      const searchURL = page.url();
+      await result.getByRole('link').first().click();
+      await expect(page.locator('h1')).toHaveText(heading);
+      await page.getByRole('link', { name: 'Back to search' }).click();
+      await expect(page).toHaveURL(searchURL);
+      await expect(result).toBeVisible();
     },
   );
 

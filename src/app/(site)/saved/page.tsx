@@ -1,3 +1,4 @@
+import { RestoreResults } from '@/ui/HomeLink';
 import { Heart } from 'lucide-react';
 import type { Metadata } from 'next';
 import { savedCopy } from '@/copy/saved';
@@ -58,6 +59,7 @@ export default async function SavedPage() {
     <Stack gap={8}>
       <PageHeader title={c.title} />
       <section className={styles.section} aria-labelledby="saved-homes">
+        <RestoreResults />
         <h2 id="saved-homes" className="type-title">
           {c.homes}
         </h2>

@@ -1,7 +1,18 @@
 'use client';
 
 import { List, Map as MapIcon } from 'lucide-react';
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import type { BBox } from '@/domain/places/geo';
+import { ResultMap, resultPosition } from './HomeLink';
 import styles from './ListAndMap.module.css';
 
 /** What the map inside a `ListAndMap` may know of it, and ask of it. */
@@ -54,49 +65,72 @@ export function ListAndMap({
   map: ReactNode;
   words: { showMap: string; showList: string };
 }) {
+  const restored = useSyncExternalStore(
+    () => () => {},
+    resultPosition,
+    () => undefined,
+  );
   const [view, setView] = useState<'list' | 'map'>('list');
-  const [expanded, setExpanded] = useState(false);
+  const [wide, setExpanded] = useState<boolean>();
+  const expanded = wide ?? restored?.expanded ?? false;
+  const bounds = useRef<BBox>(undefined);
+  const layout = useMemo(
+    () => ({
+      expanded,
+      bounds: () => bounds.current,
+      remember: (box: BBox) => {
+        bounds.current = box;
+      },
+    }),
+    [expanded],
+  );
   const [pending, setPending] = useState(false);
-  const toggleExpanded = useCallback(() => setExpanded((on) => !on), []);
+  const toggleExpanded = useCallback(() => setExpanded(!expanded), [expanded]);
   const state = useMemo(
     () => ({ expanded, toggleExpanded, setPending }),
     [expanded, toggleExpanded],
   );
   const toMap = !toolbar && view === 'list';
   return (
-    <State.Provider value={state}>
-      <div
-        className={styles.layout}
-        data-view={toMap ? 'list' : 'map'}
-        data-toolbar={toolbar || undefined}
-        data-map-open={toMap ? undefined : ''}
-        data-expanded={expanded ? '' : undefined}
-      >
-        <div className={styles.side}>
-          {head ? <div className={styles.head}>{head}</div> : null}
-          <div className={styles.list} data-pending={pending ? '' : undefined} aria-busy={pending}>
-            {list}
+    <ResultMap.Provider value={layout}>
+      <State.Provider value={state}>
+        <div
+          className={styles.layout}
+          data-view={toMap ? 'list' : 'map'}
+          data-toolbar={toolbar || undefined}
+          data-map-open={toMap ? undefined : ''}
+          data-expanded={expanded ? '' : undefined}
+        >
+          <div className={styles.side}>
+            {head ? <div className={styles.head}>{head}</div> : null}
+            <div
+              className={styles.list}
+              data-pending={pending ? '' : undefined}
+              aria-busy={pending}
+            >
+              {list}
+            </div>
           </div>
+          <div className={styles.map}>{map}</div>
+          {!toolbar ? (
+            <button
+              type="button"
+              className={styles.toggle}
+              onClick={() => {
+                setView(toMap ? 'map' : 'list');
+                window.scrollTo({ top: 0 });
+              }}
+            >
+              {toMap ? (
+                <MapIcon size={20} strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <List size={20} strokeWidth={2} aria-hidden="true" />
+              )}
+              {toMap ? words.showMap : words.showList}
+            </button>
+          ) : null}
         </div>
-        <div className={styles.map}>{map}</div>
-        {!toolbar ? (
-          <button
-            type="button"
-            className={styles.toggle}
-            onClick={() => {
-              setView(toMap ? 'map' : 'list');
-              window.scrollTo({ top: 0 });
-            }}
-          >
-            {toMap ? (
-              <MapIcon size={20} strokeWidth={2} aria-hidden="true" />
-            ) : (
-              <List size={20} strokeWidth={2} aria-hidden="true" />
-            )}
-            {toMap ? words.showMap : words.showList}
-          </button>
-        ) : null}
-      </div>
-    </State.Provider>
+      </State.Provider>
+    </ResultMap.Provider>
   );
 }

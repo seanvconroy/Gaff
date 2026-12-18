@@ -61,12 +61,18 @@ export function ListingFlow({
   const [adjusting, adjust] = useState<Listing['point']>();
   const adjustingPin = !!adjusting;
   const [ready, setReady] = useState(false);
+  const [useStreets, setUseStreets] = useState(false);
+  const previewMap: MapSettings | null = useStreets ? { provider: 'static' } : map;
   const loaded = useCallback(() => setReady(true), []);
   const failed = useCallback(() => {
     setReady(false);
+    if (pin?.streets.length) {
+      setUseStreets(true);
+      return;
+    }
     adjust(undefined);
     setPin(null);
-  }, []);
+  }, [pin]);
   const title = useRef<HTMLHeadingElement>(null);
   const step = v.step;
   const position = listingOrder.indexOf(step);
@@ -213,6 +219,7 @@ export function ListingFlow({
       }
       if (step === 1) {
         setPin(undefined);
+        setUseStreets(false);
         setReady(false);
         setSearchAgain(false);
       }
@@ -320,7 +327,7 @@ export function ListingFlow({
         </p>
       )}
       {step === 13 && (
-        <p>Renters can message you through Gaff. You can also let them call you directly.</p>
+        <p>Enquiries are managed through Gaff. You can also add a phone number to your listing.</p>
       )}
       {step === 14 && <p>Check what renters will see before you publish.</p>}
     </div>
@@ -369,17 +376,14 @@ export function ListingFlow({
           ) : step === 2 ? (
             <Location
               v={v}
-              map={map}
+              map={previewMap}
               pin={pin}
               draft={adjusting}
               setDraft={adjust}
               edit={setAdjustment}
               loaded={loaded}
               failed={failed}
-              toggle={() => {
-                setReady(false);
-                change({ street: !v.street });
-              }}
+              toggle={() => change({ street: !v.street })}
             />
           ) : review ? (
             <Review v={v} photos={photos} edit={(i) => void move(i, false, true)} />
@@ -472,7 +476,7 @@ export function ListingFlow({
               (step === 1 && !hasAddress) ||
               (step === 2 &&
                 ((!!map && pin === undefined) ||
-                  (!!pin && map?.provider === 'google' && !ready) ||
+                  (!!pin && previewMap?.provider === 'google' && !ready) ||
                   (v.street && (!map || !pin)))) ||
               (step === 8 && photos.length < 3) ||
               ((step === 0 || step === 5) && !!currentError)

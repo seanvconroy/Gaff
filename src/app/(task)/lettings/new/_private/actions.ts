@@ -12,7 +12,7 @@ import { pinFor } from '@/server/lettings/location';
 import { UserFacingError } from '@/server/errors';
 import type { Listing } from '@/domain/lettings/private-listing';
 import { homeHref } from '@/domain/homes/home-page';
-import { mapSettings } from '@/lib/map';
+import { env } from '@/lib/env';
 import { memberOrBecomeOne } from '../../_flow/actions';
 
 export async function savePrivate(id: string | null, values: Listing) {
@@ -23,7 +23,9 @@ export async function suggestDescription(id: string, text: string, photos: strin
   return draftDescription(await requireMember(), id, {}, new Date(), { text, photos });
 }
 export async function initialPin(id: string) {
-  return pinFor(await requireMember(), id, { streets: mapSettings()?.provider === 'static' });
+  // pinFor already finds nearby streets. Keep their geometry available for the test site's
+  // fallback, without enabling the illustrative map in production (ADR-0021).
+  return pinFor(await requireMember(), id, { streets: env().GAFF_ENV !== 'production' });
 }
 export async function finishListing(id: string) {
   const member = await requireMember();

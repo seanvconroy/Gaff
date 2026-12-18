@@ -58,7 +58,7 @@ export function Location({
             ...mapWords,
             ...pinWords,
             label: pinWords.mapLabel,
-            standIn: 'Illustrative map',
+            standIn: mapWords.placesCredit,
           }}
           onMove={setDraft}
           onReady={loaded}
@@ -83,7 +83,7 @@ export function Location({
       </div>
       {map && point && pin ? (
         <HomeMap
-          key={String(v.street)}
+          key={map.provider}
           settings={map}
           streets={pin.streets}
           point={v.street ? point : publicPoint(point, 'private_landlord')}

@@ -274,7 +274,7 @@ test('M38, M120: a lister whose browser can’t reach Google is told the pin can
   await expect(page.getByRole('heading', { name: 'Rent and date' })).toBeVisible();
 });
 
-test('Private landlords can continue with area only if Google cannot load the pin', async ({
+test('Private landlords can adjust their pin and keep area-only visibility when Google is blocked', async ({
   page,
 }) => {
   await blockOtherSites(page);
@@ -284,11 +284,17 @@ test('Private landlords can continue with area only if Google cannot load the pi
   await page.getByRole('option').first().click();
   await next.click();
   await expect(page).toHaveURL(/\/setup\/pin$/);
-  await expect(page.getByText(/Reload to confirm the pin/)).toBeVisible({ timeout: 30000 });
+  const local = page.locator('[data-home-map][data-provider="static"]');
+  await expect(local.locator('polyline').first()).toBeVisible({ timeout: 30000 });
   const visibility = page.getByRole('switch', { name: 'Show exact location' });
   await expect(visibility).toBeChecked();
-  await expect(next).toBeDisabled();
+  await expect(local.locator('[data-pin]')).toBeVisible();
+  await page.getByRole('button', { name: 'Check or adjust pin' }).click();
+  await page.getByRole('button', { name: 'Move the pin up' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
   await visibility.click();
+  await expect(local.locator('[data-area]')).toBeVisible();
+  await expect(local.locator('[data-pin]')).toHaveCount(0);
   await expect(page.getByText(/12 Ranelagh Road|D06 F2X3/)).toHaveCount(0);
   await next.click();
   await expect(page.getByRole('button', { name: 'Apartment', exact: true })).toBeVisible();

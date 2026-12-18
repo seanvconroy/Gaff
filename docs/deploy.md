@@ -274,18 +274,13 @@ pnpm build:map && pnpm test:map
 
 ## The made-up homes (the test copy only)
 
-The test copy opens with homes to search, find on the map and ask to view, and lettings to run, so nobody has to set any up first (`src/server/dev/seed.ts`):
-- **Liffey Quay**, an agency in Dublin, with four homes: Ranelagh, Rathmines, Drumcondra and Portobello;
-- **Corrib Homes Limited**, an agency in Galway, with three: Salthill, the city centre and Knocknacarra;
-- **Siobhán**, a private landlord in Cork, with two: Ballintemple and the city centre.
-
-The agencies are on the made-up sample register (licences `001239` and `001236`), so the made-up homes need `PSRA_REGISTER_SOURCE` left at `sample`, as it is on the test copy. Their people have made-up addresses (`ann@liffey-quay.test`, `cian@corrib-homes.test`, `siobhan.daly@example.ie`), so their email goes to the Outbox.
+The seed (`src/server/dev/seed.ts`) gives three verified private landlords nine individual homes across Dublin, Galway and Cork. The [testing guide](testing-guide.md#3-the-made-up-homes-and-accounts) lists their sign-in emails. Their mail goes to the Outbox. Seeding needs no agency register.
 
 - **When it runs.** Each deploy runs `pnpm db:seed --deploy` after the place index. It seeds only the test copy's production deployment (`GAFF_ENV=staging`): never production, never a preview, which shares the test copy's database. If it fails, the build log says why and the deploy carries on.
-- **Everything through the product.** Each agency is found on the register, claimed by its admin and confirmed as Gaff's team would; the landlord confirms it's them; each home is added, given its letting details, photos (through the photo pipeline, [ADR-0023](adr/0023-photo-pipeline.md)), a pin, a rent check and viewing times, and put live by its lister's decision. So every row and event is one the product writes itself. On an empty database, the seed loads the sample register first, as the daily job would.
+- **Everything through the product.** Each landlord confirms their identity, adds their own homes, gives each one letting details, photos, a pin, a rent check and viewing times, and puts it live.
+- **Earlier test copies.** The seed switches off publication for the previous sample agencies’ individual listings and development units. Their records and enquiries stay intact. Other listings and re-lets are left alone.
 - **Between deploys.** The made-up listers are nobody, so nobody answers "Still available?" for them (M49). Once a day, with the daily job, the test copy's upkeep (`test_copy_upkeep`, `src/server/dev/seed-upkeep.ts`) counts as each of them saying their homes are still available, brings back any that stepped back, and keeps two viewing times ahead. It looks after the homes the seed made and nothing else: it makes no person or home and puts nothing live, a home a tester closed stays closed, and a tester's own homes are theirs to confirm. It runs only where `GAFF_ENV=staging`. Before 11 December 2026 this happened only at a deploy, so three weeks without one emptied search.
 - **Safe every time.** It adds what's missing and changes nothing a tester made. A seeded home that's there gets only more viewing times, when it has fewer than two sessions ahead; a photo or pin a tester added stays; a closed letting stays closed.
-- **How long.** About 10 seconds on an empty database (28 photos through the pipeline; a little more with each one sent to Supabase Storage), and under a second after that.
 - **The photos** are in `data/seed-photos/`, real photos supplied for the test copy only (see its README).
 - **Locally**, `pnpm db:seed` adds the same homes to your own database after `pnpm db:migrate` and `pnpm places:load`.
 

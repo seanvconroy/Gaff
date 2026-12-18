@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { isMadeUpAddress } from '@/adapters/email/test-copy';
-import { sampleRegisterCsv } from '@/adapters/register/sample-register';
 import { criteriaSchema } from '@/domain/criteria/criteria';
 import {
   DUPLICATE_DISTANCE,
@@ -10,67 +10,39 @@ import {
   hammingDistance,
 } from '@/domain/lettings/photo-files';
 import { newLettingSchema } from '@/domain/lettings/new-letting';
-import { addressStepSchema } from '@/domain/lettings/add-letting';
-import {
-  developmentFactsSchema,
-  developmentNameSchema,
-  unitTypeRentSchema,
-  unitTypeSchema,
-} from '@/domain/developments/development';
-import { tidyPhone } from '@/domain/organisations/phone';
-import { prepareLogo } from '@/server/organisations/logo-pipeline';
 import { addressArea, pinInArea } from '@/domain/map/pin';
 import { fixtureGazetteer } from '@/domain/places/fixture';
 import { inIreland } from '@/domain/places/geo';
-import { parseRegister } from '@/domain/register/parse';
 import { irishToday } from '@/lib/format';
 import { photoHash } from '@/server/lettings/photo-pipeline';
 import { shouldSeed } from './seed';
 import { seedListers } from './seed-homes';
-import { seedFloorPlan, seedLogo, seedPhoto, seedPhotoFile } from './seed-photos';
+import { seedFloorPlan, seedPhoto, seedPhotoFile, seedPhotos, type SeedPhoto } from './seed-photos';
 import { upkeepRuns } from './seed-upkeep';
 
 const homes = seedListers.flatMap((lister) => lister.homes);
-const developments = seedListers.flatMap((lister) => lister.developments ?? []);
-/** Every picture a lister's homes show: their own, their developments' and their types'. */
-const photosOf = (lister: (typeof seedListers)[number]) => [
-  ...lister.homes.flatMap((home) => home.photos),
-  ...(lister.developments ?? []).flatMap((development) => [
-    ...development.photos,
-    ...development.types.flatMap((type) => type.photos),
-  ]),
-];
+const photosOf = (lister: (typeof seedListers)[number]) =>
+  lister.homes.flatMap((home) => home.photos);
 
 describe('BA-4: the test copy’s made-up listers and homes', () => {
-  it('BA-4: two agencies and a private landlord, with nine homes in Dublin, Galway and Cork', () => {
-    expect(seedListers.map((lister) => lister.kind)).toEqual([
-      'agency',
-      'agency',
-      'private_landlord',
-    ]);
+  it('BA-4: three private landlords with nine individual homes in Dublin, Galway and Cork', () => {
+    expect(seedListers).toHaveLength(3);
+    for (const lister of seedListers) {
+      expect(lister.kind).toBe('private_landlord');
+      expect(lister).not.toHaveProperty('developments');
+    }
     expect(homes).toHaveLength(9);
     expect(new Set(homes.map((home) => home.letting.county))).toEqual(
       new Set(['Dublin', 'Galway', 'Cork']),
     );
   });
 
-  it('BA-4: each agency is on the made-up sample register, licensed to let', () => {
-    const { entries } = parseRegister(sampleRegisterCsv);
-    for (const lister of seedListers.filter((l) => l.kind === 'agency')) {
-      expect(
-        entries.some((entry) => entry.licenceNumber === lister.licenceNumber),
-        lister.licenceNumber,
-      ).toBe(true);
-    }
-  });
-
   it('BA-4: every made-up person has a made-up address, so their mail stays in the outbox', () => {
     for (const lister of seedListers) {
       expect(isMadeUpAddress(lister.person.email), lister.person.email).toBe(true);
       for (const home of lister.homes) {
-        if (home.letting.landlordEmail) {
-          expect(isMadeUpAddress(home.letting.landlordEmail)).toBe(true);
-        }
+        expect(home.letting.landlordEmail).toBeUndefined();
+        expect(home.letting.landlordName).toBeUndefined();
       }
     }
   });
@@ -129,21 +101,10 @@ describe('BA-4: the test copy’s made-up listers and homes', () => {
       for (const home of lister.homes) {
         expect(home.photos.length, home.letting.addressLine1).toBeGreaterThanOrEqual(5);
       }
-      for (const development of lister.developments ?? []) {
-        for (const type of development.types) {
-          // A development's home shows its type's photos, then the development's.
-          expect(
-            type.photos.length + development.photos.length,
-            type.type.name,
-          ).toBeGreaterThanOrEqual(5);
-        }
-      }
       for (const photo of photosOf(lister)) {
-        {
-          expect(existsSync(seedPhotoFile(photo, lister.framing)), photo).toBe(true);
-          const meta = await sharp(await seedPhoto(photo, lister.framing)).metadata();
-          expect(Math.max(meta.width!, meta.height!)).toBeGreaterThanOrEqual(MIN_PHOTO_PIXELS);
-        }
+        expect(existsSync(seedPhotoFile(photo, lister.framing)), photo).toBe(true);
+        const meta = await sharp(await seedPhoto(photo, lister.framing)).metadata();
+        expect(Math.max(meta.width!, meta.height!)).toBeGreaterThanOrEqual(MIN_PHOTO_PIXELS);
       }
     }
   });
@@ -155,10 +116,7 @@ describe('BA-4: the test copy’s made-up listers and homes', () => {
         const hash = await photoHash(await seedPhoto(photo, lister.framing));
         hashes.push({ lister: index, photo: `${photo}-${lister.framing}`, hash });
       }
-      const floorPlans =
-        lister.homes.some((home) => home.floorPlan) ||
-        (lister.developments ?? []).some((d) => d.types.some((type) => type.floorPlan));
-      if (floorPlans) {
+      if (lister.homes.some((home) => home.floorPlan)) {
         const hash = await photoHash(await seedFloorPlan(lister.framing));
         hashes.push({ lister: index, photo: `floor-plan-${lister.framing}`, hash });
       }
@@ -173,56 +131,22 @@ describe('BA-4: the test copy’s made-up listers and homes', () => {
     }
   });
 
-  it('Q43, UX-LS-16: each agency has an office number and a logo; the private landlord has neither', async () => {
-    for (const lister of seedListers) {
-      if (lister.kind === 'private_landlord') {
-        expect(lister.phone).toBeUndefined();
-        expect(lister.logo).toBeUndefined();
-        continue;
-      }
-      expect(tidyPhone(lister.phone!), lister.person.name).toBe(lister.phone);
-      // Made up, from the numbers kept for drama (020 91…), so it rings nobody.
-      expect(lister.phone).toMatch(/^020 91/);
-      const logo = await prepareLogo(await seedLogo(lister.logo!));
-      expect(logo.ok, lister.logo).toBe(true);
-    }
-  });
-
-  it('BA-15, UX-LS-17: each agency lets a development, of several types, each a form Gaff accepts', () => {
-    expect(developments).toHaveLength(2);
-    for (const lister of seedListers) {
-      if (lister.kind === 'private_landlord') expect(lister.developments).toBeUndefined();
-    }
-    const counties = new Set(developments.map((development) => development.address.county));
-    expect(counties).toEqual(new Set(['Dublin', 'Galway']));
-    for (const development of developments) {
-      expect(developmentNameSchema().safeParse({ name: development.name }).success).toBe(true);
-      expect(addressStepSchema().safeParse(development.address).error?.issues).toBeUndefined();
-      expect(
-        developmentFactsSchema().safeParse({
-          parking: development.parking,
-          description: development.description,
-        }).error?.issues,
-      ).toBeUndefined();
-      expect(development.types.length).toBeGreaterThanOrEqual(2);
-      for (const type of development.types) {
-        expect(unitTypeSchema().safeParse(type.type).error?.issues, type.type.name).toBeUndefined();
-        expect(
-          unitTypeRentSchema().safeParse({ rent: type.rent, count: String(type.homes.length) })
-            .success,
-        ).toBe(true);
-        expect(criteriaSchema.safeParse(type.criteria).success).toBe(true);
-        const labels = type.homes.map((home) => home.unitLabel);
-        expect(new Set(labels).size).toBe(labels.length);
+  it('M29: the new photos are distinct from those kept on earlier test copies', async () => {
+    const old = [];
+    for (const framing of ['full', 'left'] as const) {
+      for (const photo of Object.keys(seedPhotos) as SeedPhoto[]) {
+        old.push(await photoHash(await readFile(seedPhotoFile(photo, framing))));
       }
     }
-  });
-
-  it('BA-15: some of a development’s homes are free now and some later, so both are shown', () => {
-    for (const development of developments) {
-      const free = development.types.flatMap((type) => type.homes.map((home) => home.freeInDays));
-      expect(free).toContain(0);
-      expect(free.some((days) => days > 0)).toBe(true);
+    for (const lister of seedListers) {
+      for (const photo of new Set(photosOf(lister))) {
+        const hash = await photoHash(await seedPhoto(photo, lister.framing));
+        for (const prior of old) {
+          expect(hammingDistance(hash, prior), `${photo}-${lister.framing}`).toBeGreaterThan(
+            DUPLICATE_DISTANCE,
+          );
+        }
+      }
     }
   });
 

@@ -1,6 +1,6 @@
 # Testing Gaff end to end
 
-This is for the two of you, testing Gaff on its test copy: as an agency, as a private landlord and as a renter. Everything works as it will for real. You sign in with your own email, real emails arrive in your own inbox, and their links open the real pages.
+This is for the two of you, testing Gaff on its test copy: as a private landlord and as a renter. Everything works as it will for real. You sign in with your own email, real emails arrive in your own inbox, and their links open the real pages.
 
 A first look takes 15 minutes. The whole journey, from an enquiry to a signed tenancy, takes about an hour.
 
@@ -23,13 +23,13 @@ Open **https://gaff-test.vercel.app** on your laptop or your phone. There's no V
 
 ## 3. The made-up homes and accounts
 
-The test copy always has nine made-up homes, so there is something to search from the start:
+The seed gives three verified private landlords nine individual homes. Each home has its own listing, photos and viewing times.
 
-| Who | What | Their homes |
+| Landlord | Sign-in email | Homes |
 | --- | --- | --- |
-| **Liffey Quay** | An agency in Dublin. Ann Power is its admin: `ann@liffey-quay.test` | Ranelagh, Rathmines, Drumcondra and Portobello |
-| **Corrib Homes Limited** | An agency in Galway. Cian Moran is its admin: `cian@corrib-homes.test` | Salthill, the city centre and Knocknacarra |
-| **Siobhán** | A private landlord in Cork, who has confirmed it's her: `siobhan.daly@example.ie` | Ballintemple and the city centre |
+| **Ann Power** | `ann.power@example.ie` | Ranelagh, Rathmines, Drumcondra and Portobello in Dublin |
+| **Cian Moran** | `cian.moran@example.ie` | Salthill, the city centre and Knocknacarra in Galway |
+| **Siobhán Daly** | `siobhan.daly@example.ie` | Ballintemple and the city centre in Cork |
 
 **To be one of them**, sign in with their email, then open the **Outbox** (https://gaff-test.vercel.app/dev/outbox) in another tab and copy the six-digit code from their newest email. You see their homes as they do.
 
@@ -39,23 +39,21 @@ Each deploy keeps these homes going: it adds viewing times when they're running 
 
 1. Open the test copy, signed out. You land on **Search**.
 2. Type a town, an area or a street, such as `Salthill`, `Dublin 6` or `Ballintemple`, and choose a suggestion. Try **Filters** for rent, bedrooms and pets, and the map.
-3. Open a home: its photos, facts, letting details, and who lets it. Siobhán's homes show "Identity verified", and sit within about 150 metres of their pin on the map.
+3. Open a home: its photos, facts, letting details, and who lets it. All nine homes show "Identity verified", and sit within about 150 metres of their pin on the map.
 4. Press **Ask to view**. Give a name and your real email, then open the link Gaff emails you, to confirm it's you.
 5. Within a minute, the first reply arrives by email. It says it's from an AI assistant, and how to reach a person.
 6. Look at **Saved** (press the heart on a home) and **Enquiries**.
 
 The made-up listers don't answer beyond the AI. For the whole journey, one of you lets a home and the other asks to view it (section 7).
 
-## 5. As an agency (20 minutes, on a laptop)
+## 5. Manage an existing home (20 minutes, on a laptop)
 
-**Use a made-up agency.** Sign in as Ann at Liffey Quay (section 3). **Today** shows what needs doing. Open a home from **Lettings**, then:
+Sign in as Ann, Cian or Siobhán (section 3). **Today** shows what needs doing. Open a home from **Lettings**, then:
 - in the home's menu, press **Add test enquiries**: five made-up renters enquire, as if from Daft and MyHome, and most answer the questions;
 - choose who views, and send the invitations;
 - see the viewings on **Calendar**, and the messages on **Inbox**.
 
-**Or set up your own.** Sign in with your own email and say **I work at a letting agency**. Find an agency on the made-up register, such as `Halcyon Lettings` or `Rowan & Byrne`, and press **Yes, that's us**. It is "being confirmed" until one of you presses **Confirm** on https://gaff-test.vercel.app/internal. Until then you can add homes, but none goes live.
-
-## 6. As a private landlord (15 minutes, on a phone or laptop)
+## 6. Set up your own home as a private landlord (15 minutes, on a phone or laptop)
 
 1. Sign in with your own email (or a "+" address, like `you+landlord@gmail.com`) and say **I'm letting a home I own**.
 2. **Add your home**, one question a screen: a made-up street in a real area, so search finds it (like `Terenure, Dublin 6W`, `Salthill, Galway city` or `Douglas, Cork city`), the rent and the home. Place its pin, add a few photos from your phone, and set the letting details.
@@ -76,8 +74,8 @@ One of you lets the home (💻), the other rents (📱).
 6. 📱 Apply, with a made-up take-home income, like 5,200 a month.
 7. 💻 Compare the applicants and choose a preferred applicant and a backup.
 8. 📱 Do the checks: the ID check, and a referee (the other person's real email, or a made-up `example.ie` one, which goes to the Outbox).
-9. 💻 For an agency, ask the landlord to approve; a made-up landlord's email goes to the Outbox. Then make the **offer**. 📱 Accept it. Everyone else hears straight away.
-10. 💻 Send the agreement. 📱 Sign it. 💻 Sign it for the landlord.
+9. 💻 Make the **offer**. 📱 Accept it. Everyone else hears straight away.
+10. 💻 Send the agreement. 📱 Sign it. 💻 Sign it as the landlord.
 11. 💻 Ask the tenant to pay. 📱 See the bank details. 💻 Press **It's in our account**.
 12. 📱 Give a made-up PPS number, like `1234567T`. 💻 Mark the tenancy registered with the RTB. The PPS number is deleted then.
 13. 💻 Tick off the keys and share the inventory. 📱 Confirm it's a fair record.
@@ -119,7 +117,7 @@ cp .env.example .env            # then set AUTH_SECRET to 32 or more random char
 docker compose up -d
 pnpm install && pnpm db:migrate
 pnpm places:load                # the towns and streets search suggests
-pnpm db:seed                    # the made-up agencies, landlord and homes
+pnpm db:seed                    # three private landlords and nine individual homes
 pnpm dev                        # http://localhost:3000; every email lands in /dev/outbox
 pnpm worker                     # in a second window: sends the emails and runs the timers
 ```

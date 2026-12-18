@@ -1,4 +1,4 @@
-import { ExternalLink, Flag } from 'lucide-react';
+import { CirclePlay, ExternalLink, Flag } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -58,6 +58,9 @@ import { TypeCard } from '@/ui/TypeCard';
 import { SaveHome } from '../../_search/Saving';
 import { SimilarHomes } from '../../_search/SimilarHomes';
 import styles from '../../_homes/home-page.module.css';
+import { Costs, PrivateContact } from './PrivateContact';
+import { ListingToolbar } from './ListingToolbar';
+import s from './private.module.css';
 import { PageOpened } from './PageOpened';
 
 /** One read per request, shared by the page and its sharing preview. */
@@ -179,6 +182,7 @@ export default async function HomePage({ params, searchParams }: Params) {
     : null;
   return (
     <LiveHome
+      privateHome={page.privateHome}
       beside={beside}
       home={page.home}
       map={map}
@@ -187,6 +191,7 @@ export default async function HomePage({ params, searchParams }: Params) {
       aboveTabBar={person !== null}
       save={
         <SaveHome
+          showText={page.privateHome}
           homeRef={ref}
           label={savedCopy.heart.page}
           saved={saved}
@@ -195,17 +200,19 @@ export default async function HomePage({ params, searchParams }: Params) {
         />
       }
       similar={
-        <SimilarHomes
-          id="similar-homes"
-          heading={copy.similar}
-          homes={nearby}
-          signedIn={person !== null}
-          savedRefs={savedRefs}
-          back={page.home.href}
-          className={styles.block}
-          headingClassName={styles.heading}
-          beside={false}
-        />
+        nearby.length > 0 && (
+          <SimilarHomes
+            id="similar-homes"
+            heading={copy.similar}
+            homes={nearby}
+            signedIn={person !== null}
+            savedRefs={savedRefs}
+            back={page.home.href}
+            className={styles.block}
+            headingClassName={styles.heading}
+            beside={false}
+          />
+        )
       }
       structuredData={structuredDataOf(page.home)}
     />
@@ -244,6 +251,7 @@ async function keptBeside(
 type HomeWhere = NonNullable<Extract<PublicHomePage, { state: 'live' }>['where']>;
 
 function LiveHome({
+  privateHome,
   beside,
   home: found,
   map,
@@ -254,6 +262,7 @@ function LiveHome({
   similar,
   structuredData,
 }: {
+  privateHome: boolean;
   /** UX-MT-10: a signed-in renter's kept answers beside the letting details. */
   beside: readonly string[];
   home: PublicHome;
@@ -273,13 +282,13 @@ function LiveHome({
   const { home, photos, floorPlans, lister, logo, phone, ref, unit } = found;
   const title = homeTitle(home);
   const features = [
-    ...homeFeatures(home),
+    ...homeFeatures(home, privateHome),
     // M40: the BER's own number, among everything else the lister said.
-    ...(home.more?.berNumber
+    ...(!privateHome && home.more?.berNumber
       ? [{ kind: 'fact' as const, text: copy.berNumber(home.more.berNumber) }]
       : []),
   ];
-  const details = homeLettingPairs(home);
+  const details = homeLettingPairs(home, privateHome);
   const description = homeDescription(home.description);
   const tour = tourLink(home.more ?? {});
   const closed = !found.askable;
@@ -290,40 +299,84 @@ function LiveHome({
   const others = (development?.types ?? [])
     .flatMap((type) => type.homes)
     .filter((other) => other.ref !== ref);
+  const actions = (
+    <>
+      <ShareButton
+        text={privateHome ? 'Share' : undefined}
+        label={copy.share(home.addressLine1)}
+        title={title}
+        copied={copy.linkCopied}
+      />
+      {save}
+    </>
+  );
+  const video = tour ? (
+    <a
+      className={privateHome ? s.tour : undefined}
+      href={tour.href}
+      target="_blank"
+      rel="noopener noreferrer nofollow"
+    >
+      {privateHome ? (
+        <>
+          <CirclePlay aria-hidden="true" size={18} />
+          Video tour<span className="visually-hidden"> on {tour.host}</span>
+        </>
+      ) : (
+        copy.tour(tour.host)
+      )}
+      <ExternalLink size={16} strokeWidth={1.75} aria-hidden="true" />
+      <span className="visually-hidden">{copy.opensElsewhere}</span>
+    </a>
+  ) : null;
+  const price = { rent: home.monthlyRentCents, deposit: home.more?.listing?.depositCents };
+  const location = map && (
+    <section className={styles.block} aria-labelledby="where">
+      <h2 id="where" className={styles.heading}>
+        {copy.where}
+      </h2>
+      <HomeMap
+        settings={map.settings}
+        point={map.where.point}
+        approximate={map.where.approximate}
+        streets={map.streets}
+        words={{ ...copy.map, label: copy.map.label(home.addressLine1) }}
+      />
+      {privateHome && map.where.approximate && home.more?.listing?.street === false && (
+        <p className={styles.muted}>You’ll get the exact address when you book a viewing.</p>
+      )}
+      {!map.where.approximate && home.more?.listing?.exactPin && (
+        <DirectionsLink
+          variant={privateHome ? 'quiet' : 'secondary'}
+          address={map.where.point.lat + ', ' + map.where.point.lng}
+        >
+          Get directions
+        </DirectionsLink>
+      )}
+    </section>
+  );
   return (
     <article
       className={`${styles.page} ${closed ? '' : styles.withBar}`}
+      data-private-home={privateHome || undefined}
       aria-labelledby="home-title"
     >
       {/* M92: one count for the day that the page was opened. No cookies, nothing about who. */}
       <PageOpened homeRef={ref} />
-      <Gallery
-        photos={[
-          ...photos,
-          ...floorPlans.map((plan) => ({ ...plan, kind: 'floor_plan' as const })),
-        ]}
-        label={home.addressLine1}
-        actions={
-          <>
-            <ShareButton
-              label={copy.share(home.addressLine1)}
-              title={title}
-              copied={copy.linkCopied}
-            />
-            {save}
-          </>
-        }
-      />
-      {tour ? (
-        // M44: a link out to the tour. Gaff never loads or plays it.
-        <p className={styles.tour}>
-          <a href={tour.href} target="_blank" rel="noopener noreferrer nofollow">
-            {copy.tour(tour.host)}
-            <ExternalLink size={16} strokeWidth={1.75} aria-hidden="true" />
-            <span className="visually-hidden">{copy.opensElsewhere}</span>
-          </a>
-        </p>
-      ) : null}
+      {privateHome && <ListingToolbar>{actions}</ListingToolbar>}
+      <div className={privateHome ? s.media : undefined}>
+        <Gallery
+          photos={[
+            ...photos,
+            ...floorPlans.map((plan) => ({ ...plan, kind: 'floor_plan' as const })),
+          ]}
+          label={home.addressLine1}
+          compact={privateHome}
+          actions={privateHome ? undefined : actions}
+          tour={privateHome ? video : undefined}
+        />
+      </div>
+      {!privateHome && video && <p className={styles.tour}>{video}</p>}
       <div className={styles.columns}>
         <div className={styles.content}>
           {/* Q89: a home card's lines in a card's order: where, what, and when. The rent is in
@@ -332,15 +385,31 @@ function LiveHome({
             <h1 id="home-title" className={styles.title}>
               {title}
             </h1>
+            {privateHome && (
+              <div className={closed ? undefined : s.mobileCosts}>
+                <Costs {...price} />
+              </div>
+            )}
             <p className={styles.facts}>
               {[cardFacts(home), homeFloorArea(home)].filter(Boolean).join(' · ')}
             </p>
             <div className={styles.meta}>
-              {home.berRating ? <BerBadge rating={home.berRating} /> : null}
+              {!privateHome && home.berRating ? <BerBadge rating={home.berRating} /> : null}
               <p className={styles.muted}>
-                {availableFrom(home.availableFrom, irishToday())} · {cardListed(found.liveAt)}
+                {(!closed || !privateHome) && (
+                  <>{availableFrom(home.availableFrom, irishToday())} · </>
+                )}
+                {cardListed(found.liveAt)}
               </p>
             </div>
+            {privateHome && home.berRating && (
+              <div className={s.energy}>
+                <BerBadge rating={home.berRating} />
+                {home.more?.berNumber && home.berRating !== 'exempt' && (
+                  <span>{copy.berNumber(home.more.berNumber)}</span>
+                )}
+              </div>
+            )}
             {unit ? (
               // BA-15 (M33, M75): the development it is part of.
               <p>
@@ -357,28 +426,36 @@ function LiveHome({
               <Notice tone="info" title={copy.closed.title}>
                 <p>{copy.closed.text}</p>
                 <p>
-                  <Link href="/" className={styles.closedLink}>
-                    {copy.closed.otherHomes}
-                  </Link>
+                  {privateHome && similar ? (
+                    <a href="#similar-homes" className={styles.closedLink}>
+                      See similar homes nearby
+                    </a>
+                  ) : (
+                    <Link href="/" className={styles.closedLink}>
+                      {copy.closed.otherHomes}
+                    </Link>
+                  )}
                 </p>
               </Notice>
             </div>
           ) : null}
 
-          <section className={styles.block} aria-labelledby="letting-details">
-            <h2 id="letting-details" className={styles.heading}>
-              {copy.lettingDetails}
-            </h2>
-            <DetailGrid details={details} />
-            {beside.length > 0 ? (
-              <div className={styles.beside} data-beside="">
-                <p className={styles.muted}>{copy.yourAnswers}</p>
-                {beside.map((line) => (
-                  <p key={line}>{line}</p>
-                ))}
-              </div>
-            ) : null}
-          </section>
+          {(details.length > 0 || beside.length > 0) && (
+            <section className={styles.block} aria-labelledby="letting-details">
+              <h2 id="letting-details" className={styles.heading}>
+                {copy.lettingDetails}
+              </h2>
+              <DetailGrid details={details} />
+              {beside.length > 0 ? (
+                <div className={styles.beside} data-beside="">
+                  <p className={styles.muted}>{copy.yourAnswers}</p>
+                  {beside.map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
+                </div>
+              ) : null}
+            </section>
+          )}
 
           {description.length > 0 ? (
             <section className={styles.block} aria-labelledby="about">
@@ -398,53 +475,36 @@ function LiveHome({
                 items={features}
                 shown={FEATURES_SHOWN}
                 title={copy.features}
-                showAll={copy.showAllFeatures(features.length)}
+                showAll={copy.showAllFeatures(features.length) + (privateHome ? ' features' : '')}
               />
             </section>
           ) : null}
 
-          {map ? (
-            <section className={styles.block} aria-labelledby="where">
-              <h2 id="where" className={styles.heading}>
-                {copy.where}
+          {!privateHome && location}
+          {!privateHome && (
+            <section id="let-by" className={styles.block} aria-labelledby="let-by-heading">
+              <h2 id="let-by-heading" className={styles.heading}>
+                {copy.letBy}
               </h2>
-              <HomeMap
-                settings={map.settings}
-                point={map.where.point}
-                approximate={map.where.approximate}
-                streets={map.streets}
-                words={{ ...copy.map, label: copy.map.label(home.addressLine1) }}
+              <Lister
+                name={lister.name}
+                logo={logo}
+                line={
+                  lister.kind === 'agency' && lister.licence ? copy.licence(lister.licence) : null
+                }
+                mark={
+                  lister.kind === 'landlord' && lister.identityVerified ? (
+                    // Q47, UX-TS-1: a private landlord's homes are public only once they've
+                    // confirmed it's them, and say so beside their first name.
+                    <StatusPill tone="success" large>
+                      {copy.identityVerified}
+                    </StatusPill>
+                  ) : null
+                }
+                call={call}
               />
-              {!map.where.approximate && home.more?.listing?.exactPin && (
-                <DirectionsLink address={map.where.point.lat + ', ' + map.where.point.lng}>
-                  Get directions
-                </DirectionsLink>
-              )}
             </section>
-          ) : null}
-
-          <section id="let-by" className={styles.block} aria-labelledby="let-by-heading">
-            <h2 id="let-by-heading" className={styles.heading}>
-              {copy.letBy}
-            </h2>
-            <Lister
-              name={lister.name}
-              logo={logo}
-              line={
-                lister.kind === 'agency' && lister.licence ? copy.licence(lister.licence) : null
-              }
-              mark={
-                lister.kind === 'landlord' && lister.identityVerified ? (
-                  // Q47, UX-TS-1: a private landlord's homes are public only once they've
-                  // confirmed it's them, and say so beside their first name.
-                  <StatusPill tone="success" large>
-                    {copy.identityVerified}
-                  </StatusPill>
-                ) : null
-              }
-              call={call}
-            />
-          </section>
+          )}
 
           {unit && development && others.length > 0 ? (
             // BA-15, Q89: the rest of its development, as one card that opens it.
@@ -467,7 +527,15 @@ function LiveHome({
           ) : null}
         </div>
 
-        {closed ? null : (
+        {closed ? null : privateHome ? (
+          <PrivateContact
+            {...price}
+            ask={ask}
+            call={call}
+            name={lister.name}
+            verified={lister.kind === 'landlord' && lister.identityVerified}
+          />
+        ) : (
           <ActionCard
             price={formatRent(home.monthlyRentCents)}
             logo={logo}
@@ -479,6 +547,7 @@ function LiveHome({
           />
         )}
       </div>
+      {privateHome && location}
       {similar}
       {/* UX-LG-9: the foot of a home's page is where someone who isn't signed in finds
           Gaff's terms, its privacy notice and its cookies page. */}

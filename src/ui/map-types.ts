@@ -46,7 +46,7 @@ export interface MapMove {
  */
 export interface MapProviderProps {
   /** The box to show. A new `id` asks the map to fit it; nothing else moves the map (M127). */
-  fit: { id: number; box: BBox };
+  fit: { id: number; box: BBox; padding?: number };
   /**
    * What to draw (Q69, Q70, Q72): one mark for each pin in view, saying what it stands for (a
    * home, the homes at one place, or homes too close to show apart) and whether its home is

@@ -173,7 +173,7 @@ export function StaticMap({
 
   // M127: the map fits a search when the page asks (a new `fit`), and at no other time.
   if (size && (!at || at.fitId !== fit.id)) {
-    setAt({ fitId: fit.id, camera: cameraFor(fit.box, size) });
+    setAt({ fitId: fit.id, camera: cameraFor(fit.box, size, fit.padding) });
   }
   const settled = at?.camera ?? null;
   const camera = dragging ?? settled;

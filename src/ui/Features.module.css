@@ -34,3 +34,19 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+@media (width <= 900px) {
+  [data-private-home] .features > .list {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(10rem, 45%)), 1fr));
+    column-gap: var(--space-3);
+  }
+
+  [data-private-home] .features > .list .item {
+    gap: var(--space-2);
+    font-size: var(--type-body-sm-size);
+  }
+
+  [data-private-home] .features > .list svg {
+    width: var(--size-icon);
+  }
+}

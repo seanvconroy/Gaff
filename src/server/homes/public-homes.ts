@@ -471,6 +471,7 @@ export type PublicHomePage =
   | {
       state: 'live';
       home: PublicHome;
+      privateHome: boolean;
       /**
        * Q89: where the page's map shows the home: the lister's pin, or for a private landlord's
        * home a point within about 150 metres of it, drawn as an area (`publicPoint`). Null: no
@@ -537,9 +538,18 @@ export async function publicHomePage(ref: string): Promise<PublicHomePage | null
   );
   if (!found) return null;
   const state = stateOf(found);
-  if (state === 'live') return { state, home: toPublicHome(found), where: whereOf(found.row) };
+  if (state === 'live') return livePageOf(found);
   if (state === 'let') return letPageOf(found);
   return null;
+}
+
+function livePageOf(found: Loaded): PublicHomePage {
+  return {
+    state: 'live',
+    home: toPublicHome(found),
+    where: whereOf(found.row),
+    privateHome: found.row.listerKind === 'private_landlord' && !found.row.developmentRef,
+  };
 }
 
 function whereOf(row: Row): { point: Point; approximate: boolean } | null {
@@ -567,11 +577,7 @@ export async function publicHomePages(
   for (const found of loaded) {
     const state = stateOf(found);
     if (state === 'live') {
-      pages.set(found.row.publicRef, {
-        state,
-        home: toPublicHome(found),
-        where: whereOf(found.row),
-      });
+      pages.set(found.row.publicRef, livePageOf(found));
     } else if (state === 'let') pages.set(found.row.publicRef, letPageOf(found));
   }
   return pages;

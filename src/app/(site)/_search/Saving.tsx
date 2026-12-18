@@ -37,12 +37,14 @@ export function SaveHome({
   homeRef,
   label,
   saved: savedAtFirst,
+  showText,
   signedIn,
   back,
 }: {
   homeRef: string;
   label: string;
   saved: boolean;
+  showText?: boolean;
   signedIn: boolean;
   /** Where to come back to after signing in: this page. */
   back: string;
@@ -55,6 +57,7 @@ export function SaveHome({
     <HeartButton
       label={label}
       saved={saved}
+      text={showText ? (saved ? 'Saved' : 'Save') : undefined}
       onPress={() => {
         if (!signedIn) {
           router.push(saveHomeSignInHref(homeRef, back));

@@ -110,3 +110,10 @@ button {
   white-space: nowrap;
   border: 0;
 }
+
+@media (width <= 900px) {
+  html:has([data-private-home]) {
+    scroll-padding-top: calc(var(--size-bar) + var(--space-2) + env(safe-area-inset-top));
+    scroll-padding-bottom: calc(var(--size-footer) + var(--space-8) + env(safe-area-inset-bottom));
+  }
+}

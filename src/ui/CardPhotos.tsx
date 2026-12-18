@@ -1,7 +1,7 @@
 'use client';
 
 import { Camera, ChevronLeft, ChevronRight } from 'lucide-react';
-import Link from 'next/link';
+import { HomeLink } from './HomeLink';
 import { useEffect, useRef, useState } from 'react';
 import { dotsFor, photoInView } from './card-photos';
 import { reducedMotion } from './motion';
@@ -157,7 +157,13 @@ export function CardPhotos({
       onTouchStart={takeOver}
       onWheel={takeOver}
     >
-      <Link href={href} className={styles.link} tabIndex={-1} aria-hidden="true" prefetch={false}>
+      <HomeLink
+        href={href}
+        className={styles.link}
+        tabIndex={-1}
+        aria-hidden="true"
+        prefetch={false}
+      >
         <div
           ref={track}
           className={styles.track}
@@ -183,7 +189,7 @@ export function CardPhotos({
             </div>
           ))}
         </div>
-      </Link>
+      </HomeLink>
       {count > 1 ? (
         <>
           {shown > 0 ? (

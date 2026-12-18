@@ -250,3 +250,49 @@
     padding: 0 var(--space-8);
   }
 }
+
+.tour {
+  position: absolute;
+  bottom: var(--space-4);
+  left: var(--space-4);
+}
+
+.gallery[data-compact] .open:focus-visible {
+  outline-offset: calc(-1 * var(--space-1));
+}
+
+@media (width > 900px) {
+  .gallery[data-compact] .track {
+    aspect-ratio: 1120 / 428;
+  }
+}
+
+@media (width <= 900px) {
+  .gallery[data-compact] .track {
+    border-radius: 0;
+  }
+
+  .gallery[data-compact] .item,
+  .gallery[data-compact] .controls {
+    aspect-ratio: 390 / 274;
+  }
+
+  .gallery[data-compact] .where {
+    background: var(--color-primary);
+    color: var(--color-ink-inverse);
+    font-size: var(--type-body-sm-size);
+    bottom: var(--space-4);
+    right: var(--space-4);
+    border-radius: var(--radius-md);
+  }
+}
+
+/* On touch screens swipe the strip, keeping keyboard controls available on focus. */
+@media (width <= 900px) {
+  @media (hover: none) {
+    .gallery[data-compact] .step:not(:focus-visible) {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+}

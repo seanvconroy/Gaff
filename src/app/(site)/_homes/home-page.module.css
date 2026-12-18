@@ -162,3 +162,97 @@
     letter-spacing: var(--type-display-tracking);
   }
 }
+
+.page[data-private-home] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.page[data-private-home] .title {
+  text-wrap: balance;
+}
+
+.page[data-private-home] [aria-labelledby='where'] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.page[data-private-home] [data-home-map],
+.page[data-private-home] [aria-labelledby='where'] p {
+  grid-column: 1 / -1;
+}
+
+.page[data-private-home] [aria-labelledby='where'] > a {
+  color: var(--color-brand-text);
+  text-decoration: underline;
+  justify-self: start;
+}
+
+@media (width > 900px) {
+  .page[data-private-home] [aria-labelledby='where'] > a {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+}
+
+@media (width <= 900px) {
+  .page[data-private-home] .content {
+    gap: var(--space-6);
+  }
+
+  .page[data-private-home] .block {
+    padding-top: var(--space-6);
+  }
+
+  .page[data-private-home] .facts {
+    font-size: var(--type-body-size);
+  }
+
+  .page[data-private-home] .meta {
+    font-size: var(--type-body-sm-size);
+    margin: 0;
+  }
+
+  .page[data-private-home] .title {
+    font-size: calc((var(--type-display-mobile-size) + var(--type-title-size)) / 2);
+    line-height: calc(var(--type-display-mobile-line) - var(--space-1));
+    margin-bottom: var(--space-1);
+  }
+
+  .page[data-private-home] [data-home-map] {
+    height: clamp(240px, 64vw, 320px);
+  }
+
+  .page[data-private-home] [aria-labelledby='where'] > a {
+    grid-column: 1 / -1;
+  }
+
+  .page[data-private-home] [aria-labelledby='letting-details'] dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .page[data-private-home] dl > div {
+    display: flex;
+    gap: var(--space-3);
+    justify-content: space-between;
+  }
+
+  .page[data-private-home] dd {
+    max-width: 60%;
+    text-align: right;
+  }
+
+  .page[data-private-home] [aria-labelledby='similar-homes'] > ul {
+    display: flex;
+    gap: var(--space-4);
+    scroll-snap-type: x mandatory;
+    overflow-x: auto;
+    margin-inline-end: calc(-1 * var(--space-5));
+    padding: var(--space-1) var(--space-5) var(--space-2) var(--space-1);
+  }
+
+  .page[data-private-home] [aria-labelledby='similar-homes'] > ul > li {
+    flex: 0 0 min(78vw, 360px);
+    scroll-snap-align: start;
+  }
+}

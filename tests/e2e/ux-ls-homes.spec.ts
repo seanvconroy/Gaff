@@ -343,6 +343,19 @@ test('UX-LS-7, UX-LS-15, UX-LS-16: a private landlord is shown by first name onl
   await expect(where.locator('[data-pin]')).toHaveCount(0);
   await expectAccessible(visitor);
   await screenshot(visitor, 'ux-ls-07-private-landlord-390');
+
+  // A closed private home keeps its price, even when the enquiry bar goes away.
+  await asSystem('update lettings set enquiries_close_at = now() where public_ref = $1', [
+    home.ref,
+  ]);
+  await visitor.reload();
+  await expect(visitor.getByText('This home is no longer taking enquiries')).toBeVisible();
+  await expect(visitor.locator('[data-action-bar]')).toHaveCount(0);
+  await expect(visitor.getByRole('link', { name: /^(Enquire|Call)/ })).toHaveCount(0);
+  for (const viewport of [phone, desktop]) {
+    await visitor.setViewportSize(viewport);
+    await expect(visitor.locator('main header').getByText(/a month/)).toBeVisible();
+  }
   await context.close();
 });
 

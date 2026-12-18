@@ -513,12 +513,15 @@ for (const exact of [false, true])
       await capture(18);
       const href = new URL(page.url()).pathname;
       await page.goto('/');
+      // A listing has a pin reference only when the renter opens the map.
       const result = page
-        .locator('li[data-home]')
+        .getByRole('main')
+        .getByRole('listitem')
         .filter({ has: page.locator('a[href^="' + href + '"]') })
         .first();
       await expect(result).toBeVisible();
-      await expect(result).toContainText(heading);
+      await expect(result.getByRole('heading')).toHaveText(heading);
+      await expect(result).not.toContainText('D06 F2X3');
       if (!exact) await expect(result).not.toContainText('12 Ranelagh Road');
     },
   );

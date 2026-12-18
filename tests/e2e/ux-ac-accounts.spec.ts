@@ -29,6 +29,14 @@ const widths = [
   [1280, { width: 1280, height: 900 }],
 ] as const;
 
+async function expectRenterSearch(page: Page, width: number) {
+  await expect(page.getByRole('search')).toBeVisible();
+  const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
+  await expect(links).toHaveText(
+    width <= 900 ? ['Search', 'Saved', 'Enquiries'] : ['Saved', 'Enquiries'],
+  );
+}
+
 async function asSystem<T extends pg.QueryResultRow>(sql: string, params: unknown[]): Promise<T[]> {
   const client = new pg.Client({ connectionString: E2E_DATABASE_URL });
   await client.connect();
@@ -116,11 +124,7 @@ test('UX-AC-6: a renter reaches Search after one question, at 390px and 1280px',
     await expect(
       page.getByRole('heading', { level: 1, name: 'What are you looking for?' }),
     ).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText([
-      'Search',
-      'Saved',
-      'Enquiries',
-    ]);
+    await expectRenterSearch(page, width);
     // A renter has no organisation: nothing was made for her.
     expect(await organisationsOf(email)).toEqual([]);
 
@@ -577,7 +581,7 @@ test('UX-AC-11 to UX-AC-13: one person adds contexts from the account menu and s
     // One tap switches, and the destinations change to that side's.
     await menu.getByRole('menuitem', { name: 'Switch to renting' }).click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(nav.getByRole('link')).toHaveText(['Search', 'Saved', 'Enquiries']);
+    await expectRenterSearch(page, width);
     menu = await openAccountMenu(page);
     await expect(who.getByText('Renting')).toBeVisible();
     await expect(menu.getByRole('menuitem').first()).toHaveText('Switch to letting');
@@ -589,7 +593,7 @@ test('UX-AC-11 to UX-AC-13: one person adds contexts from the account menu and s
     await signOut(page);
     await signIn(page, email);
     await expect(page).toHaveURL(/\/$/);
-    await expect(nav.getByRole('link')).toHaveText(['Search', 'Saved', 'Enquiries']);
+    await expectRenterSearch(page, width);
     menu = await openAccountMenu(page);
     await menu.getByRole('menuitem', { name: 'Switch to letting' }).click();
     await expect(page).toHaveURL(/\/today$/);
@@ -654,7 +658,7 @@ test('UX-AC-11 to UX-AC-13: one person adds contexts from the account menu and s
     await expect(menu.getByRole('menuitem', { name: 'Renting' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/$/);
-    await expect(nav.getByRole('link')).toHaveText(['Search', 'Saved', 'Enquiries']);
+    await expectRenterSearch(page, width);
     await context.close();
   }
 });

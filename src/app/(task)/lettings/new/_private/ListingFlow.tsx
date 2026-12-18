@@ -327,7 +327,7 @@ export function ListingFlow({
         </p>
       )}
       {step === 13 && (
-        <p>Renters can message you through Gaff. You can also let them call you directly.</p>
+        <p>Enquiries are managed through Gaff. You can also add a phone number to your listing.</p>
       )}
       {step === 14 && <p>Check what renters will see before you publish.</p>}
     </div>

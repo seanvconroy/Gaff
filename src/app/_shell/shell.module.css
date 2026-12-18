@@ -90,16 +90,6 @@
   }
 }
 
-.shell:has([data-search]) .main:not(:has([data-wide-page])) {
-  padding-top: var(--space-4);
-}
-
-@media (width <= 900px) {
-  .shell:has([data-search]) .main:not(:has([data-wide-page])) {
-    padding-top: var(--space-1);
-  }
-}
-
 .main:has([data-private-home]) {
   padding-top: 0;
 }
@@ -112,5 +102,15 @@
   .main:has([data-private-home]) {
     padding-inline: var(--space-5);
     padding-bottom: calc(var(--space-8) + env(safe-area-inset-bottom));
+  }
+}
+
+.shell:has([data-search]) .main:not(:has([data-wide-page])) {
+  padding-top: var(--space-4);
+}
+
+@media (width <= 900px) {
+  .shell:has([data-search]) .main:not(:has([data-wide-page])) {
+    padding-top: var(--space-1);
   }
 }

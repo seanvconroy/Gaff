@@ -1,102 +1,158 @@
-/*
- * Filter chips: one row that scrolls sideways, fading out at the edge where there's more, at
- * every width. In the middle of its space where it all fits. 36px to look at, 44px to press.
- */
-.scroller {
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 800px;
   min-width: 0;
-  max-width: 100%;
-  margin-inline-start: calc(var(--space-1) * -1);
-  overflow-x: auto;
-  mask-image: linear-gradient(to right, var(--color-ink) calc(100% - var(--space-8)), transparent);
-  scrollbar-width: none;
+  margin: 0 auto;
+  padding: 0;
+  gap: var(--space-2);
+  list-style: none;
+  overflow: clip;
+  overflow-clip-margin: var(--space-1);
 }
 
-.row {
+.row > li {
   display: flex;
-  gap: var(--space-2);
+  flex: none;
   width: max-content;
-  margin: 0;
-  padding: var(--space-1) var(--space-10) var(--space-1) var(--space-1);
-  list-style: none;
+}
+
+/* Off the line but measurable at the current density, even when the font changes. */
+.row > [data-overflow] {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .chip {
-  position: relative;
   display: inline-flex;
-  gap: var(--space-1);
   align-items: center;
   justify-content: center;
+  gap: var(--space-1);
   min-width: var(--size-target);
-  height: var(--size-chip);
-  padding: 0 var(--space-4);
+  min-height: var(--size-target);
   background-color: var(--color-surface-1);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-pill);
+  padding: 0 var(--space-3);
   color: var(--color-ink);
   font-family: var(--type-body-family);
-  font-size: var(--type-body-size);
+  font-size: var(--type-body-sm-size);
   font-weight: var(--type-title-weight);
   white-space: nowrap;
   cursor: pointer;
-  transition-property: background-color, border-color;
-  transition-duration: var(--motion-fast);
-  transition-timing-function: var(--ease-standard);
 }
 
-/* The target reaches past the 36px chip to 44px. */
-.chip::after {
-  content: '';
-  position: absolute;
-  inset: calc((var(--size-chip) - var(--size-target)) / 2 - 1px) -1px;
+.entry svg {
+  flex: none;
 }
 
 .chip:hover {
   background-color: var(--color-surface-2);
 }
 
-/* A filter in use: the selected tint and edge, with its words. */
-.applied {
-  background-color: var(--color-brand-bg);
-  border-color: var(--color-brand);
-}
-
-.applied:hover {
-  background-color: var(--color-brand-bg);
+.chip[data-applied] {
+  background-color: var(--color-surface-2);
   border-color: var(--color-ink);
+  border-width: 2px;
 }
 
-/* How many filters are in use: a number on ink, beside "Filters". */
-.count {
-  display: inline-grid;
-  place-items: center;
-  min-width: var(--space-6);
-  height: var(--space-6);
-  padding: 0 var(--space-1);
-  background-color: var(--color-primary);
-  border-radius: var(--radius-pill);
-  color: var(--color-ink-inverse);
+.chip[data-applied]:hover {
+  background-color: var(--color-brand-bg);
+}
+
+.row[data-density='compact'] {
+  gap: var(--space-1);
+}
+
+.row[data-density='compact'] .chip {
+  padding-inline: var(--space-2);
+}
+
+.row .chip[data-count] {
+  width: var(--size-target);
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip[data-applied] svg,
+.row[data-density='compact'] .chip svg {
+  display: none;
+}
+
+.entry {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--size-target);
+  padding: var(--space-3) var(--space-1);
+  background: none;
+  border: 0;
+  text-align: start;
+  font-family: var(--type-body-family);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-line);
+  font-weight: var(--type-title-weight);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.entry + .entry {
+  border-top: 1px solid var(--color-border);
+}
+
+.entry:hover {
+  background-color: var(--color-surface-2);
+}
+
+.caption {
+  display: block;
+  color: var(--color-ink-muted);
+  font-weight: var(--type-body-weight);
+}
+
+@media (width <= 900px) {
+  .row[data-density='compact'] .chip {
+    font-size: var(--type-label-size);
+    padding-inline: clamp(var(--space-1), 10vw - var(--space-8), var(--space-2));
+  }
+}
+
+/* Exceptional ranges at large text sizes can take two lines within the price target. */
+.row[data-density='wrap'] {
+  gap: var(--space-1);
+}
+
+.row[data-density='wrap'] .chip {
+  padding-inline: var(--space-1);
+  white-space: normal;
   font-size: var(--type-label-size);
   line-height: var(--type-label-line);
-  font-weight: var(--type-label-weight);
 }
 
-/*
- * Words a phone drops from a chip to leave the row to the filters: "Filters" beside its icon,
- * "search" in "Save search". Still read out, so the chip keeps its name.
- */
-@media (width <= 900px) {
-  .wideOnly {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
+.row[data-density='wrap'] .chip svg {
+  display: none;
+}
 
-  /* An icon alone, or an icon and a number: a round 36px chip, still 44px to press. */
-  .chip:has(> .wideOnly:nth-child(2)) {
-    padding: 0 var(--space-3);
+.row[data-density='wrap'] > li:first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.row[data-density='wrap'] > li:first-child .chip {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (width > 900px) {
+  .chip[data-applied] svg,
+  .row[data-density='compact'] .chip svg {
+    display: block;
   }
 }

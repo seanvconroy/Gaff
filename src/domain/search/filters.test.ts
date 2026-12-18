@@ -648,3 +648,13 @@ describe('Q84: keywords', () => {
     expect(hasFilters({ keywords: ['garage'] })).toBe(true);
   });
 });
+
+it('carries the map as a view preference, outside the matching and saved criteria', () => {
+  const filters = { where: ['rathgar'], maxRent: 2300, beds: 2 };
+  const href = searchHref(filters, { map: true, order: 'rent', rent: true });
+  const params = Object.fromEntries(new URL(href, 'https://gaff.ie').searchParams);
+  expect(params).toMatchObject({ view: 'map', sort: 'rent', rent: '1' });
+  expect(filtersFromParams(params)).toEqual(filters);
+  expect(searchHref(filters, { map: false })).toBe(searchHref(filters));
+  expect(hasFilters(filtersFromParams({ view: 'map' }))).toBe(false);
+});

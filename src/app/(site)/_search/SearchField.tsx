@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { chipsOf, searchCopy } from '@/copy/search';
 import { gazetteer } from '@/domain/places/gazetteer';
@@ -30,8 +31,7 @@ import { rememberPlace } from './recent';
  * Q88: it is a location search like any other. The place a search looks in is the words in the
  * box ("Rathmines, Dublin 6"), to read, type over or clear; a map area says "Map area". Picking
  * a place from the list, or typing one, searches there and keeps the rest of the search. How far
- * round the place to look is its own control beside the filters (`SearchControls`), as Rightmove
- * and Zoopla have it.
+ * round the place to look is its own control inside the search bar (`SearchControls`).
  */
 
 /** Asked from the search bar: a word that finds no place is never counted as a miss. */
@@ -54,12 +54,14 @@ function reads(typed: string): string[] {
 }
 
 export function SearchField({
+  distance,
   labelledBy,
   primary,
   filters,
   keep,
   place,
 }: {
+  distance: ReactNode;
   labelledBy: string;
   primary: boolean;
   filters: SearchFilters;
@@ -80,12 +82,13 @@ export function SearchField({
   return (
     <SearchBar
       labelledBy={labelledBy}
-      placeholder={searchCopy.placeholder}
-      examples={searchCopy.examples}
+      distance={distance}
+      placeholder={primary ? searchCopy.placeholder : searchCopy.byArea}
+      examples={primary ? searchCopy.examples : []}
       submitLabel={searchCopy.search}
       action={searchWords}
-      primary={primary}
       hidden={{
+        ...(keep.map ? { view: 'map' } : {}),
         ...(keep.rent ? { rent: '1' } : {}),
         // The search as it stands, as its own address writes it: a place typed alone keeps it.
         current: new URLSearchParams(filtersToParams(filters)).toString(),

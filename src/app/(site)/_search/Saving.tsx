@@ -8,7 +8,6 @@ import { savedCopy } from '@/copy/saved';
 import { Button } from '@/ui/Button';
 import { alertFrequencies } from '@/domain/saved/saved';
 import { ChoiceGroup, FieldError } from '@/ui/Field';
-import { filterChipClass, filterChipWideOnly } from '@/ui/FilterChips';
 import { HeartButton } from '@/ui/HeartButton';
 import { Stack } from '@/ui/Layout';
 import { Sheet } from '@/ui/Sheet';
@@ -260,7 +259,7 @@ export function TellMeWhen({
 }
 
 /**
- * UX-SR-10: "Save search", a chip beside Filters on every search: its place, map area or drawn
+ * UX-SR-10: "Save search", beside the results heading: its place, map area or drawn
  * areas and its filters are kept, and new homes that fit are emailed. Once saved it says so, and
  * opens Saved, where each search's emails are set.
  */
@@ -269,7 +268,7 @@ export function SaveSearchChip(search: SearchToSave) {
   if (save.done) {
     return (
       <>
-        <Link href="/saved" className={filterChipClass} aria-label={c.alert.chipKeptLabel}>
+        <Link href="/saved" className={styles.resultAction} aria-label={c.alert.chipKeptLabel}>
           <BellRing size={16} strokeWidth={2} aria-hidden="true" />
           <span>{c.alert.chipKept}</span>
         </Link>
@@ -279,12 +278,17 @@ export function SaveSearchChip(search: SearchToSave) {
   }
   return (
     <>
-      <button type="button" className={filterChipClass} onClick={save.press}>
+      <button
+        type="button"
+        className={styles.resultAction}
+        aria-label={c.alert.chip}
+        onClick={save.press}
+      >
         <Bell size={16} strokeWidth={2} aria-hidden="true" />
         {/* A phone says "Save"; the whole name is still read out (UX-SR-33). */}
         <span>
           {c.alert.chipShort}
-          <span className={filterChipWideOnly}> {c.alert.chipRest}</span>
+          <span className={styles.long}> {c.alert.chipRest}</span>
         </span>
       </button>
       {save.sheet}

@@ -5,6 +5,7 @@ import {
   Building2,
   Check,
   CircleQuestionMark,
+  CircleUserRound,
   KeyRound,
   LogOut,
   type LucideIcon,
@@ -51,7 +52,15 @@ export interface AccountActions {
  * the person's name and context; the switcher, when they have more than one context (UX-AC-11);
  * the contexts they can add (UX-AC-13); then links; then Sign out.
  */
-export function AccountMenu({ menu, actions }: { menu: AccountMenuRows; actions: AccountActions }) {
+export function AccountMenu({
+  menu,
+  actions,
+  search,
+}: {
+  search?: boolean;
+  menu: AccountMenuRows;
+  actions: AccountActions;
+}) {
   const select = (row: AccountRow) => () => {
     if (row.current) return;
     if (row.switchTo) void actions.switchTo(row.switchTo);
@@ -63,7 +72,21 @@ export function AccountMenu({ menu, actions }: { menu: AccountMenuRows; actions:
       <Menu
         label="Account"
         align="end"
-        trigger={<Avatar name={menu.name} />}
+        trigger={
+          search ? (
+            <>
+              <span className={styles.wide}>
+                <Avatar name={menu.name} />
+              </span>
+              <span className={styles.tab}>
+                <CircleUserRound size={22} aria-hidden="true" />
+                Account
+              </span>
+            </>
+          ) : (
+            <Avatar name={menu.name} />
+          )
+        }
         triggerLabel={`${initialsOf(menu.name)}, account`}
         header={
           <p className={styles.who}>

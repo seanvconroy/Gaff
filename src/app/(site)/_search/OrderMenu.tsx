@@ -1,6 +1,7 @@
 'use client';
 
-import { ChevronDown } from 'lucide-react';
+import styles from './search.module.css';
+import { ArrowUpDown } from 'lucide-react';
 import { searchCopy } from '@/copy/search';
 import { Menu, MenuItem } from '@/ui/Menu';
 
@@ -11,21 +12,24 @@ import { Menu, MenuItem } from '@/ui/Menu';
  */
 export function OrderMenu({
   current,
+  short,
   options,
 }: {
   /** The order in use, in words: "Newest first". */
   current: string;
+  short: string;
   options: ReadonlyArray<{ label: string; href: string; current: boolean }>;
 }) {
   return (
     <Menu
       label={searchCopy.orderBy}
-      triggerLabel={`${searchCopy.orderBy}: ${current}`}
+      triggerLabel={`Sort, ${current}`}
       words
       trigger={
         <>
-          <span>{current}</span>
-          <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+          <ArrowUpDown size={16} aria-hidden="true" />
+          <span className={styles.long}>{current}</span>
+          <span className={styles.short}>{short}</span>
         </>
       }
     >

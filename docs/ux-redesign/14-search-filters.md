@@ -273,7 +273,7 @@ Sean looked at the second pass built and said it was not what he wanted: it had 
 
 **UX-SR-36 (replaces UX-SR-30).** Nothing opens a list to pick from. What is asked from and to says "Min" and "Max". The price is two boxes to type in. Bedrooms and bathrooms are each a stepper, as Airbnb's: Any, 1+, 2+, a step a press, and a least only (the most, and "exactly", are gone; "2 to 3 bed" in a sentence is two or more). `[P4]`
 
-**UX-SR-37 (replaces UX-SR-31's control).** Move in is two calendars, Earliest and Latest, both optional. "Now", "Within a month" and "Choose dates" are gone from the screen. The rule under them is unchanged: a home fits when the day it is free from is between the two, and a lister's own "move in by" counts for the renter. ("asap" in a sentence, and an older address, are still read.) `[P4]`
+**UX-SR-37 (replaces UX-SR-31's control).** Move in is two calendars, Earliest and Latest, both optional. When a sentence or a saved search sets a relative date, show it as a removable choice until the renter selects a calendar date. Editing another filter keeps that date. The rule under them is unchanged: a home fits when the day it is free from is between the two, and a lister's own "move in by" counts for the renter. ("asap" in a sentence, and an older address, are still read.) `[P4]`
 
 **UX-SR-38.** What a home is, and what it gives.
 
@@ -289,7 +289,7 @@ Sean looked at the second pass built and said it was not what he wanted: it had 
 - **"Clear"**, on the whole sheet and on a chip's own. On the whole sheet it clears what is asked of a home and leaves where the search looks.
 - **When nothing fits, the button says "Show closest homes" and nothing else is said.** The offer of a filter to drop (UX-SR-20) is taken out, with its count.
 
-**UX-SR-40 (replaces UX-SR-33's row).** The bar by default is Filters, Price, Bedrooms and Move in: what matters most, and nothing else until it is set. The one-press chips for pets, parking and outdoor space are gone. A chip's choices still open beside it above 900px; on a phone "Filters" is still its icon and count.
+**UX-SR-40 (replaces UX-SR-33's row).** Price and Bedrooms (Beds on mobile) lead one centred row. Desktop also shows Move in. Filters always opens the full sheet. Applied groups use the same controls as the primary filters. A group with multiple values can show a count such as "2 home types". Fit whole groups between the primary controls and Filters. The "+N" button counts only the groups that did not fit and opens their values for editing. Recalculate when the width, labels or font changes.
 
 **UX-SR-41 (adds to UX-SR-36; Q77, 16 December 2026). Off for now (Q79).** Sean saw it live the same day, with nine homes on the test copy, and had it taken off the screen: a few thin bars are no help in choosing a price. The price is the two boxes, Min and Max, as UX-SR-36 has it. Everything below is kept and switched off: `SEARCH_PRICE_CHART=on` brings it back, when there are homes enough for it to say something. What it is when on:
 
@@ -327,7 +327,7 @@ Sean's final feedback, agreed as a plan, then as screenshots.
 
 **UX-SR-53 (reverses "Keywords: not built").** Keywords. In the Filters sheet, straight under Features: a box and "Add", and under them each keyword as a chip that pressing takes out. Enter or a comma adds too, and what is typed counts before it is added. Up to five, each 2 to 40 characters, kept as plain lower-case words. A keyword is found as whole words, in their order, in the home's description or its address, in any case and without fadas. A home that doesn't say one misses on one point and is close: "Doesn't mention 'garage'. You asked for it." On the bar the keywords are one chip, the keyword itself in quotes or "3 keywords", which opens the same box. In a search's address they are `kw`. They are kept with a saved search, except a keyword that touches a protected ground or accessibility, which is used for that search alone (rule 3). No model reads them. `[P4, P12]`
 
-**UX-SR-54 (changes UX-SR-40).** The bar opens on Filters, Price and Bedrooms. Move in is a chip once it is asked, like any other filter in use. `[P4]`
+**UX-SR-54.** On mobile the row starts with Price, Beds and Filters. Move in appears once set, following the same rules as other applied groups (UX-SR-40). `[P4]`
 
 The sheet's order (UX-SR-42) is as it was, with Keywords between Features and Energy rating.
 
@@ -371,7 +371,7 @@ Sean, on the sixth pass built: nearby wasn't near, a close match shouldn't need 
 
 **UX-SR-65 (changes UX-SR-59).** "Clear filters", in the empty state, clears everything the search asks, the place too. It is offered whenever nothing fits and nothing is close or near, a search of a place alone included.
 
-**UX-SR-66 (replaces UX-SR-35 and UX-SR-62's screen).** The search box is a location search like any other. The place a search looks in is the words in the box ("Rathmines, Dublin 6"; a map area says "Map area"), to read, type over or clear with the box's own clear button; there is no chip in it, and it never says "Change". Left as it is, the list offers what it offers an empty box, and Search does nothing. A place picked from the list, or typed alone, changes where the search looks and keeps the rest of it, its distance too; the box cleared and searched looks everywhere; words that ask more than a place are a search of their own. How far round the place to look is its own control: a chip on the filter bar, "Distance", first while the search has a place that can take one, opening "This area only" and "+ 1 km" to "+ 10 km" (round a road or landmark, "Within 500 m" to "Within 10 km") with the count on its button like any other; it is first in the Filters sheet too. Set, the chip says "+ 2 km". `[P4, P13]`
+**UX-SR-66 (replaces UX-SR-35 and UX-SR-62's screen).** The search box is a location search like any other. The place a search looks in is the words in the box ("Rathmines, Dublin 6"; a map area says "Map area"), to read, type over or clear with the box's own clear button; there is no chip in it, and it never says "Change". Left as it is, the list offers what it offers an empty box, and Search does nothing. A place picked from the list, or typed alone, changes where the search looks and keeps the rest of it, its distance too; the box cleared and searched looks everywhere; words that ask more than a place are a search of their own. How far round the place to look is its own control: "Distance" inside the search field when the place supports it, opening "This area only" and "+ 1 km" to "+ 10 km" (round a road or landmark, "Within 500 m" to "Within 10 km") with the count on its button like any other; it is first in the Filters sheet too. Set, the chip says "+ 2 km". `[P4, P13]`
 
 ## What Gaff won't have, and why
 

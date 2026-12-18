@@ -45,11 +45,14 @@ test('M119, Q89: Search and a home’s page are entered, and left, with a new do
     page.getByRole('banner').getByRole('link', { name: 'Gaff' }).click(),
   ]);
   expect(policyOf(search)).toContain('https://*.googleapis.com');
+  expect(seen.counted).toEqual([]);
+  await page.getByRole('link', { name: 'Map', exact: true }).click();
   await expect.poll(() => seen.counted, { timeout: 30_000 }).toEqual(SETTLED);
   expectPolicyHolds(seen);
 
   // Q89: a home's page shows where it is, so a card opens it in place, under the same policy.
   await page.goto(SEARCH);
+  await page.getByRole('link', { name: 'Map', exact: true }).click();
   await expect.poll(() => seen.counted.length, { timeout: 30_000 }).toBeGreaterThan(2);
   let reloaded = false;
   const onDocument = (response: Response) => {
@@ -110,7 +113,9 @@ test('M119: a page swapped in across the boundary by a script loads again, with 
   }, SEARCH);
   expect(policyOf(await pushed)).toContain('https://*.googleapis.com');
   await expect(page).toHaveURL(/\/\?where=ranelagh$/);
-  // Google was asked for nothing until the page had its own document; then the map loaded once.
+  // Google was asked for nothing until the renter opened the map in the new document.
+  expect(seen.counted).toEqual([]);
+  await page.getByRole('link', { name: 'Map', exact: true }).click();
   await expect.poll(() => seen.counted, { timeout: 30_000 }).toEqual(SETTLED);
   expectPolicyHolds(seen);
 });

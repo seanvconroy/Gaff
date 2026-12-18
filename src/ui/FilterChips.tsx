@@ -1,97 +1,191 @@
 'use client';
 
-import { ChevronDown, SlidersHorizontal } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ChevronDown, ChevronRight, SlidersHorizontal } from 'lucide-react';
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { breakpointPx } from '@/styles/tokens';
+import { Sheet } from './Sheet';
 import styles from './FilterChips.module.css';
-
-/**
- * What a search asks, as chips (section 8, "Search box with chips"; UX-SR-3, UX-SR-17, UX-SR-33):
- * first a "Filters" chip, which opens all of them as ordinary controls and says how many are in
- * use, then one chip per filter. A chip that is set carries its value in the selected tint; one
- * that isn't yet is plain, with what it asks ("Move in").
- *
- * A chip opens that filter's own choices, and has a chevron: it tells its owner which button
- * was pressed, so the choices can open beside it.
- *
- * The row is one line at every width: it scrolls sideways, with a fade, where it doesn't fit.
- * Each chip is 36px to look at and 44px to press. Below 900px "Filters" is its icon and its
- * count alone, to leave the row to the filters themselves; its name is still read out.
- * `extra` is one more chip, straight after Filters, for the search's own action ("Save
- * search"): build it with `filterChipClass`, and `filterChipWideOnly` for the part of its words
- * that a phone drops.
- */
-export const filterChipClass = styles.chip!;
-export const filterChipWideOnly = styles.wideOnly!;
 
 export interface FilterChip {
   key: string;
   label: string;
-  /** False: not set yet, so it says what it asks, not a value. */
-  applied?: boolean;
+  title: string;
+  detail?: string;
+  short?: string;
+  applied: boolean;
+  pinned?: boolean | 'desktop';
+}
+
+const desktop = () => window.matchMedia(`(width > ${breakpointPx}px)`);
+function watchWidth(update: () => void) {
+  const match = desktop();
+  match.addEventListener('change', update);
+  return () => match.removeEventListener('change', update);
+}
+
+/**
+ * Measure the actual translated labels, including icons, after a font or width change.
+ * Reserve space for Filters, the pinned controls and, only when needed, the overflow count.
+ * A denser layout wins only when it reveals another whole group.
+ */
+function fit(row: HTMLUListElement, chips: readonly FilterChip[]) {
+  const elements = Array.from(row.children);
+  const firstExtra = chips.findIndex((c) => !c.pinned);
+  const fixed = firstExtra < 0 ? chips.length : firstExtra;
+  const extra = chips.slice(fixed);
+  let best = -1;
+  let density = 'wrap';
+  for (const size of ['regular', 'compact']) {
+    row.dataset.density = size;
+    const gap = parseFloat(getComputedStyle(row).columnGap);
+    const widths = elements.map((el) => el.getBoundingClientRect().width + gap);
+    let room = row.clientWidth + gap - widths.at(-1)!;
+    for (let i = 0; i < fixed; i++) room -= widths[i]!;
+    for (let n = 0; n <= extra.length; n++) {
+      if (n > 0) room -= widths[fixed + n - 1]!;
+      if (room < (n < extra.length ? widths.at(-2)! : 0)) continue;
+      if (n > best) {
+        best = n;
+        density = size;
+      }
+    }
+    if (best === extra.length) break;
+  }
+  row.dataset.density = density;
+  return extra.slice(Math.max(0, best)).map((c) => c.key);
 }
 
 export function FilterChips({
   label,
   filtersLabel,
-  count = 0,
-  countSuffix,
-  chips,
-  extra,
+  moreLabel,
+  chips: groups,
   onFilters,
   onChip,
 }: {
-  /** What the row is, for screen readers: "What Gaff understood". */
   label: string;
   filtersLabel: string;
-  /** How many filters are in use, shown on "Filters". Nothing is shown for none. */
-  count?: number;
-  /** What the number counts, said after it for screen readers: "in use". */
-  countSuffix?: string;
-  chips: ReadonlyArray<FilterChip>;
-  extra?: ReactNode;
-  /** "Filters" was pressed: the button itself, for focus to come back to. */
+  moreLabel: string;
+  chips: readonly FilterChip[];
   onFilters: (from: HTMLElement) => void;
-  /** A chip was pressed: its key, and the button itself, for what opens beside it. */
   onChip: (key: string, from: HTMLElement) => void;
 }) {
+  // DOM order is visual and keyboard order. A desktop-only primary group becomes an
+  // ordinary applied group on mobile, in its normal position among the other filters.
+  const wide = useSyncExternalStore(
+    watchWidth,
+    () => desktop().matches,
+    () => false,
+  );
+  const chips = useMemo(
+    () =>
+      groups
+        .map((c) => ({ ...c, pinned: c.pinned === true || (wide && c.pinned === 'desktop') }))
+        .filter((c) => c.pinned || c.applied)
+        .sort((a, b) => Number(b.pinned) - Number(a.pinned)),
+    [groups, wide],
+  );
+  const row = useRef<HTMLUListElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [open, setOpen] = useState(false);
+  const overflow = chips.filter((c) => hidden.includes(c.key));
+  useLayoutEffect(() => {
+    const rail = row.current!;
+    const update = () => {
+      const next = fit(rail, chips);
+      // Once every group fits, rotating back must not reopen a dismissed sheet.
+      if (next.length === 0) setOpen(false);
+      setHidden((previous) => (previous.join() === next.join() ? previous : next));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(rail);
+    document.fonts.addEventListener('loadingdone', update);
+
+    return () => {
+      observer.disconnect();
+      document.fonts.removeEventListener('loadingdone', update);
+    };
+  }, [chips]);
+
   return (
-    <div className={styles.scroller}>
-      <ul className={styles.row} aria-label={label}>
+    <>
+      <ul className={styles.row} aria-label={label} ref={row}>
+        {chips.map((chip) => (
+          <li key={chip.key} data-overflow={hidden.includes(chip.key) || undefined}>
+            <button
+              type="button"
+              className={styles.chip}
+              data-applied={chip.applied || undefined}
+              aria-haspopup="dialog"
+              aria-label={
+                chip.detail && !chip.detail.startsWith(chip.label)
+                  ? chip.label + ', ' + chip.detail
+                  : chip.detail
+              }
+              onClick={(event) => onChip(chip.key, event.currentTarget)}
+            >
+              <span>{!wide && chip.short ? chip.short : chip.label}</span>
+              <ChevronDown size={16} aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+        <li data-overflow={!overflow.length || undefined}>
+          <button
+            ref={more}
+            type="button"
+            className={styles.chip}
+            data-applied
+            data-count
+            aria-haspopup="dialog"
+            aria-label={`+${overflow.length} · ${moreLabel}`}
+            onClick={() => setOpen(true)}
+          >
+            +{overflow.length}
+          </button>
+        </li>
         <li>
           <button
             type="button"
             className={styles.chip}
             aria-haspopup="dialog"
-            onClick={(event) => onFilters(event.currentTarget)}
+            onClick={(e) => onFilters(e.currentTarget)}
           >
-            <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />
-            <span className={styles.wideOnly}>{filtersLabel}</span>
-            {count > 0 ? (
-              <span className={styles.count}>
-                {count}
-                {countSuffix ? <span className="visually-hidden"> {countSuffix}</span> : null}
-              </span>
-            ) : null}
+            <SlidersHorizontal size={16} aria-hidden="true" />
+            {filtersLabel}
           </button>
         </li>
-        {extra ? <li>{extra}</li> : null}
-        {chips.map((chip) => {
-          const on = chip.applied !== false;
-          return (
-            <li key={chip.key}>
-              <button
-                type="button"
-                className={`${styles.chip} ${on ? styles.applied : ''}`}
-                aria-haspopup="dialog"
-                onClick={(event) => onChip(chip.key, event.currentTarget)}
-              >
-                <span>{chip.label}</span>
-                <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
-              </button>
-            </li>
-          );
-        })}
       </ul>
-    </div>
+      {open && overflow.length > 0 ? (
+        <Sheet
+          open
+          title={moreLabel}
+          onClose={() => {
+            setOpen(false);
+            requestAnimationFrame(() => more.current?.focus());
+          }}
+        >
+          {overflow.map((chip) => (
+            <button
+              type="button"
+              key={chip.key}
+              className={styles.entry}
+              aria-haspopup="dialog"
+              onClick={() => {
+                setOpen(false);
+                onChip(chip.key, more.current!);
+              }}
+            >
+              <span>
+                <span className={styles.caption}>{chip.title}</span>
+                {chip.detail}
+              </span>
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          ))}
+        </Sheet>
+      ) : null}
+    </>
   );
 }

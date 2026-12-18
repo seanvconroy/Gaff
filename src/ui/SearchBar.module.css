@@ -1,13 +1,26 @@
-/*
- * The search bar: the box and its button side by side, both 48px, at every width. Its list of
- * suggestions floats under the whole bar, over the page, so nothing below moves as it opens and
- * a place's name has the bar's full width on a phone. Inside the list there are no lines: space
- * sets one group apart from the next (Q68). One layout serves both widths, but for how many
- * chosen places the box shows (one below 900px, two above it) and for the example in the empty
- * box, which is said in fewer words below it (Q81).
- */
-.form {
+/* The submit button, input and optional distance share one control. The suggestion panel
+   spans the entire control and floats above the filter row. */
+.shell {
   position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  background-color: var(--color-surface-1);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-raised);
+}
+
+.shell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  pointer-events: none;
+}
+
+.form {
+  flex: 1;
   display: flex;
   gap: var(--space-2);
   align-items: flex-start;
@@ -22,14 +35,28 @@
 
 .icon {
   position: absolute;
-  inset-inline-start: var(--space-4);
   top: calc(var(--size-control) / 2);
   translate: 0 -50%;
-  color: var(--color-ink-muted);
-  pointer-events: none;
+  display: grid;
+  place-items: center;
+  inset-inline-start: var(--space-1);
+  height: var(--size-target);
+  width: var(--size-target);
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--color-brand);
+  background: none;
+  cursor: pointer;
+}
+
+.icon:hover {
+  background-color: var(--color-surface-2);
 }
 
 .field .input {
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
   width: 100%;
   padding-inline-start: var(--space-12);
   text-overflow: ellipsis;
@@ -49,7 +76,7 @@
   inset-inline: calc(var(--space-12) + 1px) var(--space-4);
   height: var(--size-control);
   overflow: hidden;
-  color: var(--color-ink-muted);
+  color: var(--color-ink);
   font-family: var(--type-body-family);
   font-size: var(--type-body-size);
   line-height: var(--type-body-line);

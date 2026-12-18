@@ -15,5 +15,9 @@ export async function searchWords(formData: FormData): Promise<void> {
     // Q88: the search the box was on: a place typed alone keeps the rest of it.
     current: formData.get('current') || undefined,
   });
+  // Keep the presentation outside the sentence reader and its validated search values.
+  if (formData.get('view') === 'map') {
+    redirect(href + (href.includes('?') ? '&' : '?') + 'view=map');
+  }
   redirect(href);
 }

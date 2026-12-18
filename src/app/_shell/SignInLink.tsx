@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Suspense } from 'react';
+import { type ReactNode, Suspense } from 'react';
 import { signInPath } from '@/domain/auth/next-path';
 import { ButtonLink } from '@/ui/Button';
 
@@ -10,7 +10,7 @@ import { ButtonLink } from '@/ui/Button';
  * were reading, the search they had made. The page travels as `next`, which sign-in follows only
  * if it's a path on this site (`safeNextPath`).
  */
-function Returning({ children }: { children: string }) {
+function Returning({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const query = useSearchParams().toString();
   return (
@@ -20,7 +20,7 @@ function Returning({ children }: { children: string }) {
   );
 }
 
-export function SignInLink({ children }: { children: string }) {
+export function SignInLink({ children }: { children: ReactNode }) {
   return (
     // Until the page's own address is known in the browser, the link is the plain one.
     <Suspense

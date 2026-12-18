@@ -56,6 +56,7 @@ test('M136, M117, M127: on a computer, the real map draws with the page, shows i
   test.slow();
   const seen = watch(page);
   await page.goto(COUNTY);
+  await page.getByRole('link', { name: 'Map', exact: true }).click();
   await expect(fits(page).getByRole('listitem')).toHaveCount(4);
   await expectMapReady(page);
   await expect.poll(() => seen.counted).toEqual(['opened:larger', 'shown:larger']);
@@ -143,6 +144,7 @@ test('M127, M117: from a map of all of Ireland, a search for a place moves the m
 
   // The first screen: every home, on a map of the whole island.
   await page.goto('/');
+  await page.getByRole('link', { name: 'Map', exact: true }).click();
   await expectMapReady(page);
   await expect.poll(wholeIsland).toBe(true);
   // A place is searched from here, in the same document. The map goes to the place: it used to
@@ -158,6 +160,7 @@ test('M127, M117: from a map of all of Ireland, a search for a place moves the m
   // M117 (Q72): and a count, chosen on the whole island, opens onto its own homes, all of
   // them.
   await page.goto('/');
+  await page.getByRole('link', { name: 'Map', exact: true }).click();
   await expectMapReady(page);
   await expect.poll(wholeIsland).toBe(true);
   await mapStage(page).getByRole('button', { name: CROWD }).first().click();
@@ -171,6 +174,7 @@ test('Q70, Q72: on the real map, the homes at one point are one pin with a plus 
 }) => {
   test.slow();
   await page.goto(SEARCH);
+  await page.getByRole('link', { name: 'Map', exact: true }).click();
   await expectMapReady(page);
   await settled(page);
   // The two homes on Elmwood Avenue are at one point: one pin, the lower rent and a plus.
@@ -217,6 +221,7 @@ test('Q70, Q72: on the real map, the homes at one point are one pin with a plus 
 
   // On the whole island the homes are counts: bare numbers, in round pills.
   await page.goto('/');
+  await page.getByRole('link', { name: 'Map', exact: true }).click();
   await expectMapReady(page);
   await settled(page);
   const count = mapStage(page).getByRole('button', { name: CROWD }).first();
@@ -232,7 +237,7 @@ test.describe('on a phone', () => {
   }) => {
     const seen = watch(page);
     await page.goto(SEARCH);
-    await page.getByRole('button', { name: 'Map', exact: true }).click();
+    await page.getByRole('link', { name: 'Map', exact: true }).click();
     await expectMapReady(page);
     await expect.poll(() => seen.counted).toEqual(['opened:phone', 'shown:phone']);
     await expectAttributionClear(page, mapStage(page));

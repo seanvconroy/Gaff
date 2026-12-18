@@ -1,3 +1,4 @@
+import { CircleUserRound, HousePlus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { siteCopy } from '@/copy/site';
 import { accountMenuFor } from '@/domain/navigation/account-menu';
@@ -71,6 +72,7 @@ export async function AppShell({
   const destinations = person ? await destinationsFor(person, showing) : [];
   const listAHome = (
     <ButtonLink href={person ? listAHomeHref : listAHomeSignedOutHref} variant="quiet">
+      {search && !person ? <HousePlus size={22} aria-hidden="true" /> : null}
       {siteCopy.header.listAHome}
     </ButtonLink>
   );
@@ -88,8 +90,9 @@ export async function AppShell({
           end={
             person ? (
               <>
-                {showing === 'renting' ? listAHome : null}
+                {showing === 'renting' && !search ? listAHome : null}
                 <AccountMenu
+                  search={!!search}
                   menu={accountMenuFor({
                     name: person.name,
                     contexts: person.contexts,
@@ -101,14 +104,17 @@ export async function AppShell({
             ) : (
               <>
                 {listAHome}
-                <SignInLink>{siteCopy.header.signIn}</SignInLink>
+                <SignInLink>
+                  {search ? <CircleUserRound size={22} aria-hidden="true" /> : null}
+                  {siteCopy.header.signIn}
+                </SignInLink>
               </>
             )
           }
         />
         <main
           id="main"
-          className={`${styles.main} ${destinations.length > 0 ? styles.aboveTabs : ''}`}
+          className={`${styles.main} ${destinations.length > 0 || search ? styles.aboveTabs : ''}`}
         >
           {children}
         </main>

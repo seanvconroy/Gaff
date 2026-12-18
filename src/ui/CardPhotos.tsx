@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Camera, ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { dotsFor, photoInView } from './card-photos';
@@ -212,6 +212,10 @@ export function CardPhotos({
               </span>
             </button>
           ) : null}
+          <span className={styles.position} aria-hidden="true">
+            <Camera size={14} />
+            {shown + 1} / {count}
+          </span>
           <div className={styles.dots} aria-hidden="true">
             {dotsFor(count, shown).map((dot) => (
               <span

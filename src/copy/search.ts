@@ -31,6 +31,17 @@ const noPlaces = (typed: string) => `No places match ‘${typed}’.`;
  */
 export const searchCopy = {
   title: 'Search',
+  nationwide: 'Homes to rent in Ireland',
+  nationwideShort: 'Homes in Ireland',
+  byArea: 'Search by area',
+  moreApplied: 'More applied filters',
+  shortOrders: {
+    newest: 'Sort',
+    rent: 'Lowest',
+    rent_desc: 'Highest',
+    soonest: 'Soonest',
+    nearest: 'Nearest',
+  } satisfies Record<SearchOrder, string>,
   question: 'What are you looking for?',
   /**
    * UX-SR-14, Q81: the empty box shows what can be typed, by example. They take turns, and rest
@@ -630,4 +641,43 @@ export function cardHeading(words: ReturnType<typeof cardWords>) {
   return listingTitle
     ? { title: listingTitle, facts: rent.figure + ' ' + rent.per, line: facts }
     : { title: rent.figure, titleNote: rent.per, facts, line: where };
+}
+
+/** One short label per applied group. The editor and accessible description retain every value. */
+export function compactFilter(key: string, filters: SearchFilters, detail: string): string {
+  const { minRent, maxRent, beds, baths, type, furnishing, listed, moveFrom, moveTo } = filters;
+  const day = (date: string) =>
+    new Date(date + 'T12:00Z').toLocaleDateString('en-IE', {
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC',
+    });
+  switch (key) {
+    case 'rent':
+      if (minRent && maxRent) return `${formatEuro(minRent * 100)}–${formatEuro(maxRent * 100)}`;
+      return minRent
+        ? `From ${formatEuro(minRent * 100)}`
+        : `Up to ${formatEuro((maxRent ?? 0) * 100)}`;
+    case 'beds':
+      return `${beds}+ beds`;
+    case 'baths':
+      return `${baths}+ baths`;
+    case 'type':
+      if (type && type.length > 1) return `${type.length} home types`;
+      break;
+    case 'furnishing':
+      if (furnishing && furnishing.length > 1) return `${furnishing.length} furnishing options`;
+      break;
+    case 'moveIn':
+      if (moveFrom && moveTo) return day(moveFrom) + '–' + day(moveTo);
+      if (moveFrom) return 'From ' + day(moveFrom);
+      if (moveTo) return 'By ' + day(moveTo);
+      break;
+    case 'listed':
+      if (listed && listed > 1) return `Last ${listed} days`;
+      break;
+    case 'keywords':
+      return keywordWords(filters);
+  }
+  return detail;
 }

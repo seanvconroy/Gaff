@@ -75,8 +75,12 @@
     height: 100%;
   }
 
-  .layout[data-view='map'] .list {
+  .layout[data-view='map']:not([data-toolbar]) .list {
     display: none;
+  }
+
+  .layout[data-toolbar] {
+    gap: var(--space-2);
   }
 
   .layout[data-view='map'] .map {

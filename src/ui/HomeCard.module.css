@@ -177,3 +177,126 @@
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   }
 }
+
+/* The available width belongs to the list, which can be half a desktop beside the map. */
+.grid[data-comparison] {
+  container: results / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+.grid[data-comparison] .card {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: var(--space-3);
+}
+
+.grid[data-comparison] .card + .card {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-6);
+}
+
+.grid[data-comparison] .card + .card :is(.action, .tag) {
+  margin-top: var(--space-6);
+}
+
+.grid[data-comparison] .card + .card .reach {
+  top: var(--space-6);
+}
+
+.grid[data-comparison] .photo {
+  width: 100%;
+  min-width: 0;
+  align-self: start;
+}
+
+.grid[data-comparison] .text {
+  grid-template-columns: minmax(0, 1fr);
+  align-self: center;
+  gap: var(--space-2);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-line);
+  overflow-wrap: anywhere;
+}
+
+.grid[data-comparison] .text[data-logo] {
+  grid-template-columns: minmax(0, 1fr) min(32%, var(--size-field-short));
+}
+
+.grid[data-comparison] .text .location {
+  grid-column: 1;
+  grid-row: 2;
+  color: var(--color-ink);
+  font-weight: var(--type-title-weight);
+}
+
+.grid[data-comparison] .text .facts {
+  grid-column: 1/-1;
+  color: var(--color-ink-muted);
+}
+
+.grid[data-comparison] .available {
+  color: var(--color-ink);
+}
+
+.grid[data-comparison] .heading {
+  line-height: var(--type-heading-line);
+}
+
+.grid[data-comparison] .titleNote {
+  font-size: var(--type-body-sm-size);
+  white-space: nowrap;
+}
+
+.grid[data-comparison] .text .logo {
+  width: 100%;
+  max-width: var(--size-field-short);
+  height: var(--size-control);
+  max-height: var(--size-control);
+  object-position: right center;
+  background-color: var(--color-logo-bg);
+  border-radius: var(--radius-sm);
+}
+
+@container results (min-width: 620px) {
+  .grid[data-comparison] .card {
+    grid-template-columns: 34% minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: var(--space-6);
+    align-items: center;
+  }
+
+  .grid[data-comparison] .action {
+    right: calc(66% + var(--space-2));
+  }
+
+  .grid[data-comparison] .heading {
+    font-size: var(--type-title-size);
+    line-height: var(--type-title-line);
+  }
+
+  .grid[data-comparison] .text,
+  .grid[data-comparison] .titleNote {
+    font-size: var(--type-body-size);
+  }
+
+  .grid[data-comparison] .text .location {
+    font-size: var(--type-heading-size);
+    line-height: var(--type-heading-line);
+  }
+
+  .grid[data-comparison] .text[data-logo] > * {
+    grid-column: 1;
+  }
+
+  .grid[data-comparison] .text[data-logo] .logo {
+    grid-column: 2;
+    grid-row: 1 / span 5;
+    height: var(--size-bar);
+    max-height: var(--size-bar);
+  }
+
+  .grid[data-comparison] .available {
+    margin-top: var(--space-1);
+  }
+}

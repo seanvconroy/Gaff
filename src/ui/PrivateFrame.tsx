@@ -133,7 +133,7 @@ function HomeBlock({
       </span>
       <div className={styles.address}>
         <Heading className={styles.addressLine}>{home.addressLine1}</Heading>
-        <p className={styles.area}>{home.area}</p>
+        {home.area && <p className={styles.area}>{home.area}</p>}
       </div>
       <div className={styles.homeFacts}>
         <p className={styles.summary}>{homeSummaryLine(home)}</p>

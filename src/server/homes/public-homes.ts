@@ -139,8 +139,10 @@ export interface PublicHomeCard {
 export function homeCardOf(home: PublicHome): PublicHomeCard {
   return {
     href: home.href,
-    title: home.home.addressLine1,
-    line: `${homeSummary(home.home)} · ${home.home.area}`,
+    title: home.home.more?.listing ? homeTitle(home.home) : home.home.addressLine1,
+    line: home.home.more?.listing
+      ? homeSummary(home.home)
+      : `${homeSummary(home.home)} · ${home.home.area}`,
     // The address is beside it on the card, so the picture adds no words.
     photo: { src: home.photos[0]!.small, alt: '' },
     availableFrom: home.home.availableFrom,
@@ -506,7 +508,7 @@ export interface LetHomeFacts {
 function letPageOf({ row }: Loaded): PublicHomePage {
   return {
     state: 'let',
-    title: homeTitle(row),
+    title: homeTitle({ ...row, more: readMoreFacts(row.moreFacts) }),
     place: placeOf(row.area),
     facts: {
       ref: row.publicRef,

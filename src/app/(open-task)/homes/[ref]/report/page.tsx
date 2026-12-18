@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { homePageCopy, reportCopy as copy } from '@/copy/home-page';
-import { homeHref, isPublicRef } from '@/domain/homes/home-page';
+import { homeHref, homeTitle, isPublicRef } from '@/domain/homes/home-page';
 import { formatDateTime } from '@/lib/format';
 import { publicHomes } from '@/server/homes/public-homes';
 import { ButtonLink } from '@/ui/Button';
@@ -80,7 +80,7 @@ export default async function ReportPage({
     <ReportForm
       action={reportAction.bind(null, ref)}
       homeHref={back}
-      address={home.home.addressLine1}
+      address={home.home.more?.listing ? homeTitle(home.home) : home.home.addressLine1}
     />
   );
 }

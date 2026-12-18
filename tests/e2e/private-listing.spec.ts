@@ -53,6 +53,9 @@ for (const exact of [false, true])
       ).toBeVisible();
       const visibility = page.getByRole('switch', { name: 'Show exact location' });
       await expect(visibility).toBeChecked();
+      await expect(visibility).toHaveAccessibleDescription(
+        'Let renters see the street address and map pin on the listing.',
+      );
       await expect(page.getByText('12 Ranelagh Road', { exact: false })).toBeVisible();
       await expect(page.locator('[data-home-map] [data-pin]')).toBeVisible();
       await expect(page.getByText(/D06 F2X3/)).toHaveCount(0);
@@ -405,6 +408,19 @@ for (const exact of [false, true])
           exact: true,
         }),
       ).toBeVisible();
+      const heading = exact ? '12 Ranelagh Road, Ranelagh, Dublin 6' : 'Ranelagh, Dublin 6';
+      await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+      await expect(
+        page.locator('[data-home-map] ' + (exact ? '[data-pin]' : '[data-area]')).first(),
+      ).toBeVisible();
+      await expect(page.getByText('1 single, 1 double', { exact: false })).toBeVisible();
+      if (!exact) await expect(page.getByText(/Available now/)).toBeVisible();
+      await expect(button('Edit property')).toHaveCount(0);
+      await click('Edit property type');
+      await expect(
+        page.getByRole('heading', { name: 'What type of property are you letting?' }),
+      ).toBeVisible();
+      await click('Save changes');
       await click('Edit Enquiries');
       if (exact) {
         await expect(phoneField).toHaveValue('087 123 4567');
@@ -430,6 +446,9 @@ for (const exact of [false, true])
         page.getByText(exact ? '€1,200 deposit' : '€2,400 deposit', { exact: false }),
       ).toBeVisible();
       await capture(15);
+      await click('Change visibility');
+      await expect(visibility).toBeChecked({ checked: exact });
+      await click('Save changes');
       await click('Edit Public location');
       await next();
       await expect(
@@ -450,6 +469,16 @@ for (const exact of [false, true])
       await page.waitForURL(/\/homes\//);
       await page.context().clearCookies();
       await page.reload();
+      await expect(page.locator('h1')).toHaveText(heading);
+      await expect(page.locator('section[aria-labelledby="letting-details"]')).toContainText(
+        'Deposit',
+      );
+      await expect(page.locator('section[aria-labelledby="letting-details"]')).toContainText(
+        '1 single, 1 double',
+      );
+      await expect(page.locator('section[aria-labelledby="features"]')).not.toContainText(
+        /Deposit|Bedroom types|Watch the tour/,
+      );
       await expect(
         page.getByRole('link', { name: 'Watch the tour on ' + provider }),
       ).toHaveAttribute('href', url);
@@ -482,6 +511,15 @@ for (const exact of [false, true])
       }
       await expect(page.locator('body')).not.toContainText('D06 F2X3');
       await capture(18);
+      const href = new URL(page.url()).pathname;
+      await page.goto('/');
+      const result = page
+        .locator('li[data-home]')
+        .filter({ has: page.locator('a[href^="' + href + '"]') })
+        .first();
+      await expect(result).toBeVisible();
+      await expect(result).toContainText(heading);
+      if (!exact) await expect(result).not.toContainText('12 Ranelagh Road');
     },
   );
 

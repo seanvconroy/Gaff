@@ -109,6 +109,7 @@ export const savedCopy = {
 
 /** One home in an alert: public facts only, as its card in search says them (Q86). */
 export interface AlertHome {
+  listingTitle?: string;
   /** "2-bed apartment": the subject names a single home by it. */
   kind: string;
   /** "Greystones" */
@@ -165,7 +166,7 @@ export function searchAlertEmail(input: {
     input.searches.length === 1 ? `your search: ${input.searches[0]}` : 'your saved searches';
   const lead = one ? `A new home fits ${what}.` : `${total} new homes fit ${what}.`;
   const subject = one
-    ? `New: ${first.kind} in ${first.area}, ${first.rent}`
+    ? `New: ${first.listingTitle ?? first.kind + ' in ' + first.area}, ${first.rent}`
     : `${total} new homes fit your search`;
   const button = input.more ? `See all ${total} homes` : one ? 'See this search' : 'See all homes';
   const next = 'We’ll email you when another home fits.';

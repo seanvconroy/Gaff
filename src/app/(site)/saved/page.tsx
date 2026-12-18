@@ -1,7 +1,7 @@
 import { Heart } from 'lucide-react';
 import type { Metadata } from 'next';
 import { savedCopy } from '@/copy/saved';
-import { cardWords, saveLabel } from '@/copy/search';
+import { cardHeading, cardWords, saveLabel } from '@/copy/search';
 import { homeHref } from '@/domain/homes/home-page';
 import { formatRent } from '@/lib/format';
 import { requirePerson } from '@/server/context/current-person';
@@ -112,10 +112,7 @@ function SavedCard({ home }: { home: SavedHome }) {
     return (
       <HomeCard
         href={home.home.href}
-        title={words.rent.figure}
-        titleNote={words.rent.per}
-        facts={words.facts}
-        line={words.where}
+        {...cardHeading(words)}
         when={words.available}
         details={changeWords(home)}
         listed={words.listed}

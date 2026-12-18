@@ -1,3 +1,4 @@
+import { displayTitle } from '@/server/lettings/listing-display';
 import { cache } from 'react';
 import {
   and,
@@ -90,7 +91,7 @@ export async function dashboardFor(member: Member, now: Date = new Date()) {
     const rows = await tx
       .select({
         id: lettings.id,
-        addressLine1: lettings.addressLine1,
+        addressLine1: displayTitle,
         monthlyRentCents: lettings.monthlyRentCents,
         stage: lettings.stage,
         status: lettings.status,

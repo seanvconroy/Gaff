@@ -15,6 +15,7 @@ import {
   bedWords,
   availableFrom,
   cardFacts,
+  cardHeading,
   cardLine,
   cardListed,
   cardWhere,
@@ -581,3 +582,28 @@ describe('Q84: keywords, in words', () => {
     expect(searchCopy.pinned).toEqual({ rent: 'Price', beds: 'Bedrooms' });
   });
 });
+
+it.each([true, false])(
+  'uses the public address for a private listing card (street %s)',
+  (street) => {
+    const words = cardWords(
+      {
+        addressLine1: '13 Oaklands Drive',
+        area: 'Rathgar, Dublin 6',
+        county: 'Dublin',
+        bedrooms: 7,
+        bathrooms: 1,
+        propertyType: 'house',
+        facts: { listing: { street } },
+        rentCents: 500000,
+        availableFrom: '2026-11-17',
+        liveAt: NOW,
+      },
+      NOW,
+    );
+    const address = street ? '13 Oaklands Drive, Rathgar, Dublin 6' : 'Rathgar, Dublin 6';
+    expect(cardHeading(words).title).toBe(address);
+    expect(words.line).toBe(address);
+    expect(cardHeading(words).line).toBe(words.facts);
+  },
+);

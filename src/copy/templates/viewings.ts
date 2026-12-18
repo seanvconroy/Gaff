@@ -1,3 +1,4 @@
+import { withArea } from '@/domain/lettings/location-visibility';
 import { formatDateTime, formatTime } from '@/lib/format';
 
 /** R12, R13: fixed wording about a booked viewing. Gaff fills in names, times and links. */
@@ -25,7 +26,7 @@ export function bookingConfirmationEmail(input: Viewing & { rescheduled: boolean
     body: [
       hello(input.renterName),
       '',
-      `${input.rescheduled ? 'Your viewing has moved. It’s now' : 'You’re booked to view'} ${input.address}, ${input.area}, on ${formatDateTime(input.startsAt)}.`,
+      `${input.rescheduled ? 'Your viewing has moved. It’s now' : 'You’re booked to view'} ${withArea(input.address, input.area)}, on ${formatDateTime(input.startsAt)}.`,
       '',
       'We’ll remind you the day before. If you can’t make it, please change or cancel your time here, so someone else can have the place:',
       input.manageUrl,
@@ -38,8 +39,8 @@ export function bookingConfirmationEmail(input: Viewing & { rescheduled: boolean
 export function reminderEmail(input: Viewing & { when: 'day_before' | 'two_hours' }) {
   const lead =
     input.when === 'day_before'
-      ? `A reminder that you’re viewing ${input.address}, ${input.area}, tomorrow at ${formatTime(input.startsAt)}.`
-      : `A reminder that you’re viewing ${input.address}, ${input.area}, today at ${formatTime(input.startsAt)}.`;
+      ? `A reminder that you’re viewing ${withArea(input.address, input.area)}, tomorrow at ${formatTime(input.startsAt)}.`
+      : `A reminder that you’re viewing ${withArea(input.address, input.area)}, today at ${formatTime(input.startsAt)}.`;
   return {
     subject: `Reminder: viewing ${input.address}, ${formatDateTime(input.startsAt)}`,
     body: [
@@ -71,7 +72,7 @@ export function placeOfferedEmail(input: Viewing & { everyone: boolean; holdUnti
     body: [
       hello(input.renterName),
       '',
-      `A place has opened up to view ${input.address}, ${input.area}, on ${formatDateTime(input.startsAt)}.`,
+      `A place has opened up to view ${withArea(input.address, input.area)}, on ${formatDateTime(input.startsAt)}.`,
       '',
       input.everyone
         ? 'It’s been offered to everyone on the waiting list, and the first person to book it gets it:'

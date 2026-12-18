@@ -54,7 +54,7 @@ describe('M119: Google’s hosts only where its map is', () => {
     }
   });
 
-  it('with Google’s map on, only Search, places’ pages, homes’ pages and the pin add the Maps JavaScript API’s hosts', async () => {
+  it('with Google’s map on, only Search, places’ pages, homes’ pages and listing pin and review pages add the Maps JavaScript API’s hosts', async () => {
     const found = await policies({ MAP_PROVIDER: 'google' });
     expect(found.map((p) => p.source)).toEqual([
       '/:path*',
@@ -63,6 +63,7 @@ describe('M119: Google’s hosts only where its map is', () => {
       '/homes/:ref',
       '/developments/:ref',
       '/lettings/:lettingId/setup/pin',
+      '/lettings/:lettingId/review',
     ]);
     const [everywhere = '', search = '', ...others] = found.map((p) => p.policy);
     for (const policy of others) expect(policy).toBe(search);
@@ -127,6 +128,7 @@ describe('M119: Google’s hosts only where its map is', () => {
       join('src', 'app', '(site)', 'developments', '[ref]', 'page.tsx'),
       join('src', 'app', '(task)', 'lettings', '_flow', 'PinStep.tsx'),
       join('src', 'app', '(task)', 'lettings', 'new', '_private', 'Location.tsx'),
+      join('src', 'app', '(task)', 'lettings', 'new', '_private', 'Review.tsx'),
       join('src', 'app', 'dev', 'ui'),
     ];
     const users = sourceFiles(join('src', 'app')).filter((file) =>

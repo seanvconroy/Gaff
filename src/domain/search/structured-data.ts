@@ -46,7 +46,7 @@ export function homeStructuredData({
   imageUrls,
 }: StructuredHome): Record<string, unknown> {
   const euros = home.monthlyRentCents / 100;
-  const street = structuredStreet(home, lister);
+  const street = home.more?.listing?.street === false ? '' : structuredStreet(home, lister);
   const description = homeDescription(home.description).join('\n\n');
   const pets = home.criteria?.noPets
     ? { petsAllowed: false }
@@ -69,7 +69,7 @@ export function homeStructuredData({
     ...pets,
     address: {
       '@type': 'PostalAddress',
-      streetAddress: street,
+      ...(street ? { streetAddress: street } : {}),
       addressLocality: home.area,
       addressRegion: `County ${home.county}`,
       addressCountry: 'IE',

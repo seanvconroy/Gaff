@@ -1,4 +1,4 @@
-import { renterLine } from '@/domain/lettings/location-visibility';
+import { messageArea, renterLine } from '@/domain/lettings/location-visibility';
 import { and, asc, count, eq } from 'drizzle-orm';
 import { withOrg } from '@/db/client';
 import {
@@ -104,7 +104,7 @@ export async function offerFreedPlace(organisationId: string, slotId: string): P
           renterName: person.fullName,
           operatorName: organisation!.name,
           address: renterLine(letting),
-          area: letting.area,
+          area: messageArea(letting),
           startsAt: slot.startsAt,
           manageUrl: `${env().APP_URL}/r/${token}`,
           everyone: plan.mode === 'everyone',

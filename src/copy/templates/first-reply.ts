@@ -1,3 +1,4 @@
+import { withArea } from '@/domain/lettings/location-visibility';
 import { formatDate, formatRent } from '@/lib/format';
 
 /**
@@ -35,7 +36,7 @@ export function firstReply(input: FirstReplyInput, now: Date = new Date()) {
   const lines = [
     `Hello ${firstName(input.renterName)},`,
     '',
-    `Thanks for your enquiry about ${input.address}, ${input.area}.`,
+    `Thanks for your enquiry about ${withArea(input.address, input.area)}.`,
     '',
     `I’m ${possessive(input.operatorName)} AI assistant. I’ll help with your enquiry, and a person at ${input.operatorName} makes every decision. If you’d rather talk to a person, just reply and say so.`,
     '',

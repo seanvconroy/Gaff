@@ -342,33 +342,38 @@ export function Fields({
     case 12:
       return (
         <div className={s.stack}>
-          <div className={s.choices} role="group" aria-label="Available from">
-            <Choice
-              active={v.available === dates.today}
-              click={() => change({ available: dates.today })}
-            >
-              Immediately
-            </Choice>
-            <DateField
-              name="available"
-              label="Available from"
-              min={dates.today}
-              max={dates.inAYear}
-              value={v.available}
-              onChange={(available) => change({ available })}
-              choice={{ className: s.chip!, preset: dates.today }}
-            />
-          </div>
-          <h2 className="type-heading">Minimum lease</h2>
-          <div className={s.choices}>
-            <Choice active={!v.lease} click={() => change({ lease: 0 })}>
-              No minimum
-            </Choice>
-            {minimumStays.map((lease) => (
-              <Choice key={lease} active={v.lease === lease} click={() => change({ lease })}>
-                {describeStay(lease).replace('a year', '1 year')}
+          <div className={s.field} role="group" aria-labelledby="available-from">
+            <span id="available-from">Available from</span>
+            <div className={s.choices}>
+              <Choice
+                active={v.available === dates.today}
+                click={() => change({ available: dates.today })}
+              >
+                Immediately
               </Choice>
-            ))}
+              <DateField
+                name="available"
+                label="Available from"
+                min={dates.today}
+                max={dates.inAYear}
+                value={v.available}
+                onChange={(available) => change({ available })}
+                choice={{ className: s.chip!, preset: dates.today }}
+              />
+            </div>
+          </div>
+          <div className={s.field} role="group" aria-labelledby="lease">
+            <span id="lease">Minimum lease</span>
+            <div className={s.choices}>
+              <Choice active={!v.lease} click={() => change({ lease: 0 })}>
+                No minimum
+              </Choice>
+              {minimumStays.map((lease) => (
+                <Choice key={lease} active={v.lease === lease} click={() => change({ lease })}>
+                  {describeStay(lease).replace('a year', '1 year')}
+                </Choice>
+              ))}
+            </div>
           </div>
         </div>
       );

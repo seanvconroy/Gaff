@@ -90,7 +90,6 @@ export function Address({ value, change }: Props) {
         </label>
         {field('eircode', 'Eircode', 12, 'postal-code')}
       </div>
-      <p>Your Eircode stays private.</p>
     </div>
   );
 }

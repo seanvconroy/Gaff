@@ -6,6 +6,7 @@ import {
   cardListed,
   cardLine,
   cardWhere,
+  cardHeading,
   cardWords,
   fitHeading,
   homesHeading,
@@ -284,10 +285,7 @@ function Card({
   return (
     <HomeCard
       href={homePageHref(home.id, filters)}
-      title={words.rent.figure}
-      titleNote={words.rent.per}
-      facts={words.facts}
-      line={words.where}
+      {...cardHeading(words)}
       when={words.available}
       // "New today" on the photo says when it was listed: the last line doesn't say it again.
       listed={listedToday ? undefined : words.listed}

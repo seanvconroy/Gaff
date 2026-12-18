@@ -1,3 +1,4 @@
+import { renterLine, messageArea } from '@/domain/lettings/location-visibility';
 import { Share2 } from 'lucide-react';
 import type { Metadata } from 'next';
 import { shareCopy } from '@/copy/owner';
@@ -185,14 +186,14 @@ export default async function LettingPage({
   return (
     <Stack gap={8}>
       <LettingHeader
-        letting={letting}
+        letting={{ ...letting, addressLine1: renterLine(letting), area: messageArea(letting) }}
         stage={stage}
         cover={detail.photos[0]?.href ?? null}
         view={view}
         menu={
           <LettingMenu
             lettingId={letting.id}
-            address={letting.addressLine1}
+            address={renterLine(letting)}
             seeOnGaff={seeItOnGaffHref({ publicRef: letting.publicRef, shownOnGaff })}
             testEnquiry={canSendTestEnquiry({ status: letting.status, enquiries: facts.enquiries })}
             shareWithOwner={hasOwner}

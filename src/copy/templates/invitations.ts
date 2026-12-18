@@ -1,3 +1,4 @@
+import { withArea } from '@/domain/lettings/location-visibility';
 import { formatDate, formatTimeRange } from '@/lib/format';
 
 /**
@@ -28,7 +29,7 @@ export function invitationEmail(
     body: [
       hello(input.renterName),
       '',
-      `${input.operatorName} would like to invite you to view ${input.address}, ${input.area}.`,
+      `${input.operatorName} would like to invite you to view ${withArea(input.address, input.area)}.`,
       '',
       'Book a time that suits you here. You don’t need an account:',
       input.bookingUrl,

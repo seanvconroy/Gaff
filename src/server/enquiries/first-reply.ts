@@ -1,4 +1,4 @@
-import { renterLine } from '@/domain/lettings/location-visibility';
+import { messageArea, renterLine } from '@/domain/lettings/location-visibility';
 import { and, asc, eq } from 'drizzle-orm';
 import type { Tx } from '@/db/client';
 import { applications, lettings, messages, organisations, viewingSlots } from '@/db/schema';
@@ -92,7 +92,7 @@ export async function writeFirstReply(
     renterName: input.renterName,
     operatorName: organisation.name,
     address: renterLine(letting),
-    area: letting.area,
+    area: messageArea(letting),
     rentCents: letting.monthlyRentCents,
     availableFrom: letting.availableFrom,
     questionsUrl: input.token ? `${appUrl}/r/${input.token}` : null,

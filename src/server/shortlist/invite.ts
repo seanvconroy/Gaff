@@ -1,4 +1,4 @@
-import { renterLine } from '@/domain/lettings/location-visibility';
+import { messageArea, renterLine } from '@/domain/lettings/location-visibility';
 import { asc, eq, inArray } from 'drizzle-orm';
 import { withOrg } from '@/db/client';
 import { applications, lettings, organisations, viewingSessions } from '@/db/schema';
@@ -90,7 +90,7 @@ export async function inviteToView(
       renterName: byId.get(id)!.fullName,
       operatorName: organisation!.name,
       address: renterLine(letting),
-      area: letting.area,
+      area: messageArea(letting),
     });
     const send = (
       id: string,

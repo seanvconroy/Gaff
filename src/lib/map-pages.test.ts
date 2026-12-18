@@ -20,6 +20,7 @@ describe('M119: the pages that show Google’s map', () => {
     '/homes/3f9a1c2b7d4e',
     '/developments/3f9a1c2b7d4e',
     `/lettings/${letting}/setup/pin`,
+    `/lettings/${letting}/review`,
     // Next.js matches header rules without regard to case, so this gets the policy too.
     `/Lettings/${letting}/setup/pin`,
   ];
@@ -37,6 +38,7 @@ describe('M119: the pages that show Google’s map', () => {
     `/lettings/${letting}`,
     `/lettings/${letting}/setup/address`,
     `/lettings/${letting}/setup/pins`,
+    `/lettings/${letting}/review/edit`,
     `/lettings/${letting}/setup/pin/more`,
     '/r/some-private-token',
     '/to-rentals',
@@ -44,7 +46,7 @@ describe('M119: the pages that show Google’s map', () => {
     '/internal',
   ];
 
-  it('are Search, places’ pages, homes’ and developments’ pages and "Where is it on the map?", and nothing else', () => {
+  it('are Search, places’ pages, homes’ and developments’ pages and listing pin and review pages only', () => {
     for (const page of mapPages) expect(isMapPage(page), page).toBe(true);
     for (const page of otherPages) expect(isMapPage(page), page).toBe(false);
   });

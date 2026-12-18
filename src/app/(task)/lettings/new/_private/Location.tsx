@@ -119,9 +119,7 @@ export function Location({
         <span>
           <span id="share-label">Show exact location</span>
           <small id="share-help">
-            {v.street
-              ? 'Anyone can see the street address and map pin.'
-              : 'Renters get the address when their viewing is confirmed.'}
+            Let renters see the street address and map pin on the listing.
           </small>
         </span>
         <span className={s.track} aria-hidden="true">

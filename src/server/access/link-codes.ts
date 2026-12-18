@@ -1,4 +1,4 @@
-import { displayLine } from '@/server/lettings/listing-display';
+import { displayTitle } from '@/server/lettings/listing-display';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 import { senderAddress } from '@/adapters/email';
@@ -62,7 +62,7 @@ async function applicationBehind(token: string) {
     const [row] = await tx
       .select({
         email: applications.email,
-        address: displayLine,
+        address: displayTitle,
         operatorName: organisations.name,
         slug: organisations.inboundSlug,
       })

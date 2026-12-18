@@ -1,3 +1,4 @@
+import { displayTitle } from '@/server/lettings/listing-display';
 import { and, asc, count, desc, eq, inArray, isNull, sql, sum } from 'drizzle-orm';
 import { type Tx, withOrg } from '@/db/client';
 import {
@@ -114,7 +115,7 @@ export async function listLettings(member: Member) {
     tx
       .select({
         id: lettings.id,
-        addressLine1: lettings.addressLine1,
+        addressLine1: displayTitle,
         area: lettings.area,
         monthlyRentCents: lettings.monthlyRentCents,
         availableFrom: lettings.availableFrom,

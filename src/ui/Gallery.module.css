@@ -371,7 +371,7 @@
   }
 }
 
-@media (width <= 400px) {
+@media (width <= 900px) {
   .fullBar {
     gap: var(--space-2);
     font-size: var(--type-body-sm-size);

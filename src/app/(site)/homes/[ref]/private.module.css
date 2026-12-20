@@ -7,8 +7,7 @@
 }
 
 .toolbar > a,
-.toolbar > button,
-.tour {
+.toolbar > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -33,15 +32,7 @@
   min-width: 0;
 }
 
-.tour {
-  background-color: var(--color-surface-1);
-  box-shadow: var(--shadow-raised);
-  padding-inline: var(--space-4);
-  font-size: var(--type-body-sm-size);
-}
-
-.toolbar > a:hover,
-.tour:hover {
+.toolbar > a:hover {
   background-color: var(--color-surface-2);
 }
 

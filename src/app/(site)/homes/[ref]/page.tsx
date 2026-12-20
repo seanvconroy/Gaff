@@ -1,4 +1,4 @@
-import { CirclePlay, ExternalLink, Flag } from 'lucide-react';
+import { Flag } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -25,7 +25,7 @@ import {
   reportHref,
   sharePreview,
 } from '@/domain/homes/home-page';
-import { tourLink } from '@/domain/lettings/more-facts';
+import { galleryTour } from '@/domain/lettings/video-tour';
 import { filtersFromParams } from '@/domain/search/filters';
 import { placePageName, placePath } from '@/domain/search/place-pages';
 import { homeStructuredData, jsonForScript } from '@/domain/search/structured-data';
@@ -290,7 +290,7 @@ function LiveHome({
   ];
   const details = homeLettingPairs(home, privateHome);
   const description = homeDescription(home.description);
-  const tour = tourLink(home.more ?? {});
+  const tour = galleryTour(home.more?.tourUrl);
   const closed = !found.askable;
   const call = phone
     ? { label: copy.call(phone), href: `tel:${phone.replace(/[^\d+]/g, '')}` }
@@ -310,25 +310,6 @@ function LiveHome({
       {save}
     </>
   );
-  const video = tour ? (
-    <a
-      className={privateHome ? s.tour : undefined}
-      href={tour.href}
-      target="_blank"
-      rel="noopener noreferrer nofollow"
-    >
-      {privateHome ? (
-        <>
-          <CirclePlay aria-hidden="true" size={18} />
-          Video tour<span className="visually-hidden"> on {tour.host}</span>
-        </>
-      ) : (
-        copy.tour(tour.host)
-      )}
-      <ExternalLink size={16} strokeWidth={1.75} aria-hidden="true" />
-      <span className="visually-hidden">{copy.opensElsewhere}</span>
-    </a>
-  ) : null;
   const price = { rent: home.monthlyRentCents, deposit: home.more?.listing?.depositCents };
   const location = map && (
     <section className={styles.block} aria-labelledby="where">
@@ -373,10 +354,9 @@ function LiveHome({
           label={home.addressLine1}
           compact={privateHome}
           actions={privateHome ? undefined : actions}
-          tour={privateHome ? video : undefined}
+          tour={tour}
         />
       </div>
-      {!privateHome && video && <p className={styles.tour}>{video}</p>}
       <div className={styles.columns}>
         <div className={styles.content}>
           {/* Q89: a home card's lines in a card's order: where, what, and when. The rent is in

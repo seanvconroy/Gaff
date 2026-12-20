@@ -71,8 +71,6 @@
   border-top: 1px solid var(--color-border);
 }
 
-/* M44 (BA-14): the link out to a tour, and the closed page's way on (UX-LP-5). */
-.tour a,
 .closedLink {
   display: inline-flex;
   align-items: center;

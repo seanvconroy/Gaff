@@ -1,11 +1,14 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, LayoutGrid, X } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, CirclePlay, ExternalLink, LayoutGrid, X } from 'lucide-react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import type { galleryTour } from '@/domain/lettings/video-tour';
 import { Button } from './Button';
 import styles from './Gallery.module.css';
 import { reducedMotion } from './motion';
 import { Overlay } from './Overlay';
+
+type Tour = NonNullable<ReturnType<typeof galleryTour>>;
 
 export interface GalleryPhoto {
   src: string;
@@ -55,12 +58,12 @@ export function Gallery({
   /** Q89: Share and Save, over the photos' top right corner, as a card's heart is. */
   actions?: ReactNode;
   compact?: boolean;
-  tour?: ReactNode;
+  tour?: Tour | null;
 }) {
   const count = photos.length;
   const track = useRef<HTMLUListElement>(null);
   const [shown, setShown] = useState(0);
-  const [open, setOpen] = useState<number | null>(null);
+  const { setOpen, trigger, viewer } = useViewer(photos, label, tour);
 
   // On a phone the strip scrolls; where it has come to is the photo shown.
   const onScroll = () => {
@@ -140,71 +143,145 @@ export function Gallery({
           </Button>
         </div>
       ) : null}
-      {tour && <div className={styles.tour}>{tour}</div>}
+      {trigger && <div className={styles.tour}>{trigger}</div>}
       {actions ? <div className={styles.actions}>{actions}</div> : null}
-      <FullScreen photos={photos} label={label} index={open} onChange={setOpen} />
+      {viewer}
     </section>
   );
 }
 
-/** One photo at a time, filling the screen at every width. */
-function FullScreen({
+export function TourPreview({
   photos,
   label,
-  index,
-  onChange,
+  tour,
 }: {
-  photos: readonly GalleryPhoto[];
+  photos: GalleryPhoto[];
   label: string;
-  index: number | null;
-  onChange: (index: number | null) => void;
+  tour: Tour;
 }) {
-  const count = photos.length;
+  const { trigger, viewer } = useViewer(photos, label, tour);
+  return (
+    <>
+      {trigger}
+      {viewer}
+    </>
+  );
+}
+
+function useViewer(photos: readonly GalleryPhoto[], label: string, tour?: Tour | null) {
+  const [index, setIndex] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  // Paging past a photo should never start audio or contact a third party.
+  const setOpen = useCallback((next: number | null) => {
+    setPlaying(false);
+    setIndex(next);
+  }, []);
+  const play = () => {
+    setIndex(photos.length);
+    setPlaying(true);
+  };
+  const trigger = tour && (
+    <Button aria-haspopup="dialog" onClick={play}>
+      <CirclePlay aria-hidden="true" size={18} />
+      {tour.label}
+    </Button>
+  );
+  const count = photos.length + (tour ? 1 : 0);
+
   const step = (by: number) => {
-    if (index !== null) onChange((index + by + count) % count);
+    if (index !== null) setOpen((index + by + count) % count);
   };
 
   useEffect(() => {
     if (index === null || count < 2) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'ArrowRight') onChange((index + 1) % count);
-      if (event.key === 'ArrowLeft') onChange((index - 1 + count) % count);
+      if (event.key === 'ArrowRight') setOpen((index + 1) % count);
+      if (event.key === 'ArrowLeft') setOpen((index - 1 + count) % count);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [index, count, onChange]);
+  }, [index, count, setOpen]);
 
   const photo = index === null ? null : photos[index];
-  return (
+  const active = index === photos.length ? tour : null;
+  const viewer = (
     <Overlay
       open={index !== null}
-      onClose={() => onChange(null)}
+      onClose={() => setOpen(null)}
       kind="full"
-      label={`Photos of ${label}`}
+      label={tour ? `Photos and tour of ${label}` : `Photos of ${label}`}
     >
-      {photo && index !== null ? (
+      {index !== null ? (
         <div className={styles.full}>
           <div className={styles.fullBar}>
-            <p className={styles.fullWhere}>{counter(index, count)}</p>
+            <p className={styles.fullWhere} aria-live="polite">
+              {active
+                ? active.label + ' · '
+                : photo?.kind === 'floor_plan'
+                  ? 'Floor plan · '
+                  : null}
+              {counter(index, count)}
+            </p>
+            {/* Cross-origin players can show an error even when the frame loads. */}
+            {active && (
+              <a
+                className={styles.fallback}
+                href={active.href}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+              >
+                <span className="visually-hidden">Open on </span>
+                {active.host} <ExternalLink size={16} aria-hidden="true" />
+                <span className="visually-hidden">(opens in a new tab)</span>
+              </a>
+            )}
             <button
               type="button"
               className={styles.close}
               aria-label="Close"
-              onClick={() => onChange(null)}
+              onClick={() => setOpen(null)}
             >
               <X size={24} strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>
-          <div className={styles.fullPhoto}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              className={styles.fullImage}
-              src={photo.src}
-              srcSet={photo.srcSet}
-              sizes={photo.srcSet ? '100vw' : undefined}
-              alt={nameOf(photo, index, count)}
-            />
-          </div>
+          {active ? (
+            <div className={styles.player} data-virtual={active.host === 'Matterport' || undefined}>
+              {active.src && playing ? (
+                <iframe
+                  title={active.label + ' of ' + label}
+                  src={active.src}
+                  referrerPolicy="strict-origin"
+                  allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+                  allowFullScreen
+                />
+              ) : active.src ? (
+                <div className={styles.poster}>
+                  {/* Reuse the cover without requesting a provider thumbnail. */}
+                  {photos[0] && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={photos[0].src} srcSet={photos[0].srcSet} alt="" />
+                  )}
+                  <Button onClick={play}>
+                    <CirclePlay size={20} aria-hidden="true" />
+                    {active.label}
+                  </Button>
+                </div>
+              ) : (
+                <p>This tour can only be opened on {active.host}.</p>
+              )}
+            </div>
+          ) : photo ? (
+            <div className={styles.fullPhoto}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                className={styles.fullImage}
+                src={photo.src}
+                srcSet={photo.srcSet}
+                sizes={photo.srcSet ? '100vw' : undefined}
+                alt={nameOf(photo, index, count)}
+              />
+            </div>
+          ) : null}
           {count > 1 ? (
             <div className={styles.fullSteps}>
               <Button variant="secondary" onClick={() => step(-1)}>
@@ -221,4 +298,5 @@ function FullScreen({
       ) : null}
     </Overlay>
   );
+  return { setOpen, trigger, viewer };
 }

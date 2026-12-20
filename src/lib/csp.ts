@@ -28,6 +28,9 @@ export const stripeIdentityHost = 'https://verify.stripe.com';
  */
 export const googleMapHosts = 'https://*.googleapis.com https://*.gstatic.com *.google.com';
 
+const tourFrames =
+  'https://www.youtube-nocookie.com/embed/ https://player.vimeo.com/video/ https://my.matterport.com/show/';
+
 export function contentSecurityPolicy(
   providers: { google: boolean; apple: boolean; stripeIdentity?: boolean },
   /** `photoUploads` (M43): the photo store's origin, where browsers send photos straight to it. */
@@ -67,11 +70,14 @@ export function contentSecurityPolicy(
       // The map's hosts already cover Google's sign-in host.
       prompt && !maps ? googlePromptSources.connect : '',
     ),
-    ...(maps
-      ? ['frame-src *.google.com', 'worker-src blob:']
-      : prompt
-        ? [`frame-src 'self' ${googlePromptSources.frame}`]
-        : []),
+    // A client-side navigation to a listing keeps the original document's policy.
+    join(
+      'frame-src',
+      maps ? '*.google.com' : "'self'",
+      prompt && !maps ? googlePromptSources.frame : '',
+      tourFrames,
+    ),
+    ...(maps ? ['worker-src blob:'] : []),
     "frame-ancestors 'none'",
     "base-uri 'self'",
     `form-action ${formAction}`,

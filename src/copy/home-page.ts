@@ -34,9 +34,6 @@ export const homePageCopy = {
   showLess: 'Show less',
   /** M40 (BA-14): under the rating, where the lister gave it. */
   berNumber: (number: string) => `BER number ${number}`,
-  /** M44 (BA-14): a link out to a video or virtual tour. */
-  tour: (host: string) => `Watch the tour on ${host}`,
-  opensElsewhere: '(opens on another site)',
   /**
    * UX-LP-5, M52 (BA-14): the lister has stopped taking enquiries. The page stays, without
    * "Ask to view". Fixed words, for the solicitor's list.

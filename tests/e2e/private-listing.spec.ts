@@ -440,9 +440,7 @@ for (const exact of [false, true])
         await expect(page.getByText('12 Ranelagh Road', { exact: false }).first()).toBeVisible();
       else await expect(page.getByText('12 Ranelagh Road', { exact: false })).toHaveCount(0);
       if (exact) await expect(page.getByText('Exempt', { exact: true })).toBeVisible();
-      await expect(
-        page.getByRole('link', { name: 'Watch the tour on ' + provider }),
-      ).toHaveAttribute('href', url);
+      await expect(button('Video tour')).toBeVisible();
       await expect(
         page.getByText(exact ? '€1,200 deposit' : '€2,400 deposit', { exact: false }),
       ).toBeVisible();
@@ -489,10 +487,28 @@ for (const exact of [false, true])
       await expect(page.locator('section[aria-labelledby="features"]')).not.toContainText(
         /Deposit|Bedroom types|Video tour|BER number/,
       );
-      await expect(page.getByRole('link', { name: 'Video tour on ' + provider })).toHaveAttribute(
+      const player = exact
+        ? 'https://player.vimeo.com/video/123456789'
+        : 'https://www.youtube-nocookie.com/embed/abc123def45';
+      await page.route(player + '**', (route) =>
+        route.fulfill({ contentType: 'text/html', body: 'Tour' }),
+      );
+      await expect(page.locator('dialog iframe')).toHaveCount(0);
+      await button('Video tour').click();
+      const viewer = page.getByRole('dialog');
+      await expect(viewer.frameLocator('iframe').getByText('Tour')).toBeVisible();
+      await expect(viewer.getByRole('link', { name: 'Open on ' + provider })).toHaveAttribute(
         'href',
         url,
       );
+      await viewer.getByRole('button', { name: 'Next' }).click();
+      await expect(viewer.locator('iframe')).toHaveCount(0);
+      await page.keyboard.press('ArrowLeft');
+      await expect(viewer.locator('iframe')).toHaveCount(0);
+      await viewer.getByRole('button', { name: 'Video tour' }).click();
+      await expect(viewer.frameLocator('iframe').getByText('Tour')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(button('Video tour')).toBeFocused();
       await expect(page.getByRole('link', { name: 'Enquire', exact: true }).first()).toBeVisible();
       await expect(page.locator('a[href="tel:0871234567"]')).toHaveCount(0);
       if (exact) await expect(page.locator('a[href="tel:0877654321"]').first()).toBeVisible();

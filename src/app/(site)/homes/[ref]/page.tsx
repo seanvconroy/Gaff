@@ -290,7 +290,14 @@ function LiveHome({
   ];
   const details = homeLettingPairs(home, privateHome);
   const description = homeDescription(home.description);
-  const tour = galleryTour(home.more?.tourUrl);
+  // Preview branch only. Replace the seed homes' fake video IDs without editing shared data.
+  let tourUrl = home.more?.tourUrl;
+  if (process.env.VERCEL_ENV === 'preview') {
+    if (tourUrl === 'https://vimeo.com/000000000') tourUrl = 'https://vimeo.com/76979871';
+    if (tourUrl === 'https://www.youtube.com/watch?v=gaff-test-tour')
+      tourUrl = 'https://www.youtube.com/watch?v=M7lc1UVf-VE';
+  }
+  const tour = galleryTour(tourUrl);
   const closed = !found.askable;
   const call = phone
     ? { label: copy.call(phone), href: `tel:${phone.replace(/[^\d+]/g, '')}` }

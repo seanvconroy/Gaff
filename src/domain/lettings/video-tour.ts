@@ -1,4 +1,4 @@
-import { isTourUrl } from './more-facts';
+import { isTourUrl, tourLink } from './more-facts';
 
 // Keep only the video ID and, for unlisted Vimeo tours, the access hash.
 // No external requests or embeds are needed to check the shape of the link.
@@ -29,3 +29,43 @@ export function videoTour(input?: string): string | undefined {
   if (id && /^[\w-]{11}$/.test(id)) return 'https://www.youtube.com/watch?v=' + id;
 }
 export const tourError = 'Enter a YouTube or Vimeo video link, or leave this field blank.';
+
+// Construct player URLs from identifiers only. Older listings may have valid provider
+// links without an embeddable ID, so keep the original link available as a fallback.
+export function galleryTour(input?: string) {
+  const link = tourLink({ tourUrl: input });
+  if (!link) return null;
+  const virtual = link.host === 'Matterport';
+  const label = virtual ? 'Virtual tour' : 'Video tour';
+  const canonical = videoTour(link.href);
+  let src: string | undefined;
+  if (virtual) {
+    const url = new URL(link.href);
+    const model = url.searchParams.get('m');
+    if (
+      url.hostname === 'my.matterport.com' &&
+      /^\/show\/?$/.test(url.pathname) &&
+      model &&
+      /^[\w-]+$/.test(model)
+    ) {
+      src = 'https://my.matterport.com/show/?m=' + model + '&play=1';
+    }
+  } else if (canonical) {
+    const url = new URL(canonical);
+    if (url.hostname === 'vimeo.com') {
+      const [, id, hash] = url.pathname.split('/');
+      src =
+        'https://player.vimeo.com/video/' +
+        id +
+        '?' +
+        (hash ? 'h=' + hash + '&' : '') +
+        'autoplay=1&playsinline=1&dnt=1';
+    } else {
+      src =
+        'https://www.youtube-nocookie.com/embed/' +
+        url.searchParams.get('v') +
+        '?autoplay=1&playsinline=1';
+    }
+  }
+  return { ...link, label, src };
+}

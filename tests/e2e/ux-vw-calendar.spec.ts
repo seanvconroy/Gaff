@@ -125,8 +125,9 @@ test('UX-VW-1 to UX-VW-3, UX-VW-7, UX-VW-9: every home’s viewing times on one 
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
 
-  // A time for 12 Ranelagh Road the day after, then one at 4 Harbour View that overlaps it.
-  const next = isoDateInDays(8);
+  // A time for 12 Ranelagh Road on a neighbouring day, then one at 4 Harbour View that overlaps it.
+  // Keep both dates in the same Monday–Sunday week when the first day is Sunday.
+  const next = isoDateInDays(new Date(day).getUTCDay() === 0 ? 6 : 8);
   await addATime(page, next, async (s) => {
     await s.getByLabel('Home').selectOption({ label: '12 Ranelagh Road' });
     await pickDate(page, 'Day', next, s);

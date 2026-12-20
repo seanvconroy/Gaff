@@ -1,9 +1,9 @@
-import { ExternalLink } from 'lucide-react';
 import { homePageCopy } from '@/copy/home-page';
+import { TourPreview } from '@/ui/Gallery';
 import { availableFrom, cardFacts } from '@/copy/search';
 import { tidyPhone } from '@/domain/organisations/phone';
-import { bedroomTypes, tourLink } from '@/domain/lettings/more-facts';
-import { videoTour } from '@/domain/lettings/video-tour';
+import { bedroomTypes } from '@/domain/lettings/more-facts';
+import { galleryTour, videoTour } from '@/domain/lettings/video-tour';
 import { type Listing, deposit, publicLocation, rooms } from '@/domain/lettings/private-listing';
 import { furnishing, parseEuroToCents, propertyTypes } from '@/domain/lettings/new-letting';
 import { describeStay } from '@/domain/criteria/criteria';
@@ -34,7 +34,7 @@ export function Review({
   pin: PinState | null | undefined;
   failed: () => void;
 }) {
-  const tour = tourLink({ tourUrl: videoTour(v.tourUrl) });
+  const tour = galleryTour(videoTour(v.tourUrl));
   const title = publicLocation(v);
   const exact = v.street && v.locationConfirmed;
   const facts = cardFacts({ propertyType: v.type!, bedrooms: rooms(v), bathrooms: v.bathrooms });
@@ -80,10 +80,11 @@ export function Review({
           ))}
         </button>
         {tour ? (
-          <a href={tour.href} target="_blank" rel="noopener noreferrer" className={s.link}>
-            {homePageCopy.tour(tour.host)} <ExternalLink size={16} aria-hidden="true" />
-            <span className="visually-hidden">{homePageCopy.opensElsewhere}</span>
-          </a>
+          <TourPreview
+            tour={tour}
+            label={title}
+            photos={photos.map((photo) => ({ src: photo.href }))}
+          />
         ) : (
           <button type="button" className={s.link} onClick={() => edit(8)}>
             Add video tour

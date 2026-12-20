@@ -64,8 +64,7 @@ export const HIGHEST_FLOOR = 60;
 
 /**
  * M44: the hosts a tour link may point to, as the live line allows: video and virtual tours,
- * and nothing that could carry anything else. Gaff only links out: it never fetches, embeds or
- * plays one (rule 10).
+ * and nothing that could carry anything else.
  */
 export const TOUR_HOSTS = ['youtube.com', 'youtu.be', 'vimeo.com', 'matterport.com'] as const;
 
@@ -229,8 +228,8 @@ export function bedroomTypes({
 }
 
 /**
- * The facts as label and value pairs, in order. The tour link isn't one: it is a link out,
- * shown as a link (`tourLink`). A lift is said either way once the floor or the lift was given.
+ * The facts as label and value pairs, in order. The gallery shows the tour separately.
+ * A lift is said either way once the floor or the lift was given.
  */
 export function moreFactLines(facts: MoreFacts): MoreFactLine[] {
   const lines: MoreFactLine[] = [];

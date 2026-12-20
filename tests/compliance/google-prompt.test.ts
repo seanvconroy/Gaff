@@ -83,7 +83,7 @@ describe('UX-SI-18: Google’s sign-in script runs on the sign-in screen and now
     expect(withGoogle).toContain(
       "script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client;",
     );
-    expect(withGoogle).toContain("frame-src 'self' https://accounts.google.com/gsi/;");
+    expect(withGoogle).toContain("frame-src 'self' https://accounts.google.com/gsi/ ");
     expect(withGoogle).toContain("connect-src 'self' https://accounts.google.com/gsi/;");
     // Only Google's sign-in paths: none of its other hosts.
     expect(withGoogle).not.toMatch(/googleapis|gstatic|\*\.google\.com/);

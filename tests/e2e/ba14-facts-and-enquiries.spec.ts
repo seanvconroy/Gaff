@@ -178,9 +178,15 @@ test('M39, M40, M44: the further facts are asked in the home step and shown on t
     await screenshot(visitor, `ba14-home-page-features-${width}`);
     await visitor.keyboard.press('Escape');
     await expect(all).toBeHidden();
-    const tour = visitor.getByRole('link', { name: /Watch the tour on Matterport/ });
-    await expect(tour).toHaveAttribute('href', TOUR);
-    await expect(tour).toHaveAttribute('rel', /noopener/);
+    await visitor.route('https://my.matterport.com/**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: 'Virtual tour' }),
+    );
+    await visitor.getByRole('button', { name: 'Virtual tour' }).click();
+    const viewer = visitor.getByRole('dialog');
+    await expect(viewer.locator('iframe')).toHaveAttribute('src', TOUR + '&play=1');
+    await expect(viewer.getByRole('link')).toHaveAttribute('href', TOUR);
+    await viewer.getByRole('button', { name: 'Close' }).click();
+    await expect(visitor.locator('dialog iframe')).toHaveCount(0);
     await expectAccessible(visitor);
     await expectNoSidewaysScroll(visitor);
     await screenshot(visitor, `ba14-home-page-facts-${width}`);

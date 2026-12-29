@@ -2,7 +2,9 @@
 
 What's done and what's next. Updated with every requirement. The plan is in [architecture.md](architecture.md); launch gates are in [launch-checklist.md](launch-checklist.md).
 
-Last updated 18 December 2026
+Last updated 29 December 2026
+
+**29 December 2026 · Letting one home, phase 1 research.** How a private landlord lets one home today, step by step from both sides, with what the RTB and the law require at each step, what the leading platforms do, where Gaff can matter most, and eleven decisions for Sean before any design: [letting-workflow/01-research.md](letting-workflow/01-research.md). The evidence is in `letting-workflow/research-notes/`. Nothing is designed or built yet.
 
 **18 December 2026 · Single homes let by private landlords.** Photos lead on both screens. Rent and deposit sit together, with the landlord’s first name and identity check beside Enquire. On a phone the action bar replaces the tabs. Back returns to the list or map the renter left. Closing enquiries keeps the price visible and removes contact actions. Agency and development layouts stay as they were.
 

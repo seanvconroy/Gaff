@@ -414,6 +414,8 @@ export const lettingFacts = pgTable(
       .references(() => lettings.id),
     question: text(),
     answer: text().notNull(),
+    /** The plain topic it answers, if it has one (`src/domain/questions`). */
+    topic: text(),
     source: text({ enum: ['setup', 'operator_answer'] }).notNull(),
     createdBy: text().references(() => users.id),
     createdAt: createdAt(),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSameRenter, matchLetting } from './match';
+import { isSameRenter, matchHome, matchLetting, type MatchableHome } from './match';
 
 const lettings = [
   {
@@ -106,5 +106,61 @@ describe('R6: the same renter across portals', () => {
     expect(isSameRenter(aoife, { emailNormalised: 'other@example.ie', phoneE164: null })).toBe(
       false,
     );
+  });
+});
+
+describe('When it can’t be told which home an enquiry is about', () => {
+  const home = (id: string, over: Partial<MatchableHome> = {}): MatchableHome => ({
+    id,
+    addressLine1: 'Apartment 9, Linden Court',
+    area: 'Dublin 8',
+    daftUrl: null,
+    myhomeUrl: null,
+    ...over,
+  });
+  const about = (addressHint: string, advertId: string | null = null) => ({
+    portal: 'daft' as const,
+    addressHint,
+    advertId,
+  });
+
+  it('says which it might be: the building alone, or a known address under a new advert', () => {
+    const homes = [
+      home('nine'),
+      home('ten', { addressLine1: 'Apartment 10, Linden Court' }),
+      home('elsewhere', { addressLine1: '4 Ash Grove' }),
+    ];
+    expect(matchHome(about('Linden Court, Dublin 8'), '', homes)).toEqual({
+      kind: 'which',
+      ids: ['nine', 'ten'],
+    });
+    const advertised = home('nine', { daftUrl: 'https://www.daft.ie/for-rent/linden/1110001' });
+    expect(
+      matchHome(about('Apartment 9, Linden Court, Dublin 8', '2220002'), '', [advertised]),
+    ).toEqual({ kind: 'which', ids: ['nine'] });
+    expect(
+      matchHome(about('Apartment 9, Linden Court, Dublin 8', '1110001'), '', [advertised]),
+    ).toEqual({ kind: 'one', id: 'nine' });
+  });
+
+  it('never takes a home in another town, and asks where the two might be one place', () => {
+    const main = home('naas', { addressLine1: '12 Main Street', area: 'Naas', county: 'Kildare' });
+    expect(matchHome(about('12 Main Street, Kells, Co. Meath'), '', [main])).toEqual({
+      kind: 'none',
+    });
+    expect(matchHome(about('12 Main Street, Sallins'), '', [main])).toMatchObject({
+      kind: 'which',
+    });
+    expect(matchHome(about('12 Main Street, Naas, Co. Kildare'), '', [main])).toMatchObject({
+      kind: 'one',
+    });
+    const dublin = home('d8', { addressLine1: '12 Main Street' });
+    expect(matchHome(about('12 Main Street, Dublin 6'), '', [dublin])).toEqual({ kind: 'none' });
+  });
+
+  it('knows another flat in the same building is another home', () => {
+    expect(matchHome(about('Apartment 19, Linden Court, Dublin 8'), '', [home('nine')])).toEqual({
+      kind: 'none',
+    });
   });
 });

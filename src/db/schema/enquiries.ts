@@ -14,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { RenterAnswers } from '@/domain/criteria/answers';
+import type { Letter } from '@/domain/messages/letter';
 import { users } from './auth';
 import { createdAt, tenantPolicy, updatedAt } from './columns';
 import { lettingFacts, lettings, viewingSlots } from './lettings';
@@ -152,6 +153,13 @@ export const applications = pgTable(
     waitlistPosition: integer(),
     answers: jsonb().$type<RenterAnswers>(),
     answersAt: timestamp({ withTimezone: true }),
+    /**
+     * The new letting side: when they first used their own page, or wrote back. From then on
+     * what Gaff holds is what they gave it themselves, whoever passed their details on first.
+     */
+    confirmedAt: timestamp({ withTimezone: true }),
+    /** When they asked to view: their place in the order for viewings. */
+    askedToViewAt: timestamp({ withTimezone: true }),
     deleteAfter: date({ mode: 'string' }),
     personalDataDeletedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
@@ -255,7 +263,8 @@ export const messages = pgTable(
       .references(() => lettings.id),
     applicationId: uuid().references(() => applications.id),
     direction: text({ enum: ['inbound', 'outbound'] }).notNull(),
-    channel: text({ enum: ['email', 'sms'] }).notNull(),
+    /** `page` is something typed on a renter's own page: nothing was sent. */
+    channel: text({ enum: ['email', 'sms', 'page'] }).notNull(),
     kind: text().notNull(),
     templateKey: text(),
     author: text({ enum: ['renter', 'template', 'ai', 'person'] }).notNull(),
@@ -264,6 +273,8 @@ export const messages = pgTable(
     toAddress: text(),
     subject: text(),
     body: text().notNull(),
+    /** The new letting side's emails: the same words as `body`, in parts, to lay out. */
+    letter: jsonb().$type<Letter>(),
     status: text({
       enum: [
         'received',
@@ -343,6 +354,15 @@ export const operatorQuestions = pgTable(
       .notNull()
       .default('open'),
     answerFactId: uuid().references(() => lettingFacts.id),
+    /**
+     * The new letting side, where this is everything a renter has asked: the plain topic it is
+     * about, if it has one (`src/domain/questions`), and what they were told. Answered with
+     * nobody in `answeredBy`, Gaff knew it already.
+     */
+    topic: text(),
+    answer: text(),
+    /** Whether the answer may be told to anyone else who asks. */
+    shared: boolean().notNull().default(false),
     answeredBy: text().references(() => users.id),
     answeredAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),

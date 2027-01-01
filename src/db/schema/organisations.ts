@@ -74,6 +74,12 @@ export const organisations = pgTable(
      * switch it on, one organisation at a time.
      */
     newLettingSince: timestamp({ withTimezone: true }),
+    /** They asked Gaff to answer for every new home, without asking about each. Null: it asks. */
+    answersNewHomesSince: timestamp({ withTimezone: true }),
+    /** They said no to that offer, so it isn't made again. It can still be switched on. */
+    newHomesOfferClosedAt: timestamp({ withTimezone: true }),
+    /** The address their own website sends its enquiries from, so Gaff can read those too. */
+    websiteSender: text(),
     /** R29: AI-written messages wait for a person's approval. On for every new organisation. */
     approveBeforeSend: boolean().notNull().default(true),
     sendingDomain: text(),

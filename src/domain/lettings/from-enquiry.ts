@@ -7,7 +7,7 @@ import {
   stripPersonalDetails,
   tidy,
 } from './advert-reading';
-import { counties, normaliseEircode } from './new-letting';
+import { berRatings, counties, normaliseEircode } from './new-letting';
 
 /** A first part that only says which one: "Apartment 9", "Apt. 4B", "Flat 2", "12". */
 const BARE_UNIT = /^(?:(?:apartment|apt\.?|flat|unit|studio|house|no\.?)\s*)?[a-z]?\d+[a-z]?$/i;
@@ -66,4 +66,10 @@ export function homeFromEnquiry(
 
   reading.found = Object.keys(reading.sources).length;
   return { answers, reading };
+}
+
+/** The BER a portal prints beside its advert ("[BER Rating B2]"), where its email has one. */
+export function berIn(emailText: string): (typeof berRatings)[number] | null {
+  const said = /\bBER(?: rating)?:?\s+([A-G][1-3]?|exempt)\b/i.exec(emailText)?.[1];
+  return berRatings.find((rating) => rating.toLowerCase() === said?.toLowerCase()) ?? null;
 }

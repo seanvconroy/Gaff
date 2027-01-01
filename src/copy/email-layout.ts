@@ -12,6 +12,7 @@ import {
   siteName,
   type Inline,
 } from '@/domain/messages/email';
+import { type Letter, PRIVACY_LINK } from '@/domain/messages/letter';
 import { frameCopy, fromAssistant } from './frame';
 import type { CodeEmail } from './sign-in';
 
@@ -262,6 +263,60 @@ export function layOutEmail(input: EmailToLayOut): { html: string; text: string 
     footer(audience, input),
   ]);
   return { html, text: input.body };
+}
+
+/**
+ * The new letting side's email to a renter: whoever lets the home at the top, what the email
+ * says first as its heading, the home as a small card, one button and a quiet link, and who
+ * it's from in small print. It says nothing the plain text doesn't.
+ */
+export function layOutLetter(input: {
+  subject: string;
+  text: string;
+  letter: Letter;
+  appUrl: string;
+}): { html: string; text: string } {
+  const { letter } = input;
+  const at = (path: string) => `${input.appUrl.replace(/\/$/, '')}${path}`;
+  const strong = `font-family:${s.font};font-size:${s.size};line-height:${s.line};font-weight:600;color:${s.ink};`;
+  const muted = `font-family:${s.font};font-size:${s.size};line-height:${s.line};color:${s.inkMuted};`;
+  const picture = (path: string, width: number, height: number, radius: string) =>
+    `<img src="${escape(at(path))}" width="${width}" height="${height}" alt="" style="display:block;width:${width}px;height:${height}px;object-fit:cover;border:0;border-radius:${radius};">`;
+  const beside = (image: string, words: string) =>
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>${image ? `<td valign="middle" style="padding:0 12px 0 0;">${image}</td>` : ''}<td valign="middle">${words}</td></tr></table>`;
+  const html = page(input.subject, [
+    headerRow(
+      beside(
+        letter.from.logo ? picture(letter.from.logo, 32, 32, '0') : '',
+        `<p style="margin:0;font-family:${s.font};font-size:18px;line-height:24px;font-weight:600;color:${s.ink};">${escape(letter.from.name)}</p>`,
+      ),
+    ),
+    `<tr><td data-email="words" style="padding:24px 0 8px;">`,
+    `<h1 data-email="title" style="margin:0 0 16px;font-family:${s.font};font-size:${s.title.size};line-height:${s.title.line};font-weight:600;color:${s.ink};">${escape(letter.heading)}</h1>`,
+    ...[letter.greeting, ...letter.lines].map(
+      (line) => `<p style="${paragraph}">${escape(line)}</p>`,
+    ),
+    ...letter.answers.map(
+      ({ question, answer }) =>
+        `<p style="margin:0 0 16px;${text}"><span style="${muted}">${escape(question)}</span><br><span style="${strong}">${escape(answer).replace(/\n/g, '<br>')}</span></p>`,
+    ),
+    letter.ask ? `<p style="${paragraph}">${escape(letter.ask)}</p>` : '',
+    `<table role="presentation" data-email="home" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px;border:1px solid ${s.border};border-radius:${s.radius};"><tr><td style="padding:12px;">${beside(
+      letter.home.photo ? picture(letter.home.photo, 72, 72, '8px') : '',
+      `<p style="margin:0;${strong}">${escape(letter.home.address)}</p>${letter.home.line ? `<p style="margin:0;${muted}">${escape(letter.home.line)}</p>` : ''}`,
+    )}</td></tr></table>`,
+    button(letter.button.url, letter.button.label),
+    letter.link
+      ? `<p style="margin:0 0 16px;text-align:center;${text}">${link(letter.link.url, letter.link.label)}</p>`
+      : '',
+    '</td></tr>',
+    `<tr><td data-email="footer" style="padding:16px 0 0;border-top:1px solid ${s.border};">`,
+    `<p style="margin:0 0 4px;${strong}">${escape(letter.from.name)}</p>`,
+    `<p style="margin:0 0 4px;${muted}">${escape(letter.small)}</p>`,
+    `<p style="margin:0 0 4px;${muted}">${link(letter.privacyUrl, PRIVACY_LINK)}</p>`,
+    '</td></tr>',
+  ]);
+  return { html, text: input.text };
 }
 
 /**

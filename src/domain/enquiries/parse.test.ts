@@ -6,7 +6,7 @@ import {
   injectionEnquiry,
   myhomeEnquiry,
 } from '../../../tests/fixtures/emails';
-import { advertIdFromUrl, normalisePhone, parseEnquiry } from './parse';
+import { advertIdFromUrl, looksLikeEnquiry, normalisePhone, parseEnquiry } from './parse';
 
 describe('R6: reading enquiry emails', () => {
   it('reads a Daft enquiry', () => {
@@ -137,4 +137,64 @@ describe('R6: reading enquiry emails', () => {
     );
     expect(advertIdFromUrl('https://www.daft.ie/for-rent')).toBeNull();
   });
+});
+
+describe('An enquiry from an agency’s own website', () => {
+  const email = {
+    from: 'Larkfield Lettings <web@larkfield.example.ie>',
+    subject: 'New enquiry: 12 Elm Park, Ranelagh, Dublin 6',
+    text: 'Name: Priya Nair\nEmail: priya.nair@example.ie\nPhone: 087 123 4567\nMessage: Is there parking?',
+  };
+
+  it('is read once the agency has said what address it comes from', () => {
+    expect(parseEnquiry(email)).toEqual({ ok: false, reason: 'not_from_a_portal' });
+    expect(parseEnquiry({ ...email, websiteSender: 'web@larkfield.example.ie' })).toMatchObject({
+      ok: true,
+      enquiry: {
+        portal: 'website',
+        name: 'Priya Nair',
+        email: 'priya.nair@example.ie',
+        message: 'Is there parking?',
+        addressHint: '12 Elm Park, Ranelagh, Dublin 6',
+        advertId: null,
+      },
+    });
+  });
+
+  it('never takes the website’s own address for the renter’s', () => {
+    const own = { ...email, text: 'Email: web@larkfield.example.ie\nMessage: Hello' };
+    expect(parseEnquiry({ ...own, websiteSender: 'web@larkfield.example.ie' })).toEqual({
+      ok: false,
+      reason: 'no_contact_email',
+    });
+  });
+});
+
+it('tells a portal’s own news from an enquiry it couldn’t read', () => {
+  expect(
+    looksLikeEnquiry({ subject: 'Your ad is live', text: 'Your ad for 12 Elm Park is live.' }),
+  ).toBe(false);
+  expect(looksLikeEnquiry({ subject: 'Receipt', text: 'Thanks for paying.\nTotal: €50' })).toBe(
+    false,
+  );
+  expect(looksLikeEnquiry({ subject: 'New enquiry', text: 'Something new' })).toBe(true);
+  expect(looksLikeEnquiry({ subject: 'Ad reply', text: 'Message\n\nIs it free?' })).toBe(true);
+});
+
+it('says when only the words inside, or a name, say it’s from a portal', () => {
+  const pasted = {
+    ...daftEnquiryAsSent,
+    text: `From: Daft.ie <noreply@daft.ie>\n${daftEnquiryAsSent.text}`,
+  };
+  expect(parseEnquiry(daftEnquiryAsSent)).not.toHaveProperty('quoted');
+  expect(parseEnquiry({ ...pasted, from: 'x@example.com' })).toMatchObject({
+    ok: true,
+    quoted: true,
+  });
+  expect(parseEnquiry({ ...daftEnquiryAsSent, from: '"noreply@daft.ie" <x@example.com>' })).toEqual(
+    {
+      ok: false,
+      reason: 'not_from_a_portal',
+    },
+  );
 });

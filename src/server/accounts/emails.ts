@@ -1,5 +1,5 @@
 import { displayTitle } from '@/server/lettings/listing-display';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { emailSender, gaffSender } from '@/adapters/email';
 import {
@@ -11,6 +11,8 @@ import {
   licenceLapsedEmail,
   memberLeftEmail,
   licenceRenewedEmail,
+  mailboxApprovedEmail,
+  mailboxClosedEmail,
   memberConflictEmail,
   profileUnusedEmail,
   signInChangedEmail,
@@ -31,6 +33,7 @@ import {
   lettings,
   listingCases,
   listingReports,
+  mailboxes,
   memberships,
   organisationInvites,
   organisations,
@@ -79,6 +82,12 @@ export const accountEmailJob = z.discriminatedUnion('kind', [
     memberUserId: z.uuid(),
     adminUserId: z.uuid(),
     handedOver: z.number().int().min(0),
+  }),
+  /** An inbox: its IT person approved Gaff, or it stopped letting Gaff in. To who connected it. */
+  z.object({
+    kind: z.enum(['mailbox_approved', 'mailbox_closed']),
+    organisationId: z.uuid(),
+    mailboxId: z.uuid(),
   }),
   /** UX-AC-14: a member was stopped from working on a letting they applied for themselves. */
   z.object({
@@ -165,6 +174,50 @@ async function send(to: string, email: AccountEmail, key: string): Promise<void>
   });
 }
 
+/** To whoever connected the inbox, or the admins once that person has left the team. */
+async function sendMailboxEmail(
+  job: { kind: 'mailbox_approved' | 'mailbox_closed'; organisationId: string; mailboxId: string },
+  app: string,
+): Promise<void> {
+  const found = await withOrg(job.organisationId, async (tx) => {
+    const [mailbox] = await tx
+      .select({
+        status: mailboxes.status,
+        address: mailboxes.address,
+        connectedBy: mailboxes.connectedBy,
+        closedAt: mailboxes.closedAt,
+      })
+      .from(mailboxes)
+      .where(and(eq(mailboxes.id, job.mailboxId), isNull(mailboxes.disconnectedAt)));
+    const team = await tx
+      .select({ id: users.id, email: users.email, role: memberships.role })
+      .from(memberships)
+      .innerJoin(users, eq(users.id, memberships.userId))
+      .where(eq(memberships.organisationId, job.organisationId));
+    return mailbox ? { mailbox, team } : null;
+  });
+  if (!found) return;
+  const { mailbox, team } = found;
+  // Connected again, or moved on, since this was queued: it would no longer be true.
+  if (mailbox.status !== (job.kind === 'mailbox_closed' ? 'closed' : 'approved')) return;
+  const theirs = team.filter((person) => person.id === mailbox.connectedBy);
+  const to = theirs.length > 0 ? theirs : team.filter((person) => person.role === 'admin');
+  const email =
+    job.kind === 'mailbox_closed'
+      ? mailboxClosedEmail({
+          address: mailbox.address ?? 'Your inbox',
+          homesUrl: `${app}/my-homes`,
+        })
+      : mailboxApprovedEmail({ connectUrl: `${app}/connect` });
+  for (const person of to) {
+    await send(
+      person.email,
+      email,
+      `account-${job.kind}-${job.mailboxId}-${mailbox.closedAt?.getTime() ?? 0}-${person.id}`,
+    );
+  }
+}
+
 export async function sendAccountEmail(payload: unknown, attemptKey = ''): Promise<void> {
   const app = env().APP_URL.replace(/\/$/, '');
   // BA-10: a home the checks held, and a paused lister (src/server/trust/emails.ts).
@@ -223,6 +276,10 @@ export async function sendAccountEmail(payload: unknown, attemptKey = ''): Promi
       }),
       `account-profile_unused-${job.userId}-${job.deleteOn}`,
     );
+    return;
+  }
+  if (job.kind === 'mailbox_approved' || job.kind === 'mailbox_closed') {
+    await sendMailboxEmail(job, app);
     return;
   }
   const found = await withOrg(job.organisationId, async (tx) => {

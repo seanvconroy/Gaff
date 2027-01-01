@@ -1,5 +1,6 @@
 import { isCronRequest } from '@/app/api/cron/auth';
 import { runDueJobs } from '@/jobs/run-due';
+import { queueMailboxChecks } from '@/server/mailboxes/check';
 
 export const dynamic = 'force-dynamic';
 // The runner takes no new job after 45 seconds and lets running ones finish, well inside this.
@@ -13,5 +14,6 @@ export const maxDuration = 300;
 export async function GET(request: Request): Promise<Response> {
   const allowed = isCronRequest(request);
   if (allowed !== true) return allowed;
+  await queueMailboxChecks();
   return Response.json(await runDueJobs({ budgetMs: 45_000 }));
 }

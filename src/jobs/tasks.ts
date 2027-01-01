@@ -12,6 +12,7 @@ import {
 import { processInboundEmail } from '@/server/enquiries/process';
 import { markReferenceOverdue } from '@/server/checks/checks';
 import { sendMessage } from '@/server/messages/outbox';
+import { checkMailbox, queueMailboxChecks } from '@/server/mailboxes/check';
 import { expireHomeOffer } from '@/server/offers/offer';
 import { sendRtbReminder } from '@/server/tenancy/rtb';
 import { refreshRegister } from '@/server/register/refresh';
@@ -36,6 +37,7 @@ import { env } from '@/lib/env';
 
 const inboundEmailJob = z.object({ organisationId: z.uuid(), inboundEmailId: z.uuid() });
 const messageJob = z.object({ organisationId: z.uuid(), messageId: z.uuid() });
+const mailboxJob = z.object({ organisationId: z.uuid(), mailboxId: z.uuid() });
 const waitingJob = z.object({ organisationId: z.uuid(), waitingEnquiryId: z.uuid() });
 
 /**
@@ -55,12 +57,20 @@ export const CRONTAB = [
   '0 9 * * * listing_freshness ?fill=1d&jobKey=listing_freshness',
   // BA-4: the test copy's made-up homes, kept available each day. It does nothing anywhere else.
   '45 2 * * * test_copy_upkeep ?fill=1d&jobKey=test_copy_upkeep',
+  // Every connected inbox, each minute. On Vercel the minute tick queues the same.
+  '* * * * * check_mailboxes ?jobKey=check_mailboxes&max=1',
 ].join('\n');
 
 /** Every background task. Tasks are thin: they call use cases in src/server. */
 export const taskList: TaskList = {
   process_inbound_email: async (payload) => {
     await processInboundEmail(inboundEmailJob.parse(payload));
+  },
+  check_mailboxes: async () => {
+    await queueMailboxChecks();
+  },
+  check_mailbox: async (payload) => {
+    await checkMailbox(mailboxJob.parse(payload));
   },
   check_listing: async (payload) => {
     const job = z

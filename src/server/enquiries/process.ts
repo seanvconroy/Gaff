@@ -1,8 +1,8 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/db/client';
-import { applications, inboundEmails, lettings, messages } from '@/db/schema';
+import { applications, inboundEmails, lettings, messages, organisations } from '@/db/schema';
 import { type HomeMatch, matchHome } from '@/domain/enquiries/match';
-import { parseEnquiry } from '@/domain/enquiries/parse';
+import { looksLikeEnquiry, parseEnquiry } from '@/domain/enquiries/parse';
 import { stripQuotedReply } from '@/domain/enquiries/reply';
 import { env } from '@/lib/env';
 import { parseGaffAddress } from '@/ports/inbound-email';
@@ -23,6 +23,8 @@ export type ProcessOutcome =
   | { kind: 'repeat'; applicationId: string; lettingId: string }
   | { kind: 'reply'; applicationId: string; lettingId: string; messageId: string }
   | { kind: 'needs_attention' }
+  /** A portal's own news, in a connected inbox: nobody's enquiry, and let be. */
+  | { kind: 'not_an_enquiry' }
   /** UX-LT-19: the forwarding flow's made-up enquiry. Nobody's enquiry: no renter is made. */
   | { kind: 'forwarding_test' }
   /** UX-LP-5 (BA-14): the home had stopped taking enquiries: the fixed reply went instead. */
@@ -169,12 +171,25 @@ export async function processInboundEmailIn(
       return outcome;
     }
 
+    const [settings] = await tx
+      .select({ websiteSender: organisations.websiteSender })
+      .from(organisations)
+      .where(eq(organisations.id, input.organisationId));
     const parsed = parseEnquiry({
       from: email.fromAddress,
       replyTo: email.replyTo,
       subject: email.subject,
       text: email.text,
+      websiteSender: settings?.websiteSender,
     });
+    // A portal also writes about its own business. In a connected inbox, that's let be.
+    if (!parsed.ok && email.mailboxId && !looksLikeEnquiry(email)) {
+      await tx
+        .update(inboundEmails)
+        .set({ status: 'ignored', text: '', subject: '', fromAddress: '', replyTo: null })
+        .where(eq(inboundEmails.id, email.id));
+      return { kind: 'not_an_enquiry' };
+    }
     if (!parsed.ok) return setAside(parsed.reason);
     const enquiry = parsed.enquiry;
     // Anyone can write "Daft.ie" in an email. One its own domain doesn't vouch for waits for a
@@ -183,6 +198,8 @@ export async function processInboundEmailIn(
 
     // Two emails about one home nobody has seen yet, read side by side, must make one home.
     const startsHomes = !input.forcedLettingId && (await startsHomesIn(tx, input.organisationId));
+    // And only the portal's own email makes one: anyone could write an email that quotes Daft.
+    if (startsHomes && parsed.quoted && !input.isAnotherHome) return setAside('sender_unproven');
     const candidates = await tx
       .select({
         id: lettings.id,
@@ -271,8 +288,9 @@ export async function processInboundEmailIn(
       })
       .returning({ id: messages.id });
     await markProcessed(lettingId, applicationId);
-    // UX-LT-20: a portal's enquiry reached Gaff, so the operator's forwarding is in place.
-    await enquiryArrived(tx, input.organisationId, email.receivedAt);
+    // UX-LT-20: a portal's enquiry reached Gaff, so the operator's forwarding is in place. One
+    // Gaff found in a connected inbox says nothing about a rule.
+    if (!email.mailboxId) await enquiryArrived(tx, input.organisationId, email.receivedAt);
     await recordEvent(tx, {
       organisationId: input.organisationId,
       lettingId,

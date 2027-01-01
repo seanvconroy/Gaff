@@ -3,6 +3,7 @@ import type { Tx } from '@/db/client';
 import { events } from '@/db/schema';
 import { draftOrigins } from '@/domain/lettings/add-letting';
 import { descriptionProblems } from '@/domain/lettings/drafted-description';
+import { mailboxProviders } from '@/domain/mailboxes/mailboxes';
 import { enquirySources } from '@/domain/enquiries/sources';
 import { reportReasons } from '@/domain/homes/report';
 import { caseDecisions, caseFacts } from '@/domain/trust/cases';
@@ -366,6 +367,19 @@ export const eventCatalogue = {
   'household.member_added': z.object({ applicationId: z.uuid(), memberId: z.uuid() }),
   'household.member_removed': z.object({ applicationId: z.uuid(), memberId: z.uuid() }),
   'email.received': z.object({ inboundEmailId: z.uuid() }),
+  /** Someone connected an inbox, or it stopped letting Gaff in, or they disconnected it. */
+  'mailbox.connected': z.object({ mailboxId: z.uuid(), provider: z.enum(mailboxProviders) }),
+  'mailbox.closed': z.object({ mailboxId: z.uuid() }),
+  'mailbox.disconnected': z.object({ mailboxId: z.uuid(), renters: z.number().int().min(0) }),
+  /** Their IT person is asked to approve Gaff, and has. */
+  'mailbox.approval_needed': z.object({ mailboxId: z.uuid() }),
+  'mailbox.approved': z.object({ mailboxId: z.uuid() }),
+  /** Gaff opened an email in a connected inbox. Each one it ever opens is here. */
+  'mailbox.email_opened': z.object({
+    mailboxId: z.uuid(),
+    inboundEmailId: z.uuid().nullable(),
+  }),
+  'organisation.website_sender_set': z.object({ on: z.boolean() }),
   'email.needs_attention': z.object({
     inboundEmailId: z.uuid(),
     problem: z.enum([

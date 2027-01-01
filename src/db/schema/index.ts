@@ -15,5 +15,6 @@ export * from './accounts';
 export * from './trust';
 export * from './ai';
 export * from './places';
+export * from './mailboxes';
 export * from './map';
 export * from './documents';

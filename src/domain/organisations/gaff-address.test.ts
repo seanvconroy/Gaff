@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inboundSlugFor, ownHomesSlug } from './gaff-address';
+import { forwardingSlugFor, inboundSlugFor, ownHomesSlug } from './gaff-address';
 import { letsOwnHomes, organisationKinds } from './kinds';
 
 describe('R5: Gaff address for an organisation', () => {
@@ -33,4 +33,11 @@ describe('UX-AC-4: a private landlord’s silent organisation', () => {
     expect(letsOwnHomes('landlord')).toBe(true);
     expect(letsOwnHomes('agency')).toBe(false);
   });
+});
+
+it('a forwarding rule’s address can’t be worked out from the name', () => {
+  expect(forwardingSlugFor('larkfield-lettings', '1A2B-3c4d-9999')).toBe(
+    'larkfield-lettings-1a2b3c4d',
+  );
+  expect(() => forwardingSlugFor('larkfield', 'abc')).toThrow();
 });

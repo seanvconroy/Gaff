@@ -146,8 +146,9 @@ export function forwardingHref(
   return `${path}${query(from)}`;
 }
 
-/** Where closing the flow, or finishing it, goes. */
-export function forwardingLeaveHref(from: ForwardingFrom): string {
+/** Where closing the flow, or finishing it, goes: on the new letting side, to their homes. */
+export function forwardingLeaveHref(from: ForwardingFrom, isNewLetting = false): string {
+  if (isNewLetting) return '/my-homes';
   if (!from.lettingId || !UUID.test(from.lettingId)) return '/settings/enquiries';
   return `/lettings/${from.lettingId}${from.justLive ? '?saved=live' : ''}`;
 }

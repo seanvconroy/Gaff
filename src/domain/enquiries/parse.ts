@@ -1,12 +1,14 @@
 /**
- * R6: reads an enquiry email from Daft or MyHome: who it's from, how to reach them, what they
+ * R6: reads an enquiry email from Daft, MyHome or an agency's own website: who it's from, how to reach them, what they
  * asked, what they already told the portal, and which advert it's about. Daft's layout here is
  * that of a real enquiry an agency received in October 2026; MyHome's is still modelled.
  *
  * The text is untrusted: it is only read for labelled fields, never followed.
  */
 
-export type Portal = 'daft' | 'myhome';
+import { bareAddress } from '@/domain/mailboxes/mailboxes';
+
+export type Portal = 'daft' | 'myhome' | 'website';
 
 export interface ParsedEnquiry {
   portal: Portal;
@@ -26,7 +28,12 @@ export interface ParsedEnquiry {
 }
 
 export type ParseResult =
-  | { ok: true; enquiry: ParsedEnquiry }
+  | {
+      ok: true;
+      enquiry: ParsedEnquiry;
+      /** The email isn't the portal's own: someone passed it on, quoting it. Anyone could. */
+      quoted?: true;
+    }
   | { ok: false; reason: 'not_from_a_portal' | 'no_contact_email' };
 
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
@@ -35,8 +42,10 @@ function addressOf(header: string): string | null {
   return EMAIL.exec(header)?.[0]?.toLowerCase() ?? null;
 }
 
-function detectPortal(from: string, text: string): Portal | null {
-  const sender = addressOf(from) ?? '';
+function detectPortal(from: string, text: string, websiteSender: string | null): Portal | null {
+  const sender = bareAddress(from) ?? '';
+  // The address an agency said its own website sends from.
+  if (websiteSender && sender === websiteSender) return 'website';
   if (/(^|\.|@)daft\.ie$/.test(sender)) return 'daft';
   if (/(^|\.|@)myhome\.ie$/.test(sender)) return 'myhome';
   // A manually forwarded email keeps the portal's address in the quoted header.
@@ -90,6 +99,7 @@ function signedByPortal(lines: readonly string[]): boolean {
 
 /** The advert's link, without what a mailing tool adds to it: "https://www.daft.ie/…/123456". */
 function advertUrlFrom(text: string, portal: Portal): string | null {
+  if (portal === 'website') return null;
   const domain = portal === 'daft' ? 'daft\\.ie' : 'myhome\\.ie';
   const links = text.match(new RegExp(`https?://(?:www\\.)?${domain}/[^\\s<>"')\\]]+`, 'gi')) ?? [];
   const advert = links.find((link) => advertIdFromUrl(link));
@@ -149,15 +159,17 @@ export function parseEnquiry(input: {
   replyTo?: string | null;
   subject: string;
   text: string;
+  /** The address the agency's own website sends its enquiries from, if they've said. */
+  websiteSender?: string | null;
 }): ParseResult {
   const text = shownText(input.text);
-  const portal = detectPortal(input.from, text);
+  const portal = detectPortal(input.from, text, input.websiteSender ?? null);
   if (!portal) return { ok: false, reason: 'not_from_a_portal' };
 
   const email =
     labelled(text, ['e-?mail address', 'e-?mail'])?.match(EMAIL)?.[0]?.toLowerCase() ??
     (input.replyTo ? addressOf(input.replyTo) : null);
-  if (!email || /@(\w+\.)?(daft|myhome)\.ie$/.test(email)) {
+  if (!email || email === input.websiteSender || /@(\w+\.)?(daft|myhome)\.ie$/.test(email)) {
     return { ok: false, reason: 'no_contact_email' };
   }
 
@@ -187,6 +199,7 @@ export function parseEnquiry(input: {
   const pets = /^(yes|no)\b/i.exec(labelled(text, ['has pets', 'pets']) ?? '')?.[1];
   return {
     ok: true,
+    ...(detectPortal(input.from, '', input.websiteSender ?? null) ? {} : { quoted: true as const }),
     enquiry: {
       portal,
       name: name.replace(/\s+/g, ' ').slice(0, 120),
@@ -201,6 +214,19 @@ export function parseEnquiry(input: {
       hasPets: pets ? pets.toLowerCase() === 'yes' : null,
     },
   };
+}
+
+/**
+ * Whether an email Gaff couldn't read was still someone enquiring. A portal also sends receipts,
+ * tips and "Your ad is live", which nobody needs to be told about.
+ */
+export function looksLikeEnquiry(email: { subject: string; text: string }): boolean {
+  const text = shownText(email.text);
+  return (
+    /\b(?:enquir|inquir)/i.test(email.subject) ||
+    labelled(text, ['e-?mail address', 'e-?mail', 'phone number', 'phone']) !== null ||
+    messageBody(text) !== ''
+  );
 }
 
 /** Irish and international numbers in one form (E.164), for matching and SMS. */

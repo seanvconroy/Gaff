@@ -116,7 +116,10 @@ export function fromResendEmail(email: ReceivedEmail, inboundDomain: string): In
     providerMessageId: email.message_id || email.id,
     recipient,
     from: email.from ?? '',
-    senderProven: email.authentication?.dkim === 'pass' || email.authentication?.dmarc === 'pass',
+    // DKIM can pass for another domain than the one it says it's from; DMARC then fails.
+    senderProven:
+      email.authentication?.dmarc === 'pass' ||
+      (email.authentication?.dkim === 'pass' && email.authentication.dmarc !== 'fail'),
     replyTo: email.reply_to?.[0] || undefined,
     subject: email.subject ?? '',
     text: email.text || (email.html ? htmlToText(email.html) : ''),

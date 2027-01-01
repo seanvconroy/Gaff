@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseEnquiry } from '@/domain/enquiries/parse';
 import { missingCore } from './add-letting';
 import { reviewChecks } from './advert-reading';
-import { homeFromEnquiry } from './from-enquiry';
+import { berIn, homeFromEnquiry } from './from-enquiry';
 
 /** A made-up enquiry email, modelled on the portals' format. Nobody real. */
 const email = {
@@ -110,4 +110,11 @@ describe('UX-LT-16: a home started from an enquiry', () => {
     expect(answers).toEqual({});
     expect(reading.found).toBe(0);
   });
+});
+
+it('reads the BER a portal prints, and makes none up', () => {
+  expect(berIn('From €2,400 per month\n[BER Rating A3]')).toBe('A3');
+  expect(berIn('BER: exempt')).toBe('exempt');
+  expect(berIn('Is the number 3 bus near? Remember the BER.')).toBeNull();
+  expect(berIn('[BER Rating Z9]')).toBeNull();
 });

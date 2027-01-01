@@ -32,10 +32,19 @@ export function inboundSlugFor(name: string): string {
  * letters and digits, from `random`: eight characters of a UUID will do.
  */
 export function ownHomesSlug(random: string): string {
+  return `home-${randomTail(random)}`;
+}
+
+/** The private address a forwarding rule uses: nobody can work it out from the lister's name. */
+export function forwardingSlugFor(inboundSlug: string, random: string): string {
+  return `${inboundSlug.slice(0, 40).replace(/-+$/, '')}-${randomTail(random)}`;
+}
+
+function randomTail(random: string): string {
   const tail = random
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '')
     .slice(0, 8);
-  if (tail.length < 8) throw new Error('ownHomesSlug needs eight random letters or digits');
-  return `home-${tail}`;
+  if (tail.length < 8) throw new Error('A Gaff address needs eight random letters or digits');
+  return tail;
 }

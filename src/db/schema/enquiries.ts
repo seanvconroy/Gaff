@@ -18,6 +18,7 @@ import type { Letter } from '@/domain/messages/letter';
 import { users } from './auth';
 import { createdAt, tenantPolicy, updatedAt } from './columns';
 import { lettingFacts, lettings, viewingSlots } from './lettings';
+import { mailboxes } from './mailboxes';
 import { organisations } from './organisations';
 
 const organisationId = () =>
@@ -55,6 +56,9 @@ export const inboundEmails = pgTable(
     problem: text(),
     lettingId: uuid().references(() => lettings.id),
     applicationId: uuid().references((): AnyPgColumn => applications.id),
+    /** The connected inbox it was read from, and the inbox's own ID for it. */
+    mailboxId: uuid().references(() => mailboxes.id, { onDelete: 'set null' }),
+    mailboxRef: text(),
     createdAt: createdAt(),
   },
   (t) => [
@@ -64,6 +68,7 @@ export const inboundEmails = pgTable(
       t.providerMessageId,
     ),
     index('inbound_emails_status_idx').on(t.organisationId, t.status),
+    index('inbound_emails_mailbox_idx').on(t.mailboxId, t.receivedAt),
     tenantPolicy(),
   ],
 ).enableRLS();

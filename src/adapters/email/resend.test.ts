@@ -74,7 +74,10 @@ describe('R5 (ADR-0014): reading an email received by Resend', () => {
   it('takes the sender as proven only on a DKIM or DMARC pass, as Resend found it', () => {
     const proven = (authentication: { dkim?: string; dmarc?: string; spf?: string } | null) =>
       fromResendEmail({ ...received, authentication }, 'in.gaff.test')?.senderProven;
-    expect(proven({ dkim: 'pass', dmarc: 'fail', spf: 'fail' })).toBe(true);
+    expect(proven({ dkim: 'pass', dmarc: 'pass', spf: 'fail' })).toBe(true);
+    expect(proven({ dkim: 'pass', dmarc: 'unknown' })).toBe(true);
+    // DKIM passed for another domain than the one it says it's from: anyone can do that.
+    expect(proven({ dkim: 'pass', dmarc: 'fail', spf: 'fail' })).toBe(false);
     expect(proven({ dkim: 'gray', dmarc: 'pass' })).toBe(true);
     expect(proven({ dkim: 'fail', dmarc: 'fail', spf: 'pass' })).toBe(false);
     expect(proven({ dkim: 'gray', dmarc: 'unknown' })).toBe(false);

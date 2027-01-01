@@ -322,3 +322,39 @@ export function signInRefusedEmail(input: {
     ].join('\n'),
   };
 }
+
+/** Their IT person has approved Gaff for their email. */
+export function mailboxApprovedEmail(input: { connectUrl: string }): AccountEmail {
+  return {
+    subject: 'You can connect your inbox now',
+    button: 'Connect it',
+    text: [
+      'Hello,',
+      '',
+      'Your IT person has approved Gaff for your email. One press connects it, and the next enquiry is answered.',
+      '',
+      input.connectUrl,
+      '',
+      'Gaff',
+    ].join('\n'),
+  };
+}
+
+/** A connected inbox stopped letting Gaff in. */
+export function mailboxClosedEmail(input: { address: string; homesUrl: string }): AccountEmail {
+  return {
+    subject: `Connect ${input.address} again`,
+    button: 'Connect it again',
+    text: [
+      'Hello,',
+      '',
+      `${input.address} has stopped letting us in, so new enquiries to it aren’t being answered. It often happens after a new password.`,
+      '',
+      input.homesUrl,
+      '',
+      'Once it’s back, we’ll pick up what came in since.',
+      '',
+      'Gaff',
+    ].join('\n'),
+  };
+}

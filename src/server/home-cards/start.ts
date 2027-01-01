@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '@/db/client';
-import { lettings, memberships, organisations } from '@/db/schema';
+import { inboundEmails, lettings, mailboxes, memberships, organisations } from '@/db/schema';
 import { advertIdFromUrl, type ParsedEnquiry } from '@/domain/enquiries/parse';
 import { berIn, homeFromEnquiry } from '@/domain/lettings/from-enquiry';
 import { recordEvent } from '@/server/record/events';
@@ -64,6 +64,19 @@ export async function startHomeIn(
     .orderBy(asc(memberships.createdAt))
     .limit(1);
   if (!lead) return null;
+  // Or, once their inbox is connected, whoever's inbox it arrived in.
+  const [owner] = await tx
+    .select({ userId: memberships.userId })
+    .from(inboundEmails)
+    .innerJoin(mailboxes, eq(mailboxes.id, inboundEmails.mailboxId))
+    .innerJoin(
+      memberships,
+      and(
+        eq(memberships.userId, mailboxes.connectedBy),
+        eq(memberships.organisationId, organisationId),
+      ),
+    )
+    .where(eq(inboundEmails.id, input.inboundEmailId));
 
   const advertUrl = (portal: ParsedEnquiry['portal'], found: string | undefined) =>
     enquiry.portal === portal ? (enquiry.advertUrl ?? found ?? null) : null;
@@ -84,8 +97,8 @@ export async function startHomeIn(
       daftUrl: advertUrl('daft', answers.daftUrl),
       myhomeUrl: advertUrl('myhome', answers.myhomeUrl),
       onGaff: false,
-      createdBy: lead.userId,
-      leadUserId: lead.userId,
+      createdBy: (owner ?? lead).userId,
+      leadUserId: (owner ?? lead).userId,
     })
     .returning({ id: lettings.id });
   await recordEvent(tx, {

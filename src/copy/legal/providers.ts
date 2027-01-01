@@ -11,7 +11,8 @@
  *
  * A vendor is added here when it is approved and before it is switched on, never after.
  */
-export type ProviderKind = 'hosting' | 'messages' | 'ai' | 'identity' | 'address' | 'sign-in';
+export type ProviderKind =
+  'hosting' | 'messages' | 'ai' | 'identity' | 'address' | 'sign-in' | 'inbox';
 
 /** How the pages name each kind of company. */
 export const providerKinds: Record<ProviderKind, string> = {
@@ -21,6 +22,7 @@ export const providerKinds: Record<ProviderKind, string> = {
   identity: 'an identity check provider, who runs photo ID checks',
   address: 'an address search provider, who finds an address as a lister types it',
   'sign-in': 'sign-in and map providers, where you choose to sign in with them or use the map',
+  inbox: 'email providers, where a lister connects the inbox its enquiries arrive in',
 };
 
 export interface Provider {
@@ -90,9 +92,16 @@ export const providers: readonly Provider[] = [
   },
   {
     name: 'Google',
-    kinds: ['sign-in'],
-    does: 'Signing in with Google, and the map',
+    kinds: ['sign-in', 'inbox'],
+    does: 'Signing in with Google, the map, and reading enquiries from a Gmail inbox its owner connects',
     where: 'Google Ireland, under its own privacy policy',
+    forListers: false,
+  },
+  {
+    name: 'Microsoft',
+    kinds: ['inbox'],
+    does: 'Reading enquiries from an Outlook inbox its owner connects. The inbox is its owner’s, with Microsoft',
+    where: 'Microsoft Ireland Operations, under its owner’s own agreement with Microsoft',
     forListers: false,
   },
   {

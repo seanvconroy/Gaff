@@ -1,4 +1,4 @@
-import { and, count, eq, gt } from 'drizzle-orm';
+import { and, count, eq, gt, or } from 'drizzle-orm';
 import { db, type Tx, withOrg } from '@/db/client';
 import { applications, inboundEmails, organisations } from '@/db/schema';
 import { env } from '@/lib/env';
@@ -46,40 +46,55 @@ export async function receiveInboundEmail(email: InboundEmail): Promise<ReceiveR
   const [organisation] = await db()
     .select({ id: organisations.id })
     .from(organisations)
-    .where(eq(organisations.inboundSlug, address.slug));
+    .where(
+      or(
+        eq(organisations.inboundSlug, address.slug),
+        eq(organisations.forwardingSlug, address.slug),
+      ),
+    );
   if (!organisation) return 'unknown_recipient';
 
   return withOrg(organisation.id, async (tx) => {
     if (await tooMany(tx, email, address.ref)) return 'too_many';
-    const [stored] = await tx
-      .insert(inboundEmails)
-      .values({
-        organisationId: organisation.id,
-        provider: email.provider,
-        providerMessageId: email.providerMessageId,
-        recipient: email.recipient,
-        fromAddress: email.from,
-        senderProven: email.senderProven,
-        replyTo: email.replyTo ?? null,
-        subject: email.subject,
-        text: email.text,
-        receivedAt: email.receivedAt,
-      })
-      .onConflictDoNothing()
-      .returning({ id: inboundEmails.id });
-    if (!stored) return 'duplicate';
-
-    await enqueue(tx, 'process_inbound_email', {
-      organisationId: organisation.id,
-      inboundEmailId: stored.id,
-    });
-    await recordEvent(tx, {
-      organisationId: organisation.id,
-      actor: { type: 'system' },
-      type: 'email.received',
-      subject: { type: 'inbound_email', id: stored.id },
-      data: { inboundEmailId: stored.id },
-    });
-    return 'stored';
+    return (await keepEmailIn(tx, organisation.id, email)) ? 'stored' : 'duplicate';
   });
+}
+
+/** Keeps an email and queues it for reading. Null when it's been kept already. */
+export async function keepEmailIn(
+  tx: Tx,
+  organisationId: string,
+  email: Omit<InboundEmail, 'provider'> & { provider: InboundEmail['provider'] | 'mailbox' },
+  /** The connected inbox it was opened in, and that inbox's own ID for it. */
+  from?: { mailboxId: string; ref: string },
+): Promise<string | null> {
+  const [stored] = await tx
+    .insert(inboundEmails)
+    .values({
+      organisationId,
+      provider: email.provider,
+      providerMessageId: email.providerMessageId,
+      recipient: email.recipient,
+      fromAddress: email.from,
+      senderProven: email.senderProven,
+      replyTo: email.replyTo ?? null,
+      subject: email.subject,
+      text: email.text,
+      receivedAt: email.receivedAt,
+      mailboxId: from?.mailboxId ?? null,
+      mailboxRef: from?.ref ?? null,
+    })
+    .onConflictDoNothing()
+    .returning({ id: inboundEmails.id });
+  if (!stored) return null;
+
+  await enqueue(tx, 'process_inbound_email', { organisationId, inboundEmailId: stored.id });
+  await recordEvent(tx, {
+    organisationId,
+    actor: { type: 'system' },
+    type: 'email.received',
+    subject: { type: 'inbound_email', id: stored.id },
+    data: { inboundEmailId: stored.id },
+  });
+  return stored.id;
 }

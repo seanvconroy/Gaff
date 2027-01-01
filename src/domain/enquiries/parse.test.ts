@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   daftEnquiry,
+  daftEnquiryAsSent,
   gmailForwardingConfirmation,
   injectionEnquiry,
   myhomeEnquiry,
@@ -18,9 +19,55 @@ describe('R6: reading enquiry emails', () => {
         phone: '087 123 4567',
         message: 'Hi, is the apartment still available? Is there parking?\nThanks, Aoife',
         advertId: '123456',
+        advertUrl:
+          'https://www.daft.ie/for-rent/apartment-12-ranelagh-road-ranelagh-dublin-6/123456',
         addressHint: '12 Ranelagh Road, Ranelagh, Dublin 6',
+        rentCents: null,
+        adults: null,
+        hasPets: null,
       },
     });
+  });
+
+  it('reads a Daft enquiry laid out as Daft really sends it', () => {
+    expect(parseEnquiry(daftEnquiryAsSent)).toEqual({
+      ok: true,
+      enquiry: {
+        portal: 'daft',
+        name: 'Priya Nair',
+        email: 'priya.nair@example.ie',
+        phone: '0871234567',
+        message: 'Hi, is this still available? We could move in January.',
+        advertId: '7654321',
+        advertUrl:
+          'https://www.daft.ie/for-rent/apartment-9-linden-court-linden-court-dublin-8-dublin-8/7654321',
+        addressHint: 'Apartment 9, Linden Court, Dublin 8',
+        rentCents: 240_000,
+        adults: 2,
+        hasPets: false,
+      },
+    });
+  });
+
+  it('never takes a rent, a count or an address from the renter’s own message', () => {
+    const result = parseEnquiry({
+      ...daftEnquiryAsSent,
+      text: daftEnquiryAsSent.text
+        .replace('From €2,400 per month', 'Price on application')
+        .replace('Hi, is this', '€900 per month\nHi, is this'),
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      enquiry: { rentCents: null, addressHint: 'Apartment 9, Linden Court, Dublin 8' },
+    });
+  });
+
+  it('keeps a renter’s own sign-off', () => {
+    const result = parseEnquiry({
+      ...daftEnquiry,
+      text: daftEnquiry.text.replace('Thanks, Aoife', 'Kind regards,\nAoife'),
+    });
+    expect(result.ok && result.enquiry.message).toContain('Kind regards,\nAoife');
   });
 
   it('reads a MyHome enquiry, with Irish names intact', () => {

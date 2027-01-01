@@ -11,31 +11,67 @@ function words(text: string): string {
   return ` ${plain} `;
 }
 
+/** What people call one home in a building: "Apartment 4", "Apt. 4B", "Flat 2", "Unit 12". */
+const UNIT = /\b(?:apartment|apt|flat|unit|studio|suite|room|no|number)\s+([a-z]?\d+[a-z]?)\b/g;
+
+function unitsIn(padded: string): string[] {
+  return [...padded.matchAll(UNIT)].map((found) => found[1]!);
+}
+
 /**
- * R6: which of the operator's homes an enquiry is about: by the advert's ID first (the link
- * the operator added at set-up), then by the address. Only a single clear match counts;
- * anything else waits for the operator.
+ * Whether an address is this home's. The home's first line must be there, whole words only, and
+ * nothing may say it's another home at the same place: a different unit, or a number in front
+ * ("Apartment 4, 12 Ranelagh Road" and "4, 12 Ranelagh Road" aren't "12 Ranelagh Road").
+ */
+function isThisHome(address: string, home: MatchableHome): boolean {
+  const said = words(address);
+  const line = words(home.addressLine1);
+  const at = said.indexOf(line);
+  if (at === -1 || line.trim() === '') return false;
+  const before = said.slice(0, at + 1);
+  const saidUnits = unitsIn(`${before}| ${said.slice(at + line.length - 1)}`);
+  const ownUnits = unitsIn(words([home.unitLabel, home.addressLine2].filter(Boolean).join(' ')));
+  if (saidUnits.some((unit) => !ownUnits.includes(unit))) return false;
+  // One of several homes at this address, and the enquiry doesn't say which.
+  if (ownUnits.some((unit) => !saidUnits.includes(unit))) return false;
+  const justBefore = before.trim().split(' ').at(-1) ?? '';
+  return !/^[a-z]?\d+[a-z]?$/.test(justBefore) || ownUnits.includes(justBefore);
+}
+
+export interface MatchableHome {
+  id: string;
+  addressLine1: string;
+  addressLine2?: string | null;
+  unitLabel?: string | null;
+  daftUrl: string | null;
+  myhomeUrl: string | null;
+}
+
+/**
+ * R6: which of the operator's homes an enquiry is about: by the advert's ID first, then by the
+ * address. Only a single clear match counts. A home whose own advert on that portal is another
+ * one is never matched by its address: two homes in one building share most of theirs.
  */
 export function matchLetting(
-  enquiry: Pick<ParsedEnquiry, 'advertId' | 'addressHint'>,
+  enquiry: Pick<ParsedEnquiry, 'advertId' | 'addressHint'> & Partial<Pick<ParsedEnquiry, 'portal'>>,
   subject: string,
-  lettings: ReadonlyArray<{
-    id: string;
-    addressLine1: string;
-    daftUrl: string | null;
-    myhomeUrl: string | null;
-  }>,
+  lettings: readonly MatchableHome[],
 ): string | null {
+  const advertsOf = (home: MatchableHome) =>
+    (enquiry.portal === 'daft'
+      ? [home.daftUrl]
+      : enquiry.portal === 'myhome'
+        ? [home.myhomeUrl]
+        : [home.daftUrl, home.myhomeUrl]
+    ).flatMap((url) => (url ? [advertIdFromUrl(url)].filter((id) => id !== null) : []));
   if (enquiry.advertId) {
-    const byAdvert = lettings.filter((letting) =>
-      [letting.daftUrl, letting.myhomeUrl].some(
-        (url) => url && advertIdFromUrl(url) === enquiry.advertId,
-      ),
-    );
+    const byAdvert = lettings.filter((home) => advertsOf(home).includes(enquiry.advertId!));
     if (byAdvert.length === 1) return byAdvert[0]!.id;
   }
-  const haystack = words(`${enquiry.addressHint ?? ''} ${subject}`);
-  const byAddress = lettings.filter((letting) => haystack.includes(words(letting.addressLine1)));
+  const said = enquiry.addressHint ?? subject.replace(/^.*?\b(?:enquiry|inquiry)\b\s*[:–-]?\s*/i, '');
+  const byAddress = lettings.filter(
+    (home) => !(enquiry.advertId && advertsOf(home).length > 0) && isThisHome(said, home),
+  );
   return byAddress.length === 1 ? byAddress[0]!.id : null;
 }
 

@@ -39,6 +39,41 @@ describe('R6: matching an enquiry to a home', () => {
     ).toBe('cork');
   });
 
+  it.each([
+    'Apartment 4, 12 Ranelagh Road, Dublin 6',
+    'Apt. 4B, 12 Ranelagh Road',
+    '4, 12 Ranelagh Road, Dublin 6',
+    '4A 12 Ranelagh Road',
+    '12 Ranelagh Road, Flat 2, Dublin 6',
+  ])('never takes another home in the building for this one: %s', (addressHint) => {
+    expect(matchLetting({ advertId: null, addressHint }, '', lettings)).toBeNull();
+  });
+
+  it('matches the unit when the home has one, and only that unit', () => {
+    const building = [
+      { ...lettings[0]!, id: 'two', unitLabel: 'Apartment 2', daftUrl: null },
+      { ...lettings[0]!, id: 'four', addressLine2: 'Apt 4', daftUrl: null },
+    ];
+    const about = (addressHint: string) =>
+      matchLetting({ advertId: null, addressHint }, '', building);
+    expect(about('Flat 4, 12 Ranelagh Road')).toBe('four');
+    expect(about('Apartment 2, 12 Ranelagh Road')).toBe('two');
+    expect(about('12 Ranelagh Road')).toBeNull();
+  });
+
+  it('a word for the kind of home isn’t a unit', () => {
+    expect(
+      matchLetting({ advertId: null, addressHint: 'Studio, 12 Ranelagh Road' }, '', lettings),
+    ).toBe('ranelagh');
+  });
+
+  it('never matches by address a home whose own advert on that portal is another one', () => {
+    const enquiry = { advertId: '999999', addressHint: '12 Ranelagh Road, Dublin 6' };
+    expect(matchLetting({ ...enquiry, portal: 'daft' }, '', lettings)).toBeNull();
+    // On the other portal, where the home has no advert yet, the address still tells.
+    expect(matchLetting({ ...enquiry, portal: 'myhome' }, '', lettings)).toBe('ranelagh');
+  });
+
   it('leaves it for the operator when there is no clear match', () => {
     expect(
       matchLetting({ advertId: '999999', addressHint: 'Somewhere else' }, '', lettings),

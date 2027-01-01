@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { lettingClosedEmail } from '@/copy/templates/closing';
 import { offerEmail, offerExpiredEmail, outcomeEmail } from '@/copy/templates/offers';
 import { firstReply } from '@/copy/templates/first-reply';
@@ -18,6 +18,12 @@ const input = {
   firstViewing: new Date('2026-11-07T18:00:00Z'),
   privacyUrl: 'https://app.gaff.test/privacy/halcyon-lettings',
 };
+
+// A date in another year is written with its year, so these hold the clock in theirs.
+vi.useFakeTimers({ toFake: ['Date'], now });
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 describe('Compliance: the first reply (R7)', () => {
   const { subject, body } = firstReply(input, now);

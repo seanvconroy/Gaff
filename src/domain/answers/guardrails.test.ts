@@ -13,12 +13,26 @@ describe('R8: fixed, lawful answers to protected-ground questions (Q7)', () => {
     ['Can I bring my guide dog?', 'Assistance dogs are always welcome'],
     ['Is it suitable for kids?', 'Everyone is welcome to apply'],
     ['Do you take foreigners?', 'Everyone is welcome to apply'],
+    ['We’re a couple, is that OK?', 'Everyone is welcome to apply'],
+    ['Is there an age limit?', 'Everyone is welcome to apply'],
+    ['Am I too old to apply?', 'Everyone is welcome to apply'],
+    ['I’m disabled, can I still apply?', 'Everyone is welcome to apply'],
+    ['Would you consider a family with two children?', 'Everyone is welcome to apply'],
   ])('%s', (question, answer) => {
     expect(fixedAnswerFor(question)).toContain(answer);
   });
 
-  it('leaves ordinary questions to the facts', () => {
-    expect(fixedAnswerFor('Is there parking?')).toBeNull();
+  it.each([
+    'Is there parking?',
+    'How old is the boiler?',
+    'Is the building old?',
+    'Is there a family bathroom?',
+    'Could I ask a couple of questions?',
+    'Is there disabled parking?',
+    'Is there a children’s playground nearby?',
+    'Is heating included in the average bill?',
+  ])('leaves a question about the home to the facts: %s', (question) => {
+    expect(fixedAnswerFor(question)).toBeNull();
   });
 });
 
@@ -35,6 +49,12 @@ describe('R8: guardrails', () => {
       'Is there parking?',
     ]);
     expect(questionsIn('I would love to view it.')).toEqual([]);
+    expect(questionsIn('Hi')).toEqual([]);
+    expect(questionsIn('Thanks for letting me know. We are two nurses.')).toEqual([]);
+    expect(questionsIn('Hi, is there parking. Let me know if it has a garden')).toEqual([
+      'Is there parking.',
+      'Let me know if it has a garden',
+    ]);
     expect(questionsIn('Hi there, is it furnished?')).toEqual(['Is it furnished?']);
   });
 

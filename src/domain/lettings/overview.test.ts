@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TodayItem } from '@/domain/dashboard/today';
 import { todayRow } from '@/domain/dashboard/today-rows';
 import {
@@ -59,6 +59,14 @@ const tenancy = (over: Partial<NonNullable<OverviewFacts['tenancy']>> = {}) => (
   finishHref: '/lettings/l1/finish',
   finished: false,
   ...over,
+});
+
+// A date in another year is written with its year, so these hold the clock in theirs.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now });
+});
+afterAll(() => {
+  vi.useRealTimers();
 });
 
 describe('UX-LP-1: Overview has three blocks, right at each of the nine stages', () => {

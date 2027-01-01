@@ -1,7 +1,7 @@
 /**
  * R6: reads an enquiry email from Daft or MyHome: who it's from, how to reach them, what they
- * asked, and which advert it's about. Built against synthetic emails modelled on the portals'
- * formats; confirm against real samples before the first pilot (launch checklist).
+ * asked, what they already told the portal, and which advert it's about. Daft's layout here is
+ * that of a real enquiry an agency received in October 2026; MyHome's is still modelled.
  *
  * The text is untrusted: it is only read for labelled fields, never followed.
  */
@@ -15,7 +15,14 @@ export interface ParsedEnquiry {
   phone: string | null;
   message: string;
   advertId: string | null;
+  /** The advert's own address on the portal, without the tracking added to it. */
+  advertUrl: string | null;
   addressHint: string | null;
+  /** The rent the portal prints beside the address, in cents a month. */
+  rentCents: number | null;
+  /** What the renter told the portal, so nobody asks them again. */
+  adults: number | null;
+  hasPets: boolean | null;
 }
 
 export type ParseResult =
@@ -38,6 +45,14 @@ function detectPortal(from: string, text: string): Portal | null {
   return null;
 }
 
+/**
+ * An email made into plain text writes a link as "words<address>" and a picture as "[words]".
+ * The words are what was shown, so they are what is read.
+ */
+function shownText(text: string): string {
+  return text.replace(/\r\n/g, '\n').replace(/<(?:https?|mailto|tel):[^>\s]*>/gi, '');
+}
+
 function labelled(text: string, labels: string[]): string | null {
   for (const label of labels) {
     const match = new RegExp(`^\\s*${label}\\s*:\\s*(.+)$`, 'im').exec(text);
@@ -50,27 +65,77 @@ function labelled(text: string, labels: string[]): string | null {
 const MESSAGE_LABELS = ['message', 'enquiry', 'your message', 'comments', 'question'];
 /** Lines that end the renter's message: portal footers and other labelled fields. */
 const MESSAGE_END =
-  /^\s*(?:(?:view (?:listing|ad|property)|ad|advert|listing|property|name|full name|e-?mail(?: address)?|phone|telephone|mobile|reply to|this (?:email|message) was sent|you(?:'re| are) receiving)\b|--+\s*$|_{3,})/i;
+  /^\s*(?:(?:view (?:listing|ad|property)|ad|advert|listing|property|name|full name|e-?mail(?: address)?|phone|telephone|mobile|reply to|this (?:email|message) was sent|you(?:'re| are) receiving|view all enquiries)\b|--+\s*$|_{3,})/i;
 
 function messageBody(text: string): string {
-  const lines = text.replace(/\r\n/g, '\n').split('\n');
-  const start = lines.findIndex((line) =>
-    MESSAGE_LABELS.some((label) => new RegExp(`^\\s*${label}\\s*:`, 'i').test(line)),
-  );
+  const lines = text.split('\n');
+  // "Message: Hi" on one line, or "Message" as a heading with the words under it (Daft).
+  const heading = new RegExp(`^\\s*(?:${MESSAGE_LABELS.join('|')})\\s*(?::|$)`, 'i');
+  const start = lines.findIndex((line) => heading.test(line));
   if (start === -1) return '';
-  const first = lines[start]!.replace(/^[^:]*:\s*/, '');
+  const first = lines[start]!.replace(heading, '').trim();
   const rest: string[] = [];
   for (const line of lines.slice(start + 1)) {
-    if (MESSAGE_END.test(line)) break;
+    if (MESSAGE_END.test(line) || (/^\s*kind regards,?\s*$/i.test(line) && signedByPortal(lines)))
+      break;
     rest.push(line);
   }
   return [first, ...rest].join('\n').trim();
 }
 
-function advertIdFrom(text: string, portal: Portal): string | null {
+/** Daft signs its own emails "Kind regards, Daft.ie": that isn't the renter's. */
+function signedByPortal(lines: readonly string[]): boolean {
+  return lines.some((line) => /^\s*(daft|myhome)\.ie\s*$/i.test(line));
+}
+
+/** The advert's link, without what a mailing tool adds to it: "https://www.daft.ie/…/123456". */
+function advertUrlFrom(text: string, portal: Portal): string | null {
   const domain = portal === 'daft' ? 'daft\\.ie' : 'myhome\\.ie';
-  const url = new RegExp(`https?://(?:www\\.)?${domain}/\\S+`, 'i').exec(text)?.[0];
-  return url ? advertIdFromUrl(url) : null;
+  const links = text.match(new RegExp(`https?://(?:www\\.)?${domain}/[^\\s<>"')\\]]+`, 'gi')) ?? [];
+  const advert = links.find((link) => advertIdFromUrl(link));
+  return advert ? advert.replace(/[?#].*$/, '') : null;
+}
+
+/** "From €3,400 per month" → 340000. Weekly rents are left for a person. */
+function rentFrom(text: string): { cents: number; line: number } | null {
+  const lines = text.split('\n');
+  for (const [line, words] of lines.entries()) {
+    if (MESSAGE_LABELS.some((label) => new RegExp(`^\\s*${label}\\s*(:|$)`, 'i').test(words))) break;
+    const rent =
+      /^\s*(?:(?:from|rent|price)\s*:?\s*)?€\s?(\d{1,3}(?:,\d{3})+|\d{3,5})(?:\.(\d{2}))?\s*(?:\/\s*month|(?:per|a) month|p\.?c?\.?m\.?|monthly)\b/i.exec(
+        words,
+      );
+    if (!rent) continue;
+    const cents = Number(rent[1]!.replace(/,/g, '')) * 100 + Number(rent[2] ?? 0);
+    if (cents > 0) return { cents, line };
+  }
+  return null;
+}
+
+/** Daft prints the address on a line of its own, just above the rent. */
+function addressAboveRent(text: string, rentLine: number): string | null {
+  const above = text
+    .split('\n')
+    .slice(0, rentLine)
+    .map((line) => line.trim())
+    .filter((line) => line && !/^\[.*\]$/.test(line));
+  const address = above.at(-1);
+  return address && address.includes(',') && address.length <= 200 && !/[:?!]/.test(address)
+    ? address
+    : null;
+}
+
+/** "Hadleigh Court, Hadleigh Court, Dublin 4, Dublin 4": a portal says some parts twice. */
+export function tidyAddress(address: string): string {
+  const parts = address
+    .split(',')
+    .map((part) => part.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  return parts
+    .filter(
+      (part, i) => parts.findIndex((other) => other.toLowerCase() === part.toLowerCase()) === i,
+    )
+    .join(', ');
 }
 
 /** The numeric advert ID at the end of a Daft or MyHome link. */
@@ -84,11 +149,12 @@ export function parseEnquiry(input: {
   subject: string;
   text: string;
 }): ParseResult {
-  const portal = detectPortal(input.from, input.text);
+  const text = shownText(input.text);
+  const portal = detectPortal(input.from, text);
   if (!portal) return { ok: false, reason: 'not_from_a_portal' };
 
   const email =
-    labelled(input.text, ['e-?mail address', 'e-?mail'])?.match(EMAIL)?.[0]?.toLowerCase() ??
+    labelled(text, ['e-?mail address', 'e-?mail'])?.match(EMAIL)?.[0]?.toLowerCase() ??
     (input.replyTo ? addressOf(input.replyTo) : null);
   if (!email || /@(\w+\.)?(daft|myhome)\.ie$/.test(email)) {
     return { ok: false, reason: 'no_contact_email' };
@@ -99,23 +165,39 @@ export function parseEnquiry(input: {
     .replace(/["']/g, '')
     .trim();
   const name =
-    labelled(input.text, ['full name', 'contact name', 'name']) ??
+    labelled(text, ['full name', 'contact name', 'name']) ??
+    ([labelled(text, ['first name']), labelled(text, ['last name', 'surname'])]
+      .filter(Boolean)
+      .join(' ') ||
+      null) ??
     (replyToName && !EMAIL.test(replyToName) ? replyToName : null) ??
     email.split('@')[0]!;
 
-  const subjectAddress = /(?:enquiry|inquiry)\s*(?:about|for|[:–-])\s*(.+)$/i.exec(
-    input.subject,
-  )?.[1];
+  const subjectAddress =
+    /\|\s*for (?:rent|share)\s*\|\s*(.+)$/i.exec(input.subject)?.[1] ??
+    /(?:enquiry|inquiry)\s*(?:about|for|[:–-])\s*(.+)$/i.exec(input.subject)?.[1];
+  const rent = rentFrom(text);
+  const address =
+    labelled(text, ['property', 'address']) ??
+    (rent ? addressAboveRent(text, rent.line) : null) ??
+    subjectAddress?.trim();
+  const advertUrl = advertUrlFrom(input.text, portal);
+  const adults = /^\d{1,2}$/.exec(labelled(text, ['number of adults', 'adults']) ?? '')?.[0];
+  const pets = /^(yes|no)\b/i.exec(labelled(text, ['has pets', 'pets']) ?? '')?.[1];
   return {
     ok: true,
     enquiry: {
       portal,
       name: name.replace(/\s+/g, ' ').slice(0, 120),
       email,
-      phone: labelled(input.text, ['phone number', 'phone', 'telephone', 'mobile', 'tel']),
-      message: messageBody(input.text).slice(0, 5000),
-      advertId: advertIdFrom(input.text, portal),
-      addressHint: labelled(input.text, ['property', 'address']) ?? subjectAddress?.trim() ?? null,
+      phone: labelled(text, ['phone number', 'phone', 'telephone', 'mobile', 'tel']),
+      message: messageBody(text).slice(0, 5000),
+      advertId: advertUrl ? advertIdFromUrl(advertUrl) : null,
+      advertUrl,
+      addressHint: address ? tidyAddress(address) : null,
+      rentCents: rent?.cents ?? null,
+      adults: adults && Number(adults) > 0 ? Number(adults) : null,
+      hasPets: pets ? pets.toLowerCase() === 'yes' : null,
     },
   };
 }

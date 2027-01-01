@@ -37,7 +37,11 @@ export default async function DevInboundPage({
         ) : null}
         <form action={simulateInboundEmail} className={formClass}>
           <FormSection id="email" title="Email">
-            <TextField name="to" label="To (a Gaff address)" defaultValue="" />
+            <TextField
+              name="to"
+              label="To (a Gaff address, or a connected stand-in inbox)"
+              defaultValue=""
+            />
             <TextField name="from" label="From" defaultValue="Daft.ie <noreply@daft.ie>" />
             <TextField name="replyTo" label="Reply-To" optional defaultValue="" />
             <TextField name="subject" label="Subject" defaultValue="" />

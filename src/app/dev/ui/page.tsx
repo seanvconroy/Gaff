@@ -25,6 +25,8 @@ import { typeStyles } from '@/styles/tokens';
 import { ActionCard } from '@/ui/ActionCard';
 import { Told } from '@/ui/EnquiryFrame';
 import { LetterView } from '@/ui/LetterView';
+import { connectCopy } from '@/copy/connect';
+import { Exchange } from '@/ui/Exchange';
 import { Pair, TaskCard } from '@/ui/TaskCard';
 import { ActionList, ActionRow } from '@/ui/ActionList';
 import { Avatar, Badge } from '@/ui/Avatar';
@@ -1107,6 +1109,14 @@ export default function ComponentsPage() {
               line="Let in 21 days · saved 9 days and 4 hours 20 minutes"
             />
           </HomeGrid>
+        </Section>
+
+        <Section
+          id="exchange"
+          title="Exchange"
+          lead="What someone asks and what they're told: always an example."
+        >
+          <Exchange {...connectCopy.example} />
         </Section>
 
         <Section

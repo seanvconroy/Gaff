@@ -60,7 +60,9 @@ test('From a first enquiry to an answer everyone gets, on both sides', async ({
   await switchOnNewLetting(signedInEmail.get(page)!);
   await page.goto('/');
   await expect(page).toHaveURL(/\/my-homes$/);
-  await expect(page.getByRole('heading', { name: 'No homes yet' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Every enquiry, answered in minutes' }),
+  ).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
   await expectAccessible(page);
 

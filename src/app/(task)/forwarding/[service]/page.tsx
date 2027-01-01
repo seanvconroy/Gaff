@@ -31,7 +31,7 @@ export default async function ForwardStepsPage({
   const { gaffAddress, testSender } = await forwardingFor(member);
   return (
     <FlowShell
-      leave={{ kind: 'close', href: forwardingLeaveHref(from) }}
+      leave={{ kind: 'close', href: forwardingLeaveHref(from, member.newLettingSince !== null) }}
       progress={progress(1)}
       back={
         <ButtonLink href={forwardingHref(from)} variant="quiet">

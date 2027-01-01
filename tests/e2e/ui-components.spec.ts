@@ -33,6 +33,9 @@ async function open(page: Page, path = '/dev/ui', viewport = desktop): Promise<v
   await page.goto(path);
   // Drawn, not only loaded, before anything on it is measured.
   await expect(page.locator('h1').first()).toBeVisible();
+  // The server draws it in the real year and the browser again in NOW's, where a date in 2026
+  // needs no year. Until that's done, anything found on the page is about to be replaced.
+  await expect(page.getByText('Tuesday 15 December 2026')).toHaveCount(0);
 }
 
 const focused = (page: Page) => page.locator(':focus');

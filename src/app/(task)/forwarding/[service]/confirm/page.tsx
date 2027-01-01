@@ -43,7 +43,7 @@ export default async function ConfirmPage({
   return (
     <ConfirmStep
       action={sendTestAction.bind(null, from, service)}
-      leaveHref={forwardingLeaveHref(from)}
+      leaveHref={forwardingLeaveHref(from, member.newLettingSince !== null)}
       backHref={forwardingHref(from, 'steps', service)}
       defaultTo={confirmation?.forwardingFrom ?? member.email}
     >

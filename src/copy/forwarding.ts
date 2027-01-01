@@ -132,6 +132,8 @@ export const forwardingCopy = {
     arrivedTitle: 'It works',
     arrivedLead:
       'Your test enquiry came through your rule, and Gaff answered it. From now on Gaff answers every Daft and MyHome enquiry within minutes.',
+    /** On the new letting side, where nothing is answered before they say so. */
+    connectedLead: 'A home appears on Gaff by itself when the next enquiry about it arrives.',
     replyLabel: (name: string) => `Gaff’s answer to ${name}, a made-up renter`,
     subject: 'Subject',
     noHome:

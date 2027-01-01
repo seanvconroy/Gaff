@@ -434,6 +434,14 @@ export async function switchOnNewLetting(email: string): Promise<void> {
   );
 }
 
+/** Test only: a connected inbox stops letting Gaff in, as after a new password. */
+export async function closeInbox(address: string): Promise<void> {
+  await asSystem(
+    `update mailboxes set status = 'closed', key = null, closed_at = now() where address = $1`,
+    [address],
+  );
+}
+
 /**
  * Test only: this person has confirmed it's them (Q47, UX-TS-2), as a passed ID check leaves it:
  * a verified identity on their own profile, in the name they gave, and its date on their own
@@ -833,7 +841,7 @@ export async function sendTestEmail(
   email: { to: string; from: string; replyTo?: string; subject: string; text: string },
 ): Promise<void> {
   await page.goto('/dev/inbound');
-  await page.getByLabel('To (a Gaff address)').fill(email.to);
+  await page.getByLabel(/^To \(a Gaff address/).fill(email.to);
   await page.getByLabel('From', { exact: true }).fill(email.from);
   await page.getByLabel('Reply-To').fill(email.replyTo ?? '');
   await page.getByLabel('Subject').fill(email.subject);

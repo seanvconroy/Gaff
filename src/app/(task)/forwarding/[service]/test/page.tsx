@@ -39,7 +39,7 @@ export default async function TestPage({
   const { service, from } = await screenOf(params, searchParams);
   const status = await forwardingFor(member);
   const state = testState(status);
-  const leaveHref = forwardingLeaveHref(from);
+  const leaveHref = forwardingLeaveHref(from, member.newLettingSince !== null);
   const confirmHref = forwardingHref(from, 'confirm', service);
   if (state === 'not_sent') redirect(confirmHref);
 
@@ -70,7 +70,8 @@ export default async function TestPage({
     );
   }
 
-  const answer = await testReplyFor(member, from.lettingId ?? null);
+  const isNewLetting = member.newLettingSince !== null;
+  const answer = isNewLetting ? null : await testReplyFor(member, from.lettingId ?? null);
   return (
     <FlowShell
       leave={{ kind: 'close', href: leaveHref }}
@@ -81,7 +82,7 @@ export default async function TestPage({
       }
     >
       <Outcome tone="success" title={copy.test.arrivedTitle} headingLevel={1} role="status">
-        <p>{copy.test.arrivedLead}</p>
+        <p>{isNewLetting ? copy.test.connectedLead : copy.test.arrivedLead}</p>
       </Outcome>
       {answer ? (
         <article className={styles.email} aria-label={copy.test.replyLabel(TEST_RENTER)}>
@@ -89,7 +90,7 @@ export default async function TestPage({
           <SummaryList rows={[{ label: copy.test.subject, value: answer.reply.subject }]} />
           <p className={styles.emailBody}>{answer.reply.body}</p>
         </article>
-      ) : (
+      ) : isNewLetting ? null : (
         <p className={styles.muted}>{copy.test.noHome}</p>
       )}
     </FlowShell>

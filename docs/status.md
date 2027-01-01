@@ -2,7 +2,11 @@
 
 What's done and what's next. Updated with every requirement. The plan is in [architecture.md](architecture.md); launch gates are in [launch-checklist.md](launch-checklist.md).
 
-Last updated 18 December 2026
+Last updated 1 January 2027
+
+**1 January 2027 · A home that starts from an enquiry (the new letting side, phase 1).** The first enquiry about a home Gaff doesn't know now makes the home, with its address, rent and advert's link, and a card that asks one thing: "Let Gaff answer?" It is hidden: Gaff's team switch it on for one organisation at a time, on `/internal/agencies`. Nothing is sent to anyone yet, even once switched on; answering is the next phase. A home from an enquiry is on none of the old screens, and the database refuses to make it public. Also in: each adult in a household has a row of their own, a landlord's choice on their own link is recorded as theirs, and the rules in `CLAUDE.md` say what was agreed.
+
+**1 January 2027 · Five faults in how enquiries are read.** A flat's enquiry is no longer taken for the house at the same number. An email that only says it's from a portal waits for a person, and unproven mail has an hourly limit. A message stuck while sending is sent again, or marked failed once it's too late to be sure. Saved questions have names and contact details taken out, and go with the renter's details. Words about age and family, and questions with no question mark, are caught. Tests that only passed in 2026 are fixed.
 
 **18 December 2026 · Single homes let by private landlords.** Photos lead on both screens. Rent and deposit sit together, with the landlord’s first name and identity check beside Enquire. On a phone the action bar replaces the tabs. Back returns to the list or map the renter left. Closing enquiries keeps the price visible and removes contact actions. Agency and development layouts stay as they were.
 

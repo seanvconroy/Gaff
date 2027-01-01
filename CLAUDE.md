@@ -1,9 +1,11 @@
 # Gaff
 
-Gaff runs the letting of a home in Ireland, from the first enquiry to a signed tenancy, for letting agents and for landlords with one home or many. Renters find homes on Gaff, or arrive from Daft or MyHome, and use it free. The AI does the work. People make three decisions: who views, who is offered the home, and what is signed.
+Gaff runs the letting of a home in Ireland, from the first enquiry to a signed tenancy, for letting agents and for landlords with one home or many. Renters find homes on Gaff, or arrive from Daft or MyHome, and use it free. The AI does the work. People make the judgement calls: whether Gaff answers, who views, who is offered the home, and what is signed.
 
-- **What to build:** `docs/prd.md` is the source of truth. Requirement IDs (R1, R2…) come from it.
-- **How every screen should work and look (the redesign, now built):** `docs/ux-redesign/`. Its requirement IDs start `UX-`. See "The product as built" below.
+There are two letting sides. The **new one**, agreed with the founder in December 2026 and being built in phases, starts from an enquiry wherever the home is advertised. The **old one** starts from a home added to Gaff. It is replaced in the last phase, when Gaff's own listings move in and its screens are deleted.
+
+- **The new letting side:** "The new letting side" below is the source of truth, and wins wherever `docs/prd.md`, `docs/ux-redesign/`, an ADR or a code comment says otherwise. Its plan and prototype are the founder's own documents, not in this public repository: ask for them.
+- **Gaff's own search, listings and the old letting side:** `docs/prd.md` (R1, R2…) and `docs/ux-redesign/` (`UX-…`), as built. See "The product as built" below.
 - **How it looks and sounds:** `docs/design-system.md` and `docs/design-tokens.json`.
 - **How it's built:** `docs/architecture.md` and the ADRs in `docs/adr/`.
 - **Decisions on PRD questions:** `docs/open-questions.md`.
@@ -14,16 +16,16 @@ Gaff runs the letting of a home in Ireland, from the first enquiry to a signed t
 
 If a task would break one of these rules, stop and say so. Each rule has a mechanism in the code and a test; keep both.
 
-1. **People make every decision.** Gaff ranks, drafts and suggests. It never rejects, chooses, invites or offers anyone on its own (Principle 1, GDPR Article 22). Anything that changes a renter's chances takes a `PersonDecision` (`src/domain/decisions`). Only `src/server/decisions` can create one, from a signed-in `Member`. Jobs, adapters, AI and domain code can't import it (lint rule, ADR-0007).
-2. **Staged data.** Collect renter data only at its stage (PRD workflow table):
-   - before viewing: contact details and self-declared answers;
-   - at applications: employment and income;
-   - for the preferred applicant and one backup only: identity, work and income documents, and references;
+1. **People make every decision.** Gaff drafts, sorts and suggests. It never rejects, chooses, invites or offers anyone on its own (GDPR Article 22). Anything that changes a renter's chances takes a `PersonDecision` (`src/domain/decisions`). Only `src/server/decisions` can create one: from a signed-in `Member`, or from a landlord on their own private link (`LandlordVisit`), whose choice is recorded as theirs and never as the agent's. Jobs, adapters, AI and domain code can't import it (lint rule, ADR-0007).
+2. **Staged data.** Collect renter data only when its step needs it:
+   - when they enquire or ask to view: contact details, and how long they want to stay;
+   - when they apply: who is moving in, and a few words if they like. No job, no income, no documents;
+   - for the chosen household only: identity, proof they can pay, and their last landlord. Each adult does their own. There is no reserve applicant;
    - for RTB registration only: the PPSN. Documents may show it, but Gaff never reads it out or records it (Q50 on the other line; Q51).
 
-   Ask only what the operator's criteria need. Never ask for documents before an applicant is chosen (DPC guidance).
+   The old side still asks for employment and income at applications, and checks a backup as well, until it is replaced. Never ask for documents before an applicant is chosen (DPC guidance).
 
-   A verified identity is kept on a person's own profile only if they choose, and then reused (Q35). It is checked the first time a step needs it and never before: as a chosen applicant or backup, or as a private landlord putting a first home live (Q47). An operator sees a renter's only at the checks stage, with the renter's yes each time. Keep the result, the name and the date; never an image, document details, country or date of birth.
+   A verified identity is kept on a person's own profile only if they choose, and then reused (Q35). It is checked the first time a step needs it and never before: as a chosen applicant, or as a private landlord putting a first home live on Gaff (Q47). An operator sees a renter's only at the checks stage, with the renter's yes each time. Keep the result, the name and the date; never an image, document details, country or date of birth.
 
 3. **No protected grounds.** Never ask about, store, infer or use any of these:
    - gender, civil status, family status, sexual orientation, religion or age;
@@ -31,7 +33,9 @@ If a task would break one of these rules, stop and say so. Each rule has a mecha
    - membership of the Traveller community;
    - receiving housing assistance (HAP or rent supplement) or any social welfare payment (the housing assistance ground).
 
-   Criteria come only from the fixed list (move-in date, length of stay, maximum occupants, pets). There are no free-text criteria. Assistance dogs never count as pets. HAP counts as income. Statements of other income are read by Gaff and never shown to letters (ADR-0031). Ranking reads only criteria answers and enquiry time (Equal Status Acts).
+   Criteria come only from the fixed list (move-in date, length of stay, maximum occupants, pets). There are no free-text criteria. On the new side renters are asked one question, how long they want to stay, and are invited to view in the order they asked. Assistance dogs never count as pets. HAP counts as income. Statements of other income are read by Gaff and never shown to letters (ADR-0031). Ranking reads only criteria answers and enquiry time (Equal Status Acts).
+
+   Nobody is asked how the people in a household are related, and a landlord is never asked for a reason: Gaff keeps who applied, what the landlord was shown and who they chose.
 
    Gaff never recommends a person. It shows who meets what was asked ("Meets 3 of 4") and a person chooses (Q36). A home's public page is built from facts and the fixed criteria, its description passes the protected-ground check, and nothing is labelled "who it suits". A renter's profile has no photo and no free text, and no operator can browse profiles.
 
@@ -50,7 +54,7 @@ If a task would break one of these rules, stop and say so. Each rule has a mecha
     - its EU region, wherever it has one;
     - a lawful basis for anything outside the EU (the EU–US Data Privacy Framework or standard contractual clauses), named in the privacy notice.
 
-    Approved so far (Q26, ADR-0014): Vercel (functions in Dublin), Supabase (Ireland), Resend (email), Claude on Amazon Bedrock (EU), Sinch (EU), Mailgun (EU, as an alternative), and later Stripe, only to charge operators. Added on 14 November 2026: Google and Apple, for sign-in only (Q30); Autoaddress, for address search, once its DPA is signed (Q40). Added on 19 November 2026, from the founder's decisions of 8 November on the other line (Q51): the Claude API, on the test copy and in development only; Stripe Identity, for ID checks, once its DPA is signed; Google Maps Platform, the Maps JavaScript API only, for the search map. Every vendor sits behind an interface with a local stand-in, so nothing needs a real account to build.
+    Approved so far (Q26, ADR-0014): Vercel (functions in Dublin), Supabase (Ireland), Resend (email), Claude on Amazon Bedrock (EU), Sinch (EU), Mailgun (EU, as an alternative), and later Stripe, only to charge operators. Added on 14 November 2026: Google and Apple, for sign-in only (Q30); Autoaddress, for address search, once its DPA is signed (Q40). Chosen by the founder on 1 January 2027, for the new letting side: Microsoft and Google, for reading enquiries from a mailbox its owner connects; DocuSeal, for signing inside Gaff's own page; Stripe Identity, to be assumed settled. Each still needs its DPA signed before a real person's details reach it. Added on 19 November 2026, from the founder's decisions of 8 November on the other line (Q51): the Claude API, on the test copy and in development only; Stripe Identity, for ID checks, once its DPA is signed; Google Maps Platform, the Maps JavaScript API only, for the search map. Every vendor sits behind an interface with a local stand-in, so nothing needs a real account to build.
 
 ## Voice: every word renters see
 
@@ -65,9 +69,23 @@ If a task would break one of these rules, stop and say so. Each rule has a mecha
 - A renter who fails a check is shown in `warning` with a plain reason, never `danger`.
 - Renter-facing copy and message templates live in `src/copy/`.
 
+## The new letting side
+
+What was agreed, and how to build it. Bring the founder any material product decision before making it, and wait.
+
+- **Simple, seamless, delightful.** Every screen shows the one thing that needs the person, with at most one button. If a screen needs explaining, take something off it. Someone letting has a card for each home (`/my-homes`); a renter has one page with one sentence and one button; a landlord has one page by link, and no account.
+- **It starts from an enquiry.** The first enquiry about a home Gaff doesn't know makes the home: its address, rent and advert's link, and nothing else until a step needs it. Only an email its portal provably sent can. The home isn't on Gaff's own search and can't be: the database refuses it (`lettings_from_enquiry_not_listed`).
+- **Nothing is sent before the yes.** "Gaff answers" is a switch for each home (`lettings.answering`), separate from being listed on Gaff, and can be switched off at any time.
+- **The real order of steps.** Enquiry, viewing, application, the landlord's choice, checks, lease, renters sign, landlord signs, payment, keys. Keys are never before payment. Raise any change to the order as a decision.
+- **No dates on every wait.** Say where things stand, and leave the time to people. Everyone hears back, including those not chosen, the same day.
+- **Ask once.** An answer already given, by anyone, is never asked for again. A question answered for one renter is answered for all.
+- **Connecting enquiries.** One press for Outlook, then Gmail; until Google approves it, a Gmail user forwards with a rule. Never suggest putting an email address on an advert. Email is read by plain code; the model is never given a raw email. Disconnecting deletes what renters haven't confirmed.
+- **A household** is the application plus a row for each other adult (`household_members`), so every adult has their own checks and signature.
+- **The two sides in the code.** A home has an `origin`, `added` or `enquiry`. The old side reads homes through `addedHomes` (`src/db/added-homes.ts`), whose facts are always there, and its lists carry `isAdded`; `assertMayActOn` refuses a home from an enquiry unless the use case says `'any'`. The new side is in `src/domain/home-cards`, `src/server/home-cards`, `src/server/household` and `src/app/(my-homes)`. Gaff's team switch it on for an organisation at `/internal/agencies` (`organisations.new_letting_since`); nobody else sees it.
+
 ## The product as built (the UX redesign)
 
-The founder agreed the redesign on 14 November 2026 (Q27 to Q49 in `docs/open-questions.md`), and it is built (work packages WP-1 to WP-28; what remains open is at the top of `docs/ux-redesign/BUILD.md`). The MVP is two-sided: running a letting, and finding and applying for a home. Any change to a screen follows `docs/ux-redesign/`, its principles P1 to P14 and its "Rules for every package" in `13-work-packages.md`. Open pull requests into the default branch, `claude/gaff-mvp`.
+The founder agreed the redesign on 14 November 2026 (Q27 to Q49 in `docs/open-questions.md`), and it is built (work packages WP-1 to WP-28; what remains open is at the top of `docs/ux-redesign/BUILD.md`). The MVP is two-sided: running a letting, and finding and applying for a home. Any change to a screen of search, listings or the old letting side follows `docs/ux-redesign/`, its principles P1 to P14 and its "Rules for every package" in `13-work-packages.md`. Open pull requests into the default branch, `claude/gaff-mvp`.
 
 - **One design.** Build each screen at phone width first, with the same steps and words at every width. Every component and its states are on `/dev/ui` when `DEV_TOOLS` is on.
 - **Navigation.** One bar (`src/ui/NavBar`): a top bar at 900px and up, a tab bar at the foot of the screen below it. There is no sidebar.

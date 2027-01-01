@@ -1,0 +1,34 @@
+/* One home and the one thing it needs: a single object, so a box with the page's softest edge. */
+.card {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background-color: var(--color-surface-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-raised);
+}
+
+.words {
+  display: grid;
+  gap: var(--space-2);
+  text-wrap: balance;
+}
+
+.address,
+.line {
+  color: var(--color-ink-muted);
+}
+
+.actions {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+@media (width > 900px) {
+  .card {
+    padding: var(--space-8);
+  }
+}

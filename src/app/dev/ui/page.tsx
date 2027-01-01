@@ -23,6 +23,7 @@ import type { ReactNode } from 'react';
 import { env } from '@/lib/env';
 import { typeStyles } from '@/styles/tokens';
 import { ActionCard } from '@/ui/ActionCard';
+import { TaskCard } from '@/ui/TaskCard';
 import { ActionList, ActionRow } from '@/ui/ActionList';
 import { Avatar, Badge } from '@/ui/Avatar';
 import { Button, ButtonLink } from '@/ui/Button';
@@ -1103,6 +1104,45 @@ export default function ComponentsPage() {
               line="Let in 21 days · saved 9 days and 4 hours 20 minutes"
             />
           </HomeGrid>
+        </Section>
+
+        <Section
+          id="task-card"
+          title="Task card"
+          lead="One home and the one thing it needs: at most one button, with a quiet one under it."
+        >
+          <div className={styles.columns}>
+            <Example label="Something needs them">
+              <TaskCard
+                id="task-card-new"
+                pill="New enquiry"
+                tone="accent"
+                address="Apartment 9, Linden Court"
+                title="Priya just asked about this home"
+                actions={
+                  <>
+                    <Button fullWidth>Switch on</Button>
+                    <Button variant="quiet" fullWidth>
+                      Not for this home
+                    </Button>
+                  </>
+                }
+              >
+                Let Gaff answer?
+              </TaskCard>
+            </Example>
+            <Example label="Nothing needs them">
+              <TaskCard
+                id="task-card-on"
+                pill="Switched on"
+                tone="success"
+                address="12 Elm Park"
+                title="Gaff is on for this home"
+              >
+                3 people have asked about it.
+              </TaskCard>
+            </Example>
+          </div>
         </Section>
 
         <Section

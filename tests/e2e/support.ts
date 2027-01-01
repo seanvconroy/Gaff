@@ -408,6 +408,15 @@ export async function confirmAgencyOf(email: string): Promise<void> {
   );
 }
 
+/** Test only: the new letting side, as Gaff's team switch it on from /internal/agencies. */
+export async function switchOnNewLetting(email: string): Promise<void> {
+  await asSystem(
+    `update organisations set new_letting_since = now() where id in (
+       select m.organisation_id from memberships m join users u on u.id = m.user_id where u.email = $1)`,
+    [email],
+  );
+}
+
 /**
  * Test only: this person has confirmed it's them (Q47, UX-TS-2), as a passed ID check leaves it:
  * a verified identity on their own profile, in the name they gave, and its date on their own

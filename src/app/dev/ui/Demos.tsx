@@ -8,6 +8,7 @@ import { keywordsOf, MAX_KEYWORDS } from '@/domain/search/filters';
 import type { AccountMenu as AccountMenuRows } from '@/domain/navigation/account-menu';
 import { AccountMenu } from '@/ui/AccountMenu';
 import { type AddressOption, AddressSearch } from '@/ui/AddressSearch';
+import { AskSheet } from '@/ui/AskSheet';
 import { Button } from '@/ui/Button';
 import { Chips } from '@/ui/Chips';
 import { FilterChips } from '@/ui/FilterChips';
@@ -109,6 +110,12 @@ export function AnchoredSheetDemo() {
         {fields}
       </Sheet>
     </div>
+  );
+}
+
+export function AskSheetDemo() {
+  return (
+    <AskSheet ask={async () => ({ ok: true, said: 'I’ll ask Ann, and email you the answer.' })} />
   );
 }
 

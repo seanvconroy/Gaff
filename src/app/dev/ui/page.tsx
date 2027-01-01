@@ -23,7 +23,9 @@ import type { ReactNode } from 'react';
 import { env } from '@/lib/env';
 import { typeStyles } from '@/styles/tokens';
 import { ActionCard } from '@/ui/ActionCard';
-import { TaskCard } from '@/ui/TaskCard';
+import { Told } from '@/ui/EnquiryFrame';
+import { LetterView } from '@/ui/LetterView';
+import { Pair, TaskCard } from '@/ui/TaskCard';
 import { ActionList, ActionRow } from '@/ui/ActionList';
 import { Avatar, Badge } from '@/ui/Avatar';
 import { Button, ButtonLink } from '@/ui/Button';
@@ -88,6 +90,7 @@ import {
   PickerDemos,
   QuestionStepsDemo,
   RangeSliderDemo,
+  AskSheetDemo,
   AnchoredSheetDemo,
   SheetDemo,
   ThemeSwitch,
@@ -1141,6 +1144,57 @@ export default function ComponentsPage() {
               >
                 3 people have asked about it.
               </TaskCard>
+            </Example>
+            <Example label="Two answers to one question">
+              <TaskCard
+                id="task-card-question"
+                pill="Answering"
+                tone="accent"
+                address="12 Elm Park"
+                title="Is there parking?"
+                actions={
+                  <Pair>
+                    <Button fullWidth>Yes</Button>
+                    <Button fullWidth>No</Button>
+                  </Pair>
+                }
+              >
+                Priya asked. Answer once, and Gaff tells anyone else who asks.
+              </TaskCard>
+            </Example>
+          </div>
+        </Section>
+
+        <Section
+          id="letter"
+          title="Letter, question sheet and answer"
+          lead="What a renter gets on the new letting side: the email as they’ll see it, a question asked like a conversation, and its answer on their own page."
+        >
+          <div className={styles.columns}>
+            <Example label="Letter">
+              <LetterView
+                letter={{
+                  from: { name: 'Larkfield Lettings', logo: null },
+                  heading: 'Yes, it’s still available',
+                  greeting: 'Hi Priya,',
+                  lines: ['I’m Gaff, an AI assistant answering for Ann.'],
+                  answers: [{ question: 'Is there a lift?', answer: 'Yes, there is.' }],
+                  ask: 'Would you like to see it?',
+                  home: {
+                    address: 'Apartment 9, Linden Court',
+                    line: '€2,400 a month · BER A3',
+                    photo: null,
+                  },
+                  button: { label: 'Ask to view', url: '' },
+                  link: { label: 'Ask a question', url: '' },
+                  small: 'PSRA 000000, 020 910 0142.',
+                  privacyUrl: '',
+                }}
+              />
+            </Example>
+            <Example label="Question sheet, and an answer">
+              <AskSheetDemo />
+              <Told question="Is there parking?" answer="Yes, there is." />
             </Example>
           </div>
         </Section>

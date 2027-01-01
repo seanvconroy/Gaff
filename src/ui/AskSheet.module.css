@@ -1,0 +1,74 @@
+/* A conversation about a home: what they asked on the right, its answer on the left. */
+.messages,
+.turn {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.messages {
+  gap: var(--space-4);
+}
+
+.question,
+.answer {
+  width: fit-content;
+  max-width: 86%;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.question {
+  justify-self: end;
+  background-color: var(--color-primary);
+  border-end-end-radius: var(--space-1);
+  color: var(--color-ink-inverse);
+}
+
+.answer {
+  background-color: var(--color-surface-2);
+  border-end-start-radius: var(--space-1);
+}
+
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.example {
+  min-height: var(--size-target);
+  padding: var(--space-2) var(--space-4);
+  background-color: var(--color-surface-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.example:hover {
+  background-color: var(--color-surface-2);
+}
+
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.input {
+  min-width: 0;
+  min-height: var(--size-control);
+  padding: var(--space-2) var(--space-4);
+  background-color: var(--color-surface-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  font: inherit;
+}

@@ -306,6 +306,23 @@ export async function latestLinkFor(email: string): Promise<string> {
   return link;
 }
 
+/** The newest email "sent" to this address whose subject starts this way, once it has gone. */
+export async function latestEmail(
+  email: string,
+  subject: string,
+): Promise<{ subject: string; text: string; html: string }> {
+  let found: { subject: string; text: string; html: string } | undefined;
+  await expect(async () => {
+    [found] = await query<{ subject: string; text: string; html: string }>(
+      `select subject, text, html from dev_outbox
+       where to_address = $1 and starts_with(subject, $2) order by created_at desc limit 1`,
+      [email, subject],
+    );
+    expect(found, `“${subject}…” to ${email}`).toBeDefined();
+  }).toPass({ timeout: 20_000 });
+  return found!;
+}
+
 /**
  * The newest six-digit code the development outbox "sent" to this address: to sign in, or (with
  * `about: 'confirm'`) to confirm it's you. The code is the start of the email's subject.

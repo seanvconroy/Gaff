@@ -3,11 +3,13 @@ import { answersAsValues } from '@/domain/criteria/answers';
 import { answersToOffer } from '@/domain/profile/offer-back';
 import { identityStep } from '@/domain/identity/identity';
 import { formatDate, formatShortDate, irishToday } from '@/lib/format';
+import { homePageFor } from '@/server/answering/page';
 import { documentsForRenter } from '@/server/documents/renter';
 import { keptIdentityOf } from '@/server/identity/kept';
 import { keepQuestionFor } from '@/server/identity/renter';
 import type { RenterModel } from '@/server/renter/model';
 import { personOnRenterPage } from '@/server/renter/person';
+import { EnquiryPage } from './EnquiryPage';
 import { LinkEnded, loadRenter } from './load';
 import type { IdentityView } from './KeptIdentity';
 import { RenterHub } from './RenterHub';
@@ -79,9 +81,16 @@ export default async function RenterPage({
     kept_id?: string;
     id_problem?: string;
     document_problem?: string;
+    ask?: string;
   }>;
 }) {
   const { token } = await params;
+  const started = await homePageFor(token);
+  if (started) {
+    return (
+      <EnquiryPage token={token} page={started} asking={(await searchParams).ask !== undefined} />
+    );
+  }
   const { q, change, check_problem, offer_problem, kept, kept_id, id_problem, document_problem } =
     await searchParams;
   const loaded = await loadRenter(token, { hub: true });

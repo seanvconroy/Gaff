@@ -5,7 +5,7 @@ import styles from './TaskCard.module.css';
 /**
  * One home, and the one thing it needs: where the letting is in a pill, the address, what has
  * happened as the heading, a line, then at most one button with a quiet one under it. The same
- * at every width. It is finished without a photo.
+ * at every width. It is finished without a photo, and with one the photo is its top.
  */
 export function TaskCard({
   id,
@@ -13,6 +13,7 @@ export function TaskCard({
   tone = 'neutral',
   address,
   title,
+  photo,
   children,
   actions,
 }: {
@@ -22,12 +23,18 @@ export function TaskCard({
   tone?: PillTone;
   address: string;
   title: string;
+  photo?: string | null;
   /** The line under the heading. */
   children?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
     <article className={styles.card} aria-labelledby={id}>
+      {photo ? (
+        // A home's own photo, already sized where it is stored; the address is beside it.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className={styles.photo} src={photo} alt="" />
+      ) : null}
       <StatusPill tone={tone} large>
         {pill}
       </StatusPill>
@@ -41,4 +48,9 @@ export function TaskCard({
       {actions ? <div className={styles.actions}>{actions}</div> : null}
     </article>
   );
+}
+
+/** Two answers to one question, side by side: "Yes" and "No", or two quiet choices. */
+export function Pair({ children }: { children: ReactNode }) {
+  return <div className={styles.pair}>{children}</div>;
 }

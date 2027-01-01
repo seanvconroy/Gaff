@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import { isUnplaced } from '@/server/enquiries/unplaced';
 import { isAdded } from '@/db/added-homes';
 import { type Tx, withOrg } from '@/db/client';
 import {
@@ -161,7 +162,7 @@ export async function inboxFor(
         receivedAt: inboundEmails.receivedAt,
       })
       .from(inboundEmails)
-      .where(eq(inboundEmails.status, 'needs_attention'));
+      .where(and(eq(inboundEmails.status, 'needs_attention'), isUnplaced));
 
     const waiting = [...drafts, ...questions].flatMap((w) =>
       w.applicationId ? [{ applicationId: w.applicationId, since: w.since }] : [],

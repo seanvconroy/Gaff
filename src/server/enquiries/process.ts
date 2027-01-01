@@ -1,13 +1,14 @@
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/db/client';
 import { applications, inboundEmails, lettings, messages } from '@/db/schema';
-import { matchLetting } from '@/domain/enquiries/match';
+import { type HomeMatch, matchHome } from '@/domain/enquiries/match';
 import { parseEnquiry } from '@/domain/enquiries/parse';
 import { stripQuotedReply } from '@/domain/enquiries/reply';
 import { env } from '@/lib/env';
 import { parseGaffAddress } from '@/ports/inbound-email';
 import { recordEvent } from '@/server/record/events';
 import { needsAnswers, queueDraft } from '@/server/answers/draft';
+import { messageArrivedIn } from '@/server/answering/letters';
 import { queueFirstReply } from './first-reply';
 import { enquiryArrived, takeForwardingTest } from './forwarding';
 import { confirmWaitingIn, waitingByRef } from './ask-to-view';
@@ -32,9 +33,19 @@ type Problem =
   | 'not_from_a_portal'
   | 'no_contact_email'
   | 'sender_unproven'
+  | 'which_home'
   | 'no_matching_letting'
   | 'unknown_thread'
   | 'details_deleted';
+
+interface PlacedByHand {
+  organisationId: string;
+  inboundEmailId: string;
+  /** A person said which home it's about. */
+  forcedLettingId?: string;
+  /** A person said it's about none of the homes it might have been. */
+  isAnotherHome?: boolean;
+}
 
 /**
  * R6: reads a stored email and turns it into an application for the right home, merging
@@ -42,7 +53,7 @@ type Problem =
  * Hooks let later steps (first reply R7, AI answers R8) join the same transaction.
  */
 export async function processInboundEmail(
-  input: { organisationId: string; inboundEmailId: string; forcedLettingId?: string },
+  input: PlacedByHand,
   hooks: ProcessHooks = defaultHooks,
 ): Promise<ProcessOutcome> {
   return withOrg(input.organisationId, (tx) => processInboundEmailIn(tx, input, hooks));
@@ -55,7 +66,7 @@ export async function processInboundEmail(
  */
 export async function processInboundEmailIn(
   tx: Tx,
-  input: { organisationId: string; inboundEmailId: string; forcedLettingId?: string },
+  input: PlacedByHand,
   hooks: ProcessHooks = defaultHooks,
 ): Promise<ProcessOutcome> {
   {
@@ -178,17 +189,23 @@ export async function processInboundEmailIn(
         addressLine1: lettings.addressLine1,
         addressLine2: lettings.addressLine2,
         unitLabel: lettings.unitLabel,
+        area: lettings.area,
+        county: lettings.county,
         daftUrl: lettings.daftUrl,
         myhomeUrl: lettings.myhomeUrl,
       })
       .from(lettings)
       .where(inArray(lettings.status, ['draft', 'live']));
-    const known =
+    const match: HomeMatch =
       input.forcedLettingId && candidates.some((c) => c.id === input.forcedLettingId)
-        ? input.forcedLettingId
-        : matchLetting(enquiry, email.subject, candidates);
+        ? { kind: 'one', id: input.forcedLettingId }
+        : input.isAnotherHome
+          ? { kind: 'none' }
+          : matchHome(enquiry, email.subject, candidates);
+    // It might be a home they have already: a person is asked which, once, and nothing is sent.
+    if (match.kind === 'which' && startsHomes) return setAside('which_home');
     const lettingId =
-      known ??
+      (match.kind === 'one' ? match.id : null) ??
       (startsHomes
         ? await startHomeIn(tx, {
             organisationId: input.organisationId,
@@ -198,6 +215,18 @@ export async function processInboundEmailIn(
           })
         : null);
     if (!lettingId) return setAside('no_matching_letting');
+
+    // A person said which home it is: its advert's link is kept, so nobody is asked again.
+    if (input.forcedLettingId === lettingId && enquiry.advertUrl) {
+      await tx
+        .update(lettings)
+        .set(
+          enquiry.portal === 'daft'
+            ? { daftUrl: enquiry.advertUrl }
+            : { myhomeUrl: enquiry.advertUrl },
+        )
+        .where(and(eq(lettings.id, lettingId), eq(lettings.origin, 'enquiry')));
+    }
 
     // UX-LP-5, M52 (BA-14): the home has stopped taking enquiries. Someone already in it
     // carries on; anyone new gets the fixed reply and isn't added.
@@ -258,6 +287,13 @@ export async function processInboundEmailIn(
       lettingId,
     };
     await hooks.afterMessage(tx, input.organisationId, { ...outcome, messageId: message!.id });
+    // The new letting side keeps what the email said on the renter's own record, not the email.
+    if (startsHomes) {
+      await tx
+        .update(inboundEmails)
+        .set({ text: '', subject: '', fromAddress: '', replyTo: null })
+        .where(eq(inboundEmails.id, email.id));
+    }
     return outcome;
   }
 }
@@ -282,12 +318,12 @@ export interface ProcessHooks {
  */
 const defaultHooks: ProcessHooks = {
   afterMessage: async (tx, organisationId, outcome) => {
-    // A home an enquiry made says nothing to anyone until someone switches Gaff on for it.
     const [home] = await tx
       .select({ origin: lettings.origin })
       .from(lettings)
       .where(eq(lettings.id, outcome.lettingId));
-    if (home?.origin !== 'added') return;
+    // A home an enquiry made says nothing to anyone until someone switches Gaff on for it.
+    if (home?.origin === 'enquiry') return messageArrivedIn(tx, organisationId, outcome);
     if (outcome.kind === 'enquiry') {
       await queueFirstReply(tx, organisationId, outcome.applicationId);
     }

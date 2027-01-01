@@ -1,28 +1,59 @@
-import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { isUnplaced } from '@/server/enquiries/unplaced';
 import { z } from 'zod';
-import { withOrg } from '@/db/client';
-import { applications, inboundEmails, lettings } from '@/db/schema';
+import { type Tx, withOrg } from '@/db/client';
+import {
+  applications,
+  inboundEmails,
+  lettings,
+  messages,
+  operatorQuestions,
+  organisations,
+} from '@/db/schema';
 import { firstNameOf } from '@/domain/accounts/first-run';
-import { cardFor, type HomeCard } from '@/domain/home-cards/card';
+import { matchHome } from '@/domain/enquiries/match';
+import { parseEnquiry } from '@/domain/enquiries/parse';
+import { cardFor, type HomeCard, type WaitingQuestion } from '@/domain/home-cards/card';
+import type { Letter } from '@/domain/messages/letter';
+import { previewFirstLetterIn, sendWaitingLettersIn } from '@/server/answering/letters';
+import { coverPhotoHrefsIn } from '@/server/lettings/queries';
 import type { Member } from '@/server/auth/member';
+import { processInboundEmailIn } from '@/server/enquiries/process';
 import { UserFacingError } from '@/server/errors';
 import { recordEvent } from '@/server/record/events';
-import { assertMayActOn } from '@/server/team/permissions';
+import { assertMayActOn, requirePermission } from '@/server/team/permissions';
 
 export interface HomeCardOnScreen extends HomeCard {
   id: string;
   address: string;
   /** Whether they may press its button: they lead it, help with it, or are an admin. */
   mayAct: boolean;
+  photo: string | null;
+  /** "See what Priya gets": the first email, before anyone has said yes to it. */
+  preview: { who: string; letter: Letter } | null;
+}
+
+/** An enquiry that might be about a home they have already. Asked once. */
+export interface WhichHome {
+  inboundEmailId: string;
+  who: string;
+  /** The address as the enquiry gives it. */
+  address: string;
+  homes: Array<{ id: string; address: string }>;
 }
 
 export interface MyHomes {
   cards: HomeCardOnScreen[];
+  which: WhichHome | null;
+  /** Three homes in, Gaff offers to answer for every new one. */
+  offerEveryHome: boolean;
   /** Emails nobody could place, which wait in Inbox. */
   unplaced: number;
   /** Homes added to Gaff the old way, still on their own screens. */
   addedHomes: number;
 }
+
+const OFFER_AFTER = 3;
 
 /** The new letting side's one screen: a card for each home, what needs someone first. */
 export async function myHomes(member: Member): Promise<MyHomes> {
@@ -39,62 +70,178 @@ export async function myHomes(member: Member): Promise<MyHomes> {
       .where(inArray(lettings.status, ['draft', 'live']))
       .orderBy(desc(lettings.createdAt));
     const homes = open.filter((home) => home.origin === 'enquiry');
-    const people =
-      homes.length === 0
-        ? []
-        : await tx
-            .select({ lettingId: applications.lettingId, name: applications.fullName })
-            .from(applications)
-            .where(
-              and(
-                inArray(
-                  applications.lettingId,
-                  homes.map((home) => home.id),
-                ),
-                isNull(applications.personalDataDeletedAt),
-              ),
-            )
-            .orderBy(desc(applications.firstEnquiredAt));
+    const ids = homes.map((home) => home.id);
+    const some = ids.length > 0;
+    const people = some
+      ? await tx
+          .select({
+            lettingId: applications.lettingId,
+            name: applications.fullName,
+            toView: applications.askedToViewAt,
+          })
+          .from(applications)
+          .where(
+            and(inArray(applications.lettingId, ids), isNull(applications.personalDataDeletedAt)),
+          )
+          .orderBy(desc(applications.firstEnquiredAt))
+      : [];
+    const questions = some
+      ? await tx
+          .select({
+            id: operatorQuestions.id,
+            lettingId: operatorQuestions.lettingId,
+            question: operatorQuestions.question,
+            waits: operatorQuestions.reason,
+            name: applications.fullName,
+            phone: applications.phone,
+          })
+          .from(operatorQuestions)
+          .innerJoin(applications, eq(applications.id, operatorQuestions.applicationId))
+          .where(
+            and(
+              inArray(operatorQuestions.lettingId, ids),
+              eq(operatorQuestions.status, 'open'),
+              isNull(applications.personalDataDeletedAt),
+            ),
+          )
+          .orderBy(asc(operatorQuestions.createdAt))
+      : [];
+    const answered = some
+      ? await tx
+          .selectDistinctOn([messages.lettingId], {
+            lettingId: messages.lettingId,
+            name: applications.fullName,
+            seconds: sql<number>`extract(epoch from ${messages.sentAt} - ${applications.firstEnquiredAt})::float`,
+          })
+          .from(messages)
+          .innerJoin(applications, eq(applications.id, messages.applicationId))
+          .where(
+            and(
+              inArray(messages.lettingId, ids),
+              eq(messages.kind, 'first_letter'),
+              isNotNull(messages.sentAt),
+              isNull(applications.personalDataDeletedAt),
+            ),
+          )
+          .orderBy(messages.lettingId, desc(messages.sentAt))
+      : [];
+    const covers = await coverPhotoHrefsIn(tx, ids);
+    const [organisation] = await tx
+      .select()
+      .from(organisations)
+      .where(eq(organisations.id, member.organisationId));
     const [unplaced] = await tx
       .select({ n: count() })
       .from(inboundEmails)
-      .where(eq(inboundEmails.status, 'needs_attention'));
-    const cards = homes.map((home) => ({
-      id: home.id,
-      address: home.address,
-      mayAct: member.role === 'admin' || home.leadUserId === member.userId,
-      ...cardFor({
-        answering: home.answering ?? 'waiting',
-        asked: people
-          .filter((person) => person.lettingId === home.id)
-          .map((person) => firstNameOf(person.name)),
-      }),
-    }));
+      .where(and(eq(inboundEmails.status, 'needs_attention'), isUnplaced));
+    const cards: HomeCardOnScreen[] = [];
+    for (const home of homes) {
+      const asked = people.filter((person) => person.lettingId === home.id);
+      const question = questions.find((each) => each.lettingId === home.id);
+      const last = answered.find((each) => each.lettingId === home.id);
+      const answering = home.answering ?? 'waiting';
+      const first = answering === 'waiting' ? await previewFirstLetterIn(tx, home.id) : null;
+      cards.push({
+        id: home.id,
+        address: home.address,
+        mayAct: member.role === 'admin' || home.leadUserId === member.userId,
+        photo: covers.get(home.id) ?? null,
+        preview:
+          first && asked[0] ? { who: firstNameOf(asked[0].name), letter: first.letter } : null,
+        ...cardFor({
+          answering,
+          confirming: organisation?.kind === 'agency' && organisation.confirmedAt === null,
+          asked: asked.map((person) => firstNameOf(person.name)),
+          question: question
+            ? {
+                id: question.id,
+                who: firstNameOf(question.name),
+                phone: question.phone,
+                question: question.question,
+                waits: question.waits as WaitingQuestion['waits'],
+              }
+            : null,
+          answered: last ? { who: firstNameOf(last.name), seconds: last.seconds } : null,
+          toView: asked.filter((person) => person.toView !== null).length,
+        }),
+      });
+    }
+    const which = await nextWhichHome(tx);
     return {
       // What needs someone first; the sort keeps the newest first within each.
       cards: cards.sort((a, b) => Number(b.needsYou) - Number(a.needsYou)),
+      which,
+      offerEveryHome:
+        member.role === 'admin' &&
+        organisation?.answersNewHomesSince === null &&
+        organisation.newHomesOfferClosedAt === null &&
+        which === null &&
+        !cards.some((card) => card.needsYou) &&
+        homes.filter((home) => home.answering === 'on').length >= OFFER_AFTER,
       unplaced: unplaced?.n ?? 0,
       addedHomes: open.length - homes.length,
     };
   });
 }
 
-/** "Gaff answers", switched on or off for one home by someone who may act on it. */
+/** The enquiry that has waited longest to be told which home it's about. */
+async function nextWhichHome(tx: Tx): Promise<WhichHome | null> {
+  const emails = await tx
+    .select()
+    .from(inboundEmails)
+    .where(
+      and(eq(inboundEmails.status, 'needs_attention'), eq(inboundEmails.problem, 'which_home')),
+    )
+    .orderBy(asc(inboundEmails.receivedAt))
+    .limit(5);
+  if (emails.length === 0) return null;
+  const homes = await tx
+    .select()
+    .from(lettings)
+    .where(inArray(lettings.status, ['draft', 'live']));
+  for (const email of emails) {
+    const parsed = parseEnquiry({
+      from: email.fromAddress,
+      replyTo: email.replyTo,
+      subject: email.subject,
+      text: email.text,
+    });
+    if (!parsed.ok) continue;
+    const match = matchHome(parsed.enquiry, email.subject, homes);
+    const ids = match.kind === 'which' ? match.ids : match.kind === 'one' ? [match.id] : [];
+    return {
+      inboundEmailId: email.id,
+      who: firstNameOf(parsed.enquiry.name),
+      address: parsed.enquiry.addressHint ?? email.subject,
+      homes: ids.map((id) => ({
+        id,
+        address: homes.find((home) => home.id === id)!.addressLine1,
+      })),
+    };
+  }
+  return null;
+}
+
+const notFound = () => new UserFacingError('We couldn’t find that home.');
+
+/**
+ * "Gaff answers", switched on or off for one home by someone who may act on it. Said yes to for
+ * the first time, everyone who has asked so far is answered. Switched on again after answering
+ * them themselves, only people who ask from then on are: nobody is written to twice.
+ */
 export async function setAnswering(
   member: Member,
   lettingId: string,
   answering: 'on' | 'off',
 ): Promise<void> {
-  if (!z.uuid().safeParse(lettingId).success) {
-    throw new UserFacingError('We couldn’t find that home.');
-  }
+  if (!z.uuid().safeParse(lettingId).success) throw notFound();
   await withOrg(member.organisationId, async (tx) => {
     const [home] = await tx
       .select({ origin: lettings.origin, answering: lettings.answering })
       .from(lettings)
       .where(eq(lettings.id, lettingId))
       .for('update');
-    if (home?.origin !== 'enquiry') throw new UserFacingError('We couldn’t find that home.');
+    if (home?.origin !== 'enquiry') throw notFound();
     await assertMayActOn(tx, member, lettingId, 'any');
     // Pressed twice, or by two people at once: once is enough.
     if (home.answering === answering) return;
@@ -109,6 +256,67 @@ export async function setAnswering(
       type: 'letting.answering_changed',
       subject: { type: 'letting', id: lettingId },
       data: { answering },
+    });
+    if (answering === 'on' && home.answering === 'waiting') {
+      await sendWaitingLettersIn(tx, lettingId);
+    }
+  });
+}
+
+/** Which home an enquiry is about, said by a person, or that it's another one altogether. */
+export async function sayWhichHome(
+  member: Member,
+  inboundEmailId: string,
+  which: { lettingId: string } | 'another',
+): Promise<void> {
+  if (!z.uuid().safeParse(inboundEmailId).success) throw notFound();
+  await withOrg(member.organisationId, async (tx) => {
+    const [email] = await tx
+      .select({ id: inboundEmails.id, problem: inboundEmails.problem })
+      .from(inboundEmails)
+      .where(eq(inboundEmails.id, inboundEmailId))
+      .for('update');
+    if (email?.problem !== 'which_home') return;
+    if (which !== 'another') {
+      if (!z.uuid().safeParse(which.lettingId).success) throw notFound();
+      await assertMayActOn(tx, member, which.lettingId, 'any');
+    }
+    const { organisationId } = member;
+    await processInboundEmailIn(tx, {
+      organisationId,
+      inboundEmailId,
+      ...(which === 'another' ? { isAnotherHome: true } : { forcedLettingId: which.lettingId }),
+    });
+    // Anyone else who asked about it from the same advert can be placed now too.
+    const rest = await tx
+      .select({ id: inboundEmails.id })
+      .from(inboundEmails)
+      .where(
+        and(eq(inboundEmails.status, 'needs_attention'), eq(inboundEmails.problem, 'which_home')),
+      )
+      .orderBy(asc(inboundEmails.receivedAt));
+    for (const { id } of rest) {
+      await processInboundEmailIn(tx, { organisationId, inboundEmailId: id });
+    }
+  });
+}
+
+/** Whether Gaff answers for every new home without asking, from the offer or from Enquiries. */
+export async function setAnswersNewHomes(member: Member, on: boolean): Promise<void> {
+  await requirePermission(member, 'change_settings');
+  await withOrg(member.organisationId, async (tx) => {
+    await tx
+      .update(organisations)
+      .set({
+        answersNewHomesSince: on ? new Date() : null,
+        newHomesOfferClosedAt: on ? null : new Date(),
+      })
+      .where(eq(organisations.id, member.organisationId));
+    await recordEvent(tx, {
+      organisationId: member.organisationId,
+      actor: { type: 'person', userId: member.userId },
+      type: 'organisation.answers_new_homes',
+      data: { on },
     });
   });
 }

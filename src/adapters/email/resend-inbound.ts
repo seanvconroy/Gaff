@@ -34,6 +34,12 @@ export const emailReceivedEvent = z.object({
   data: z.object({ email_id: z.string().min(1) }),
 });
 
+/** An email Gaff sent was turned away for good by the address it went to. */
+export const emailBouncedEvent = z.object({
+  type: z.literal('email.bounced'),
+  data: z.object({ email_id: z.string().min(1) }),
+});
+
 const addresses = z.array(z.string()).nullish();
 
 /** GET /emails/receiving/{id}: the parts of a received email that Gaff reads. */

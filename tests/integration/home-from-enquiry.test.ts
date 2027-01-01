@@ -105,20 +105,15 @@ describe('A home starts from its first enquiry', () => {
     ]);
   });
 
-  it('sends nothing to anyone, before or after it’s switched on', async () => {
+  it('sends nothing to anyone until someone says yes', async () => {
     const member = await onTheNewSide();
-    const { lettingId } = await aHome(member);
-    const quiet = async () => {
-      const said = await withOrg(member.organisationId, (tx) => tx.select().from(messages));
-      expect(said.map((message) => message.direction)).toEqual(['inbound']);
-      for (const task of ['send_message', 'draft_answers']) {
-        const jobs = await queuedJobs(task);
-        expect(jobs.filter((job) => job.organisationId === member.organisationId)).toEqual([]);
-      }
-    };
-    await quiet();
-    await setAnswering(member, lettingId, 'on');
-    await quiet();
+    await aHome(member);
+    const said = await withOrg(member.organisationId, (tx) => tx.select().from(messages));
+    expect(said.map((message) => message.direction)).toEqual(['inbound']);
+    for (const task of ['send_message', 'draft_answers']) {
+      const jobs = await queuedJobs(task);
+      expect(jobs.filter((job) => job.organisationId === member.organisationId)).toEqual([]);
+    }
   });
 
   it('can never be public: not in search, and the database refuses it', async () => {

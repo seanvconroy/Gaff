@@ -1,17 +1,23 @@
 import { and, eq, inArray, lt } from 'drizzle-orm';
 import { emailSender, senderAddress } from '@/adapters/email';
 import { smsSender } from '@/adapters/sms';
-import { layOutEmail } from '@/copy/email-layout';
+import { layOutEmail, layOutLetter } from '@/copy/email-layout';
 import { withOrg, withSystem, type Tx } from '@/db/client';
 import { applications, messages, organisations, users } from '@/db/schema';
 import { senderName } from '@/domain/messages/email';
+import type { Letter } from '@/domain/messages/letter';
 import { listerFrom } from '@/domain/frame/frame';
 import { env } from '@/lib/env';
 import { listerColumns } from '@/server/frame/lister';
 import { enqueue } from '@/server/jobs/enqueue';
+import { noteUndeliveredIn } from '@/server/answering/undelivered';
 import { recordEvent } from '@/server/record/events';
 
 export type OutboundKind =
+  /** The new letting side: the first email, and a question answered later. */
+  | 'first_letter'
+  | 'question_answered'
+  | 'viewing_asked'
   | 'first_reply'
   | 'answer'
   | 'operator_answer'
@@ -70,11 +76,13 @@ export async function queueMessage(
     awaitApproval?: boolean;
     channel?: 'email' | 'sms';
     bookingId?: string;
+    /** The new letting side: the same words, in parts, to lay out. */
+    letter?: Letter;
     /** R18: the check a reference request or reminder belongs to. */
     checkId?: string;
   },
 ): Promise<string> {
-  if (input.author === 'ai' && input.kind !== 'answer') {
+  if (input.author === 'ai' && input.kind !== 'answer' && input.kind !== 'question_answered') {
     // CLAUDE.md rule 7: the AI writes only answers; everything else is a fixed template.
     throw new Error('The AI may only write answers to renters’ questions');
   }
@@ -97,6 +105,7 @@ export async function queueMessage(
       toAddress: input.toAddress,
       subject: input.subject,
       body: input.body,
+      letter: input.letter ?? null,
       status,
       sendAt,
       inReplyToId: input.inReplyToId ?? null,
@@ -211,14 +220,21 @@ export async function sendMessage(input: {
   const email =
     message.channel === 'sms'
       ? null
-      : layOutEmail({
-          kind: message.kind,
-          author: message.author as 'template' | 'ai' | 'person',
-          subject: message.subject ?? '',
-          body: message.body,
-          lister: listerFrom(claimed.organisation),
-          appUrl: config.APP_URL,
-        });
+      : message.letter
+        ? layOutLetter({
+            subject: message.subject ?? '',
+            text: message.body,
+            letter: message.letter,
+            appUrl: config.APP_URL,
+          })
+        : layOutEmail({
+            kind: message.kind,
+            author: message.author as 'template' | 'ai' | 'person',
+            subject: message.subject ?? '',
+            body: message.body,
+            lister: listerFrom(claimed.organisation),
+            appUrl: config.APP_URL,
+          });
   try {
     const { providerMessageId } =
       email === null
@@ -264,7 +280,7 @@ export async function sendMessage(input: {
         data: {
           messageId: message.id,
           kind: message.kind as OutboundKind,
-          channel: message.channel,
+          channel: message.channel === 'sms' ? 'sms' : 'email',
           author: message.author as 'template' | 'ai' | 'person',
           applicationId: message.applicationId,
           checkId: message.checkId,
@@ -291,6 +307,7 @@ export async function sendMessage(input: {
           subject: { type: 'message', id: message.id },
           data: { messageId: message.id, attempts: input.attempt },
         });
+        await noteUndeliveredIn(tx, message);
       }
     });
     throw error;

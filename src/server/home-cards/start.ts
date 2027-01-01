@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '@/db/client';
 import { lettings, memberships, organisations } from '@/db/schema';
 import { advertIdFromUrl, type ParsedEnquiry } from '@/domain/enquiries/parse';
-import { homeFromEnquiry } from '@/domain/lettings/from-enquiry';
+import { berIn, homeFromEnquiry } from '@/domain/lettings/from-enquiry';
 import { recordEvent } from '@/server/record/events';
 
 /**
@@ -51,6 +51,11 @@ export async function startHomeIn(
     }
   }
 
+  const [organisation] = await tx
+    .select({ answersNewHomesSince: organisations.answersNewHomesSince })
+    .from(organisations)
+    .where(eq(organisations.id, organisationId));
+
   // It's led by the organisation's first admin until someone changes that.
   const [lead] = await tx
     .select({ userId: memberships.userId })
@@ -67,12 +72,15 @@ export async function startHomeIn(
     .values({
       organisationId,
       origin: 'enquiry',
-      answering: 'waiting',
+      // They've asked Gaff to answer for every new home: nothing is asked about this one.
+      answering: organisation?.answersNewHomesSince ? 'on' : 'waiting',
+      answeringChangedAt: organisation?.answersNewHomesSince ? new Date() : null,
       addressLine1: answers.addressLine1,
       area: answers.area ?? null,
       county: answers.county ?? null,
       eircode: answers.eircode ?? null,
       monthlyRentCents: enquiry.rentCents,
+      berRating: berIn(input.emailText),
       daftUrl: advertUrl('daft', answers.daftUrl),
       myhomeUrl: advertUrl('myhome', answers.myhomeUrl),
       onGaff: false,

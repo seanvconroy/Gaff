@@ -1,4 +1,5 @@
 import { isAdded } from '@/db/added-homes';
+import { isUnplaced } from '@/server/enquiries/unplaced';
 import { displayTitle } from '@/server/lettings/listing-display';
 import { cache } from 'react';
 import {
@@ -359,6 +360,8 @@ export async function dashboardFor(member: Member, now: Date = new Date()) {
         })
         .from(operatorQuestions)
         .innerJoin(applications, eq(applications.id, operatorQuestions.applicationId))
+        // A home from an enquiry shows its questions on its own card.
+        .innerJoin(lettings, and(eq(lettings.id, operatorQuestions.lettingId), isAdded))
         .where(
           and(eq(operatorQuestions.status, 'open'), isNull(applications.personalDataDeletedAt)),
         )
@@ -371,7 +374,7 @@ export async function dashboardFor(member: Member, now: Date = new Date()) {
     const attention = await tx
       .select({ id: inboundEmails.id, since: inboundEmails.receivedAt })
       .from(inboundEmails)
-      .where(eq(inboundEmails.status, 'needs_attention'));
+      .where(and(eq(inboundEmails.status, 'needs_attention'), isUnplaced));
     const [usual] = await tx
       .select({
         minutesPerLetting: organisations.baselineMinutesPerLetting,

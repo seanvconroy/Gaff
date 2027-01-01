@@ -274,7 +274,9 @@ export async function inboxPromptFactsFor(member: Member): Promise<{
       .select({ lettingId: operatorQuestions.lettingId, question: operatorQuestions.question })
       .from(operatorQuestions)
       .innerJoin(lettings, eq(lettings.id, operatorQuestions.lettingId))
-      .where(and(eq(operatorQuestions.status, 'open'), eq(lettings.leadUserId, member.userId)));
+      .where(
+        and(eq(operatorQuestions.status, 'open'), eq(lettings.leadUserId, member.userId), isAdded),
+      );
     return { declines: await declinesIn(tx, member), repeatedQuestion: mostRepeatedQuestion(open) };
   });
 }

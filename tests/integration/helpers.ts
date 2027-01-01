@@ -202,7 +202,13 @@ export async function aLiveLetting(
 /** Receives a synthetic email at the member's Gaff address and processes it, as the worker would. */
 export async function deliverEmail(
   member: Member,
-  email: { from: string; replyTo?: string; subject: string; text: string },
+  email: {
+    from: string;
+    replyTo?: string;
+    subject: string;
+    text: string;
+    senderProven?: boolean;
+  },
   to?: string,
 ) {
   const { eq } = await import('drizzle-orm');
@@ -217,6 +223,7 @@ export async function deliverEmail(
   const providerMessageId = `<${crypto.randomUUID()}@test>`;
   await receiveInboundEmail({
     provider: 'dev',
+    senderProven: email.senderProven ?? true,
     providerMessageId,
     recipient: to ?? `${org!.slug}@in.gaff.test`,
     from: email.from,

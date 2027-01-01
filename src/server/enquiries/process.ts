@@ -12,6 +12,7 @@ import { queueFirstReply } from './first-reply';
 import { enquiryArrived, takeForwardingTest } from './forwarding';
 import { confirmWaitingIn, waitingByRef } from './ask-to-view';
 import { answerAfterClose } from '@/server/lettings/enquiries-close';
+import { startHomeIn, startsHomesIn } from '@/server/home-cards/start';
 import { placeEnquiry } from './place';
 
 export { newApplicationRef } from './place';
@@ -30,6 +31,7 @@ export type ProcessOutcome =
 type Problem =
   | 'not_from_a_portal'
   | 'no_contact_email'
+  | 'sender_unproven'
   | 'no_matching_letting'
   | 'unknown_thread'
   | 'details_deleted';
@@ -164,20 +166,37 @@ export async function processInboundEmailIn(
     });
     if (!parsed.ok) return setAside(parsed.reason);
     const enquiry = parsed.enquiry;
+    // Anyone can write "Daft.ie" in an email. One its own domain doesn't vouch for waits for a
+    // person, who can still say which home it's about.
+    if (!email.senderProven && !input.forcedLettingId) return setAside('sender_unproven');
 
+    // Two emails about one home nobody has seen yet, read side by side, must make one home.
+    const startsHomes = !input.forcedLettingId && (await startsHomesIn(tx, input.organisationId));
     const candidates = await tx
       .select({
         id: lettings.id,
         addressLine1: lettings.addressLine1,
+        addressLine2: lettings.addressLine2,
+        unitLabel: lettings.unitLabel,
         daftUrl: lettings.daftUrl,
         myhomeUrl: lettings.myhomeUrl,
       })
       .from(lettings)
       .where(inArray(lettings.status, ['draft', 'live']));
-    const lettingId =
+    const known =
       input.forcedLettingId && candidates.some((c) => c.id === input.forcedLettingId)
         ? input.forcedLettingId
         : matchLetting(enquiry, email.subject, candidates);
+    const lettingId =
+      known ??
+      (startsHomes
+        ? await startHomeIn(tx, {
+            organisationId: input.organisationId,
+            inboundEmailId: email.id,
+            emailText: email.text,
+            enquiry,
+          })
+        : null);
     if (!lettingId) return setAside('no_matching_letting');
 
     // UX-LP-5, M52 (BA-14): the home has stopped taking enquiries. Someone already in it
@@ -263,6 +282,12 @@ export interface ProcessHooks {
  */
 const defaultHooks: ProcessHooks = {
   afterMessage: async (tx, organisationId, outcome) => {
+    // A home an enquiry made says nothing to anyone until someone switches Gaff on for it.
+    const [home] = await tx
+      .select({ origin: lettings.origin })
+      .from(lettings)
+      .where(eq(lettings.id, outcome.lettingId));
+    if (home?.origin !== 'added') return;
     if (outcome.kind === 'enquiry') {
       await queueFirstReply(tx, organisationId, outcome.applicationId);
     }

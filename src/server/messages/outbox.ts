@@ -1,8 +1,8 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, lt } from 'drizzle-orm';
 import { emailSender, senderAddress } from '@/adapters/email';
 import { smsSender } from '@/adapters/sms';
 import { layOutEmail } from '@/copy/email-layout';
-import { withOrg, type Tx } from '@/db/client';
+import { withOrg, withSystem, type Tx } from '@/db/client';
 import { applications, messages, organisations, users } from '@/db/schema';
 import { senderName } from '@/domain/messages/email';
 import { listerFrom } from '@/domain/frame/frame';
@@ -116,6 +116,60 @@ export async function queueMessage(
 /** Schedules a message a person has approved (R29). */
 export async function scheduleApproved(tx: Tx, organisationId: string, messageId: string) {
   await enqueue(tx, 'send_message', { organisationId, messageId }, { jobKey: `send:${messageId}` });
+}
+
+/** A send takes seconds. After this long as "sending", whatever was sending it has stopped. */
+const STUCK_AFTER_MINUTES = 10;
+/** The email provider remembers a message's key for a day, so asking again can't send it twice. */
+const RETRY_WITHIN_HOURS = 23;
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+
+/**
+ * Messages whose send was cut off (a server stopped mid-way) are queued again, each run of due
+ * jobs. One stuck for longer than the provider remembers it may have gone already, so it's shown
+ * as not sent and a person decides.
+ */
+export async function rescueStuckMessages(): Promise<void> {
+  const stuck = await withSystem((tx) =>
+    tx
+      .select({ id: messages.id, organisationId: messages.organisationId })
+      .from(messages)
+      .where(and(eq(messages.status, 'sending'), lt(messages.updatedAt, ago(STUCK_AFTER_MINUTES))))
+      .limit(100),
+  );
+  for (const { id, organisationId } of stuck) {
+    await withOrg(organisationId, async (tx) => {
+      const [message] = await tx
+        .select()
+        .from(messages)
+        .where(
+          and(
+            eq(messages.id, id),
+            eq(messages.status, 'sending'),
+            lt(messages.updatedAt, ago(STUCK_AFTER_MINUTES)),
+          ),
+        )
+        .for('update');
+      if (!message) return;
+      if (message.updatedAt > ago(RETRY_WITHIN_HOURS * 60)) {
+        await tx.update(messages).set({ status: 'scheduled' }).where(eq(messages.id, id));
+        await scheduleApproved(tx, organisationId, id);
+        return;
+      }
+      await tx
+        .update(messages)
+        .set({ status: 'failed', failure: 'The send was cut off' })
+        .where(eq(messages.id, id));
+      await recordEvent(tx, {
+        organisationId,
+        lettingId: message.lettingId,
+        actor: { type: 'system' },
+        type: 'message.failed',
+        subject: { type: 'message', id },
+        data: { messageId: id, attempts: 1 },
+      });
+    });
+  }
 }
 
 /**

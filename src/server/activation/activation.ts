@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { isAdded } from '@/db/added-homes';
 import { type Tx, withOrg } from '@/db/client';
 import {
   applications,
@@ -74,6 +75,7 @@ export async function setupFactsIn(tx: Tx, member: Member): Promise<SetupFacts> 
       advertisedOn: lettings.advertisedOn,
     })
     .from(lettings)
+    .where(isAdded)
     .orderBy(desc(lettings.createdAt));
   const enquired = new Set(
     (await tx.selectDistinct({ lettingId: applications.lettingId }).from(applications)).map(

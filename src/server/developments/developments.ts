@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { type Tx, withOrg } from '@/db/client';
-import { developments, lettingPhotos, lettings, rentChecks, unitTypes } from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { developments, lettingPhotos, rentChecks, unitTypes } from '@/db/schema';
 import type { Criteria } from '@/domain/criteria/criteria';
 import {
   type DevelopmentShared,

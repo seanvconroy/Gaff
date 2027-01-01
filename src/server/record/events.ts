@@ -27,6 +27,8 @@ export const eventCatalogue = {
    * UX-AG-4, UX-AG-5 (Q32): someone at Gaff confirmed that the agency's first admin works there
    * (`checked`), or a founder set the agency up for a pilot and invited its admin (`invited`).
    */
+  /** Gaff's team switched the new letting side on or off for an organisation (`staff`). */
+  'organisation.new_letting_set': z.object({ on: z.boolean() }),
   'organisation.confirmed': z.object({ how: z.enum(['checked', 'invited']) }),
   /** UX-AG-2: an agency that was applying for its licence found it on the register. */
   'organisation.licence_found': z.object({ registerEntryId: z.uuid() }),
@@ -337,12 +339,24 @@ export const eventCatalogue = {
     previousRentSetOn: z.iso.date().optional(),
   }),
   'letting.rent_changed': z.object({ fromCents: z.number().int(), toCents: z.number().int() }),
+  /** The first enquiry about a home Gaff didn't know made the home (actor `system`). */
+  'letting.started_from_enquiry': z.object({
+    inboundEmailId: z.uuid(),
+    portal: z.enum(enquirySources),
+    withRent: z.boolean(),
+  }),
+  /** Someone switched "Gaff answers" on or off for a home. */
+  'letting.answering_changed': z.object({ answering: z.enum(['on', 'off']) }),
+  /** Another adult joined a household, or is no longer moving in. Never who. */
+  'household.member_added': z.object({ applicationId: z.uuid(), memberId: z.uuid() }),
+  'household.member_removed': z.object({ applicationId: z.uuid(), memberId: z.uuid() }),
   'email.received': z.object({ inboundEmailId: z.uuid() }),
   'email.needs_attention': z.object({
     inboundEmailId: z.uuid(),
     problem: z.enum([
       'not_from_a_portal',
       'no_contact_email',
+      'sender_unproven',
       'no_matching_letting',
       'unknown_thread',
       'details_deleted',

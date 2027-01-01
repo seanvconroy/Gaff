@@ -35,6 +35,8 @@ const problems: Record<string, string> = {
   not_from_a_portal: 'This didn’t come from Daft or MyHome, so Gaff can’t read it as an enquiry.',
   no_contact_email: 'This came from a portal, but there’s no way to reach the person in it.',
   no_matching_letting: 'Gaff couldn’t tell which home this enquiry is about.',
+  sender_unproven:
+    'This says it’s from a portal, but we couldn’t confirm that. If you know the enquiry is real, choose the home it’s about.',
   details_deleted:
     'A reply from someone whose details Gaff has already deleted, so it isn’t attached to them. Reply from your own email if you need to. Gaff clears this email 30 days after it arrived.',
   unknown_thread: 'This is a reply, but Gaff couldn’t find the conversation it belongs to.',
@@ -188,7 +190,7 @@ function EmailConversation({
       />
       {confirmation ? (
         <ForwardingConfirmationCard confirmation={confirmation} />
-      ) : thread.homes.length === 0 ? (
+      ) : thread.homes.length === 0 || thread.problem === 'sender_unproven' ? (
         <Notice tone="warning">
           <p>
             {thread.problem === 'no_matching_letting'

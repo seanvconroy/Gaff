@@ -1,6 +1,7 @@
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/db/client';
-import { applications, lettings, messages, organisations } from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { applications, messages, organisations } from '@/db/schema';
 import { APPLY_INVITATION_TEMPLATE, applyInvitationEmail } from '@/copy/templates/applications';
 import {
   EMAIL_TAKEN,

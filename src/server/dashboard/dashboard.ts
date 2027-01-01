@@ -1,3 +1,4 @@
+import { isAdded } from '@/db/added-homes';
 import { displayTitle } from '@/server/lettings/listing-display';
 import { cache } from 'react';
 import {
@@ -107,6 +108,7 @@ export async function dashboardFor(member: Member, now: Date = new Date()) {
         developmentId: lettings.developmentId,
       })
       .from(lettings)
+      .where(isAdded)
       .orderBy(desc(lettings.createdAt));
 
     // The people on the team: who can lead a home, and what an admin's "Everyone" calls them.

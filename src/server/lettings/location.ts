@@ -2,7 +2,8 @@ import { and, between, eq, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { pinWhere } from '@/copy/map';
 import { type Tx, withOrg, withSystem } from '@/db/client';
-import { developments, lettingDrafts, lettings, places } from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { developments, lettingDrafts, places } from '@/db/schema';
 import { type DraftAnswers, draftAnswersSchema, withAnswers } from '@/domain/lettings/add-letting';
 import {
   addressArea,

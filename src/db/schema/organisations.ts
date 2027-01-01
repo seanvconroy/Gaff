@@ -68,6 +68,12 @@ export const organisations = pgTable(
     listingsPausedAt: timestamp({ withTimezone: true }),
     /** Local part of the organisation's Gaff address, e.g. "halcyon" → halcyon@in.gaff.ie (R5). */
     inboundSlug: text().notNull().unique(),
+    /**
+     * When the organisation moved to the new letting side, where a home starts from an enquiry
+     * and has one card. Null: it doesn't see it, and its mail is handled as before. Gaff's team
+     * switch it on, one organisation at a time.
+     */
+    newLettingSince: timestamp({ withTimezone: true }),
     /** R29: AI-written messages wait for a person's approval. On for every new organisation. */
     approveBeforeSend: boolean().notNull().default(true),
     sendingDomain: text(),

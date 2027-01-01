@@ -165,6 +165,7 @@ export async function addTestEnquiries(
     const providerMessageId = `<test-${crypto.randomUUID()}@dev.gaff.test>`;
     const stored = await receiveInboundEmail({
       provider: 'dev',
+      senderProven: true,
       providerMessageId,
       recipient: `${found.slug}@${config.INBOUND_DOMAIN}`,
       from: email.from,

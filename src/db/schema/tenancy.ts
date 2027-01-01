@@ -12,7 +12,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { users } from './auth';
 import { createdAt, tenantPolicy, updatedAt } from './columns';
-import { applications } from './enquiries';
+import { applications, householdMembers } from './enquiries';
 import { lettings } from './lettings';
 import { offers } from './offers';
 import { organisations } from './organisations';
@@ -81,6 +81,33 @@ export const tenancies = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex('tenancies_letting_idx').on(t.lettingId), tenantPolicy()],
+).enableRLS();
+
+/**
+ * Each other adult's signature on the agreement. Whoever enquired signs on the tenancy itself,
+ * as they always have; `tenancies.tenant_signed_name` is theirs.
+ */
+export const tenancySignatures = pgTable(
+  'tenancy_signatures',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    organisationId: uuid()
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    tenancyId: uuid()
+      .notNull()
+      .references(() => tenancies.id, { onDelete: 'cascade' }),
+    memberId: uuid()
+      .notNull()
+      .references(() => householdMembers.id),
+    /** Null once their details are deleted: the date stays. */
+    signedName: text(),
+    signedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('tenancy_signatures_one_each_idx').on(t.tenancyId, t.memberId),
+    tenantPolicy(),
+  ],
 ).enableRLS();
 
 /** R25: the move-in inventory, room by room, with a photo where it helps. */

@@ -1,7 +1,8 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { identityProvider } from '@/adapters/identity';
 import { withOrg, withSystem, type Tx } from '@/db/client';
-import { applications, checks, lettings, messages, organisations } from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { applications, checks, messages, organisations } from '@/db/schema';
 import {
   CHECKS_INVITATION_TEMPLATE,
   REFERENCE_REMINDER_TEMPLATE,

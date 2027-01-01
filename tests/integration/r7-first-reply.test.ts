@@ -7,7 +7,7 @@ import { startTakingEnquiries } from '@/server/lettings/go-live';
 import { recordRentCheck } from '@/server/lettings/rent-check';
 import { setCriteria } from '@/server/lettings/set-criteria';
 import { addViewingSession } from '@/server/lettings/viewing-sessions';
-import { queueMessage, sendMessage } from '@/server/messages/outbox';
+import { queueMessage, rescueStuckMessages, sendMessage } from '@/server/messages/outbox';
 import { daftEnquiry, myhomeEnquiry } from '../fixtures/emails';
 import { aLetting, aViewingSession } from '../fixtures/lettings';
 import { aLiveLetting, createTestMember, deliverEmail, queuedJobs } from './helpers';
@@ -156,6 +156,45 @@ describe('R7: the first reply', () => {
     expect(reply?.status).toBe('scheduled');
     // No criteria, so no questions to answer and no private link.
     expect(reply?.body).toContain('You don’t need to do anything else for now.');
+  });
+});
+
+describe('R7: a message whose send was cut off', () => {
+  async function stuckFor(hours: number) {
+    const member = await createTestMember();
+    await aLiveLetting(member);
+    const outcome = await deliverEmail(member, daftEnquiry);
+    if (outcome.kind !== 'enquiry') throw new Error('expected an enquiry');
+    const [reply] = await firstReplies(member.organisationId, outcome.applicationId);
+    await withOrg(member.organisationId, (tx) =>
+      tx
+        .update(messages)
+        .set({ status: 'sending', updatedAt: new Date(Date.now() - hours * 3_600_000) })
+        .where(eq(messages.id, reply!.id)),
+    );
+    await rescueStuckMessages();
+    const [after] = await firstReplies(member.organisationId, outcome.applicationId);
+    return { member, reply: after! };
+  }
+
+  it('is queued again, and goes', async () => {
+    const { member, reply } = await stuckFor(1);
+    expect(reply.status).toBe('scheduled');
+    const sent = await sendMessage({
+      organisationId: member.organisationId,
+      messageId: reply.id,
+      attempt: 1,
+      maxAttempts: 10,
+    });
+    expect(sent).toBe('sent');
+  });
+
+  it('is left alone while it may still be sending', async () => {
+    expect((await stuckFor(0.1)).reply.status).toBe('sending');
+  });
+
+  it('is shown as not sent once it’s too old to send without the risk of sending twice', async () => {
+    expect((await stuckFor(48)).reply.status).toBe('failed');
   });
 });
 

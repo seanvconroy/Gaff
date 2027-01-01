@@ -41,6 +41,8 @@ export function fromMailgunForm(form: FormData): InboundEmail | null {
     providerMessageId: messageId,
     recipient: field('recipient').toLowerCase(),
     from: field('from') || field('sender'),
+    // Mailgun's own verdict isn't read yet, so a person places what comes this way.
+    senderProven: false,
     replyTo: header('Reply-To') || undefined,
     subject: field('subject'),
     text: field('body-plain'),

@@ -6,14 +6,8 @@ import {
 } from '@/server/lettings/listing-display';
 import { type SQL, and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { type Tx, withSystem } from '@/db/client';
-import {
-  developments,
-  lettingFacts,
-  lettingPhotos,
-  lettings,
-  organisations,
-  unitTypes,
-} from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { developments, lettingFacts, lettingPhotos, organisations, unitTypes } from '@/db/schema';
 import {
   type HomeFacts,
   type PublicLister,

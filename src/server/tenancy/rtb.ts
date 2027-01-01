@@ -1,10 +1,10 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { emailSender, gaffSender } from '@/adapters/email';
 import { withOrg, type Tx } from '@/db/client';
+import { addedHomes as lettings } from '@/db/added-homes';
 import {
   applications,
   landlords,
-  lettings,
   memberships,
   organisations,
   rentChecks,

@@ -4,14 +4,8 @@ import { emailSender, senderAddress } from '@/adapters/email';
 import { layOutEmail } from '@/copy/email-layout';
 import { FIRST_REPLY_TEMPLATE } from '@/copy/templates/first-reply';
 import { type Tx, withOrg, withSystem } from '@/db/client';
-import {
-  applications,
-  lettings,
-  messages,
-  organisations,
-  viewingSlots,
-  waitingEnquiries,
-} from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { applications, messages, organisations, viewingSlots, waitingEnquiries } from '@/db/schema';
 import { type RenterAnswers, renterAnswersSchema } from '@/domain/criteria/answers';
 import { type Criteria, questionsFor } from '@/domain/criteria/criteria';
 import {

@@ -1,7 +1,8 @@
+import { sql } from 'drizzle-orm';
 import { index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { checkKinds, checkStatuses } from '@/domain/checks/checks';
 import { createdAt, tenantPolicy, updatedAt } from './columns';
-import { applications } from './enquiries';
+import { applications, householdMembers } from './enquiries';
 import { lettings } from './lettings';
 import { organisations } from './organisations';
 
@@ -23,6 +24,8 @@ export const checks = pgTable(
     applicationId: uuid()
       .notNull()
       .references(() => applications.id),
+    /** Whose check it is: another adult in the household, or null for whoever enquired. */
+    memberId: uuid().references(() => householdMembers.id),
     kind: text({ enum: checkKinds }).notNull(),
     status: text({ enum: checkStatuses }).notNull().default('to_do'),
     provider: text(),
@@ -49,7 +52,12 @@ export const checks = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
-    uniqueIndex('checks_application_kind_idx').on(t.applicationId, t.kind),
+    uniqueIndex('checks_application_kind_idx')
+      .on(t.applicationId, t.kind)
+      .where(sql`${t.memberId} is null`),
+    uniqueIndex('checks_member_kind_idx')
+      .on(t.memberId, t.kind)
+      .where(sql`${t.memberId} is not null`),
     index('checks_letting_idx').on(t.organisationId, t.lettingId),
     tenantPolicy(),
   ],

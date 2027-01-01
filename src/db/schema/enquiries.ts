@@ -41,6 +41,12 @@ export const inboundEmails = pgTable(
     subject: text().notNull(),
     text: text().notNull(),
     receivedAt: timestamp({ withTimezone: true }).notNull(),
+    /**
+     * The address it says it's from is vouched for by that address's own domain, as the service
+     * that received it found (`senderProven` in src/ports/inbound-email.ts). Anyone can write
+     * "Daft.ie" in an email: one that isn't proven waits for a person.
+     */
+    senderProven: boolean().notNull().default(false),
     status: text({ enum: ['received', 'processed', 'needs_attention', 'ignored'] })
       .notNull()
       .default('received'),
@@ -62,7 +68,14 @@ export const inboundEmails = pgTable(
 ).enableRLS();
 
 /** What a private link opens (ADR-0013): a renter's page, a landlord's, a referee's form. */
-export const linkPurposes = ['renter', 'landlord', 'referee', 'landlord_approval'] as const;
+export const linkPurposes = [
+  'renter',
+  'landlord',
+  'referee',
+  'landlord_approval',
+  /** A landlord's own page to choose who is offered the home: their press is their decision. */
+  'landlord_choice',
+] as const;
 export type LinkPurpose = (typeof linkPurposes)[number];
 
 export const applicationStatus = pgEnum('application_status', [
@@ -147,6 +160,39 @@ export const applications = pgTable(
   (t) => [
     uniqueIndex('applications_letting_email_idx').on(t.lettingId, t.emailNormalised),
     index('applications_letting_idx').on(t.organisationId, t.lettingId, t.firstEnquiredAt),
+    tenantPolicy(),
+  ],
+).enableRLS();
+
+/**
+ * The other adults in a household. The person who enquired is the application itself; each adult
+ * moving in with them is a row here, so each has their own checks and their own signature.
+ * Renting one home is the household's together. Cleared with the application (rule 9).
+ */
+export const householdMembers = pgTable(
+  'household_members',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    organisationId: organisationId(),
+    applicationId: uuid()
+      .notNull()
+      .references(() => applications.id),
+    /** Given by whoever enquired, or by the person themselves. Empty once deleted. */
+    fullName: text().notNull(),
+    email: text().notNull(),
+    emailNormalised: text().notNull(),
+    phone: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    /** They're no longer moving in. Kept as a date, so the record still makes sense. */
+    removedAt: timestamp({ withTimezone: true }),
+    personalDataDeletedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    // One person once in a household. Someone who also enquired themselves is still welcome in it.
+    uniqueIndex('household_members_application_email_idx')
+      .on(t.applicationId, t.emailNormalised)
+      .where(sql`${t.removedAt} is null`),
     tenantPolicy(),
   ],
 ).enableRLS();

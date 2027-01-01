@@ -16,6 +16,7 @@ import {
 } from '@/db/schema';
 import { REPORT_KEPT_DAYS } from '@/domain/homes/report';
 import { needsYouOn } from '@/domain/lettings/overview';
+import { formatDate } from '@/lib/format';
 import { sendAccountEmail } from '@/server/accounts/emails';
 import type * as memberModule from '@/server/auth/member';
 import { type Staff, staffFrom } from '@/server/auth/staff';
@@ -505,7 +506,7 @@ describe('M98, M106: a person decides with reasons the lister receives, and some
       'Gaff’s team has taken 9 Elm Park off gaff.ie after a report: its wording about who can apply may not be fair to everyone.',
     );
     expect(mail?.text).toContain(
-      'What we relied on: the home’s photos and the home’s description. This rests on the Equal Status Acts 2000 to 2018, and Gaff’s listing rules: a listing must be fair to everyone who may apply. A person on Gaff’s team decided this on Thursday 19 November.',
+      `What we relied on: the home’s photos and the home’s description. This rests on the Equal Status Acts 2000 to 2018, and Gaff’s listing rules: a listing must be fair to everyone who may apply. A person on Gaff’s team decided this on ${formatDate('2026-11-19')}.`,
     );
     expect(mail?.html!.match(/data-email="button"/g)).toHaveLength(1);
     expect(mail?.html).toContain(`/lettings/${lettingId}`);

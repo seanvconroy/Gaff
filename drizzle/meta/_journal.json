@@ -414,6 +414,13 @@
       "when": 1797550623247,
       "tag": "0058_private_listing_phone",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798835503352,
+      "tag": "0059_home_from_enquiry",
+      "breakpoints": true
     }
   ]
 }

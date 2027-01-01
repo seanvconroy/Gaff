@@ -12,6 +12,7 @@ import { db, pool } from '@/db/client';
 import { dailyAlertsMayGo, nextDailySend } from '@/domain/saved/saved';
 import { env } from '@/lib/env';
 import { upkeepRuns } from '@/server/dev/seed-upkeep';
+import { rescueStuckMessages } from '@/server/messages/outbox';
 import { queueRegisterRefreshIfDue } from '@/server/register/refresh';
 import { taskList } from './tasks';
 
@@ -69,6 +70,7 @@ export async function runDueJobs(
 ): Promise<DueJobsResult> {
   const budgetMs = options.budgetMs ?? 45_000;
   await releaseStaleLocks();
+  await rescueStuckMessages();
 
   let succeeded = 0;
   let failed = 0;

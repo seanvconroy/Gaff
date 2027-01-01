@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { emailSender, forwardingTestSender } from '@/adapters/email';
 import { testEnquiryEmail } from '@/copy/forwarding';
 import { type Tx, withOrg } from '@/db/client';
-import { inboundEmails, lettings, organisations } from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { inboundEmails, organisations } from '@/db/schema';
 import {
   type ForwardingConfirmation,
   readForwardingConfirmation,

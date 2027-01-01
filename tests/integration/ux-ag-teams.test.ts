@@ -198,7 +198,7 @@ describe('UX-AG-8 to UX-AG-10: the permissions table, row by row, for each role'
     for (const member of [admin, agent]) {
       const { lettingId } = await createLetting(member, aLetting());
       await expect(decide(member, lettingId)).resolves.toMatchObject({
-        decidedByUserId: member.userId,
+        decidedBy: { type: 'member', userId: member.userId },
       });
     }
   });

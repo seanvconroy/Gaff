@@ -1,7 +1,8 @@
 import { eq, inArray, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { db, type Tx } from '@/db/client';
-import { lettingPhotos, lettings } from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { lettingPhotos } from '@/db/schema';
 import type { Criteria } from '@/domain/criteria/criteria';
 import { fixtureGazetteer, fixturePlaces } from '@/domain/places/fixture';
 import type { Place } from '@/domain/places/gazetteer';

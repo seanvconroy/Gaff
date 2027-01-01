@@ -10,6 +10,7 @@ export async function simulateInboundEmail(formData: FormData): Promise<void> {
   const field = (name: string) => String(formData.get(name) ?? '');
   const result = await receiveInboundEmail({
     provider: 'dev',
+    senderProven: true,
     providerMessageId: `<${crypto.randomUUID()}@dev.gaff.test>`,
     recipient: field('to').trim().toLowerCase(),
     from: field('from'),

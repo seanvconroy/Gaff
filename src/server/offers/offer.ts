@@ -1,10 +1,10 @@
 import { and, count, desc, eq, gt, inArray, isNull, ne, notInArray } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/db/client';
+import { addedHomes as lettings } from '@/db/added-homes';
 import {
   applications,
   bookings,
   checks,
-  lettings,
   messages,
   offers,
   organisations,

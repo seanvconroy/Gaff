@@ -1,14 +1,8 @@
 import { renterLine } from '@/domain/lettings/location-visibility';
 import { and, eq } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/db/client';
-import {
-  aiDrafts,
-  applications,
-  lettings,
-  messages,
-  operatorQuestions,
-  organisations,
-} from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { aiDrafts, applications, messages, operatorQuestions, organisations } from '@/db/schema';
 import { ANSWER_TEMPLATE, answersEmail } from '@/copy/templates/answers';
 import {
   asksForAPerson,

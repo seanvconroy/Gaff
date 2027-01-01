@@ -57,9 +57,12 @@ export async function AppShell({
   side,
   search,
   under,
+  bare = false,
 }: {
   children: ReactNode;
   side?: 'letting';
+  /** The new letting side: one screen, so the wordmark and the avatar, and no destinations. */
+  bare?: boolean;
   /** Search's bar, in the top bar. */
   search?: ReactNode;
   /** Search's filters, as the header's second row. */
@@ -69,7 +72,7 @@ export async function AppShell({
   // The context this page shows: the letting one on a workspace page, else the one that's open.
   const context = person ? (side === 'letting' ? person.letting : person.context) : null;
   const showing: Side = context?.side ?? 'renting';
-  const destinations = person ? await destinationsFor(person, showing) : [];
+  const destinations = person && !bare ? await destinationsFor(person, showing) : [];
   const listAHome = (
     <ButtonLink href={person ? listAHomeHref : listAHomeSignedOutHref} variant="quiet">
       {search && !person ? <HousePlus size={22} aria-hidden="true" /> : null}
@@ -83,7 +86,7 @@ export async function AppShell({
           Skip to content
         </a>
         <NavBar
-          home={person ? homeFor(showing) : '/'}
+          home={person ? homeFor(context ?? { side: showing }) : '/'}
           destinations={destinations}
           search={search}
           under={under}

@@ -8,7 +8,7 @@ import {
   purposeFromNext,
   savingFromNext,
 } from '@/domain/accounts/first-run';
-import { currentContext, homeFor, RENTING } from '@/domain/navigation/context';
+import { currentContext, homeFor, type LettingHome, RENTING } from '@/domain/navigation/context';
 import { holdingsOf } from '@/server/auth/member';
 import { UserFacingError } from '@/server/errors';
 import { recordFunnelStep } from '@/server/funnels/steps';
@@ -155,7 +155,10 @@ export async function ensureOwnHomes(
  * UX-AC-11: switches to a context the person already has, in one tap. Gaff reopens it next
  * time. Returns where that side opens.
  */
-export async function switchContext(person: SignedInPerson, key: string): Promise<'/today' | '/'> {
+export async function switchContext(
+  person: SignedInPerson,
+  key: string,
+): Promise<LettingHome | '/'> {
   const { contexts } = await holdingsOf(person.id);
   const context = contexts.find((candidate) => candidate.key === key);
   if (!context) throw new UserFacingError('We couldn’t find that. Try again from the menu.');
@@ -168,5 +171,5 @@ export async function switchContext(person: SignedInPerson, key: string): Promis
         : { lastSide: 'letting', lastOrganisationId: context.key },
     ),
   );
-  return homeFor(context.side);
+  return homeFor(context);
 }

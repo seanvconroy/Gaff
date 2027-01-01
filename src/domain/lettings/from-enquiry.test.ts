@@ -45,6 +45,21 @@ describe('UX-LT-16: a home started from an enquiry', () => {
     expect(reading.found).toBe(5);
   });
 
+  it('keeps a flat’s number with its building, so two flats are never one address', () => {
+    const at = (place: string) =>
+      homeFromEnquiry({ addressHint: place }, '').answers as Record<string, unknown>;
+    expect(at('Apartment 9, Linden Court, Dublin 8')).toEqual({
+      addressLine1: 'Apartment 9, Linden Court',
+      area: 'Dublin 8',
+      county: 'Dublin',
+    });
+    expect(at('4B, 12 Elm Park, Galway')).toMatchObject({ addressLine1: '4B, 12 Elm Park' });
+    expect(at('12 Elm Park, Salthill, Galway')).toMatchObject({
+      addressLine1: '12 Elm Park',
+      area: 'Salthill, Galway',
+    });
+  });
+
   it('takes nothing from the renter’s message, and nothing about the renter (rule 2, rule 3)', () => {
     const { answers, reading } = fromEmail();
     const kept = JSON.stringify({ answers, reading });

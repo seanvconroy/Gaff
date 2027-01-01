@@ -1,10 +1,10 @@
 import { and, asc, desc, eq, gt, min, sum } from 'drizzle-orm';
 import { withOrg } from '@/db/client';
+import { addedHomes as lettings } from '@/db/added-homes';
 import {
   applications,
   checks,
   events,
-  lettings,
   offers,
   organisations,
   tenancies,

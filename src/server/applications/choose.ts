@@ -1,6 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { withOrg } from '@/db/client';
-import { applications, lettings, organisations } from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { applications, organisations } from '@/db/schema';
 import { incomeAgainstRule } from '@/domain/applications/apply';
 import { CHOOSABLE, validateChoice } from '@/domain/applications/choose';
 import type { Member } from '@/server/auth/member';

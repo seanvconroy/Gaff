@@ -1,7 +1,8 @@
 import { messageArea, renterLine } from '@/domain/lettings/location-visibility';
 import { and, asc, eq } from 'drizzle-orm';
 import type { Tx } from '@/db/client';
-import { applications, lettings, messages, organisations, viewingSlots } from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { applications, messages, organisations, viewingSlots } from '@/db/schema';
 import { FIRST_REPLY_TEMPLATE, firstReply } from '@/copy/templates/first-reply';
 import { questionsFor } from '@/domain/criteria/criteria';
 import { env } from '@/lib/env';

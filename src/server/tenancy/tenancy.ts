@@ -1,9 +1,9 @@
 import { and, eq } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/db/client';
+import { addedHomes as lettings } from '@/db/added-homes';
 import {
   applications,
   landlords,
-  lettings,
   memberships,
   organisations,
   tenancies,

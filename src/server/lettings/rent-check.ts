@@ -1,6 +1,7 @@
 import { desc, eq } from 'drizzle-orm';
 import { withOrg } from '@/db/client';
-import { lettings, rentChecks, tenancies } from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { rentChecks, tenancies } from '@/db/schema';
 import { MAX_RENT_CENTS, MIN_RENT_CENTS } from '@/domain/lettings/new-letting';
 import {
   RENT_RULES_VERSION,

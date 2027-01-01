@@ -1,12 +1,40 @@
-import { eq } from 'drizzle-orm';
-import { db, withOrg } from '@/db/client';
-import { inboundEmails, organisations } from '@/db/schema';
+import { and, count, eq, gt } from 'drizzle-orm';
+import { db, type Tx, withOrg } from '@/db/client';
+import { applications, inboundEmails, organisations } from '@/db/schema';
 import { env } from '@/lib/env';
 import { parseGaffAddress, type InboundEmail } from '@/ports/inbound-email';
 import { enqueue } from '@/server/jobs/enqueue';
 import { recordEvent } from '@/server/record/events';
 
-export type ReceiveResult = 'stored' | 'duplicate' | 'unknown_recipient';
+export type ReceiveResult = 'stored' | 'duplicate' | 'unknown_recipient' | 'too_many';
+
+/**
+ * How many emails whose sender isn't proven one organisation's address takes in an hour. Anyone
+ * can write to the address, so without a limit anyone could bury its real enquiries. Mail whose
+ * sender is proven, and a renter's reply in their own thread, is never counted or refused.
+ */
+export const UNPROVEN_AN_HOUR = 100;
+
+async function tooMany(tx: Tx, email: InboundEmail, ref: string | null): Promise<boolean> {
+  if (email.senderProven) return false;
+  if (ref) {
+    const [thread] = await tx
+      .select({ id: applications.id })
+      .from(applications)
+      .where(eq(applications.ref, ref));
+    if (thread) return false;
+  }
+  const [lately] = await tx
+    .select({ n: count() })
+    .from(inboundEmails)
+    .where(
+      and(
+        eq(inboundEmails.senderProven, false),
+        gt(inboundEmails.createdAt, new Date(Date.now() - 60 * 60 * 1000)),
+      ),
+    );
+  return (lately?.n ?? 0) >= UNPROVEN_AN_HOUR;
+}
 
 /**
  * R5: stores an email that arrived at a Gaff address, then queues it for reading (R6). It does
@@ -22,6 +50,7 @@ export async function receiveInboundEmail(email: InboundEmail): Promise<ReceiveR
   if (!organisation) return 'unknown_recipient';
 
   return withOrg(organisation.id, async (tx) => {
+    if (await tooMany(tx, email, address.ref)) return 'too_many';
     const [stored] = await tx
       .insert(inboundEmails)
       .values({
@@ -30,6 +59,7 @@ export async function receiveInboundEmail(email: InboundEmail): Promise<ReceiveR
         providerMessageId: email.providerMessageId,
         recipient: email.recipient,
         fromAddress: email.from,
+        senderProven: email.senderProven,
         replyTo: email.replyTo ?? null,
         subject: email.subject,
         text: email.text,

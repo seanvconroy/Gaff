@@ -1,7 +1,8 @@
 import { asc, count, eq } from 'drizzle-orm';
 import { firstReply } from '@/copy/templates/first-reply';
 import { type Tx, withOrg } from '@/db/client';
-import { applications, lettings, organisations, viewingSlots } from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { applications, organisations, viewingSlots } from '@/db/schema';
 import { questionsFor } from '@/domain/criteria/criteria';
 import { TEST_RENTER } from '@/domain/enquiries/forwarding';
 import { canSendTestEnquiry } from '@/domain/lettings/setup';

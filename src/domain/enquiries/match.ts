@@ -64,14 +64,18 @@ export function matchLetting(
         ? [home.myhomeUrl]
         : [home.daftUrl, home.myhomeUrl]
     ).flatMap((url) => (url ? [advertIdFromUrl(url)].filter((id) => id !== null) : []));
-  if (enquiry.advertId) {
-    const byAdvert = lettings.filter((home) => advertsOf(home).includes(enquiry.advertId!));
-    if (byAdvert.length === 1) return byAdvert[0]!.id;
-  }
-  const said = enquiry.addressHint ?? subject.replace(/^.*?\b(?:enquiry|inquiry)\b\s*[:–-]?\s*/i, '');
-  const byAddress = lettings.filter(
-    (home) => !(enquiry.advertId && advertsOf(home).length > 0) && isThisHome(said, home),
-  );
+  const byAdvert = enquiry.advertId
+    ? lettings.filter((home) => advertsOf(home).includes(enquiry.advertId!))
+    : [];
+  if (byAdvert.length === 1) return byAdvert[0]!.id;
+  const said =
+    enquiry.addressHint ?? subject.replace(/^.*?\b(?:enquiry|inquiry)\b\s*[:–-]?\s*/i, '');
+  // Two homes under one advert are told apart by the address.
+  const possible =
+    byAdvert.length > 1
+      ? byAdvert
+      : lettings.filter((home) => !(enquiry.advertId && advertsOf(home).length > 0));
+  const byAddress = possible.filter((home) => isThisHome(said, home));
   return byAddress.length === 1 ? byAddress[0]!.id : null;
 }
 

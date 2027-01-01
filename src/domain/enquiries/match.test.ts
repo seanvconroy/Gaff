@@ -67,6 +67,19 @@ describe('R6: matching an enquiry to a home', () => {
     ).toBe('ranelagh');
   });
 
+  it('tells two homes under one advert apart by the address', () => {
+    const shared = lettings.map((home) => ({
+      ...home,
+      daftUrl: 'https://www.daft.ie/for-rent/new-homes/5550001',
+    }));
+    const ask = (addressHint: string) =>
+      matchLetting({ advertId: '5550001', addressHint }, '', shared);
+    expect(ask('12 Ranelagh Road, Dublin 6')).toBe(
+      lettings.find((home) => home.addressLine1 === '12 Ranelagh Road')!.id,
+    );
+    expect(ask('Somewhere else')).toBeNull();
+  });
+
   it('never matches by address a home whose own advert on that portal is another one', () => {
     const enquiry = { advertId: '999999', addressHint: '12 Ranelagh Road, Dublin 6' };
     expect(matchLetting({ ...enquiry, portal: 'daft' }, '', lettings)).toBeNull();

@@ -100,7 +100,8 @@ function advertUrlFrom(text: string, portal: Portal): string | null {
 function rentFrom(text: string): { cents: number; line: number } | null {
   const lines = text.split('\n');
   for (const [line, words] of lines.entries()) {
-    if (MESSAGE_LABELS.some((label) => new RegExp(`^\\s*${label}\\s*(:|$)`, 'i').test(words))) break;
+    if (MESSAGE_LABELS.some((label) => new RegExp(`^\\s*${label}\\s*(:|$)`, 'i').test(words)))
+      break;
     const rent =
       /^\s*(?:(?:from|rent|price)\s*:?\s*)?€\s?(\d{1,3}(?:,\d{3})+|\d{3,5})(?:\.(\d{2}))?\s*(?:\/\s*month|(?:per|a) month|p\.?c?\.?m\.?|monthly)\b/i.exec(
         words,

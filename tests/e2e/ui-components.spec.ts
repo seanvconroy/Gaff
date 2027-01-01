@@ -31,6 +31,8 @@ async function open(page: Page, path = '/dev/ui', viewport = desktop): Promise<v
   await page.clock.setFixedTime(NOW);
   await page.setViewportSize(viewport);
   await page.goto(path);
+  // Drawn, not only loaded, before anything on it is measured.
+  await expect(page.locator('h1').first()).toBeVisible();
 }
 
 const focused = (page: Page) => page.locator(':focus');

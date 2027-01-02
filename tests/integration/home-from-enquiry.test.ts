@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { db, withOrg } from '@/db/client';
 import {
@@ -241,7 +241,8 @@ describe('Gaff’s team switch the new letting side on', () => {
       tx
         .select({ data: events.data, actorType: events.actorType })
         .from(events)
-        .where(eq(events.type, 'organisation.new_letting_set')),
+        .where(eq(events.type, 'organisation.new_letting_set'))
+        .orderBy(asc(events.id)),
     );
     expect(log).toEqual([
       { data: { on: true }, actorType: 'staff' },
@@ -261,7 +262,8 @@ describe('Gaff answers for a home only once someone says so', () => {
       tx
         .select({ data: events.data, actorId: events.actorId })
         .from(events)
-        .where(and(eq(events.lettingId, lettingId), eq(events.type, 'letting.answering_changed'))),
+        .where(and(eq(events.lettingId, lettingId), eq(events.type, 'letting.answering_changed')))
+        .orderBy(asc(events.id)),
     );
     expect(log).toEqual([
       { data: { answering: 'on' }, actorId: member.userId },

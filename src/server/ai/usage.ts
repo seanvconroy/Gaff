@@ -172,8 +172,9 @@ export async function runAi<T>(input: {
     reply = await input.call(ai);
   } catch (error) {
     const outcome = error instanceof AiCallError ? error.kind : 'error';
-    // The kind of failure only: never the text, or the provider's message (rule 8).
-    console.error(`The AI's ${input.task} task failed (${outcome}); people take over`);
+    // The kind of failure and its code only: never the text, or the provider's message (rule 8).
+    const reason = error instanceof AiCallError && error.reason ? `, ${error.reason}` : '';
+    console.error(`The AI's ${input.task} task failed (${outcome}${reason}); people take over`);
     return stop(outcome, { latencyMs: Date.now() - started });
   }
   const latencyMs = Date.now() - started;

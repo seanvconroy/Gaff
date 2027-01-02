@@ -30,6 +30,8 @@ export class AiCallError extends Error {
   constructor(
     readonly kind: 'timeout' | 'error',
     options?: { cause?: unknown },
+    /** Why, as a fixed code that is safe to log: '401 authentication_error'. */
+    readonly reason: string | null = null,
   ) {
     super(kind === 'timeout' ? 'The AI took too long' : 'The AI call failed', options);
     this.name = 'AiCallError';

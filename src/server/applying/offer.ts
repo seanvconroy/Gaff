@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   availableAgainLetter,
@@ -65,12 +65,14 @@ const actorOf = (decision: PersonDecision) =>
     ? { type: 'person' as const, userId: decision.decidedBy.userId }
     : { type: 'landlord' as const, landlordId: decision.decidedBy.landlordId };
 
+/** In the order they applied, which is the order they're shown in. */
 const appliedIn = async (tx: Tx, lettingId: string) =>
   (
     await tx
       .select({ id: applications.id })
       .from(applications)
       .where(and(eq(applications.lettingId, lettingId), eq(applications.status, 'applied')))
+      .orderBy(asc(applications.appliedAt), asc(applications.createdAt))
   ).map((each) => each.id);
 
 /**

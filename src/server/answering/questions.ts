@@ -71,7 +71,8 @@ export async function knownAnswerIn(
   asked: ToAnswer,
 ): Promise<{ answer: string; factId: string | null } | null> {
   if (asked.waits !== 'no_facts') return null;
-  const said = fixedAnswerFor(asked.question) ?? answerFromHome(asked.question, home.home);
+  const said =
+    fixedAnswerFor(asked.question) ?? answerFromHome(asked.question, home.home, home.offered);
   if (said) return { answer: said, factId: null };
   const topic = topicOf(asked.question);
   if (topic) {

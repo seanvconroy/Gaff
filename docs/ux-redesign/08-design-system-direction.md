@@ -215,6 +215,7 @@ Every component adapts between phone and desktop. "Status" says whether it exist
 | **Exchange** | What someone asks and what they're told, as an example | Two speech bubbles on the quiet fill, and when the answer came | Same | New (`src/ui/Exchange`) |
 | **Task card** | One home on the new letting side, and the one thing it needs | A pill, the address, what has happened as the heading, a line, then at most one button with a quiet one under it | Same, in a 640px column | New (`src/ui/TaskCard`) |
 | **Time choices** | A renter picking one viewing time | A grid of times, three across, one picked | Same | New (`src/ui/TimeChoices`) |
+| **Households** | Who is applying for a home, in the order they applied; each row opens the one thing to do with it | Avatar, names, what they told us and their own words, hairlines between | Same | New (`src/ui/Households`) |
 | **Day times** | Who is coming at each time of a viewing | A time and its names a row, hairlines between | Same | New (`src/ui/DayTimes`) |
 | **Answer list** | One question answered in one tap | Full-width rows, each a button that sends | Same | New (`src/ui/AnswerList`) |
 | **File slot** | One file with a name of its own (a BER certificate) | Its name, which opens it, and "Add" or "Change" and "Remove" | Same | New (`src/ui/FileSlot`) |

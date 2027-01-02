@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { applyingCopy } from '@/copy/applying';
 import { enquiryPageCopy as copy } from '@/copy/enquiry-page';
 import { homeLine } from '@/copy/templates/letters';
 import type { RenterAnswers } from '@/domain/criteria/answers';
@@ -10,6 +11,7 @@ import {
   toldLine,
   toldQuestions,
 } from '@/domain/enquiries/told';
+import type { ApplyingStanding } from '@/domain/applying/applying';
 import { paperLabel, paperPath } from '@/domain/home-papers/papers';
 import type { ViewingStanding } from '@/domain/viewings/places';
 import {
@@ -26,10 +28,13 @@ import { AskSheet } from '@/ui/AskSheet';
 import { ButtonLink, buttonProps } from '@/ui/Button';
 import { EnquiryFrame, Told } from '@/ui/EnquiryFrame';
 import { SubmitButton } from '@/ui/SubmitButton';
+import { stayAction, withdrawAction } from './applying-actions';
 import { AnotherDay } from './_enquiry/AnotherDay';
+import { Apply } from './_enquiry/Apply';
 import { ChangeTold } from './_enquiry/ChangeTold';
 import { KeepProfile } from './_enquiry/KeepProfile';
 import styles from './_enquiry/enquiry.module.css';
+import { Leave } from './_enquiry/Leave';
 import { PickTime } from './_enquiry/PickTime';
 import {
   anotherTimeAction,
@@ -74,7 +79,7 @@ export function EnquiryPage({
   offersProfile: boolean;
   kept: 'yes' | 'no' | null;
 }) {
-  const { home, answers, viewing } = page;
+  const { home, answers, viewing, applying } = page;
   const { from } = home;
   const { address } = home.home;
   const who = [from.name, from.licence ? `PSRA ${from.licence}` : null].filter(Boolean).join(', ');
@@ -95,6 +100,29 @@ export function EnquiryPage({
     },
     photo: home.home.photo,
   };
+  if (applying.standing) {
+    const { at } = applying.standing;
+    const step = { applied: 2, offered: 3 }[at as 'applied' | 'offered'];
+    const says = sayApplying(applying.standing);
+    return (
+      <EnquiryFrame
+        {...shared}
+        progress={step ? { step, of: STEPS, name: copy.progress(step, STEPS) } : undefined}
+        address={address}
+        title={says.title}
+        line={says.line}
+        action={
+          <>
+            {says.action}
+            {applying.isMember ? null : ask}
+          </>
+        }
+      >
+        {says.body}
+        {told}
+      </EnquiryFrame>
+    );
+  }
   if (!viewing) {
     const kept = toldLine(fromProfile, irishToday(), { sayNoPets: true });
     return (
@@ -128,10 +156,12 @@ export function EnquiryPage({
     );
   }
   const says = sayAt(viewing.standing);
+  // Applying starts here: nothing is asked of them yet but whether they'd like to.
+  const isApplying = viewing.standing.at === 'came';
   return (
     <EnquiryFrame
       {...shared}
-      progress={{ step: 1, of: STEPS, name: copy.progress(1, STEPS) }}
+      progress={isApplying ? undefined : { step: 1, of: STEPS, name: copy.progress(1, STEPS) }}
       address={address}
       title={says.title}
       line={says.line}
@@ -240,7 +270,18 @@ export function EnquiryPage({
           ),
         };
       case 'came':
-        return { title: copy.came.title, line: copy.came.line(from.person) };
+      case 'past':
+        return {
+          title: applyingCopy.apply.title,
+          body: (
+            <Apply
+              token={token}
+              name={page.application.fullName}
+              email={page.application.email}
+              isAlone={page.application.answers.occupants === 1}
+            />
+          ),
+        };
       case 'missed':
         return {
           title: copy.missed.title,
@@ -251,6 +292,51 @@ export function EnquiryPage({
             </form>
           ),
         };
+    }
+  }
+
+  /** From "You've applied" on: what they're waiting for, or what they can do about a no. */
+  function sayApplying(standing: ApplyingStanding): Says {
+    const { others, isMember } = applying;
+    const leave = (from: 'applied' | 'offered') => (
+      <Leave
+        from={isMember ? 'member' : from}
+        others={others}
+        leave={withdrawAction.bind(null, token)}
+      />
+    );
+    const body = others ? <Told question={applyingCopy.household} answer={others} /> : null;
+    switch (standing.at) {
+      case 'applied':
+        return {
+          title: applyingCopy.applied.title,
+          line: applyingCopy.applied.line(from.person, from.owner),
+          body,
+          action: leave('applied'),
+        };
+      case 'offered':
+        return {
+          title: applyingCopy.offered.title,
+          line: applyingCopy.offered.line(from.person),
+          body,
+          action: leave('offered'),
+        };
+      case 'someone_else':
+        return standing.stays
+          ? applyingCopy.stays
+          : {
+              title: applyingCopy.someoneElse.title,
+              line: applyingCopy.someoneElse.line,
+              action: (
+                <form action={stayAction.bind(null, token)}>
+                  <SubmitButton fullWidth>{applyingCopy.someoneElse.button}</SubmitButton>
+                </form>
+              ),
+            };
+      case 'none_chosen':
+        return applyingCopy.noneChosen;
+      case 'withdrawn':
+        return applyingCopy.withdrawn;
     }
   }
 

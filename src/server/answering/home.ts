@@ -8,6 +8,7 @@ import { mayHaveLogo } from '@/domain/organisations/logo';
 import { licenceToShow } from '@/domain/organisations/go-live-gate';
 import { env } from '@/lib/env';
 import { photoHref } from '@/ports/photo-store';
+import { offeredIn } from '@/server/applying/state';
 import { papersIn } from '@/server/home-cards/papers';
 import { showingOrder } from '@/server/lettings/queries';
 
@@ -23,6 +24,8 @@ export interface AnsweringHome {
   mayWrite: boolean;
   from: LetterFrom;
   home: LetterHome;
+  /** Somebody has been chosen, and it's offered to them. */
+  offered: boolean;
 }
 
 const PHOTO_WIDTH = 1200;
@@ -87,6 +90,7 @@ export async function answeringHomeIn(tx: Tx, lettingId: string): Promise<Answer
       photo: cover ? photoAt(cover, PHOTO_WIDTH) : null,
       papers: await papersIn(tx, lettingId),
     },
+    offered: (await offeredIn(tx, lettingId)) !== null,
   };
 }
 

@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, isNull, notExists, sql } from 'drizzle-orm';
+import { ALREADY_OFFERED_TEMPLATE, alreadyOfferedLetter } from '@/copy/templates/applying-letters';
 import {
   firstLetter,
   FIRST_LETTER_TEMPLATE,
@@ -61,6 +62,14 @@ export type LetterKind = Extract<
   | 'booking_confirmation'
   | 'reminder'
   | 'did_you_come'
+  | 'apply_invitation'
+  | 'application_received'
+  | 'household_added'
+  | 'household_changed'
+  | 'offer'
+  | 'not_chosen'
+  | 'offer_ended'
+  | 'available_again'
 >;
 
 export async function queueLetter(
@@ -120,6 +129,15 @@ export async function sendFirstLetterIn(
     .where(and(eq(messages.applicationId, applicationId), eq(messages.kind, 'first_letter')))
     .limit(1);
   if (already) return false;
+  if (home.offered) {
+    await queueLetter(tx, application, {
+      kind: 'first_letter',
+      templateKey: ALREADY_OFFERED_TEMPLATE,
+      author: 'template',
+      written: alreadyOfferedLetter(await letterParts(tx, home, application)),
+    });
+    return true;
+  }
   const enquiries = await tx
     .select({ id: messages.id, body: messages.body })
     .from(messages)

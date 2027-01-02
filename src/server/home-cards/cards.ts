@@ -23,6 +23,7 @@ import {
 } from '@/domain/home-cards/card';
 import type { Letter } from '@/domain/messages/letter';
 import { previewFirstLetterIn, sendWaitingLettersIn } from '@/server/answering/letters';
+import { applyingFactsIn } from '@/server/applying/landlord';
 import { coverPhotoHrefsIn } from '@/server/lettings/queries';
 import type { Member } from '@/server/auth/member';
 import { processInboundEmailIn } from '@/server/enquiries/process';
@@ -217,6 +218,10 @@ export async function myHomes(member: Member, now = new Date()): Promise<MyHomes
               : null,
             answered: last ? { who: firstNameOf(last.name), seconds: last.seconds } : null,
             viewings: answering === 'on' ? viewingFacts(await viewingsIn(tx, home.id), now) : null,
+            applying:
+              answering === 'on'
+                ? await applyingFactsIn(tx, home.id, organisation?.kind === 'private_landlord')
+                : null,
           },
           now,
         ),

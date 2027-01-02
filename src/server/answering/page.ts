@@ -5,6 +5,13 @@ import { firstNameOf } from '@/domain/accounts/first-run';
 import type { RenterAnswers } from '@/domain/criteria/answers';
 import { type RenterViewing, renterViewingOf } from '@/server/home-viewings/renter';
 import { viewingsIn } from '@/server/home-viewings/state';
+import {
+  holderIn,
+  holderOfIn,
+  openRenterLink,
+  type RenterApplying,
+  renterApplyingIn,
+} from '@/server/applying/apply';
 import { resolveAccessLink } from '@/server/access/links';
 import { askedFor } from '@/copy/enquiry-page';
 import { askOnPage, askToViewIn } from './answer';
@@ -19,14 +26,34 @@ export interface HomePage {
   application: { id: string; fullName: string; email: string; answers: RenterAnswers };
   /** Where they stand with viewings. Null until they've asked to view. */
   viewing: RenterViewing | null;
+  /** Where they stand with applying, which says it all once it has anything to say. */
+  applying: RenterApplying;
   /** What they've asked that has an answer, oldest first. */
   answers: Array<{ question: string; answer: string }>;
 }
 
 /** Null where the link has ended, or its home was added to Gaff the old way. */
 export async function homePageFor(token: string, now = new Date()): Promise<HomePage | null> {
-  const link = await resolveAccessLink(token, 'renter');
-  return link ? homePageOf(link.organisationId, link.subjectId, now) : null;
+  const link = await openRenterLink(token);
+  if (!link) return null;
+  if (!link.isMember) return homePageOf(link.organisationId, link.subjectId, now);
+  return withOrg(link.organisationId, async (tx) => {
+    const holder = await holderOfIn(tx, link);
+    const home = holder ? await answeringHomeIn(tx, holder.application.lettingId) : null;
+    if (!holder?.member || !home) return null;
+    const applying = await renterApplyingIn(tx, holder, home.offered);
+    if (!applying.standing) return null;
+    const { fullName } = holder.member;
+    // What the person who applied has asked, and the address they gave, stay theirs.
+    return {
+      home,
+      renter: firstNameOf(fullName),
+      application: { id: holder.application.id, fullName, email: '', answers: {} },
+      viewing: null,
+      applying,
+      answers: [],
+    };
+  });
 }
 
 /** The same page, for a renter's own list of enquiries. */
@@ -62,6 +89,7 @@ export async function homePageOf(
       viewing: application.askedToViewAt
         ? renterViewingOf(await viewingsIn(tx, application.lettingId), application.id, now)
         : null,
+      applying: await renterApplyingIn(tx, await holderIn(tx, application), home.offered),
       answers: answers.map(({ question, answer }) => ({ question, answer: answer! })),
     };
   });

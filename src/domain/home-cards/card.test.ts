@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { cardFor, quickly, type ViewingFacts, type WaitingQuestion } from './card';
+import {
+  cardFor,
+  quickly,
+  type ApplyingFacts,
+  type ViewingFacts,
+  type WaitingQuestion,
+} from './card';
 
 const asked = (over: Partial<WaitingQuestion> = {}): WaitingQuestion => ({
   id: 'q1',
@@ -14,6 +20,7 @@ const on = { answering: 'on' as const, asked: ['Priya'] };
 describe('A home’s card shows the one thing that needs someone', () => {
   it('a new home asks one question, and says who asked', () => {
     expect(cardFor({ answering: 'waiting', asked: ['Priya'] })).toEqual({
+      hasApplications: false,
       needsYou: true,
       pill: 'New enquiry',
       title: 'Priya just asked about this home',
@@ -144,7 +151,7 @@ describe('A home’s card shows the one thing that needs someone', () => {
       title: 'Saturday 13 February',
       line: '3 booked, 9 picking a time, 7 waiting for another.',
       primary: 'add_time',
-      quiet: 'change_viewing',
+      quiet: 'more',
       days: [
         {
           heading: null,
@@ -168,7 +175,7 @@ describe('A home’s card shows the one thing that needs someone', () => {
       needsYou: true,
       title: '3 more people would like to see it',
       primary: 'see_who',
-      quiet: 'change_viewing',
+      quiet: 'more',
     });
     expect(card({ coming, toDecide: 1 }).title).toBe('1 more person would like to see it');
     const toMark = {
@@ -186,6 +193,78 @@ describe('A home’s card shows the one thing that needs someone', () => {
       title: '2 people are waiting for a time',
       primary: 'set_viewing',
     });
-    expect(card({ came: 4 }).title).toBe('4 people came to see it');
+    expect(card({ came: 4 })).toMatchObject({
+      title: '4 people came',
+      line: 'They’ve all been asked if they’d like to apply.',
+    });
+  });
+
+  describe('choosing', () => {
+    const quiet: ApplyingFacts = {
+      owner: false,
+      applied: 0,
+      fresh: 0,
+      offered: null,
+      saidNo: false,
+      noneChosen: false,
+      landlord: null,
+      asked: false,
+      unreached: false,
+    };
+    const choosing = (over: Partial<ApplyingFacts>, viewings: Partial<ViewingFacts> = {}) =>
+      cardFor(
+        { ...on, viewings: { ...none, came: 4, ...viewings }, applying: { ...quiet, ...over } },
+        now,
+      );
+
+    it('an owner chooses, and an agent sends them to the landlord', () => {
+      expect(choosing({ owner: true, applied: 2, fresh: 2 })).toMatchObject({
+        needsYou: true,
+        title: '2 applications',
+        primary: 'choose',
+        hasApplications: true,
+      });
+      expect(choosing({ applied: 1, fresh: 1 }, { toDecide: 2 })).toMatchObject({
+        title: '1 application',
+        line: '2 people are waiting to see it.',
+        primary: 'see_applications',
+      });
+    });
+
+    it('waits for the landlord, and says when there’s a new one or they weren’t reached', () => {
+      const sent = { applied: 3, landlord: 'Declan', asked: true };
+      expect(choosing(sent)).toMatchObject({
+        needsYou: false,
+        title: 'Declan is choosing',
+        line: '3 applications.',
+        primary: null,
+      });
+      expect(choosing(sent, { toDecide: 1 }).title).toBe('1 person would like to see it');
+      expect(choosing({ ...sent, fresh: 1 }).title).toBe('1 new application');
+      expect(choosing({ ...sent, unreached: true })).toMatchObject({
+        needsYou: true,
+        title: 'Our email didn’t reach Declan',
+        primary: 'check_landlord',
+      });
+    });
+
+    it('says who it’s offered to, and when that came to nothing', () => {
+      expect(
+        choosing({ applied: 0, offered: { who: 'Ana and Luís', phone: '0871234567' } }),
+      ).toMatchObject({
+        needsYou: false,
+        title: 'It’s offered to Ana and Luís',
+        line: 'Everyone has been told. You can ring them on 087 123 4567.',
+        quiet: 'choose_again',
+      });
+      expect(choosing({ saidNo: true, applied: 1, landlord: 'Declan', asked: true }).line).toBe(
+        'The last offer was turned down. 1 application.',
+      );
+      expect(choosing({ saidNo: true })).toMatchObject({
+        title: 'The offer was turned down',
+        primary: 'set_viewing',
+      });
+      expect(choosing({ noneChosen: true }).title).toBe('Nobody was chosen');
+    });
   });
 });

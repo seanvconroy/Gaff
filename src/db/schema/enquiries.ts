@@ -14,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { RenterAnswers } from '@/domain/criteria/answers';
+import { passedOverReasons } from '@/domain/applying/applying';
 import type { Letter } from '@/domain/messages/letter';
 import { users } from './auth';
 import { createdAt, tenantPolicy, updatedAt } from './columns';
@@ -79,8 +80,13 @@ export const linkPurposes = [
   'landlord',
   'referee',
   'landlord_approval',
-  /** A landlord's own page to choose who is offered the home: their press is their decision. */
+  /**
+   * A landlord's own page to choose who is offered the home: their press is their decision. Its
+   * subject is their row in `home_landlords`, so each of two owners has a link of their own.
+   */
   'landlord_choice',
+  /** Someone moving in with whoever enquired: their row in `household_members`. */
+  'household_member',
 ] as const;
 export type LinkPurpose = (typeof linkPurposes)[number];
 
@@ -174,6 +180,13 @@ export const applications = pgTable(
     viewingRemindAt: timestamp({ withTimezone: true }),
     /** They said none of the times set by then suit. Times set later are offered to them. */
     cantMakeViewingsAt: timestamp({ withTimezone: true }),
+    /** The new letting side: a few words with their application, if they like. */
+    words: text(),
+    /** When the home was offered to them. */
+    offeredAt: timestamp({ withTimezone: true }),
+    /** Told no, and why; and when they asked to stay on the list in case that changes. */
+    passedOver: text({ enum: passedOverReasons }),
+    staysOnListAt: timestamp({ withTimezone: true }),
     deleteAfter: date({ mode: 'string' }),
     personalDataDeletedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),

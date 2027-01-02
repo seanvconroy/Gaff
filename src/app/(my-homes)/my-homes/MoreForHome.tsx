@@ -1,7 +1,8 @@
 'use client';
 
-import { CalendarPlus, CalendarX, CircleOff, FastForward, House } from 'lucide-react';
+import { CalendarPlus, CalendarX, CircleOff, FastForward, House, Users } from 'lucide-react';
 import { useTransition } from 'react';
+import { choosingCopy } from '@/copy/choosing';
 import { viewingCardCopy as copy } from '@/copy/set-viewing';
 import { Menu, MenuItem } from '@/ui/Menu';
 
@@ -9,11 +10,13 @@ import { Menu, MenuItem } from '@/ui/Menu';
 export function MoreForHome({
   id,
   address,
+  hasApplications,
   switchOff,
   finish,
 }: {
   id: string;
   address: string;
+  hasApplications: boolean;
   switchOff: (formData: FormData) => Promise<void>;
   /** Testing only: the viewings have just finished. */
   finish?: () => Promise<void>;
@@ -21,6 +24,11 @@ export function MoreForHome({
   const [, start] = useTransition();
   return (
     <Menu label={copy.menu(address)}>
+      {hasApplications ? (
+        <MenuItem icon={Users} href={`/my-homes/${id}/applications`}>
+          {choosingCopy.card.applications}
+        </MenuItem>
+      ) : null}
       <MenuItem icon={CalendarPlus} href={`/my-homes/${id}/viewing`}>
         {copy.addTime}
       </MenuItem>

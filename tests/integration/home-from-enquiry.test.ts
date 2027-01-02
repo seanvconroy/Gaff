@@ -7,6 +7,7 @@ import {
   decisions,
   events,
   inboundEmails,
+  homeLandlords,
   landlords,
   lettings,
   messages,
@@ -317,12 +318,16 @@ describe('A landlord’s choice on their own link is theirs (rule 1)', () => {
         })
         .returning({ id: landlords.id });
       await tx.update(lettings).set({ landlordId: landlord!.id }).where(eq(lettings.id, lettingId));
+      const [owns] = await tx
+        .insert(homeLandlords)
+        .values({ organisationId: member.organisationId, lettingId, landlordId: landlord!.id })
+        .returning({ id: homeLandlords.id });
       return {
         landlordId: landlord!.id,
         token: await createAccessLink(tx, {
           organisationId: member.organisationId,
           purpose: 'landlord_choice',
-          subjectId: lettingId,
+          subjectId: owns!.id,
         }),
       };
     });

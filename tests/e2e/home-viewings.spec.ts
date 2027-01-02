@@ -255,7 +255,9 @@ test('From asking to view to who came, on both sides', async ({ page, browser })
   await came.getByRole('button', { name: 'Done' }).click();
   await expect(came).toBeHidden();
   await priya.page.reload();
-  await expect(priya.page.getByRole('heading', { name: 'Thanks for coming' })).toBeVisible();
+  await expect(
+    priya.page.getByRole('heading', { name: 'Would you like to live here?' }),
+  ).toBeVisible();
   await expectAccessible(priya.page);
   await tom.page.reload();
   await expect(tom.page.getByRole('heading', { name: 'Sorry we missed you' })).toBeVisible();

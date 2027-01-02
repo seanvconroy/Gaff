@@ -1,6 +1,7 @@
 import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Tx } from '@/db/client';
 import { applications, bookings, lettings, viewingSessions, viewingSlots } from '@/db/schema';
+import { joinedIn } from '@/server/applying/state';
 import { canStillBook, type Viewer, type ViewingTime } from '@/domain/viewings/places';
 
 /** Everyone who has asked to view a home, in the order they asked. */
@@ -67,6 +68,7 @@ export async function viewingsIn(tx: Tx, lettingId: string): Promise<Viewings> {
       ),
     )
     .orderBy(asc(applications.askedToViewAt), asc(applications.createdAt));
+  const joined = await joinedIn(tx, lettingId);
   const slots = await tx
     .select({
       id: viewingSlots.id,
@@ -99,7 +101,12 @@ export async function viewingsIn(tx: Tx, lettingId: string): Promise<Viewings> {
     return [{ ...place, status, sessionId, startsAt, endsAt, marked: markedBy !== null }];
   });
   return {
-    people: people.map((person) => ({ ...person, askedAt: person.askedAt! })),
+    // Someone in another person's application has seen it, or is happy not to.
+    people: people.map((person) => ({
+      ...person,
+      askedAt: person.askedAt!,
+      status: joined.has(person.id) ? 'applied' : person.status,
+    })),
     times: slots.map((slot) => ({
       ...slot,
       booked: booked.filter((place) => place.slotId === slot.id && place.status === 'booked')

@@ -1,6 +1,8 @@
 import { type ToldQuestion, stillToAsk } from '@/domain/enquiries/told';
 import type { RenterAnswers } from '@/domain/criteria/answers';
+import { applyingLine } from './applying';
 import { formatDate, formatDateTime } from '@/lib/format';
+import type { RenterApplying } from '@/server/applying/apply';
 import type { RenterViewing } from '@/server/home-viewings/renter';
 
 /** The words on a renter's own page on the new letting side. */
@@ -80,10 +82,6 @@ export const enquiryPageCopy = {
     yes: 'Yes',
     no: 'No',
   },
-  came: {
-    title: 'Thanks for coming',
-    line: (person: string) => `${person} will be in touch about what’s next.`,
-  },
   missed: {
     title: 'Sorry we missed you',
     line: 'Would you still like to see it?',
@@ -110,8 +108,10 @@ export const askedFor = (person: string, isMessage: boolean) =>
 export function enquiryStanding(page: {
   application: { answers: RenterAnswers };
   viewing: RenterViewing | null;
+  applying: RenterApplying;
 }): { line: string; needsYou: boolean } {
-  const { viewing } = page;
+  const { viewing, applying } = page;
+  if (applying.standing) return applyingLine(applying.standing);
   if (!viewing) return { line: 'Ask to view', needsYou: true };
   const { standing, booking } = viewing;
   switch (standing.at) {
@@ -132,7 +132,8 @@ export function enquiryStanding(page: {
     case 'not_invited':
       return { line: 'Not invited to view', needsYou: false };
     case 'came':
-      return { line: 'You’ve seen it', needsYou: false };
+    case 'past':
+      return { line: 'Would you like to live here?', needsYou: true };
     case 'missed':
       return { line: 'You missed the viewing', needsYou: false };
   }

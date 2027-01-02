@@ -81,6 +81,8 @@ export const lettings = pgTable(
      */
     answering: text({ enum: answeringStates }),
     answeringChangedAt: timestamp({ withTimezone: true }),
+    /** When its landlord was sent the applications, to choose. Cleared when nobody is chosen. */
+    landlordAskedAt: timestamp({ withTimezone: true }),
     addressLine1: text().notNull(),
     addressLine2: text(),
     area: text(),
@@ -280,6 +282,26 @@ export const lettings = pgTable(
     ),
     tenantPolicy(),
   ],
+).enableRLS();
+
+/**
+ * Who owns a home an agent is letting, on the new letting side. Two people can own one home, and
+ * either can choose who is offered it. `lettings.landlord_id` is the first of them.
+ */
+export const homeLandlords = pgTable(
+  'home_landlords',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    organisationId: organisationId(),
+    lettingId: uuid()
+      .notNull()
+      .references(() => lettings.id, { onDelete: 'cascade' }),
+    landlordId: uuid()
+      .notNull()
+      .references(() => landlords.id),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('home_landlords_once').on(t.lettingId, t.landlordId), tenantPolicy()],
 ).enableRLS();
 
 /**

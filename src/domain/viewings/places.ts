@@ -181,7 +181,9 @@ export type ViewingStanding =
   /** Their viewing is over, and nobody has said whether they came. */
   | { at: 'did_you_come' }
   | { at: 'came' }
-  | { at: 'missed' };
+  | { at: 'missed' }
+  /** They've applied, been offered it, or heard no: viewings have nothing more to say. */
+  | { at: 'past' };
 
 export function viewingStanding(
   person: Viewer,
@@ -213,7 +215,9 @@ export function viewingStanding(
       return person.cantMakeAt && timesFor(person, times, now).length === 0
         ? { at: 'cant', again: timesFor({ cantMakeAt: null }, times, now).length > 0 }
         : { at: 'waiting' };
-    default:
+    case 'enquired':
       return { at: 'asked' };
+    default:
+      return { at: 'past' };
   }
 }

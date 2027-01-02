@@ -27,6 +27,28 @@ export interface HomeFacts {
   /** The last to be answered, and how many seconds after they asked. */
   answered?: { who: string; seconds: number } | null;
   viewings?: ViewingFacts | null;
+  applying?: ApplyingFacts | null;
+}
+
+/** Who is applying for a home, and where choosing has got to. */
+export interface ApplyingFacts {
+  /** They let their own home, so they choose themselves. */
+  owner: boolean;
+  applied: number;
+  /** Applied since the landlord was sent them: all of them, before that. */
+  fresh: number;
+  /** The household it's offered to: "Ana and Luís", and the number of whoever applied. */
+  offered: { who: string; phone: string | null } | null;
+  /** Somebody who was chosen turned it down. */
+  saidNo: boolean;
+  /** Everyone who had applied was passed over. */
+  noneChosen: boolean;
+  /** "Declan": whoever owns the home, once an agent has said. */
+  landlord: string | null;
+  /** They've been sent the applications. */
+  asked: boolean;
+  /** Our email to them failed. */
+  unreached: boolean;
 }
 
 /** One day's viewings: each time, and who has it. */
@@ -67,8 +89,19 @@ export interface HomeCard {
   title: string;
   line: string | null;
   /** The one button, and the quiet link under it. */
-  primary: 'switch_on' | 'set_viewing' | 'see_who' | 'add_time' | null;
-  quiet: 'switch_off' | 'not_now' | 'change_viewing' | null;
+  primary:
+    | 'switch_on'
+    | 'set_viewing'
+    | 'see_who'
+    | 'add_time'
+    | 'choose'
+    | 'see_applications'
+    | 'check_landlord'
+    | null;
+  /** `more`: the rest of what can be done is behind the card's menu. */
+  quiet: 'switch_off' | 'not_now' | 'more' | 'choose_again' | null;
+  /** There are applications to look at, whatever else the card says. */
+  hasApplications: boolean;
   /** The viewings coming up. */
   days: CardDay[];
   /** "Who came?": everyone who was booked, ticked to start with. */
@@ -149,13 +182,12 @@ function questionCard({ id, who, phone, question, waits }: WaitingQuestion) {
   }
 }
 
+type Card = Partial<HomeCard> & { title: string };
+
 const people = (n: number) => (n === 1 ? '1 person' : `${n} people`);
 
 /** What a home's viewings need, or show. Null while nobody has asked for one. */
-function viewingCard(
-  facts: ViewingFacts,
-  now: Date,
-): (Partial<HomeCard> & { title: string }) | null {
+function viewingCard(facts: ViewingFacts, now: Date): Card | null {
   const { toDecide, picking, withoutTime, coming, toMark, came } = facts;
   if (toMark) {
     return {
@@ -182,7 +214,7 @@ function viewingCard(
           ? `${toDecide === 1 ? '1 more person' : `${toDecide} more people`} would like to see it`
           : `${people(toDecide)} would like to see it`,
       primary: days.length > 0 ? 'see_who' : 'set_viewing',
-      quiet: days.length > 0 ? 'change_viewing' : 'switch_off',
+      quiet: days.length > 0 ? 'more' : 'switch_off',
       days,
     };
   }
@@ -198,7 +230,7 @@ function viewingCard(
       title: coming.length > 1 ? `${coming.length} viewings` : formatDate(first.startsAt, now),
       line: line.length > 0 ? `${line.join(', ')}.` : null,
       primary: withoutTime > 0 ? 'add_time' : null,
-      quiet: 'change_viewing',
+      quiet: 'more',
       days,
     };
   }
@@ -210,7 +242,92 @@ function viewingCard(
       quiet: 'switch_off',
     };
   }
-  return came > 0 ? { title: `${people(came)} came to see it`, quiet: 'switch_off' } : null;
+  return came > 0
+    ? {
+        title: `${people(came)} came`,
+        line: `${came === 1 ? 'They’ve' : 'They’ve all'} been asked if they’d like to apply.`,
+        quiet: 'switch_off',
+      }
+    : null;
+}
+
+const applications = (n: number) => (n === 1 ? '1 application' : `${n} applications`);
+
+/**
+ * What choosing needs, or shows. `waiting` is for when nothing else on the card needs anybody:
+ * the landlord has the applications, or nobody was chosen.
+ */
+function applyingCard(
+  facts: ApplyingFacts,
+  toDecide: number,
+): { now: Card | null; waiting: Card | null } {
+  const { owner, applied, fresh, offered, saidNo, noneChosen, landlord, asked, unreached } = facts;
+  if (offered) {
+    return {
+      now: {
+        title: `It’s offered to ${offered.who}`,
+        line: offered.phone
+          ? `Everyone has been told. You can ring them on ${spaced(offered.phone)}.`
+          : 'Everyone has been told.',
+        quiet: 'choose_again',
+      },
+      waiting: null,
+    };
+  }
+  const fell = saidNo ? 'The last offer was turned down.' : null;
+  if (applied > 0) {
+    if (asked && unreached) {
+      return {
+        now: {
+          needsYou: true,
+          title: `Our email didn’t reach ${landlord ?? 'the landlord'}`,
+          primary: 'check_landlord',
+          quiet: 'more',
+        },
+        waiting: null,
+      };
+    }
+    if (owner || fresh > 0) {
+      const others =
+        toDecide > 0
+          ? `${people(toDecide)} ${toDecide === 1 ? 'is' : 'are'} waiting to see it.`
+          : null;
+      return {
+        now: {
+          needsYou: true,
+          title:
+            asked && !owner
+              ? `${fresh === 1 ? '1 new application' : `${fresh} new applications`}`
+              : applications(applied),
+          line: [fell, others].filter(Boolean).join(' ') || null,
+          primary: owner ? 'choose' : 'see_applications',
+          quiet: 'more',
+        },
+        waiting: null,
+      };
+    }
+    return {
+      now: null,
+      waiting: {
+        title: `${landlord ?? 'The landlord'} is choosing`,
+        line: [fell, `${applications(applied)}.`].filter(Boolean).join(' '),
+        quiet: 'more',
+      },
+    };
+  }
+  if (saidNo || noneChosen) {
+    return {
+      now: null,
+      waiting: {
+        needsYou: true,
+        title: saidNo ? 'The offer was turned down' : 'Nobody was chosen',
+        line: saidNo ? 'Nobody else is applying.' : 'Everyone who applied has been told.',
+        primary: 'set_viewing',
+        quiet: 'switch_off',
+      },
+    };
+  }
+  return { now: null, waiting: null };
 }
 
 export function cardFor(home: HomeFacts, now = new Date()): HomeCard {
@@ -222,6 +339,7 @@ export function cardFor(home: HomeFacts, now = new Date()): HomeCard {
     reply: null,
     days: [],
     whoCame: null,
+    hasApplications: (home.applying?.applied ?? 0) > 0,
   };
   if (home.answering === 'waiting') {
     return {
@@ -265,7 +383,14 @@ export function cardFor(home: HomeFacts, now = new Date()): HomeCard {
   }
   const on = { ...nothing, pill: ANSWERING, quiet: 'switch_off' as const };
   const viewing = home.viewings ? viewingCard(home.viewings, now) : null;
-  if (viewing) return { ...on, quiet: null, ...viewing };
+  const choosing = home.applying
+    ? applyingCard(home.applying, home.viewings?.toDecide ?? 0)
+    : { now: null, waiting: null };
+  // Who came is said while it's fresh. Then choosing, then whoever still wants to see it.
+  const toMark = viewing?.whoCame ? viewing : null;
+  const isBusy = viewing && (viewing.needsYou || (viewing.days?.length ?? 0) > 0);
+  const card = toMark ?? choosing.now ?? (isBusy ? viewing : null) ?? choosing.waiting ?? viewing;
+  if (card) return { ...on, quiet: null, ...card };
   const time = home.answered ? quickly(home.answered.seconds) : null;
   return {
     ...on,

@@ -380,6 +380,7 @@ Every component the redesign named is built except the map (Q49). Each is on `/d
 | **Person card** | `PersonCard` | Applicants to choose between, a radio each: stacked on a phone, three across on a desktop |
 | **Pick list** | `PickList` | Ticking people from the ranked list, with "Why here" for each row and a divider before people who haven't answered |
 | **Time choices** | `TimeChoices` | A renter picking one viewing time |
+| **Households** | `Households` | Who is applying for a home: names, what they told us, their own words |
 | **Day times** | `DayTimes` | Who is coming at each time of a viewing |
 | **Answer list** | `AnswerList` | One question answered in one tap |
 | **File slot** | `FileSlot` | One file with a name of its own, added, opened, changed or removed |

@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { env } from '@/lib/env';
 import { requireMember } from '@/server/auth/member';
 import { type HomeCardOnScreen, myHomes, type WhichHome } from '@/server/home-cards/cards';
+import { choosingCopy } from '@/copy/choosing';
 import { connectCopy } from '@/copy/connect';
 import { viewingCardCopy } from '@/copy/set-viewing';
 import { type ConnectedInbox, connectionFor } from '@/server/mailboxes/connect';
@@ -74,10 +75,11 @@ export default async function MyHomesPage() {
                 title={card.title}
                 photo={card.photo}
                 more={
-                  card.mayAct && card.quiet === 'change_viewing' ? (
+                  card.mayAct && card.quiet === 'more' ? (
                     <MoreForHome
                       id={card.id}
                       address={card.address}
+                      hasApplications={card.hasApplications}
                       switchOff={answer.bind(null, card.id)}
                       finish={env().DEV_TOOLS ? finishViewings.bind(null, card.id) : undefined}
                     />
@@ -148,9 +150,14 @@ function actionsOf(card: HomeCardOnScreen, first: boolean): ReactNode {
     );
   }
   const viewing = `/my-homes/${card.id}/viewing`;
+  const applications = `/my-homes/${card.id}/applications`;
   const switchTo = answer.bind(null, card.id);
   const quiet =
-    card.quiet && card.quiet !== 'change_viewing' ? (
+    card.quiet === 'choose_again' ? (
+      <ButtonLink href={applications} variant="quiet" fullWidth>
+        {choosingCopy.card.someoneElse}
+      </ButtonLink>
+    ) : card.quiet && card.quiet !== 'more' ? (
       <form action={switchTo}>
         <SubmitButton variant="quiet" fullWidth name="answering" value="off">
           {card.quiet === 'not_now' ? 'Not now' : 'Switch off'}
@@ -161,7 +168,16 @@ function actionsOf(card: HomeCardOnScreen, first: boolean): ReactNode {
     <>
       {card.primary && card.primary !== 'switch_on' ? (
         <ButtonLink
-          href={card.primary === 'see_who' ? `${viewing}?more=1` : viewing}
+          href={
+            {
+              set_viewing: viewing,
+              see_who: `${viewing}?more=1`,
+              add_time: viewing,
+              choose: applications,
+              see_applications: applications,
+              check_landlord: applications,
+            }[card.primary]
+          }
           variant={card.primary === 'add_time' ? 'secondary' : variant}
           fullWidth
         >
@@ -170,6 +186,9 @@ function actionsOf(card: HomeCardOnScreen, first: boolean): ReactNode {
               set_viewing: viewingCardCopy.set,
               see_who: viewingCardCopy.seeWho,
               add_time: viewingCardCopy.addTime,
+              choose: choosingCopy.card.choose,
+              see_applications: choosingCopy.card.see,
+              check_landlord: choosingCopy.card.checkEmail,
             }[card.primary]
           }
         </ButtonLink>

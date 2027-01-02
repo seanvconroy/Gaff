@@ -90,7 +90,8 @@ export default async function RenterPage({
   const started = await homePageFor(token);
   if (started) {
     const { ask, next, kept, change } = await searchParams;
-    const person = await personOnEnquiry(token, started);
+    // Somebody added to an application has nothing of their own here for a profile to keep.
+    const person = started.application.email ? await personOnEnquiry(token, started) : null;
     return (
       <EnquiryPage
         token={token}

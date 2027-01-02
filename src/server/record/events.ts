@@ -455,6 +455,13 @@ export const eventCatalogue = {
       'not_invited',
       'viewing_off',
       'did_you_come',
+      'application_received',
+      'household_added',
+      'household_changed',
+      'not_chosen',
+      'offer_ended',
+      'available_again',
+      'landlord_choice',
       'first_reply',
       'answer',
       'operator_answer',
@@ -545,6 +552,26 @@ export const eventCatalogue = {
   'letting.landlord_link_revoked': z.object({ links: z.number().int() }),
   /** R16: someone who came to view applied (stage 5), or changed their application. */
   'application.submitted': z.object({ applicationId: z.uuid(), changed: z.boolean() }),
+  /** The new letting side: a renter isn't going ahead, before or after they were chosen. */
+  'application.withdrawn': z.object({ applicationId: z.uuid(), wasOffered: z.boolean() }),
+  'application.stays_on_list': z.object({ applicationId: z.uuid() }),
+  /** The applications were sent to whoever owns the home, to choose. */
+  'landlord.asked': z.object({ landlords: z.number().int().min(1), applied: z.number().int() }),
+  /** A person chose who is offered the home (the decision says who, and what they were shown). */
+  'household.chosen': z.object({
+    decisionId: z.uuid(),
+    applicationId: z.uuid(),
+    applied: z.number().int().min(1),
+    told: z.number().int().min(0),
+  }),
+  /** A person chose none of those who applied. */
+  'household.none_chosen': z.object({ decisionId: z.uuid(), told: z.number().int().min(0) }),
+  /** An offer came to nothing, and the home is open to everyone still on its list. */
+  'household.offer_ended': z.object({
+    applicationId: z.uuid(),
+    by: z.enum(['renter', 'person']),
+    backOnList: z.number().int().min(0),
+  }),
   /** R17: a person chose the preferred applicant and maybe a backup (a 'choose_applicants' decision). */
   'applicants.chosen': z.object({
     decisionId: z.uuid(),

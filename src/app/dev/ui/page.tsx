@@ -45,6 +45,7 @@ import { EmptyState } from '@/ui/EmptyState';
 import { ChoiceGroup, SelectField, TextArea, TextField } from '@/ui/Field';
 import { FormActions, formClass } from '@/ui/Form';
 import { Gallery } from '@/ui/Gallery';
+import { Households } from '@/ui/Households';
 import { HomeCard, HomeGrid } from '@/ui/HomeCard';
 import { Card, CardHeader } from '@/ui/Layout';
 import { Marked } from '@/ui/Marked';
@@ -1250,6 +1251,20 @@ export default function ComponentsPage() {
               >
                 3 booked, 2 picking a time.
               </TaskCard>
+            </Example>
+            <Example label="Households applying">
+              <Households
+                label="Applications"
+                households={[
+                  {
+                    id: 'ana',
+                    name: 'Ana and Luís',
+                    told: '2 people · 15 March · two years',
+                    words: 'We’d love to stay for years.',
+                  },
+                  { id: 'tom', name: 'Tom', told: '1 person · 1 April · a year', words: null },
+                ]}
+              />
             </Example>
             <Example label="A file with a name of its own">
               <FileSlot

@@ -3,6 +3,7 @@ import { ownerCopy } from '@/copy/owner';
 import { homeFrom } from '@/domain/frame/frame';
 import { DECISIONS_SHOWN } from '@/domain/landlord/owner-page';
 import { lettingParts, partReached } from '@/domain/lettings/parts';
+import { landlordChoiceFor } from '@/server/applying/landlord';
 import { landlordView, type OwnerStep } from '@/server/landlord/view';
 import { Disclosure } from '@/ui/Disclosure';
 import { Outcome } from '@/ui/Outcome';
@@ -10,6 +11,7 @@ import { PrivateFrame } from '@/ui/PrivateFrame';
 import { SegmentedProgress } from '@/ui/SegmentedProgress';
 import { SummaryList } from '@/ui/SummaryList';
 import styles from '../landlord.module.css';
+import { LandlordChoice } from './LandlordChoice';
 
 export const metadata: Metadata = { title: 'Your letting' };
 export const dynamic = 'force-dynamic';
@@ -27,6 +29,8 @@ export const dynamic = 'force-dynamic';
  */
 export default async function LandlordPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
+  const choice = await landlordChoiceFor(token);
+  if (choice) return <LandlordChoice token={token} page={choice} />;
   const now = new Date();
   const view = await landlordView(token, now);
   if (!view) {

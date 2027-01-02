@@ -92,6 +92,7 @@ export async function sweepPersonalData(
           mobileCodeHash: null,
           mobileCodeExpiresAt: null,
           answers: null,
+          words: null,
           earning: null,
           monthlyIncomeCents: null,
           personalDataDeletedAt: now,
@@ -179,6 +180,18 @@ export async function sweepPersonalData(
         .where(eq(householdMembers.applicationId, application.id))
         .returning({ id: householdMembers.id });
       if (theirHousehold.length > 0) {
+        await tx
+          .update(accessLinks)
+          .set({ revokedAt: now })
+          .where(
+            and(
+              inArray(
+                accessLinks.subjectId,
+                theirHousehold.map((each) => each.id),
+              ),
+              isNull(accessLinks.revokedAt),
+            ),
+          );
         await tx
           .update(tenancySignatures)
           .set({ signedName: null })

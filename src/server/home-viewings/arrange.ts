@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { z } from 'zod';
+import { applyLetter } from '@/copy/templates/applying-letters';
 import { calledOffLetter, notInvitedLetter, waitingLetter } from '@/copy/templates/viewing-letters';
 import { type Tx, withOrg } from '@/db/client';
 import { applications, bookings, lettings, viewingSessions, viewingSlots } from '@/db/schema';
@@ -9,6 +10,7 @@ import { canStillBook, placesFree } from '@/domain/viewings/places';
 import { requireDecision } from '@/domain/decisions/person-decision';
 import { irishToday } from '@/lib/format';
 import { type AnsweringHome, answeringHomeIn } from '@/server/answering/home';
+import { sendApplyingLetterIn } from '@/server/applying/letters';
 import type { Member } from '@/server/auth/member';
 import { recordDecision } from '@/server/decisions/record-decision';
 import { UserFacingError } from '@/server/errors';
@@ -348,6 +350,7 @@ export async function markWhoCame(
       (place) => place.sessionId === sessionId && !place.marked && place.startsAt <= now,
     );
     if (places.length === 0) return;
+    const answering = await answeringHomeIn(tx, lettingId);
     const isCame = (place: (typeof places)[number]) => came.includes(place.applicationId);
     const decision = await recordDecision(tx, {
       member,
@@ -366,7 +369,7 @@ export async function markWhoCame(
         .update(bookings)
         .set({ status, attendanceMarkedBy: member.userId, attendanceMarkedAt: now })
         .where(eq(bookings.id, place.id));
-      await tx
+      const [marked] = await tx
         .update(applications)
         .set({ status, viewingRemindAt: null })
         .where(
@@ -374,7 +377,18 @@ export async function markWhoCame(
             eq(applications.id, place.applicationId),
             inArray(applications.status, ['booked', 'attended', 'no_show']),
           ),
-        );
+        )
+        .returning({ id: applications.id });
+      // They've seen it, and can apply: this email asks them, in the same press.
+      if (marked && status === 'attended' && answering?.answering === 'on' && answering.mayWrite) {
+        await sendApplyingLetterIn(tx, {
+          home: answering,
+          applicationId: marked.id,
+          kind: 'apply_invitation',
+          to: 'applicant',
+          write: applyLetter,
+        });
+      }
       await recordEvent(tx, {
         organisationId: member.organisationId,
         lettingId,

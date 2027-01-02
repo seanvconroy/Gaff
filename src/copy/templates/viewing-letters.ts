@@ -16,9 +16,9 @@ export interface ViewingLetterTo {
   pageUrl: string;
 }
 
-type Written = { subject: string; letter: Letter };
+export type Written = { subject: string; letter: Letter };
 
-function written(
+export function written(
   to: ViewingLetterTo,
   says: {
     subject: string;

@@ -8,6 +8,7 @@ import { mayHaveLogo } from '@/domain/organisations/logo';
 import { licenceToShow } from '@/domain/organisations/go-live-gate';
 import { env } from '@/lib/env';
 import { photoHref } from '@/ports/photo-store';
+import { papersIn } from '@/server/home-cards/papers';
 import { showingOrder } from '@/server/lettings/queries';
 
 /** A home on the new letting side, with everything a letter or a renter's page says about it. */
@@ -84,6 +85,7 @@ export async function answeringHomeIn(tx: Tx, lettingId: string): Promise<Answer
       monthlyRentCents: letting.monthlyRentCents,
       berRating: letting.berRating,
       photo: cover ? photoAt(cover, PHOTO_WIDTH) : null,
+      papers: await papersIn(tx, lettingId),
     },
   };
 }

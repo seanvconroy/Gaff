@@ -121,6 +121,8 @@ test('From a first enquiry to an answer everyone gets, on both sides', async ({
   await screenshot(renter, 'new-5-renter-asks-phone');
   await renter.keyboard.press('Escape');
   await renter.getByRole('button', { name: 'Ask to view' }).click();
+  await renter.getByRole('button', { name: 'A year', exact: true }).click();
+  await renter.getByRole('button', { name: 'As soon as possible' }).click();
   await expect(renter.getByRole('heading', { name: 'You’ve asked to view' })).toBeVisible();
   await expectAccessible(renter);
 

@@ -2,27 +2,41 @@ import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { withOrg } from '@/db/client';
 import { applications, operatorQuestions } from '@/db/schema';
 import { firstNameOf } from '@/domain/accounts/first-run';
+import type { RenterAnswers } from '@/domain/criteria/answers';
+import { type RenterViewing, renterViewingOf } from '@/server/home-viewings/renter';
+import { viewingsIn } from '@/server/home-viewings/state';
 import { resolveAccessLink } from '@/server/access/links';
 import { askedFor } from '@/copy/enquiry-page';
 import { askOnPage, askToViewIn } from './answer';
 import { type AnsweringHome, answeringHomeIn } from './home';
 import { applicationIn } from './letters';
+import { carryOverIn } from './told';
 
 /** What a renter's own page shows on the new letting side. */
 export interface HomePage {
   home: AnsweringHome;
   renter: string;
-  askedToView: boolean;
+  application: { id: string; fullName: string; email: string; answers: RenterAnswers };
+  /** Where they stand with viewings. Null until they've asked to view. */
+  viewing: RenterViewing | null;
   /** What they've asked that has an answer, oldest first. */
   answers: Array<{ question: string; answer: string }>;
 }
 
 /** Null where the link has ended, or its home was added to Gaff the old way. */
-export async function homePageFor(token: string): Promise<HomePage | null> {
+export async function homePageFor(token: string, now = new Date()): Promise<HomePage | null> {
   const link = await resolveAccessLink(token, 'renter');
-  if (!link) return null;
-  return withOrg(link.organisationId, async (tx) => {
-    const application = await applicationIn(tx, link.subjectId);
+  return link ? homePageOf(link.organisationId, link.subjectId, now) : null;
+}
+
+/** The same page, for a renter's own list of enquiries. */
+export async function homePageOf(
+  organisationId: string,
+  applicationId: string,
+  now = new Date(),
+): Promise<HomePage | null> {
+  return withOrg(organisationId, async (tx) => {
+    const application = await applicationIn(tx, applicationId);
     const home = application ? await answeringHomeIn(tx, application.lettingId) : null;
     if (!application || !home) return null;
     const answers = await tx
@@ -39,7 +53,15 @@ export async function homePageFor(token: string): Promise<HomePage | null> {
     return {
       home,
       renter: firstNameOf(application.fullName),
-      askedToView: application.askedToViewAt !== null,
+      application: {
+        id: application.id,
+        fullName: application.fullName,
+        email: application.email,
+        answers: application.answers ?? {},
+      },
+      viewing: application.askedToViewAt
+        ? renterViewingOf(await viewingsIn(tx, application.lettingId), application.id, now)
+        : null,
       answers: answers.map(({ question, answer }) => ({ question, answer: answer! })),
     };
   });
@@ -48,14 +70,18 @@ export async function homePageFor(token: string): Promise<HomePage | null> {
 /** From here on, what Gaff holds is what they gave it themselves. */
 const confirmed = { confirmedAt: sql`coalesce(${applications.confirmedAt}, now())` };
 
-/** "Ask to view", from their own page. */
-export async function askToView(token: string): Promise<boolean> {
+/**
+ * "Ask to view", from their own page. `told` is what their own profile holds, which the page
+ * showed them: it fills only what their enquiry didn't say.
+ */
+export async function askToView(token: string, told: RenterAnswers = {}): Promise<boolean> {
   const link = await resolveAccessLink(token, 'renter');
   if (!link) return false;
   return withOrg(link.organisationId, async (tx) => {
     const application = await applicationIn(tx, link.subjectId);
     if (!application || !(await answeringHomeIn(tx, application.lettingId))) return false;
     await tx.update(applications).set(confirmed).where(eq(applications.id, application.id));
+    await carryOverIn(tx, application.id, told);
     await askToViewIn(tx, application);
     return true;
   });

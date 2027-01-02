@@ -1,0 +1,28 @@
+/* One question's answers, each a button that answers it: one under the other at every width. */
+.answers {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.answer {
+  width: 100%;
+  min-height: var(--size-control);
+  padding: var(--space-3) var(--space-5);
+  background-color: var(--color-surface-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.answer:hover:not(:disabled) {
+  background-color: var(--color-surface-2);
+  border-color: var(--color-ink-muted);
+}
+
+.answer[data-pressed] {
+  background-color: var(--color-brand-bg);
+  border-color: var(--color-brand);
+}

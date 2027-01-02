@@ -33,6 +33,7 @@ export function PickList({
   summary,
   error,
   detailLabel = 'Why here',
+  onChange,
 }: {
   name: string;
   legend: ReactNode;
@@ -43,6 +44,8 @@ export function PickList({
   summary?: string;
   error?: string;
   detailLabel?: string;
+  /** Who is ticked now, for a screen that says so somewhere else too. */
+  onChange?: (ticked: ReadonlySet<string>) => void;
 }) {
   const all = groups.flatMap((group) => group.items);
   const [ticked, setTicked] = useState(
@@ -84,6 +87,7 @@ export function PickList({
                           if (event.target.checked) next.add(item.value);
                           else next.delete(item.value);
                           setTicked(next);
+                          onChange?.(next);
                         }}
                       />
                       <span className={styles.text}>

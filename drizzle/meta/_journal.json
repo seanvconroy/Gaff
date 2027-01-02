@@ -442,6 +442,13 @@
       "when": 1798840296735,
       "tag": "0062_forwarding_address",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798890760369,
+      "tag": "0063_viewing_places",
+      "breakpoints": true
     }
   ]
 }

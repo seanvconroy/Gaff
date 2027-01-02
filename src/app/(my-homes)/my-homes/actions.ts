@@ -5,6 +5,7 @@ import { formValues, invalid, type FormState } from '@/lib/forms';
 import { answerQuestion, closeQuestion } from '@/server/answering/answer';
 import { requireMember } from '@/server/auth/member';
 import { UserFacingError } from '@/server/errors';
+import { markWhoCame } from '@/server/home-viewings/arrange';
 import { sayWhichHome, setAnswering, setAnswersNewHomes } from '@/server/home-cards/cards';
 
 /**
@@ -71,4 +72,14 @@ export async function which(inboundEmailId: string, formData: FormData): Promise
 export async function everyHome(formData: FormData): Promise<void> {
   const member = await requireMember();
   await then(() => setAnswersNewHomes(member, formData.get('every') === 'yes'));
+}
+
+/** Who came to a viewing that's over. */
+export async function whoCame(
+  lettingId: string,
+  sessionId: string,
+  formData: FormData,
+): Promise<void> {
+  const member = await requireMember();
+  await then(() => markWhoCame(member, lettingId, sessionId, formData.getAll('came').map(String)));
 }

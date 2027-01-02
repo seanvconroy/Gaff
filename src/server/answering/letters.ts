@@ -10,11 +10,12 @@ import {
 } from '@/copy/templates/letters';
 import type { Tx } from '@/db/client';
 import { applications, lettings, messages } from '@/db/schema';
+import { stillToAsk } from '@/domain/enquiries/told';
 import { type Letter, letterText } from '@/domain/messages/letter';
 import { env } from '@/lib/env';
 import { createAccessLink } from '@/server/access/links';
 import { enqueue } from '@/server/jobs/enqueue';
-import { queueMessage } from '@/server/messages/outbox';
+import { type OutboundKind, queueMessage } from '@/server/messages/outbox';
 import { type AnsweringHome, answeringHomeIn, detailsFrom } from './home';
 import { keepQuestionsIn, resolveKnownIn, saidOf, whatIsAsked } from './questions';
 
@@ -38,7 +39,8 @@ async function pageUrl(tx: Tx, application: Application): Promise<string> {
   return new URL(`/r/${token}`, env().APP_URL).toString();
 }
 
-const common = async (tx: Tx, home: AnsweringHome, application: Application) => ({
+/** What every letter to a renter is made from. */
+export const letterParts = async (tx: Tx, home: AnsweringHome, application: Application) => ({
   renterName: application.fullName,
   from: home.from,
   home: home.home,
@@ -46,15 +48,32 @@ const common = async (tx: Tx, home: AnsweringHome, application: Application) => 
   pageUrl: await pageUrl(tx, application),
 });
 
-async function queueLetter(
+export type LetterKind = Extract<
+  OutboundKind,
+  | 'first_letter'
+  | 'question_answered'
+  | 'viewing_asked'
+  | 'invitation'
+  | 'pick_reminder'
+  | 'waitlisted'
+  | 'not_invited'
+  | 'viewing_off'
+  | 'booking_confirmation'
+  | 'reminder'
+  | 'did_you_come'
+>;
+
+export async function queueLetter(
   tx: Tx,
   application: Application,
   input: {
-    kind: 'first_letter' | 'question_answered' | 'viewing_asked';
+    kind: LetterKind;
     templateKey: string;
     author: 'template' | 'ai' | 'person';
     authorUserId?: string;
     inReplyToId?: string;
+    bookingId?: string;
+    sendAt?: Date;
     written: { subject: string; letter: Letter };
   },
 ): Promise<void> {
@@ -71,6 +90,8 @@ async function queueLetter(
     body: letterText(input.written.letter),
     letter: input.written.letter,
     inReplyToId: input.inReplyToId,
+    bookingId: input.bookingId,
+    sendAt: input.sendAt,
   });
 }
 
@@ -122,7 +143,7 @@ export async function sendFirstLetterIn(
     templateKey: FIRST_LETTER_TEMPLATE,
     author: 'template',
     inReplyToId: enquiries.at(-1)?.id,
-    written: firstLetter({ ...(await common(tx, home, application)), answers, passedOn }),
+    written: firstLetter({ ...(await letterParts(tx, home, application)), answers, passedOn }),
   });
   return true;
 }
@@ -215,7 +236,7 @@ export async function sendAnswersIn(
     authorUserId: input.authorUserId,
     inReplyToId: input.inReplyToId,
     written: questionAnswered({
-      ...(await common(tx, home, application)),
+      ...(await letterParts(tx, home, application)),
       answers: input.answers,
       passedOn: input.passedOn,
       byAi: input.author === 'ai',
@@ -235,7 +256,10 @@ export async function sendViewingAskedIn(
     templateKey: VIEWING_ASKED_TEMPLATE,
     author: 'template',
     inReplyToId,
-    written: viewingAskedFor(await common(tx, home, application)),
+    written: viewingAskedFor({
+      ...(await letterParts(tx, home, application)),
+      asksMore: stillToAsk(application.answers).length > 0,
+    }),
   });
 }
 

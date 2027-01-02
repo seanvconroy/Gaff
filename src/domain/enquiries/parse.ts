@@ -25,6 +25,8 @@ export interface ParsedEnquiry {
   /** What the renter told the portal, so nobody asks them again. */
   adults: number | null;
   hasPets: boolean | null;
+  /** "2027-03-01". Daft gives it only where the renter did. */
+  moveInDate: string | null;
 }
 
 export type ParseResult =
@@ -149,6 +151,30 @@ export function tidyAddress(address: string): string {
     .join(', ');
 }
 
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** "1 March 2027", "01/03/2027" or "2027-03-01", the day first as it's written in Ireland. */
+export function dateFrom(words: string | null): string | null {
+  if (!words) return null;
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(words);
+  const slashes = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(words);
+  const named =
+    /^(?:[a-z]+,?\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?([a-z]{3})[a-z]*\.?,?\s+(\d{4})$/i.exec(
+      words,
+    );
+  const [year, month, day] = iso
+    ? [Number(iso[1]), Number(iso[2]), Number(iso[3])]
+    : slashes
+      ? [Number(slashes[3]), Number(slashes[2]), Number(slashes[1])]
+      : named
+        ? [Number(named[3]), MONTHS.indexOf(named[2]!.toLowerCase()) + 1, Number(named[1])]
+        : [0, 0, 0];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return year > 0 && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+    ? date.toISOString().slice(0, 10)
+    : null;
+}
+
 /** The numeric advert ID at the end of a Daft or MyHome link. */
 export function advertIdFromUrl(url: string): string | null {
   return /\/(\d{4,})(?:[/?#]|$)/.exec(url)?.[1] ?? null;
@@ -212,6 +238,12 @@ export function parseEnquiry(input: {
       rentCents: rent?.cents ?? null,
       adults: adults && Number(adults) > 0 ? Number(adults) : null,
       hasPets: pets ? pets.toLowerCase() === 'yes' : null,
+      moveInDate: dateFrom(
+        labelled(text, [
+          '(?:preferred |desired )?mov(?:e|ing)[ -]?in(?: date)?',
+          '(?:preferred )?moving date',
+        ]),
+      ),
     },
   };
 }

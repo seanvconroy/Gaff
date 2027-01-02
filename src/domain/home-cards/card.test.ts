@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardFor, quickly, type WaitingQuestion } from './card';
+import { cardFor, quickly, type ViewingFacts, type WaitingQuestion } from './card';
 
 const asked = (over: Partial<WaitingQuestion> = {}): WaitingQuestion => ({
   id: 'q1',
@@ -21,6 +21,8 @@ describe('A home’s card shows the one thing that needs someone', () => {
       primary: 'switch_on',
       quiet: 'not_now',
       reply: null,
+      days: [],
+      whoCame: null,
     });
     const title = (names: string[]) => cardFor({ answering: 'waiting', asked: names }).title;
     expect(title(['Priya', 'Tom'])).toBe('Priya and 1 other asked about this home');
@@ -103,8 +105,87 @@ describe('A home’s card shows the one thing that needs someone', () => {
     });
   });
 
-  it('counts who would like to see it', () => {
-    expect(cardFor({ ...on, toView: 1 }).title).toBe('1 person would like to see it');
-    expect(cardFor({ ...on, toView: 3 }).title).toBe('3 people would like to see it');
+  const now = new Date('2027-02-10T10:00:00Z');
+  const none: ViewingFacts = {
+    toDecide: 0,
+    picking: 0,
+    withoutTime: 0,
+    coming: [],
+    toMark: null,
+    came: 0,
+  };
+  const day = (date: string, who: string[][]) => ({
+    startsAt: new Date(`${date}T10:00:00Z`),
+    endsAt: new Date(`${date}T12:00:00Z`),
+    times: who.map((each, i) => ({
+      startsAt: new Date(Date.parse(`${date}T10:00:00Z`) + i * 1_200_000),
+      capacity: 2,
+      who: each,
+    })),
+  });
+  const card = (over: Partial<ViewingFacts>) =>
+    cardFor({ ...on, viewings: { ...none, ...over } }, now);
+
+  it('counts who would like to see it, with one button', () => {
+    expect(card({ toDecide: 1 })).toMatchObject({
+      needsYou: true,
+      title: '1 person would like to see it',
+      primary: 'set_viewing',
+      quiet: 'switch_off',
+    });
+    expect(card({ toDecide: 19 }).title).toBe('19 people would like to see it');
+    expect(card({}).title).toBe('Gaff is answering for this home');
+  });
+
+  it('then shows the day, and who has each time', () => {
+    const coming = [day('2027-02-13', [['Priya', 'Tom'], ['Ana'], []])];
+    expect(card({ coming, picking: 9, withoutTime: 7 })).toMatchObject({
+      needsYou: false,
+      title: 'Saturday 13 February',
+      line: '3 booked, 9 picking a time, 7 waiting for another.',
+      primary: 'add_time',
+      quiet: 'change_viewing',
+      days: [
+        {
+          heading: null,
+          times: [
+            { time: '10am', who: 'Priya, Tom' },
+            { time: '10:20am', who: 'Ana' },
+            { time: '10:40am', who: null },
+          ],
+        },
+      ],
+    });
+    expect(card({ coming })).toMatchObject({ line: '3 booked.', primary: null });
+    const two = card({ coming: [...coming, day('2027-02-14', [[]])] });
+    expect(two.title).toBe('2 viewings');
+    expect(two.days[1]!.heading).toBe('Sunday 14 February, 10am to 12pm');
+  });
+
+  it('asks about anyone who came along since, and who came once it’s over', () => {
+    const coming = [day('2027-02-13', [[]])];
+    expect(card({ coming, toDecide: 3 })).toMatchObject({
+      needsYou: true,
+      title: '3 more people would like to see it',
+      primary: 'see_who',
+      quiet: 'change_viewing',
+    });
+    expect(card({ coming, toDecide: 1 }).title).toBe('1 more person would like to see it');
+    const toMark = {
+      id: 's1',
+      startsAt: new Date('2027-02-06T10:00:00Z'),
+      people: [{ id: 'a1', who: 'Priya' }],
+    };
+    expect(card({ toMark, toDecide: 3 })).toMatchObject({
+      needsYou: true,
+      title: 'Who came on Saturday 6 February?',
+      whoCame: { sessionId: 's1', people: [{ id: 'a1', who: 'Priya' }] },
+    });
+    expect(card({ withoutTime: 2 })).toMatchObject({
+      needsYou: true,
+      title: '2 people are waiting for a time',
+      primary: 'set_viewing',
+    });
+    expect(card({ came: 4 }).title).toBe('4 people came to see it');
   });
 });

@@ -379,6 +379,10 @@ Every component the redesign named is built except the map (Q49). Each is on `/d
 | **Photo uploader and gallery** | `PhotoUploader`, `PhotoField`, `Gallery` | Adding, ordering and showing a home's photos with a cover photo; one photo for an inventory item; a home's gallery, full screen on `Overlay` |
 | **Person card** | `PersonCard` | Applicants to choose between, a radio each: stacked on a phone, three across on a desktop |
 | **Pick list** | `PickList` | Ticking people from the ranked list, with "Why here" for each row and a divider before people who haven't answered |
+| **Time choices** | `TimeChoices` | A renter picking one viewing time |
+| **Day times** | `DayTimes` | Who is coming at each time of a viewing |
+| **Answer list** | `AnswerList` | One question answered in one tap |
+| **File slot** | `FileSlot` | One file with a name of its own, added, opened, changed or removed |
 | **Message preview** | `MessagePreview` | A fixed message as it will be sent, to read and not to edit |
 | **Calendar** | `Calendar` | Viewing times: a week strip and the day's rows on a phone, a week grid on a desktop. Overlapping times lead with the home's name |
 | **Time picker for renters** | `TimePicker` | Booking a viewing: days, then times |

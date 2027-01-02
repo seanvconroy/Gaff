@@ -22,11 +22,13 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { env } from '@/lib/env';
 import { typeStyles } from '@/styles/tokens';
+import { AnswerList } from '@/ui/AnswerList';
 import { ActionCard } from '@/ui/ActionCard';
 import { Told } from '@/ui/EnquiryFrame';
 import { LetterView } from '@/ui/LetterView';
 import { connectCopy } from '@/copy/connect';
 import { Exchange } from '@/ui/Exchange';
+import { TimeChoices } from '@/ui/TimeChoices';
 import { Pair, TaskCard } from '@/ui/TaskCard';
 import { ActionList, ActionRow } from '@/ui/ActionList';
 import { Avatar, Badge } from '@/ui/Avatar';
@@ -37,6 +39,8 @@ import { weekLabel, weekOf } from '@/ui/dates';
 import { ChoiceCards } from '@/ui/ChoiceCards';
 import { CopyButton } from '@/ui/CopyButton';
 import { Disclosure } from '@/ui/Disclosure';
+import { DayTimes } from '@/ui/DayTimes';
+import { FileSlot } from '@/ui/FileSlot';
 import { EmptyState } from '@/ui/EmptyState';
 import { ChoiceGroup, SelectField, TextArea, TextField } from '@/ui/Field';
 import { FormActions, formClass } from '@/ui/Form';
@@ -1120,6 +1124,55 @@ export default function ComponentsPage() {
         </Section>
 
         <Section
+          id="answer-list"
+          title="Answer list and time choices"
+          lead="A question answered in one tap, and a time picked from each day."
+        >
+          <div className={styles.columns}>
+            <Example label="One tap answers it">
+              <form>
+                <AnswerList
+                  name="stay"
+                  label="How long would you like to stay?"
+                  answers={[
+                    { value: '9', label: 'Less than a year' },
+                    { value: '12', label: 'A year' },
+                    { value: '24', label: 'Two years' },
+                    { value: '36', label: 'Longer' },
+                  ]}
+                />
+              </form>
+            </Example>
+            <Example label="Two days to pick from">
+              <form>
+                <TimeChoices
+                  name="time"
+                  legend="Pick a time"
+                  days={[
+                    {
+                      label: 'Saturday 13 February',
+                      times: [
+                        { value: 'a', label: '10am' },
+                        { value: 'b', label: '10:20am' },
+                        { value: 'c', label: '10:40am' },
+                        { value: 'd', label: '11am' },
+                      ],
+                    },
+                    {
+                      label: 'Sunday 14 February',
+                      times: [
+                        { value: 'e', label: '2pm' },
+                        { value: 'f', label: '2:20pm' },
+                      ],
+                    },
+                  ]}
+                />
+              </form>
+            </Example>
+          </div>
+        </Section>
+
+        <Section
           id="task-card"
           title="Task card"
           lead="One home and the one thing it needs: at most one button, with a quiet one under it."
@@ -1171,6 +1224,49 @@ export default function ComponentsPage() {
               >
                 Priya asked. Answer once, and Gaff tells anyone else who asks.
               </TaskCard>
+            </Example>
+            <Example label="A viewing that’s set">
+              <TaskCard
+                id="task-card-viewing"
+                pill="Answering"
+                tone="success"
+                address="12 Elm Park"
+                title="Saturday 13 February"
+                details={
+                  <DayTimes
+                    free="Free"
+                    days={[
+                      {
+                        heading: null,
+                        times: [
+                          { time: '10am', who: 'Priya, Tom' },
+                          { time: '10:20am', who: 'Ana' },
+                          { time: '10:40am', who: null },
+                        ],
+                      },
+                    ]}
+                  />
+                }
+              >
+                3 booked, 2 picking a time.
+              </TaskCard>
+            </Example>
+            <Example label="A file with a name of its own">
+              <FileSlot
+                name="ber"
+                label="BER certificate"
+                href={null}
+                most={4 * 1024 * 1024}
+                tooBig="That file is too big. Use one under 4 MB."
+                failed="That didn’t send. Check your connection and try again."
+                add={async () => {
+                  'use server';
+                  return 'We couldn’t open that file. Use a PDF or a photo.';
+                }}
+                remove={async () => {
+                  'use server';
+                }}
+              />
             </Example>
           </div>
         </Section>

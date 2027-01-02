@@ -14,6 +14,8 @@ import { enquiryArrived, takeForwardingTest } from './forwarding';
 import { confirmWaitingIn, waitingByRef } from './ask-to-view';
 import { answerAfterClose } from '@/server/lettings/enquiries-close';
 import { startHomeIn, startsHomesIn } from '@/server/home-cards/start';
+import { toldByEnquiry } from '@/domain/enquiries/told';
+import { carryOverIn } from '@/server/answering/told';
 import { placeEnquiry } from './place';
 
 export { newApplicationRef } from './place';
@@ -270,6 +272,7 @@ export async function processInboundEmailIn(
     });
     const applicationId = placed.applicationId;
     const existing = placed.existing;
+    if (startsHomes) await carryOverIn(tx, applicationId, toldByEnquiry(enquiry));
 
     const [message] = await tx
       .insert(messages)

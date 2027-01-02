@@ -14,6 +14,8 @@ export interface Letter {
   /** The line just above the home and its button. */
   ask: string | null;
   home: { address: string; line: string | null; photo: string | null };
+  /** The home's energy papers, for anyone to open. */
+  papers?: Array<{ label: string; url: string }>;
   button: { label: string; url: string };
   link: { label: string; url: string } | null;
   /** Who it's from, how to ring them, and how they came by the renter's details. */
@@ -30,6 +32,7 @@ export function letterText(letter: Letter): string {
     ...letter.answers.map(({ question, answer }) => `${question}\n${answer}`),
     letter.ask,
     [letter.home.address, letter.home.line].filter(Boolean).join('\n'),
+    ...(letter.papers ?? []).map(({ label, url }) => `${label}: ${url}`),
     `${letter.button.label}: ${letter.button.url}`,
     letter.link ? `${letter.link.label}: ${letter.link.url}` : null,
     `${letter.from.name}\n${letter.small}`,

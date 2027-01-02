@@ -9,6 +9,7 @@ import { keptIdentityOf } from '@/server/identity/kept';
 import { keepQuestionFor } from '@/server/identity/renter';
 import type { RenterModel } from '@/server/renter/model';
 import { personOnRenterPage } from '@/server/renter/person';
+import { offerOnEnquiry, personOnEnquiry } from '@/server/renter/person-enquiry';
 import { EnquiryPage } from './EnquiryPage';
 import { LinkEnded, loadRenter } from './load';
 import type { IdentityView } from './KeptIdentity';
@@ -82,13 +83,24 @@ export default async function RenterPage({
     id_problem?: string;
     document_problem?: string;
     ask?: string;
+    next?: string;
   }>;
 }) {
   const { token } = await params;
   const started = await homePageFor(token);
   if (started) {
+    const { ask, next, kept, change } = await searchParams;
+    const person = await personOnEnquiry(token, started);
     return (
-      <EnquiryPage token={token} page={started} asking={(await searchParams).ask !== undefined} />
+      <EnquiryPage
+        token={token}
+        page={started}
+        asking={ask !== undefined}
+        changing={change !== undefined}
+        fromProfile={person ? offerOnEnquiry(person, started, irishToday()) : {}}
+        offersProfile={next === 'profile' && !person}
+        kept={kept === 'yes' || kept === 'no' ? kept : null}
+      />
     );
   }
   const { q, change, check_problem, offer_problem, kept, kept_id, id_problem, document_problem } =

@@ -25,6 +25,7 @@ describe('R6: reading enquiry emails', () => {
         rentCents: null,
         adults: null,
         hasPets: null,
+        moveInDate: null,
       },
     });
   });
@@ -45,6 +46,7 @@ describe('R6: reading enquiry emails', () => {
         rentCents: 240_000,
         adults: 2,
         hasPets: false,
+        moveInDate: null,
       },
     });
   });

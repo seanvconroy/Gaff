@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Tx } from '@/db/client';
 import { events } from '@/db/schema';
+import { homePaperKinds } from '@/domain/home-papers/papers';
 import { draftOrigins } from '@/domain/lettings/add-letting';
 import { descriptionProblems } from '@/domain/lettings/drafted-description';
 import { mailboxProviders } from '@/domain/mailboxes/mailboxes';
@@ -153,6 +154,8 @@ export const eventCatalogue = {
     fromUnitTypeId: z.uuid().optional(),
   }),
   /** A letting in set-up had its address, its date or its facts changed. Which step only. */
+  /** An energy paper was added to a home from an enquiry, or taken off it. */
+  'letting.paper_changed': z.object({ kind: z.enum(homePaperKinds), added: z.boolean() }),
   'letting.details_changed': z.object({ step: z.enum(['address', 'rent', 'home', 'ber']) }),
   /**
    * UX-LT-10: photos were added, removed or put in a new order. Counts only. M44: or one was
@@ -363,6 +366,18 @@ export const eventCatalogue = {
   }),
   /** A renter asked to view the home. */
   'viewing.asked_for': z.object({ applicationId: z.uuid() }),
+  /** The new letting side: a person said who may view (an 'invite_to_view' decision). */
+  'viewings.decided': z.object({
+    decisionId: z.uuid(),
+    mayView: z.number().int().min(0),
+    notInvited: z.number().int().min(0),
+  }),
+  /** Places offered to the next in line, in the order they asked. */
+  'viewings.places_offered': z.object({ offered: z.number().int().min(1) }),
+  /** A renter said none of the times suit, or that they can come after all. */
+  'viewing.cant_make': z.object({ applicationId: z.uuid(), canAfterAll: z.boolean() }),
+  /** A renter said themselves whether they made it, where nobody had marked it. */
+  'viewing.said_came': z.object({ bookingId: z.uuid(), came: z.boolean() }),
   /** Another adult joined a household, or is no longer moving in. Never who. */
   'household.member_added': z.object({ applicationId: z.uuid(), memberId: z.uuid() }),
   'household.member_removed': z.object({ applicationId: z.uuid(), memberId: z.uuid() }),
@@ -436,6 +451,10 @@ export const eventCatalogue = {
       'first_letter',
       'question_answered',
       'viewing_asked',
+      'pick_reminder',
+      'not_invited',
+      'viewing_off',
+      'did_you_come',
       'first_reply',
       'answer',
       'operator_answer',

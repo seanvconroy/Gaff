@@ -31,7 +31,9 @@ export type TaskName =
   | 'check_listing'
   /** Looks for new enquiries in every connected inbox, each minute, and in one. */
   | 'check_mailboxes'
-  | 'check_mailbox';
+  | 'check_mailbox'
+  /** The new letting side: places at a home's viewings move on to the next in line. */
+  | 'move_places';
 
 /**
  * Queues a job in the caller's transaction (ADR-0003): the job exists only if the change that

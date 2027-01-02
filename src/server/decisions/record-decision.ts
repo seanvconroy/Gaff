@@ -30,6 +30,8 @@ export async function recordDecision(
     kind: DecisionKind;
     lettingId: string | null;
     basis: Record<string, unknown>;
+    /** `any`: a home from an enquiry too. Only the new letting side's use cases say it. */
+    homes?: 'added' | 'any';
   },
 ): Promise<PersonDecision> {
   assertNoPersonalData(`decision.${input.kind}`, input.basis);
@@ -37,7 +39,7 @@ export async function recordDecision(
   if (input.lettingId && (await memberAppliedIn(tx, input.member, input.lettingId))) {
     throw new UserFacingError(CONFLICT_MESSAGE);
   }
-  if (input.lettingId) await assertMayActOn(tx, input.member, input.lettingId);
+  if (input.lettingId) await assertMayActOn(tx, input.member, input.lettingId, input.homes);
   else await requirePermission(input.member, 'make_decisions', tx);
   const [row] = await tx
     .insert(decisions)

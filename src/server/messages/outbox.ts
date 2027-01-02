@@ -18,6 +18,11 @@ export type OutboundKind =
   | 'first_letter'
   | 'question_answered'
   | 'viewing_asked'
+  /** About its viewings: one reminder to pick a time, a no, one called off, and the day after. */
+  | 'pick_reminder'
+  | 'not_invited'
+  | 'viewing_off'
+  | 'did_you_come'
   | 'first_reply'
   | 'answer'
   | 'operator_answer'

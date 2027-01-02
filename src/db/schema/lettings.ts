@@ -14,9 +14,12 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import type { Criteria } from '@/domain/criteria/criteria';
+import { documentTypes } from '@/domain/documents/files';
+import { homePaperKinds } from '@/domain/home-papers/papers';
 import { reportReasons } from '@/domain/homes/report';
 import { hiddenStages } from '@/domain/trust/cases';
 import { draftOrigins, flowSteps, type DraftAnswers } from '@/domain/lettings/add-letting';
@@ -343,6 +346,24 @@ export const lettingDrafts = pgTable(
   ],
 ).enableRLS();
 
+/** A home's energy papers, which anyone interested in it is given (S.I. 243/2012). */
+export const homePapers = pgTable(
+  'home_papers',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    organisationId: organisationId(),
+    lettingId: uuid()
+      .notNull()
+      .references(() => lettings.id, { onDelete: 'cascade' }),
+    kind: text({ enum: homePaperKinds }).notNull(),
+    storageKey: text().notNull(),
+    contentType: text({ enum: documentTypes }).notNull(),
+    createdBy: text().references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('home_papers_one_of_each').on(t.lettingId, t.kind), tenantPolicy()],
+);
+
 /**
  * UX-LT-10: a home's photos, in the lister's order; the first is the cover. The picture itself
  * is in the photo store (src/ports/photo-store.ts) under `storageKey`: Gaff's own copy, with no
@@ -441,6 +462,8 @@ export const viewingSessions = pgTable(
     createdBy: text()
       .notNull()
       .references(() => users.id),
+    /** The new letting side: moved or called off. Its times are kept for the bookings they had. */
+    cancelledAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [index('viewing_sessions_letting_idx').on(t.lettingId, t.startsAt), tenantPolicy()],

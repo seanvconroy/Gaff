@@ -1,4 +1,5 @@
 import type { Letter } from '@/domain/messages/letter';
+import { type HomePaperKind, paperLabel, paperPath } from '@/domain/home-papers/papers';
 import { topics, type TopicKey } from '@/domain/questions/topics';
 import { formatRent } from '@/lib/format';
 
@@ -30,6 +31,7 @@ export interface LetterHome {
   monthlyRentCents: number | null;
   berRating: string | null;
   photo: string | null;
+  papers: readonly HomePaperKind[];
 }
 
 /** How they came by the renter's details. */
@@ -47,7 +49,7 @@ const firstName = (fullName: string): string | null => {
   return /^[\p{L}'’-]{2,}$/u.test(first) ? first : null;
 };
 
-const greeting = (fullName: string) => {
+export const greeting = (fullName: string) => {
   const name = firstName(fullName);
   return name ? `Hi ${name},` : 'Hi,';
 };
@@ -72,7 +74,7 @@ function smallPrint(from: LetterFrom, source: DetailsFrom): string {
     .join(' ');
 }
 
-const frame = (from: LetterFrom, home: LetterHome, source: DetailsFrom) => ({
+export const frame = (from: LetterFrom, home: LetterHome, source: DetailsFrom) => ({
   from: { name: from.name, logo: from.logo },
   home: { address: home.address, line: homeLine(home), photo: home.photo },
   small: smallPrint(from, source),
@@ -118,6 +120,10 @@ export function firstLetter(input: {
       lines: [[who, passedOnLine(input.passedOn, from.person)].filter(Boolean).join(' ')],
       answers: [...input.answers],
       ask: 'Would you like to see it?',
+      papers: input.home.papers.map((kind) => ({
+        label: paperLabel(kind),
+        url: `${input.pageUrl}/papers/${paperPath(kind)}`,
+      })),
       button: { label: 'Ask to view', url: input.pageUrl },
       link: { label: 'Ask a question', url: `${input.pageUrl}?ask=1` },
     },
@@ -133,6 +139,8 @@ export function viewingAskedFor(input: {
   from: LetterFrom;
   home: LetterHome;
   source: DetailsFrom;
+  /** There's a question or two their enquiry didn't answer. */
+  asksMore: boolean;
   pageUrl: string;
 }): { subject: string; letter: Letter } {
   return {
@@ -143,8 +151,11 @@ export function viewingAskedFor(input: {
       greeting: greeting(input.renterName),
       lines: [`${input.from.person} will send you times.`],
       answers: [],
-      ask: null,
-      button: { label: 'Open your page', url: input.pageUrl },
+      ask: input.asksMore ? 'First, a quick question about your move.' : null,
+      button: {
+        label: input.asksMore ? 'Answer it' : 'Open your page',
+        url: input.pageUrl,
+      },
       link: { label: 'Ask a question', url: `${input.pageUrl}?ask=1` },
     },
   };

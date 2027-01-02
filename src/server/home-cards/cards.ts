@@ -13,7 +13,14 @@ import {
 import { firstNameOf } from '@/domain/accounts/first-run';
 import { matchHome } from '@/domain/enquiries/match';
 import { parseEnquiry } from '@/domain/enquiries/parse';
-import { cardFor, type HomeCard, type WaitingQuestion } from '@/domain/home-cards/card';
+import { viewingStanding } from '@/domain/viewings/places';
+import { sessionsOf, type Viewings, viewingsIn } from '@/server/home-viewings/state';
+import {
+  cardFor,
+  type HomeCard,
+  type ViewingFacts,
+  type WaitingQuestion,
+} from '@/domain/home-cards/card';
 import type { Letter } from '@/domain/messages/letter';
 import { previewFirstLetterIn, sendWaitingLettersIn } from '@/server/answering/letters';
 import { coverPhotoHrefsIn } from '@/server/lettings/queries';
@@ -21,6 +28,7 @@ import type { Member } from '@/server/auth/member';
 import { processInboundEmailIn } from '@/server/enquiries/process';
 import { UserFacingError } from '@/server/errors';
 import { recordEvent } from '@/server/record/events';
+import { movePlacesIn } from '@/server/home-viewings/places';
 import { assertMayActOn, requirePermission } from '@/server/team/permissions';
 
 export interface HomeCardOnScreen extends HomeCard {
@@ -55,8 +63,54 @@ export interface MyHomes {
 
 const OFFER_AFTER = 3;
 
+/** What a card says about a home's viewings. */
+function viewingFacts({ people, times, booked }: Viewings, now: Date): ViewingFacts {
+  const who = (applicationId: string) =>
+    firstNameOf(people.find((person) => person.id === applicationId)?.name ?? '');
+  const sessions = sessionsOf(times);
+  const standing = people.map((person) => viewingStanding(person, people, times, null, now).at);
+  const count = (...at: Array<(typeof standing)[number]>) =>
+    standing.filter((each) => at.includes(each)).length;
+  const over = sessions
+    .filter((session) => session.endsAt <= now)
+    .map((session) => ({
+      ...session,
+      unmarked: booked.filter((place) => place.sessionId === session.id && !place.marked),
+    }))
+    .find((session) => session.unmarked.length > 0);
+  return {
+    toDecide: count('asked'),
+    picking: count('pick'),
+    withoutTime: count('waiting', 'full', 'cant'),
+    coming: sessions
+      .filter((session) => session.endsAt > now)
+      .map(({ startsAt, endsAt, times: each }) => ({
+        startsAt,
+        endsAt,
+        times: each.map((time) => ({
+          startsAt: time.startsAt,
+          capacity: time.capacity,
+          who: booked
+            .filter((place) => place.slotId === time.id)
+            .map((place) => who(place.applicationId)),
+        })),
+      })),
+    toMark: over
+      ? {
+          id: over.id,
+          startsAt: over.startsAt,
+          people: over.unmarked.map(({ applicationId }) => ({
+            id: applicationId,
+            who: who(applicationId),
+          })),
+        }
+      : null,
+    came: count('came'),
+  };
+}
+
 /** The new letting side's one screen: a card for each home, what needs someone first. */
-export async function myHomes(member: Member): Promise<MyHomes> {
+export async function myHomes(member: Member, now = new Date()): Promise<MyHomes> {
   return withOrg(member.organisationId, async (tx) => {
     const open = await tx
       .select({
@@ -77,7 +131,6 @@ export async function myHomes(member: Member): Promise<MyHomes> {
           .select({
             lettingId: applications.lettingId,
             name: applications.fullName,
-            toView: applications.askedToViewAt,
           })
           .from(applications)
           .where(
@@ -148,22 +201,25 @@ export async function myHomes(member: Member): Promise<MyHomes> {
         photo: covers.get(home.id) ?? null,
         preview:
           first && asked[0] ? { who: firstNameOf(asked[0].name), letter: first.letter } : null,
-        ...cardFor({
-          answering,
-          confirming: organisation?.kind === 'agency' && organisation.confirmedAt === null,
-          asked: asked.map((person) => firstNameOf(person.name)),
-          question: question
-            ? {
-                id: question.id,
-                who: firstNameOf(question.name),
-                phone: question.phone,
-                question: question.question,
-                waits: question.waits as WaitingQuestion['waits'],
-              }
-            : null,
-          answered: last ? { who: firstNameOf(last.name), seconds: last.seconds } : null,
-          toView: asked.filter((person) => person.toView !== null).length,
-        }),
+        ...cardFor(
+          {
+            answering,
+            confirming: organisation?.kind === 'agency' && organisation.confirmedAt === null,
+            asked: asked.map((person) => firstNameOf(person.name)),
+            question: question
+              ? {
+                  id: question.id,
+                  who: firstNameOf(question.name),
+                  phone: question.phone,
+                  question: question.question,
+                  waits: question.waits as WaitingQuestion['waits'],
+                }
+              : null,
+            answered: last ? { who: firstNameOf(last.name), seconds: last.seconds } : null,
+            viewings: answering === 'on' ? viewingFacts(await viewingsIn(tx, home.id), now) : null,
+          },
+          now,
+        ),
       });
     }
     const which = await nextWhichHome(tx);
@@ -260,6 +316,8 @@ export async function setAnswering(
     if (answering === 'on' && home.answering === 'waiting') {
       await sendWaitingLettersIn(tx, lettingId);
     }
+    // Viewings wait while it's off, and carry on from where they were.
+    if (answering === 'on') await movePlacesIn(tx, lettingId, new Date());
   });
 }
 

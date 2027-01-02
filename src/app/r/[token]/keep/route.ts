@@ -4,6 +4,8 @@ import { keepEntered } from '@/server/accounts/renter-profile';
 import { currentUser } from '@/server/auth/member';
 import { nameIsKnown } from '@/domain/accounts/first-run';
 import { loadRenterPage } from '@/server/renter/answers';
+import { homePageFor } from '@/server/answering/page';
+import { personOnEnquiry, toldToKeep } from '@/server/renter/person-enquiry';
 import { enteredOn, personOnRenterPage, takeKeepIntent } from '@/server/renter/person';
 
 export const dynamic = 'force-dynamic';
@@ -25,7 +27,23 @@ export async function GET(
   const { token } = await params;
   const back = (kept: string) => NextResponse.redirect(new URL(`/r/${token}${kept}`, request.url));
   const ticked = await takeKeepIntent(token);
-  const [user, page] = await Promise.all([currentUser(), loadRenterPage(token)]);
+  const user = await currentUser();
+  // A home that started from an enquiry has its own page, and keeps the answers they gave there.
+  const started = await homePageFor(token);
+  if (started) {
+    if (!ticked || !user) return back('');
+    const person = await personOnEnquiry(token, started);
+    if (!person) return back('?kept=no');
+    await keepEntered(person.userId, toldToKeep(started), {
+      from: 'tick',
+      applicationId: started.application.id,
+    });
+    if (!nameIsKnown(user.name)) {
+      await saveName(user, started.application.fullName).catch(() => undefined);
+    }
+    return back('?kept=yes');
+  }
+  const page = await loadRenterPage(token);
   if (!page) return back('');
   if (!ticked || !user) return back('');
   const person = await personOnRenterPage(token, page, { attach: true });

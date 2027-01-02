@@ -28,6 +28,7 @@ import { purgeListingCases } from '@/server/homes/report';
 import { sendSearchAlerts } from '@/server/saved/alerts';
 import { sendSavedSearchEmail } from '@/server/saved/emails';
 import { expireOffer, offerFreedPlace } from '@/server/viewings/waitlist';
+import { movePlacesAt } from '@/server/home-viewings/places';
 import { redactIdentitySessions, redactSession } from '@/server/identity/redact';
 import { checkParts } from '@/domain/listings/checks';
 import { checkListing } from '@/server/trust/checks';
@@ -89,6 +90,9 @@ export const taskList: TaskList = {
   offer_place: async (payload) => {
     const job = z.object({ organisationId: z.uuid(), slotId: z.uuid() }).parse(payload);
     await offerFreedPlace(job.organisationId, job.slotId);
+  },
+  move_places: async (payload) => {
+    await movePlacesAt(z.object({ organisationId: z.uuid(), lettingId: z.uuid() }).parse(payload));
   },
   expire_offer: async (payload) => {
     await expireOffer(z.object({ organisationId: z.uuid(), offerId: z.uuid() }).parse(payload));

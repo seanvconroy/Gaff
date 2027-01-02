@@ -363,10 +363,12 @@ describe('The renter’s own page', () => {
   it('opens by its link alone, and asking to view twice counts once', async () => {
     const { member, token } = await opened();
     expect(await homePageFor('a'.repeat(43))).toBeNull();
-    expect(await homePageFor(token)).toMatchObject({ renter: 'Priya', askedToView: false });
+    expect(await homePageFor(token)).toMatchObject({ renter: 'Priya', viewing: null });
     await askToView(token);
     await askToView(token);
-    expect(await homePageFor(token)).toMatchObject({ askedToView: true });
+    expect(await homePageFor(token)).toMatchObject({
+      viewing: { standing: { at: 'asked' } },
+    });
     const log = await withOrg(member.organisationId, (tx) => tx.select().from(events));
     expect(log.filter((each) => each.type === 'viewing.asked_for')).toHaveLength(1);
     expect(await askFromPage(token, '   ')).toEqual({ ok: false });

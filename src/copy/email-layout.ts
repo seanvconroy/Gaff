@@ -305,6 +305,9 @@ export function layOutLetter(input: {
       letter.home.photo ? picture(letter.home.photo, 72, 72, '8px') : '',
       `<p style="margin:0;${strong}">${escape(letter.home.address)}</p>${letter.home.line ? `<p style="margin:0;${muted}">${escape(letter.home.line)}</p>` : ''}`,
     )}</td></tr></table>`,
+    ...(letter.papers ?? []).map(
+      (paper) => `<p style="margin:0 0 16px;${text}">${link(paper.url, paper.label)}</p>`,
+    ),
     button(letter.button.url, letter.button.label),
     letter.link
       ? `<p style="margin:0 0 16px;text-align:center;${text}">${link(letter.link.url, letter.link.label)}</p>`

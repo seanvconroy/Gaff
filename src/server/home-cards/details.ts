@@ -2,11 +2,13 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { withOrg } from '@/db/client';
 import { lettings, organisations } from '@/db/schema';
+import type { HomePaperKind } from '@/domain/home-papers/papers';
 import { berRatings } from '@/domain/lettings/new-letting';
 import type { Member } from '@/server/auth/member';
 import { UserFacingError } from '@/server/errors';
 import { type HomePhoto, photosIn } from '@/server/lettings/queries';
 import { setListerPhoneIn } from '@/server/organisations/phone';
+import { papersIn } from './papers';
 import { recordEvent } from '@/server/record/events';
 import { assertMayActOn } from '@/server/team/permissions';
 
@@ -15,6 +17,7 @@ export interface HomeDetails {
   address: string;
   berRating: string | null;
   photos: HomePhoto[];
+  papers: HomePaperKind[];
   /** Asked for only while there's no number on any email, of someone who may set it. */
   asksForPhone: boolean;
 }
@@ -39,6 +42,7 @@ export async function homeDetails(member: Member, lettingId: string): Promise<Ho
       address: home.address,
       berRating: home.berRating,
       photos: await photosIn(tx, { lettingId }),
+      papers: await papersIn(tx, lettingId),
       asksForPhone: home.phone === null && member.role === 'admin',
     };
   });

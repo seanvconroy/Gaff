@@ -23,6 +23,7 @@ const home: LetterHome = {
   address: 'Apartment 14, Linden Mill',
   monthlyRentCents: 215_000,
   berRating: 'B2',
+  papers: [],
   photo: null,
 };
 const first = {

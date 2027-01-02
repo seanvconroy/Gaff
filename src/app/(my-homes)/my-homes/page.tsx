@@ -3,17 +3,23 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { env } from '@/lib/env';
 import { requireMember } from '@/server/auth/member';
 import { type HomeCardOnScreen, myHomes, type WhichHome } from '@/server/home-cards/cards';
 import { connectCopy } from '@/copy/connect';
+import { viewingCardCopy } from '@/copy/set-viewing';
 import { type ConnectedInbox, connectionFor } from '@/server/mailboxes/connect';
 import { ButtonLink } from '@/ui/Button';
+import { DayTimes } from '@/ui/DayTimes';
 import { EmptyState } from '@/ui/EmptyState';
+import { PickList } from '@/ui/PickList';
 import { SubmitButton } from '@/ui/SubmitButton';
 import { Pair, TaskCard } from '@/ui/TaskCard';
 import { connect } from '../connect/actions';
 import { Connect } from '../connect/Connect';
-import { answer, everyHome, which as sayWhich } from './actions';
+import { answer, everyHome, which as sayWhich, whoCame } from './actions';
+import { finishViewings } from './dev-actions';
+import { MoreForHome } from './MoreForHome';
 import styles from './my-homes.module.css';
 import { Preview } from './Preview';
 import { Reply } from './Reply';
@@ -63,12 +69,25 @@ export default async function MyHomesPage() {
               <TaskCard
                 id={`home-${card.id}`}
                 pill={card.pill}
-                tone={
-                  card.needsYou ? 'accent' : card.quiet === 'switch_off' ? 'success' : 'neutral'
-                }
+                tone={card.needsYou ? 'accent' : card.pill === 'Answering' ? 'success' : 'neutral'}
                 address={card.address}
                 title={card.title}
                 photo={card.photo}
+                more={
+                  card.mayAct && card.quiet === 'change_viewing' ? (
+                    <MoreForHome
+                      id={card.id}
+                      address={card.address}
+                      switchOff={answer.bind(null, card.id)}
+                      finish={env().DEV_TOOLS ? finishViewings.bind(null, card.id) : undefined}
+                    />
+                  ) : undefined
+                }
+                details={
+                  card.days.length > 0 ? (
+                    <DayTimes days={card.days} free={viewingCardCopy.free} />
+                  ) : undefined
+                }
                 actions={card.mayAct ? actionsOf(card, card.id === first) : undefined}
               >
                 {card.line}
@@ -107,24 +126,57 @@ export default async function MyHomesPage() {
 /** A card's one button, and the quiet ones under it. */
 function actionsOf(card: HomeCardOnScreen, first: boolean): ReactNode {
   if (card.reply) return <Reply reply={card.reply} first={first} key={card.reply.questionId} />;
+  const variant = first ? 'primary' : 'secondary';
+  if (card.whoCame) {
+    const { sessionId, people } = card.whoCame;
+    return (
+      <form action={whoCame.bind(null, card.id, sessionId)} className={styles.buttons}>
+        <PickList
+          name="came"
+          legend={viewingCardCopy.came}
+          hideLegend
+          groups={[
+            {
+              items: people.map(({ id, who }) => ({ value: id, label: who, defaultChecked: true })),
+            },
+          ]}
+        />
+        <SubmitButton variant={variant} fullWidth>
+          {viewingCardCopy.done}
+        </SubmitButton>
+      </form>
+    );
+  }
+  const viewing = `/my-homes/${card.id}/viewing`;
   const switchTo = answer.bind(null, card.id);
-  const quiet = card.quiet ? (
-    <form action={switchTo}>
-      <SubmitButton variant="quiet" fullWidth name="answering" value="off">
-        {card.quiet === 'not_now' ? 'Not now' : 'Switch off'}
-      </SubmitButton>
-    </form>
-  ) : null;
+  const quiet =
+    card.quiet && card.quiet !== 'change_viewing' ? (
+      <form action={switchTo}>
+        <SubmitButton variant="quiet" fullWidth name="answering" value="off">
+          {card.quiet === 'not_now' ? 'Not now' : 'Switch off'}
+        </SubmitButton>
+      </form>
+    ) : null;
   return (
     <>
-      {card.primary ? (
+      {card.primary && card.primary !== 'switch_on' ? (
+        <ButtonLink
+          href={card.primary === 'see_who' ? `${viewing}?more=1` : viewing}
+          variant={card.primary === 'add_time' ? 'secondary' : variant}
+          fullWidth
+        >
+          {
+            {
+              set_viewing: viewingCardCopy.set,
+              see_who: viewingCardCopy.seeWho,
+              add_time: viewingCardCopy.addTime,
+            }[card.primary]
+          }
+        </ButtonLink>
+      ) : null}
+      {card.primary === 'switch_on' ? (
         <form action={switchTo}>
-          <SubmitButton
-            variant={first ? 'primary' : 'secondary'}
-            fullWidth
-            name="answering"
-            value="on"
-          >
+          <SubmitButton variant={variant} fullWidth name="answering" value="on">
             Switch on
           </SubmitButton>
         </form>

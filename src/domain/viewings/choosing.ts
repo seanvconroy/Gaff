@@ -108,7 +108,8 @@ export function viewingCalendarFile(viewing: {
   startsAt: Date;
   endsAt: Date;
   address: string;
-  area: string;
+  /** Null where the address already says it. */
+  area: string | null;
   listerName: string;
   now?: Date;
 }): string {
@@ -117,7 +118,7 @@ export function viewingCalendarFile(viewing: {
     startsAt: viewing.startsAt,
     endsAt: viewing.endsAt,
     summary: `Viewing: ${viewing.address}`,
-    location: `${viewing.address}, ${viewing.area}`,
+    location: [viewing.address, viewing.area].filter(Boolean).join(', '),
     description: `Viewing with ${viewing.listerName}.`,
     now: viewing.now,
   });

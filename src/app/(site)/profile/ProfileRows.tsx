@@ -5,7 +5,8 @@ import { ConfirmItsYou } from '@/app/(auth)/confirm/ConfirmItsYou';
 import { profileCopy } from '@/copy/profile';
 import { savedCopy } from '@/copy/saved';
 import { earningLabels } from '@/domain/applications/apply';
-import { MAX_OCCUPANTS_ANSWER, stayChoices } from '@/domain/criteria/answers';
+import { MAX_OCCUPANTS_ANSWER } from '@/domain/criteria/answers';
+import { stays } from '@/domain/enquiries/told';
 import type { KeptPart } from '@/domain/profile/kept';
 import { irishToday } from '@/lib/format';
 import { Button, ButtonLink } from '@/ui/Button';
@@ -434,7 +435,7 @@ function AnswersFields({
         legend={c.answers.stayLabel}
         defaultValue={values.stayMonths ?? ''}
         options={[
-          ...stayChoices.map((choice) => ({ value: String(choice.months), label: choice.label })),
+          ...stays.map((choice) => ({ value: String(choice.months), label: choice.label })),
           blank,
         ]}
       />

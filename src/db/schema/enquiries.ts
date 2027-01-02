@@ -165,6 +165,15 @@ export const applications = pgTable(
     confirmedAt: timestamp({ withTimezone: true }),
     /** When they asked to view: their place in the order for viewings. */
     askedToViewAt: timestamp({ withTimezone: true }),
+    /**
+     * The new letting side: invited to pick a time, they keep a place until `viewing_held_until`
+     * while they think about it, and are reminded once at `viewing_remind_at` (then cleared).
+     * Booked, `viewing_remind_at` is when they're asked if they came, if nobody has said.
+     */
+    viewingHeldUntil: timestamp({ withTimezone: true }),
+    viewingRemindAt: timestamp({ withTimezone: true }),
+    /** They said none of the times set by then suit. Times set later are offered to them. */
+    cantMakeViewingsAt: timestamp({ withTimezone: true }),
     deleteAfter: date({ mode: 'string' }),
     personalDataDeletedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),

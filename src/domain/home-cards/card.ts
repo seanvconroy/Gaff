@@ -1,3 +1,4 @@
+import { formatDate, formatTime, formatTimeRange } from '@/lib/format';
 import type { Answering } from '@/domain/lettings/home';
 import { isAboutTheHome, isYesOrNo } from '@/domain/questions/topics';
 
@@ -25,8 +26,34 @@ export interface HomeFacts {
   question?: WaitingQuestion | null;
   /** The last to be answered, and how many seconds after they asked. */
   answered?: { who: string; seconds: number } | null;
-  /** How many have asked to view it. */
-  toView?: number;
+  viewings?: ViewingFacts | null;
+}
+
+/** One day's viewings: each time, and who has it. */
+export interface ViewingFacts {
+  /** Asked to view, and nobody has said yet whether they may. */
+  toDecide: number;
+  /** Invited, and still picking a time. */
+  picking: number;
+  /** Said yes to, with no time they can pick: none are left, or none suit. */
+  withoutTime: number;
+  /** The viewings still to come or going on now, the soonest first. */
+  coming: Array<{
+    startsAt: Date;
+    endsAt: Date;
+    times: Array<{ startsAt: Date; capacity: number; who: string[] }>;
+  }>;
+  /** One that's over, with nobody saying who came. */
+  toMark: { id: string; startsAt: Date; people: Array<{ id: string; who: string }> } | null;
+  /** How many have seen it. */
+  came: number;
+}
+
+/** A day on a card: "10:20am", and who has it. */
+export interface CardDay {
+  /** Where there's more than one: "Sunday 14 February, 10am to 12pm". */
+  heading: string | null;
+  times: Array<{ time: string; who: string | null }>;
 }
 
 /**
@@ -40,8 +67,12 @@ export interface HomeCard {
   title: string;
   line: string | null;
   /** The one button, and the quiet link under it. */
-  primary: 'switch_on' | null;
-  quiet: 'switch_off' | 'not_now' | null;
+  primary: 'switch_on' | 'set_viewing' | 'see_who' | 'add_time' | null;
+  quiet: 'switch_off' | 'not_now' | 'change_viewing' | null;
+  /** The viewings coming up. */
+  days: CardDay[];
+  /** "Who came?": everyone who was booked, ticked to start with. */
+  whoCame: { sessionId: string; people: Array<{ id: string; who: string }> } | null;
   /** What to answer, and how: with a tap, in their own words, or by ringing. */
   reply: {
     questionId: string;
@@ -118,8 +149,80 @@ function questionCard({ id, who, phone, question, waits }: WaitingQuestion) {
   }
 }
 
-export function cardFor(home: HomeFacts): HomeCard {
-  const nothing = { needsYou: false, line: null, primary: null, quiet: null, reply: null };
+const people = (n: number) => (n === 1 ? '1 person' : `${n} people`);
+
+/** What a home's viewings need, or show. Null while nobody has asked for one. */
+function viewingCard(
+  facts: ViewingFacts,
+  now: Date,
+): (Partial<HomeCard> & { title: string }) | null {
+  const { toDecide, picking, withoutTime, coming, toMark, came } = facts;
+  if (toMark) {
+    return {
+      needsYou: true,
+      title: `Who came on ${formatDate(toMark.startsAt, now)}?`,
+      whoCame: { sessionId: toMark.id, people: toMark.people },
+    };
+  }
+  const days = coming.map((day) => ({
+    heading:
+      coming.length > 1
+        ? `${formatDate(day.startsAt, now)}, ${formatTimeRange(day.startsAt, day.endsAt)}`
+        : null,
+    times: day.times.map(({ startsAt, who }) => ({
+      time: formatTime(startsAt),
+      who: who.length > 0 ? who.join(', ') : null,
+    })),
+  }));
+  if (toDecide > 0) {
+    return {
+      needsYou: true,
+      title:
+        days.length > 0
+          ? `${toDecide === 1 ? '1 more person' : `${toDecide} more people`} would like to see it`
+          : `${people(toDecide)} would like to see it`,
+      primary: days.length > 0 ? 'see_who' : 'set_viewing',
+      quiet: days.length > 0 ? 'change_viewing' : 'switch_off',
+      days,
+    };
+  }
+  const [first] = coming;
+  if (first) {
+    const booked = coming.flatMap((day) => day.times).reduce((n, time) => n + time.who.length, 0);
+    const line = [
+      booked > 0 ? `${booked} booked` : null,
+      picking > 0 ? `${picking} picking a time` : null,
+      withoutTime > 0 ? `${withoutTime} waiting for another` : null,
+    ].filter((part) => part !== null);
+    return {
+      title: coming.length > 1 ? `${coming.length} viewings` : formatDate(first.startsAt, now),
+      line: line.length > 0 ? `${line.join(', ')}.` : null,
+      primary: withoutTime > 0 ? 'add_time' : null,
+      quiet: 'change_viewing',
+      days,
+    };
+  }
+  if (withoutTime > 0) {
+    return {
+      needsYou: true,
+      title: `${people(withoutTime)} ${withoutTime === 1 ? 'is' : 'are'} waiting for a time`,
+      primary: 'set_viewing',
+      quiet: 'switch_off',
+    };
+  }
+  return came > 0 ? { title: `${people(came)} came to see it`, quiet: 'switch_off' } : null;
+}
+
+export function cardFor(home: HomeFacts, now = new Date()): HomeCard {
+  const nothing = {
+    needsYou: false,
+    line: null,
+    primary: null,
+    quiet: null,
+    reply: null,
+    days: [],
+    whoCame: null,
+  };
   if (home.answering === 'waiting') {
     return {
       ...nothing,
@@ -161,15 +264,8 @@ export function cardFor(home: HomeFacts): HomeCard {
     };
   }
   const on = { ...nothing, pill: ANSWERING, quiet: 'switch_off' as const };
-  if (home.toView) {
-    return {
-      ...on,
-      title:
-        home.toView === 1
-          ? '1 person would like to see it'
-          : `${home.toView} people would like to see it`,
-    };
-  }
+  const viewing = home.viewings ? viewingCard(home.viewings, now) : null;
+  if (viewing) return { ...on, quiet: null, ...viewing };
   const time = home.answered ? quickly(home.answered.seconds) : null;
   return {
     ...on,

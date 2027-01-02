@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { profileCopy } from '@/copy/profile';
 import { earningLabels } from '@/domain/applications/apply';
-import { stayLabel } from '@/domain/criteria/answers';
+import { stayKept } from '@/domain/enquiries/told';
 import { answersAsFormValues } from '@/domain/profile/forms';
 import { incomeAsTyped } from '@/domain/profile/offer-back';
 import { formatDate, formatDateTime, formatEuro } from '@/lib/format';
@@ -90,7 +90,7 @@ export default async function ProfilePage({
             ? profileCopy.answers.yes
             : profileCopy.answers.no,
       moveIn: a.moveInDate ? profileCopy.answers.by(formatDate(a.moveInDate)) : null,
-      stay: a.stayMonths === undefined ? null : stayLabel(a.stayMonths),
+      stay: a.stayMonths === undefined ? null : stayKept(a.stayMonths),
       values: answersAsFormValues(a),
     },
     income:

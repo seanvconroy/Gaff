@@ -44,6 +44,11 @@ export function LetterView({ letter }: { letter: Letter }) {
           ) : null}
         </p>
       </div>
+      {letter.papers?.map(({ label }) => (
+        <p key={label} className={styles.link}>
+          {label}
+        </p>
+      ))}
       <p className={styles.button}>{letter.button.label}</p>
       {letter.link ? <p className={styles.link}>{letter.link.label}</p> : null}
       <p className={`${styles.small} ${styles.muted}`}>{letter.small}</p>

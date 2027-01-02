@@ -76,11 +76,21 @@ export async function expectUniqueIds(page: Page): Promise<void> {
   expect(duplicates, `duplicate ids on ${page.url()}`).toEqual([]);
 }
 
-/** Waits until nothing on the page is still moving or fading (UX-DS-20: all motion is short). */
+/**
+ * Waits until nothing on the page is still moving or fading (UX-DS-20: all motion is short). A
+ * page that has just been moved to can be drawn again as it arrives, which ends its first fade
+ * and starts another: it has settled once nothing has moved three looks in a row.
+ */
 export async function settled(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => null))),
-  );
+  // Not the page's own timers between looks: a test may have stopped its clock.
+  for (let still = 0; still < 3;) {
+    const moving = await page.evaluate(async () => {
+      const now = document.getAnimations().filter((each) => each.playState !== 'finished');
+      await Promise.all(now.map((each) => each.finished.catch(() => null)));
+      return now.length;
+    });
+    still = moving === 0 ? still + 1 : 0;
+  }
 }
 
 /**

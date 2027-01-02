@@ -214,6 +214,7 @@ test('From asking to view to who came, on both sides', async ({ page, browser })
   await page.goto('/my-homes');
   const more = page.getByRole('article', { name: '1 more person would like to see it' });
   await more.getByRole('link', { name: 'See who' }).click();
+  await expect(page.getByRole('button', { name: 'Invite 1 person' })).toBeVisible();
   await expectAccessible(page);
   await screenshot(page, 'view-14-one-more-phone');
   await page.getByRole('button', { name: 'Invite 1 person' }).click();

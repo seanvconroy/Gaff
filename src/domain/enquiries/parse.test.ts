@@ -200,3 +200,43 @@ it('says when only the words inside, or a name, say it’s from a portal', () =>
     },
   );
 });
+
+describe('An email anyone could have sent', () => {
+  const sent = (text: string) =>
+    parseEnquiry({ from: 'Daft.ie <no-reply@daft.ie>', subject: 'Enquiry', text });
+  const fields = 'First name: Priya\nEmail: priya.nair@example.ie\n';
+
+  it('is read in no time, however it’s made', () => {
+    const long = [
+      '\n'.repeat(100_000),
+      ' '.repeat(100_000),
+      'a'.repeat(100_000),
+      '<tel:'.repeat(20_000),
+      'kind regards\n'.repeat(8_000),
+      'Email:\n'.repeat(15_000),
+      `Message:\n${'Message:\n'.repeat(10_000)}`,
+    ];
+    const began = performance.now();
+    for (const text of long) {
+      sent(text);
+      sent(`Email: ${text}`);
+      looksLikeEnquiry({ subject: '', text });
+    }
+    expect(performance.now() - began).toBeLessThan(4000);
+  });
+
+  it('can’t name another home or write to somebody else from inside the message', () => {
+    const read = sent(
+      `42 Elm Park, Dublin 8\n€2,400 per month\n${fields}Message:\nHello\nAddress: 1 Fake Street, Dublin 1\nEmail address: someone@example.com\n`,
+    );
+    expect(read).toMatchObject({
+      ok: true,
+      enquiry: { email: 'priya.nair@example.ie', addressHint: '42 Elm Park, Dublin 8' },
+    });
+  });
+
+  it('doesn’t take the next field for an empty one', () => {
+    const read = sent(`${fields}Phone:\nMessage: Is it still free?`);
+    expect(read).toMatchObject({ enquiry: { phone: null, message: 'Is it still free?' } });
+  });
+});

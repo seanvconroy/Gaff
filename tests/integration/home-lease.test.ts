@@ -326,6 +326,30 @@ describe('From the lease to the keys', () => {
     expect((await renterLeaseFor(ana))!.payInto).toMatchObject({ ok: true });
   });
 
+  it('put right after part of it is paid, what’s paid stays paid and they still ring first', async () => {
+    const { links, id } = await signed(['Ana Silva']);
+    await sayPaid(links[0]!, id);
+    await moneyNotYet(member, lettingId, id, rentCents);
+    await inHome((tx) =>
+      tx
+        .update(organisations)
+        .set({ paymentIban: 'IE64IRCE92050112345678', paymentAccountChangedAt: new Date() })
+        .where(eq(organisations.id, member.organisationId)),
+    );
+    expect(await sendLease(member, lettingId, typed())).toBeNull();
+    const again = await theLease();
+    expect(again).toMatchObject({ status: 'out', arrivedCents: rentCents });
+    await signAsRenter(links[0]!, again.id);
+    const declan = await linkIn('l', DECLAN.email0, 'lease_turn');
+    await signForHome({ visit: (await landlordVisitFrom(declan))! }, again.id);
+    const page = (await renterLeaseFor(links[0]!))!;
+    expect(page.lease.leftCents).toBe(rentCents);
+    expect(page.payInto).toMatchObject({ ok: false });
+    // If it comes to nothing now, what they paid is still there to send back.
+    await takeBackOffer(member, lettingId);
+    expect(await card()).toMatchObject({ primary: 'sent_back' });
+  });
+
   it('no email ever says where to pay', async () => {
     const { links, id } = await signed(['Ana Silva', 'Luís Costa']);
     await sayPaid(links[0]!, id);
@@ -356,6 +380,9 @@ describe('From the lease to the keys', () => {
   it('everyone keeps a copy, and nobody else can open it', async () => {
     const { links, id, declan } = await signed();
     await sealLease({ organisationId: member.organisationId, leaseId: id });
+    // Gaff has it now, so the signing service lets go of its own.
+    const { providerRef: ref } = await theLease();
+    expect((await queuedJobs('close_lease')).map((each) => each.ref)).toContain(ref);
     for (const copy of [
       await leasePaperForRenter(links[0]!, 'signed'),
       await leasePaperForLandlord(declan, 'signed'),

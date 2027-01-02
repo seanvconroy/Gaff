@@ -28,7 +28,7 @@ export const mailServiceNames: Record<MailService, string> = {
   outlook: 'Outlook',
 };
 
-const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+const EMAIL = /[A-Z0-9._%+-]{1,64}@[A-Z0-9.-]{1,190}\.[A-Z]{2,24}/i;
 
 const services: Array<{
   service: MailService;
@@ -56,7 +56,7 @@ function addressIn(header: string): string | null {
 
 /** The service that sent it, by the sender's address, or by the "From:" line of a forward. */
 function serviceOf(from: string, text: string): (typeof services)[number] | null {
-  const quoted = /^\s*(?:>\s*)?from:\s*(.+)$/im.exec(text)?.[1];
+  const quoted = /^[ \t]*(?:>[ \t]*)?from:[ \t]*(.+)$/im.exec(text)?.[1];
   for (const sender of [addressIn(from), quoted ? addressIn(quoted) : null]) {
     if (!sender) continue;
     const found = services.find((service) => service.senders.test(sender));
@@ -114,7 +114,7 @@ export function readForwardingConfirmation(email: {
     /\b(?:receive mail from|forward(?:ing)? (?:mail|email|messages) from)\s+(\S+@\S+)/i.exec(
       email.subject,
     )?.[1] ??
-    /(\S+@\S+)\s+(?:has|have) (?:requested|asked) to (?:automatically )?forward/i.exec(
+    /([^\s@]{1,64}@\S{1,190})\s+(?:has|have) (?:requested|asked) to (?:automatically )?forward/i.exec(
       email.text,
     )?.[1] ??
     null;

@@ -490,6 +490,11 @@ async function keepIn(
     runs: before?.runs ?? null,
     lastRegistration: before?.lastRegistration ?? null,
     noticeAt: isSameRent ? (before?.noticeAt ?? null) : null,
+    // What they've paid stays paid, and an account that changed is still one to ring about.
+    arrivedCents: before?.arrivedCents ?? 0,
+    saidPaidAt: before?.saidPaidAt ?? null,
+    accountShownAt: before ? (before.accountShownAt ?? before.signedAt) : null,
+    accountCheckedAt: before?.accountCheckedAt ?? null,
   });
   if (before && isSameRent) {
     await tx

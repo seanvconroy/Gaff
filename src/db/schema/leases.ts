@@ -65,6 +65,8 @@ export const leases = pgTable(
     endedAt: timestamp({ withTimezone: true }),
     /** What the renter puts on the transfer. It names nobody. */
     paymentReference: text().notNull(),
+    /** An earlier lease was signed by everyone, so they saw where to pay: when that was. */
+    accountShownAt: timestamp({ withTimezone: true }),
     /** They've rung to check an account that changed since they were asked to pay into it. */
     accountCheckedAt: timestamp({ withTimezone: true }),
     saidPaidAt: timestamp({ withTimezone: true }),

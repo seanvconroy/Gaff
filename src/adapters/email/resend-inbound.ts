@@ -75,17 +75,35 @@ function bareAddress(value: string): string {
 
 /** A link to an advert on a portal: its address says which home an enquiry is about. */
 const ADVERT_LINK =
-  /<a\b[^>]*\bhref=["'](https?:\/\/(?:[\w-]+\.)*(?:daft|myhome)\.ie\/[^"'<>\s]*)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  /<a\b[^<>]{0,500}\bhref=["'](https?:\/\/(?:[\w-]+\.){0,4}(?:daft|myhome)\.ie\/[^"'<>\s]{0,2000})["'][^<>]{0,500}>([\s\S]{0,2000}?)<\/a>/gi;
+
+/** More than any portal sends. Anyone can send one, so none is worked on past this. */
+const LONGEST_HTML = 200_000;
+
+/** Styles and scripts, with what's inside them. One never closed takes the rest with it. */
+function withoutCode(html: string): string {
+  const kept: string[] = [];
+  const opens = /<(style|script)\b/gi;
+  let from = 0;
+  for (let found = opens.exec(html); found; found = opens.exec(html)) {
+    kept.push(html.slice(from, found.index));
+    const closes = new RegExp(`</${found[1]}\\s{0,9}>`, 'gi');
+    closes.lastIndex = found.index;
+    if (!closes.exec(html)) return kept.join('');
+    from = closes.lastIndex;
+    opens.lastIndex = from;
+  }
+  return [...kept, html.slice(from)].join('');
+}
 
 /** A plain-text version of an HTML-only email, good enough for reading an enquiry. */
 export function htmlToText(html: string): string {
-  return html
-    .replace(/<(style|script)[^>]*>[\s\S]*?<\/\1>/gi, '')
+  return withoutCode(html.slice(0, LONGEST_HTML))
     .replace(ADVERT_LINK, '$2 &lt;$1&gt;')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>/gi, '\n\n')
     .replace(/<\/(div|tr|li|h[1-6])>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
+    .replace(/<[^<>]+>/g, '')
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
@@ -116,10 +134,9 @@ export function fromResendEmail(email: ReceivedEmail, inboundDomain: string): In
     providerMessageId: email.message_id || email.id,
     recipient,
     from: email.from ?? '',
-    // DKIM can pass for another domain than the one it says it's from; DMARC then fails.
-    senderProven:
-      email.authentication?.dmarc === 'pass' ||
-      (email.authentication?.dkim === 'pass' && email.authentication.dmarc !== 'fail'),
+    // DKIM alone can pass for another domain than the one it says it's from, and Resend doesn't
+    // say which. DMARC is the two together, and both portals publish it.
+    senderProven: email.authentication?.dmarc === 'pass',
     replyTo: email.reply_to?.[0] || undefined,
     subject: email.subject ?? '',
     text: email.text || (email.html ? htmlToText(email.html) : ''),

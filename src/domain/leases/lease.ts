@@ -114,12 +114,12 @@ export const keysDue = (
  * were told to pay into may not be where it should go, so it isn't shown until they have.
  */
 export const mustRingFirst = (
-  lease: { signedAt: Date | null; accountCheckedAt: Date | null },
+  lease: { signedAt: Date | null; accountShownAt: Date | null; accountCheckedAt: Date | null },
   accountChangedAt: Date | null,
 ) =>
   accountChangedAt !== null &&
   lease.signedAt !== null &&
-  accountChangedAt > lease.signedAt &&
+  accountChangedAt > (lease.accountShownAt ?? lease.signedAt) &&
   (lease.accountCheckedAt === null || lease.accountCheckedAt < accountChangedAt);
 
 /** Where a renter stands from the lease on. */

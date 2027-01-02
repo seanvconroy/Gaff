@@ -24,7 +24,7 @@ import { enqueue } from '@/server/jobs/enqueue';
 import { recordEvent } from '@/server/record/events';
 import { assertMayActOn } from '@/server/team/permissions';
 import { sendLandlordLeaseLettersIn } from './letters';
-import { isId, noHome, remindLaterIn } from './send';
+import { closeSoonIn, isId, noHome, remindLaterIn } from './send';
 import { leaseByIdIn, type LeaseSigner, openLeaseIn, type OpenLease } from './state';
 
 /** Once the service's form is theirs to open, or Gaff's own button has signed. */
@@ -237,6 +237,8 @@ export async function sealLease(input: { organisationId: string; leaseId: string
       })
       .onConflictDoNothing()
       .returning({ id: leaseFiles.id });
+    // Gaff keeps the one signed copy, and the signing service lets go of its own.
+    await closeSoonIn(tx, lease);
     return kept.length > 0;
   }).catch(async (error: unknown) => {
     await dropFiles([storageKey]);

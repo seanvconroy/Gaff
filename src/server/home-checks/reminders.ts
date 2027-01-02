@@ -11,6 +11,7 @@ import { endAccessLinks } from '@/server/access/links';
 import { type AnsweringHome, answeringHomeIn } from '@/server/answering/home';
 import { applicationIn } from '@/server/answering/letters';
 import { sendApplyingLetterIn } from '@/server/applying/letters';
+import { dropFiles } from '@/server/documents/files';
 import { recordEvent } from '@/server/record/events';
 import {
   type Adult,
@@ -22,6 +23,7 @@ import {
   factsOf,
   remindLaterIn,
 } from './adults';
+import { forgetPapersIn } from './papers';
 import { onTheirChecks } from './renter';
 
 /** What's left to do, with a link to do it, to one adult and nobody else. */
@@ -88,6 +90,7 @@ export async function sendLinkAgain(
   memberId: string,
   email: string,
 ): Promise<string | null> {
+  let gone: Array<string | null> = [];
   const problem = await onTheirChecks(token, async (tx, here) => {
     if (here.adult.memberId !== null) return null;
     const other = here.adults.find((each) => each.memberId === memberId);
@@ -108,6 +111,8 @@ export async function sendLinkAgain(
       }
       // Whoever the old address belongs to has a page open to them no longer.
       await endAccessLinks(tx, { purpose: 'household_member', subjectId: memberId });
+      // And whatever they had added, for an offer that ended, isn't for whoever has the new one.
+      gone = await forgetPapersIn(tx, here.application, memberId);
       await tx
         .update(householdMembers)
         .set({ email: parsed.data, emailNormalised: normaliseEmail(parsed.data) })
@@ -122,5 +127,6 @@ export async function sendLinkAgain(
     await remindIn(tx, here.home, here.application.id, adult, own);
     return null;
   });
+  await dropFiles(gone);
   return problem ?? null;
 }

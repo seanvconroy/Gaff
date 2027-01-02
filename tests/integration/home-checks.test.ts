@@ -589,6 +589,19 @@ describe('The checks of whoever a home is offered to', () => {
     expect(await emailBehind(fresh)).toBe('luis.costa@example.ie');
   });
 
+  it('a partner’s email put right takes nothing they had added with it', async () => {
+    const [ana, luis] = (await offered('Ana Silva', 'Luís Costa')) as [string, string];
+    const memberId = (await view(ana)).waitingOn[0]!.memberId!;
+    await addPaper(luis, { way: 'payslips', bytes: slips('Luís Costa')[0]! });
+    // As when an offer ends and is made again the same day: nothing started, a paper left over.
+    await inHome((tx) => tx.update(checks).set({ status: 'to_do' }));
+    expect(await sendLinkAgain(ana, memberId, 'luis.costa@example.ie')).toBeNull();
+    const left = await withSystem((tx) =>
+      tx.select().from(renterDocuments).where(eq(renterDocuments.memberId, memberId)),
+    );
+    expect(left).toEqual([]);
+  });
+
   it('end with the offer: documents go, referees are left alone, and a passed ID stays', async () => {
     const [ana] = (await offered('Ana Silva')) as [string];
     await scans(ana, 'Ana Silva');

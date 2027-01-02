@@ -6,6 +6,9 @@
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
+
+  /* A step slides in from beyond the edge, which mustn't make the page wider for that moment. */
+  overflow-x: clip;
   background-color: var(--color-surface-0);
 }
 

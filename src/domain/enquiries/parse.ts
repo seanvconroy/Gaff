@@ -38,7 +38,11 @@ export type ParseResult =
     }
   | { ok: false; reason: 'not_from_a_portal' | 'no_contact_email' };
 
-const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+/**
+ * Anyone can send these emails, so every pattern here takes time in step with the email's length
+ * and no more: none may run on over line ends, or try again from each letter of a long run.
+ */
+const EMAIL = /[A-Z0-9._%+-]{1,64}@[A-Z0-9.-]{1,190}\.[A-Z]{2,24}/i;
 
 function addressOf(header: string): string | null {
   return EMAIL.exec(header)?.[0]?.toLowerCase() ?? null;
@@ -61,37 +65,62 @@ function detectPortal(from: string, text: string, websiteSender: string | null):
  * The words are what was shown, so they are what is read.
  */
 function shownText(text: string): string {
-  return text.replace(/\r\n/g, '\n').replace(/<(?:https?|mailto|tel):[^>\s]*>/gi, '');
-}
-
-function labelled(text: string, labels: string[]): string | null {
-  for (const label of labels) {
-    const match = new RegExp(`^\\s*${label}\\s*:\\s*(.+)$`, 'im').exec(text);
-    const value = match?.[1]?.trim();
-    if (value) return value;
-  }
-  return null;
+  return text.replace(/\r\n/g, '\n').replace(/<(?:https?|mailto|tel):[^<>\s]*>/gi, '');
 }
 
 const MESSAGE_LABELS = ['message', 'enquiry', 'your message', 'comments', 'question'];
+const MESSAGE_HEADING = new RegExp(`^\\s*(?:${MESSAGE_LABELS.join('|')})\\s*(?::|$)`, 'i');
+const LONGEST_FIELD = 300;
 /** Lines that end the renter's message: portal footers and other labelled fields. */
 const MESSAGE_END =
   /^\s*(?:(?:view (?:listing|ad|property)|ad|advert|listing|property|name|full name|e-?mail(?: address)?|phone|telephone|mobile|reply to|this (?:email|message) was sent|you(?:'re| are) receiving|view all enquiries)\b|--+\s*$|_{3,})/i;
 
+/** Where the renter's own words are, from the heading to whatever ends them. */
+function messageLines(lines: readonly string[]): { start: number; end: number } | null {
+  // "Message: Hi" on one line, or "Message" as a heading with the words under it (Daft).
+  const start = lines.findIndex((line) => MESSAGE_HEADING.test(line));
+  if (start === -1) return null;
+  const isSigned = signedByPortal(lines);
+  const length = lines
+    .slice(start + 1)
+    .findIndex(
+      (line) => MESSAGE_END.test(line) || (isSigned && /^\s*kind regards,?\s*$/i.test(line)),
+    );
+  return { start, end: length === -1 ? lines.length : start + 1 + length };
+}
+
+const isField = (line: string) => /^[ \t]*[a-z][a-z -]{1,30}:/i.test(line);
+
+/**
+ * What the portal wrote beside one of these labels, on its line or the next. Never from inside
+ * the renter's message: they could write "Address:" themselves. What comes before the message is
+ * read first, as a line of theirs can look like the end of it.
+ */
+function labelled(text: string, labels: string[]): string | null {
+  const lines = text.split('\n');
+  const message = messageLines(lines);
+  const parts = message ? [lines.slice(0, message.start), lines.slice(message.end)] : [lines];
+  for (const part of parts) {
+    for (const label of labels) {
+      const field = new RegExp(`^[ \\t]*${label}[ \\t]*:[ \\t]*(.*)$`, 'i');
+      for (const [i, line] of part.entries()) {
+        const found = field.exec(line);
+        if (!found) continue;
+        const next = part.slice(i + 1, i + 4).find((each) => each.trim());
+        const value = found[1]!.trim() || (next && !isField(next) ? next.trim() : '');
+        if (value) return value.slice(0, LONGEST_FIELD);
+      }
+    }
+  }
+  return null;
+}
+
 function messageBody(text: string): string {
   const lines = text.split('\n');
-  // "Message: Hi" on one line, or "Message" as a heading with the words under it (Daft).
-  const heading = new RegExp(`^\\s*(?:${MESSAGE_LABELS.join('|')})\\s*(?::|$)`, 'i');
-  const start = lines.findIndex((line) => heading.test(line));
-  if (start === -1) return '';
-  const first = lines[start]!.replace(heading, '').trim();
-  const rest: string[] = [];
-  for (const line of lines.slice(start + 1)) {
-    if (MESSAGE_END.test(line) || (/^\s*kind regards,?\s*$/i.test(line) && signedByPortal(lines)))
-      break;
-    rest.push(line);
-  }
-  return [first, ...rest].join('\n').trim();
+  const message = messageLines(lines);
+  if (!message) return '';
+  const first = lines[message.start]!.replace(MESSAGE_HEADING, '').trim();
+  return [first, ...lines.slice(message.start + 1, message.end)].join('\n').trim();
 }
 
 /** Daft signs its own emails "Kind regards, Daft.ie": that isn't the renter's. */
@@ -112,8 +141,7 @@ function advertUrlFrom(text: string, portal: Portal): string | null {
 function rentFrom(text: string): { cents: number; line: number } | null {
   const lines = text.split('\n');
   for (const [line, words] of lines.entries()) {
-    if (MESSAGE_LABELS.some((label) => new RegExp(`^\\s*${label}\\s*(:|$)`, 'i').test(words)))
-      break;
+    if (MESSAGE_HEADING.test(words)) break;
     const rent =
       /^\s*(?:(?:from|rent|price)\s*:?\s*)?€\s?(\d{1,3}(?:,\d{3})+|\d{3,5})(?:\.(\d{2}))?\s*(?:\/\s*month|(?:per|a) month|p\.?c?\.?m\.?|monthly)\b/i.exec(
         words,

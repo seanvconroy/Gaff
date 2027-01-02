@@ -7,6 +7,7 @@ import {
   type FunnelReport,
 } from '@/domain/funnels/report';
 import { requireStaff } from '@/server/auth/staff';
+import { lettingNumbers } from '@/server/funnels/lettings';
 import { funnelReportsFor } from '@/server/funnels/report';
 import { Card, CardHeader, PageHeader, Stack } from '@/ui/Layout';
 import { Cell, Table, tableStyles } from '@/ui/Table';
@@ -106,7 +107,7 @@ function FunnelCard({ report }: { report: FunnelReport }) {
  */
 export default async function FunnelsPage() {
   const staff = await requireStaff();
-  const reports = await funnelReportsFor(staff);
+  const [reports, numbers] = await Promise.all([funnelReportsFor(staff), lettingNumbers(staff)]);
   return (
     <Stack gap={8}>
       <PageHeader
@@ -117,6 +118,20 @@ export default async function FunnelsPage() {
       <p>
         <Link href="/internal">Back to Gaff internal</Link>
       </p>
+      <Card labelledBy="from-enquiry">
+        <CardHeader id="from-enquiry" title="Lettings that start from an enquiry" />
+        <Table caption="Lettings that start from an enquiry" head={['Measure', 'Now', 'From']}>
+          {numbers.map(({ label, value, of }) => (
+            <tr key={label}>
+              <Cell label="Measure" className={tableStyles.strong}>
+                {label}
+              </Cell>
+              <Cell label="Now">{value ?? <Nothing why="Nothing yet" />}</Cell>
+              <Cell label="From">{of}</Cell>
+            </tr>
+          ))}
+        </Table>
+      </Card>
       <Card tone="quiet" labelledBy="how-to-read">
         <h2 id="how-to-read" className="type-title">
           How to read this

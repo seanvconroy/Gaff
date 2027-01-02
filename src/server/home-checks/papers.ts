@@ -270,6 +270,33 @@ export async function removePaper(
   await dropFiles([key], store);
 }
 
+/**
+ * Everything another adult added and never sent, where their email is being put right: it isn't
+ * for whoever has the new one. Returns the files to drop once it's done.
+ */
+export async function forgetPapersIn(
+  tx: Tx,
+  application: { organisationId: string; lettingId: string },
+  memberId: string,
+): Promise<Array<string | null>> {
+  await scopeToApplicant(tx, memberId);
+  const added = await tx
+    .delete(renterDocuments)
+    .where(and(eq(renterDocuments.memberId, memberId), isNull(renterDocuments.userId)))
+    .returning({ id: renterDocuments.id, storageKey: renterDocuments.storageKey });
+  for (const { id } of added) {
+    await recordEvent(tx, {
+      organisationId: application.organisationId,
+      lettingId: application.lettingId,
+      actor: { type: 'system' },
+      type: 'document.deleted',
+      subject: { type: 'document', id },
+      data: { documentId: id, copy: 'renter' },
+    });
+  }
+  return added.map((each) => each.storageKey);
+}
+
 /** "It's right": what Gaff asked about is as it should be. Nobody is asked why. */
 export async function paperStands(token: string, paperId: string): Promise<void> {
   await onPaper(token, paperId, async (tx, _here, row) => {

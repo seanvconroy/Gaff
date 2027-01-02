@@ -470,6 +470,13 @@
       "when": 1798901470787,
       "tag": "0066_leases",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798907713996,
+      "tag": "0067_lease_account_shown",
+      "breakpoints": true
     }
   ]
 }

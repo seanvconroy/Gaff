@@ -31,18 +31,31 @@ export interface PreparedDocument {
   edited: boolean;
 }
 
+/** Page objects are small. A longer stream is a picture, or a small file made to unpack huge. */
+const MOST_OF_A_STREAM = 4 * 1024 * 1024;
+const MOST_OF_A_FILE = 48 * 1024 * 1024;
+
 /** A PDF's text, with each compressed stream inflated, so pages in object streams count. */
-function pdfText(bytes: Buffer): string {
+export function pdfText(bytes: Buffer): string {
   const raw = bytes.toString('latin1');
   const parts = [raw];
-  for (const found of raw.matchAll(/\/FlateDecode[^]*?stream\r?\n/g)) {
-    const start = (found.index ?? 0) + found[0].length;
-    const end = raw.indexOf('endstream', start);
-    if (end < 0) continue;
+  let left = MOST_OF_A_FILE;
+  let at = 0;
+  while (left > 0) {
+    const filter = raw.indexOf('/FlateDecode', at);
+    const opens = filter < 0 ? -1 : raw.indexOf('stream', filter);
+    const end = opens < 0 ? -1 : raw.indexOf('endstream', opens + 6);
+    if (end < 0) break;
+    at = end + 'endstream'.length;
+    const start = opens + 6 + (raw.startsWith('\r\n', opens + 6) ? 2 : 1);
+    const most = Math.min(MOST_OF_A_STREAM, left);
     try {
-      parts.push(inflateSync(bytes.subarray(start, end)).toString('latin1'));
-    } catch {
-      // A stream that isn't deflated (or is damaged) holds no page objects we can count.
+      const inflated = inflateSync(bytes.subarray(start, end), { maxOutputLength: most });
+      left -= inflated.length;
+      parts.push(inflated.toString('latin1'));
+    } catch (error) {
+      // Too long to be pages, or not deflated (or damaged): nothing in it we can count.
+      if ((error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') left -= most;
     }
   }
   return parts.join('\n');

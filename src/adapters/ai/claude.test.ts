@@ -1,4 +1,4 @@
-import { APIConnectionTimeoutError } from '@anthropic-ai/sdk';
+import { APIConnectionTimeoutError, APIError } from '@anthropic-ai/sdk';
 import type { Message } from '@anthropic-ai/sdk/resources/messages';
 import { describe, expect, it, vi } from 'vitest';
 import { checkQuestionReading } from '@/domain/fit/ask';
@@ -131,6 +131,29 @@ describe('ADR-0017: one implementation of each task, for either client', () => {
       expect.objectContaining({ kind: 'timeout' }),
     );
     await expect(anthropic(client).draftAnswers(request)).rejects.toBeInstanceOf(AiCallError);
+  });
+
+  it('P5: a call turned away says why in codes alone', async () => {
+    const turnedAway = async (status: number, type: string, text: string) => {
+      const body = { type: 'error', error: { type, message: text } };
+      const { client } = clientReturning(APIError.generate(status, body, undefined, new Headers()));
+      return anthropic(client)
+        .draftAnswers(request)
+        .catch((error: AiCallError) => error.reason);
+    };
+    expect(await turnedAway(401, 'authentication_error', 'API key for Ann has expired')).toBe(
+      '401 authentication_error',
+    );
+    expect(await turnedAway(400, 'invalid_request_error', 'Your credit balance is too low')).toBe(
+      '400 invalid_request_error no_credit',
+    );
+    expect(
+      await turnedAway(
+        400,
+        'invalid_request_error',
+        'You have reached your specified workspace API usage limits',
+      ),
+    ).toBe('400 invalid_request_error spend_limit');
   });
 
   it('P3, P6: each task has its own prompt version', () => {

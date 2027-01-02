@@ -136,7 +136,7 @@ Gaff's AI does four tasks: it answers renters' questions from a letting's facts 
   | Name | Value |
   | --- | --- |
   | `AI_PROVIDER` | `anthropic` |
-  | `ANTHROPIC_API_KEY` | a key from the Claude Console, for this test copy alone |
+  | `ANTHROPIC_API_KEY` | a key from the Claude Console, for this test copy alone. Set its expiry to "Never": an expired key can't be turned back on. If the AI stops, the function log's "The AI's … task failed" line says why (`401` is the key, `no_credit`, `spend_limit`) |
 
 - **Production uses Claude on Amazon Bedrock in Dublin**, with invocation logging off.
 

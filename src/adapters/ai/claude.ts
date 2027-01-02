@@ -54,6 +54,21 @@ export function usageOf(message: Pick<Message, 'usage'>): TokenCounts {
   };
 }
 
+/**
+ * Why Claude turned a call away, in codes alone: its status, its kind, and whether it was the
+ * account's credit or a spend limit, which share a kind with a malformed request. The provider's
+ * own words stay out of the log (rule 8).
+ */
+export function reasonOf(error: unknown): string {
+  if (!(error instanceof APIError) || error.status === undefined) return 'no_connection';
+  const money = /credit balance/i.test(error.message)
+    ? ' no_credit'
+    : /usage limits/i.test(error.message)
+      ? ' spend_limit'
+      : '';
+  return `${error.status} ${error.type ?? 'unknown'}${money}`;
+}
+
 /** The reply's JSON, checked against the task's schema. Anything else is no output at all. */
 export function readOutput<S extends z.ZodType>(message: Message, schema: S): z.infer<S> | null {
   if (message.stop_reason !== 'end_turn') return null;
@@ -92,7 +107,7 @@ export function claudeProvider(config: {
         throw new AiCallError('timeout', { cause: error });
       }
       if (error instanceof APIError || error instanceof APIConnectionError) {
-        throw new AiCallError('error', { cause: error });
+        throw new AiCallError('error', { cause: error }, reasonOf(error));
       }
       throw error;
     }

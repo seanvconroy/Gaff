@@ -14,6 +14,7 @@ export const settingsCopy = {
     enquiries: 'Enquiries',
     assistant: 'The assistant',
     income: 'Income rule',
+    lease: 'Your lease',
     payment: 'Where tenants pay',
     agency: 'The agency',
     team: 'Team',

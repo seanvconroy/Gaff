@@ -1,0 +1,1 @@
+ALTER TABLE "leases" ADD COLUMN "account_shown_at" timestamp with time zone;

@@ -105,7 +105,8 @@ test('From a first enquiry to an answer everyone gets, on both sides', async ({
   const link = /Ask to view: (\S+)/.exec(letter.text)![1]!;
   const context = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 2 });
   const renter = await context.newPage();
-  await renter.goto(link);
+  // Opened by its bare address: the email's button goes straight to what's still to ask.
+  await renter.goto(link.split('?')[0]!);
   await expect(renter.getByRole('heading', { name: 'Apartment 9, Linden Court' })).toBeVisible();
   await expectAccessible(renter);
   await screenshot(renter, 'new-4-renter-page-phone');
@@ -121,6 +122,8 @@ test('From a first enquiry to an answer everyone gets, on both sides', async ({
   await screenshot(renter, 'new-5-renter-asks-phone');
   await renter.keyboard.press('Escape');
   await renter.getByRole('button', { name: 'Ask to view' }).click();
+  await renter.getByRole('button', { name: 'A year', exact: true }).click();
+  await renter.getByRole('button', { name: 'As soon as possible' }).click();
   await expect(renter.getByRole('heading', { name: 'You’ve asked to view' })).toBeVisible();
   await expectAccessible(renter);
 

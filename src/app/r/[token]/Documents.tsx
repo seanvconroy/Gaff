@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { readingInWords, renterDocumentsCopy } from '@/copy/documents';
+import { renterChecksCopy } from '@/copy/home-checks';
 import { checksCopy } from '@/copy/renter';
 import type { DocumentFlag } from '@/domain/documents/flags';
 import type { DocumentsPage, RenterDocument } from '@/server/documents/renter';
@@ -34,6 +35,11 @@ function flagWords(
       return document.kind === 'other_income'
         ? copy.flags.not_read_other
         : copy.flags.not_read_work(operator);
+    // Only the new letting side looks for these (src/domain/home-checks/paying.ts).
+    case 'figures_differ':
+    case 'same_twice':
+    case 'edited':
+      return renterChecksCopy.pay.flag(flag, document.kind, view.matchName, operator);
   }
 }
 

@@ -18,7 +18,7 @@ import { EmptyState } from '@/ui/EmptyState';
 import { Stack } from '@/ui/Layout';
 import { Notice } from '@/ui/Notice';
 import { StatusPill, type PillTone } from '@/ui/StatusPill';
-import { loadLetting } from '../letting';
+import { loadStep } from '../letting';
 import { TaskHeader } from '../LettingHeader';
 import styles from './tenancy.module.css';
 
@@ -39,7 +39,7 @@ const tones: Record<OperatorStepState, PillTone> = {
  * the letting comes after (UX-TN-5).
  */
 export default async function TenancyPage({ params }: { params: Promise<{ lettingId: string }> }) {
-  const { member, letting } = await loadLetting(params);
+  const { member, letting } = await loadStep(params);
   const view = await tenancyFor(member, letting.id);
   if (!view) {
     return (

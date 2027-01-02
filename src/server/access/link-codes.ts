@@ -4,7 +4,14 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { senderAddress } from '@/adapters/email';
 import { linkCodeEmail } from '@/copy/sign-in';
 import { withOrg } from '@/db/client';
-import { applications, lettings, organisations } from '@/db/schema';
+import {
+  applications,
+  householdMembers,
+  lettings,
+  organisations,
+  homeLandlords,
+  landlords,
+} from '@/db/schema';
 import { LINK_CODE_LASTS_MINUTES } from '@/domain/auth/confirm';
 import { env } from '@/lib/env';
 import { sendCode, tryCode, type SendCodeResult } from '@/server/auth/codes';
@@ -55,10 +62,43 @@ export function maskedEmail(email: string): string {
   return `${name.slice(0, 1)}…@${domain}`;
 }
 
+/** Whoever a link was sent to: a renter, somebody moving in with them, or the home's landlord. */
+async function inboxBehind(token: string) {
+  const landlord = await resolveAccessLink(token, 'landlord_choice');
+  if (!landlord) return applicationBehind(token);
+  return withOrg(landlord.organisationId, async (tx) => {
+    const [row] = await tx
+      .select({
+        email: landlords.email,
+        address: displayTitle,
+        operatorName: organisations.name,
+        slug: organisations.inboundSlug,
+      })
+      .from(homeLandlords)
+      .innerJoin(landlords, eq(landlords.id, homeLandlords.landlordId))
+      .innerJoin(lettings, eq(lettings.id, homeLandlords.lettingId))
+      .innerJoin(organisations, eq(organisations.id, homeLandlords.organisationId))
+      .where(eq(homeLandlords.id, landlord.subjectId));
+    return row ?? null;
+  });
+}
+
 async function applicationBehind(token: string) {
-  const link = await resolveAccessLink(token, 'renter');
+  const own = await resolveAccessLink(token, 'renter');
+  const link = own ?? (await resolveAccessLink(token, 'household_member'));
   if (!link) return null;
   return withOrg(link.organisationId, async (tx) => {
+    // Somebody moving in with whoever enquired has a page, and an inbox, of their own.
+    const [member] = own
+      ? []
+      : await tx
+          .select({
+            email: householdMembers.email,
+            applicationId: householdMembers.applicationId,
+          })
+          .from(householdMembers)
+          .where(and(eq(householdMembers.id, link.subjectId), isNull(householdMembers.removedAt)));
+    if (!own && !member) return null;
     const [row] = await tx
       .select({
         email: applications.email,
@@ -69,8 +109,13 @@ async function applicationBehind(token: string) {
       .from(applications)
       .innerJoin(lettings, eq(lettings.id, applications.lettingId))
       .innerJoin(organisations, eq(organisations.id, applications.organisationId))
-      .where(and(eq(applications.id, link.subjectId), isNull(applications.personalDataDeletedAt)));
-    return row ?? null;
+      .where(
+        and(
+          eq(applications.id, member?.applicationId ?? link.subjectId),
+          isNull(applications.personalDataDeletedAt),
+        ),
+      );
+    return row ? { ...row, email: member?.email ?? row.email } : null;
   });
 }
 
@@ -85,7 +130,7 @@ export async function sendLinkCode(
   input: { token: string; browserKey: string | null },
   now = new Date(),
 ): Promise<SendLinkCodeResult> {
-  const application = await applicationBehind(input.token);
+  const application = await inboxBehind(input.token);
   if (!application) return { sent: false, reason: 'no_link' };
   const result = await sendCode(
     {

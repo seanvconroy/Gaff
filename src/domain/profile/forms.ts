@@ -1,6 +1,7 @@
 import { applicationSchema } from '@/domain/applications/apply';
-import { MAX_OCCUPANTS_ANSWER, stayChoices } from '@/domain/criteria/answers';
+import { MAX_OCCUPANTS_ANSWER } from '@/domain/criteria/answers';
 import { normalisePhone } from '@/domain/enquiries/parse';
+import { stays } from '@/domain/enquiries/told';
 import { keptAnswersSchema, type KeptAnswers, type KeptIncome } from './kept';
 
 /**
@@ -54,7 +55,7 @@ export function readAnswersForm(
     } else answers.moveInDate = moveInDate;
   }
   const stay = Number(values.stayMonths);
-  if (stayChoices.some((choice) => choice.months === stay)) answers.stayMonths = stay;
+  if (stays.some((choice) => choice.months === stay)) answers.stayMonths = stay;
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   if (Object.keys(answers).length === 0)
     return { ok: false, errors: { form: profileProblems.nothing } };

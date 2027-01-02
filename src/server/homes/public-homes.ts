@@ -177,10 +177,19 @@ export const onGaff = and(
   listerMayShow,
 )!;
 
+/**
+ * A home whose money is in is let to anyone looking, though its letting isn't finished until the
+ * last job on its card is done.
+ */
+const isToLet = and(eq(lettings.status, 'live'), isNull(lettings.letAt))!;
+const publicStatus = sql<
+  (typeof lettings.$inferSelect)['status']
+>`case when ${lettings.status} = 'live' and ${lettings.letAt} is not null then 'let' else ${lettings.status} end`;
+
 const columns = {
   id: lettings.id,
   publicRef: lettings.publicRef,
-  status: lettings.status,
+  status: publicStatus,
   onGaff: lettings.onGaff,
   hiddenAt: lettings.hiddenAt,
   pageRemovedAt: lettings.pageRemovedAt,
@@ -418,7 +427,7 @@ export async function publicHomesForSearch(): Promise<PlacedHome[]> {
  * through the domain's rules (`searchHomes`), and what the saved-search job reads.
  */
 export async function publicHomesForSearchIn(tx: Tx): Promise<PlacedHome[]> {
-  const loaded = await load(tx, and(eq(lettings.status, 'live'), onGaff, openToEnquiries)!);
+  const loaded = await load(tx, and(isToLet, onGaff, openToEnquiries)!);
   return loaded
     .filter((home) => stateOf(home) === 'live')
     .map((home) => ({
@@ -446,7 +455,7 @@ export async function publicHomes(query: PublicHomesQuery = {}): Promise<PublicH
     load(
       tx,
       and(
-        eq(lettings.status, 'live'),
+        isToLet,
         onGaff,
         query.ref !== undefined ? eq(lettings.publicRef, query.ref) : undefined,
         query.developmentRef !== undefined
@@ -600,7 +609,7 @@ export async function resolvePublicHome(ref: string): Promise<{
       })
       .from(lettings)
       .innerJoin(organisations, eq(organisations.id, lettings.organisationId))
-      .where(and(eq(lettings.publicRef, ref), eq(lettings.status, 'live'), onGaff)),
+      .where(and(eq(lettings.publicRef, ref), isToLet, onGaff)),
   );
   if (!found) return null;
   const { enquiriesCloseAt, ...home } = found;

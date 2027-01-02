@@ -1,0 +1,35 @@
+.choice {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.each {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* A line of what will happen, with the word that changes it at its end. */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  color: var(--color-ink-muted);
+}
+
+.link {
+  min-height: var(--size-target);
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--color-brand-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

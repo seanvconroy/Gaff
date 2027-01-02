@@ -565,6 +565,8 @@ export async function goLiveAction(
   }
   revalidatePath('/', 'layout');
   // UX-AG-4: held while the agency is being confirmed. The letting's page says so.
+  // On the new letting side it has a card from now on, and Gaff is answering for it.
+  if (went === 'live' && member.newLettingSince) redirect('/my-homes');
   redirect(went === 'live' ? screenHref(id, 'advertised', from) : `/lettings/${id}`);
 }
 

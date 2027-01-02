@@ -102,5 +102,7 @@ export function readFixtureDocument(request: DocumentReadRequest): unknown {
           (kind === 'revenue_statement' || kind === 'accountant_letter' ? 'yearly' : null))
         : null,
     taxYear: year ? Number(/\d{4}/.exec(year)?.[0] ?? 0) || null : null,
+    grossCents: kind === 'payslip' ? cents(field(lines, /^total payments$/i)) : null,
+    deductionsCents: kind === 'payslip' ? cents(field(lines, /^total deductions$/i)) : null,
   };
 }

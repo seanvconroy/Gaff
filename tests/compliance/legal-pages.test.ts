@@ -224,6 +224,7 @@ describe('UX-LG-4, UX-LG-5: the privacy notice', () => {
         'Amazon Web Services (Amazon Bedrock)',
         'Apple',
         'Autoaddress',
+        'DocuSeal',
         'Google',
         'Microsoft',
         'Resend',

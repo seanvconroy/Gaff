@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
-import { withSystem } from '@/db/client';
+import { type Tx, withSystem } from '@/db/client';
 import {
   accessLinks,
   activityMinutes,
@@ -12,6 +12,9 @@ import {
   inboundEmails,
   messages,
   inventoryItems,
+  leaseFiles,
+  leases,
+  leaseSigners,
   lettingFacts,
   operatorQuestions,
   renterEnquiries,
@@ -33,6 +36,16 @@ import { purgeFunnelEvents } from '@/server/funnels/steps';
 import { recordEvent } from '@/server/record/events';
 
 const DELETED = 'Deleted';
+
+/** The leases, who signed them and what's kept with them. Returns the files to delete. */
+async function deleteLeasesIn(tx: Tx, ids: string[]): Promise<string[]> {
+  const files = await tx
+    .select({ storageKey: leaseFiles.storageKey })
+    .from(leaseFiles)
+    .where(inArray(leaseFiles.leaseId, ids));
+  await tx.delete(leases).where(inArray(leases.id, ids));
+  return files.map((each) => each.storageKey);
+}
 
 /**
  * R26, basic (ADR-0005): the daily retention job. Deletes renters' names, contact details,
@@ -92,6 +105,7 @@ export async function sweepPersonalData(
           mobileCodeHash: null,
           mobileCodeExpiresAt: null,
           answers: null,
+          words: null,
           earning: null,
           monthlyIncomeCents: null,
           personalDataDeletedAt: now,
@@ -180,6 +194,18 @@ export async function sweepPersonalData(
         .returning({ id: householdMembers.id });
       if (theirHousehold.length > 0) {
         await tx
+          .update(accessLinks)
+          .set({ revokedAt: now })
+          .where(
+            and(
+              inArray(
+                accessLinks.subjectId,
+                theirHousehold.map((each) => each.id),
+              ),
+              isNull(accessLinks.revokedAt),
+            ),
+          );
+        await tx
           .update(tenancySignatures)
           .set({ signedName: null })
           .where(
@@ -235,6 +261,21 @@ export async function sweepPersonalData(
             ),
           );
       }
+      // A lease that was replaced or came to nothing goes with them. One that was signed stays
+      // with the home as its own record of who signed, and the emails on it go.
+      const theirLeases = await tx
+        .select({ id: leases.id, status: leases.status })
+        .from(leases)
+        .where(eq(leases.applicationId, application.id));
+      const signed = theirLeases.filter((each) => each.status === 'signed').map((each) => each.id);
+      const unused = theirLeases.filter((each) => each.status !== 'signed').map((each) => each.id);
+      if (unused.length > 0) documentFiles.push(...(await deleteLeasesIn(tx, unused)));
+      if (signed.length > 0) {
+        await tx
+          .update(leaseSigners)
+          .set({ email: '' })
+          .where(inArray(leaseSigners.leaseId, signed));
+      }
       // P49: the readings of documents shared from it go too, with any file still kept.
       documentFiles.push(...(await clearSharedReadings(tx, application.id, now)));
       await recordEvent(tx, {
@@ -245,6 +286,21 @@ export async function sweepPersonalData(
         subject: { type: 'application', id: application.id },
         data: { applicationId: application.id, backstop: application.deleteAfter === null },
       });
+    }
+
+    // An agent's signed leases, six years on.
+    const oldLeases = await tx
+      .select({ id: leases.id })
+      .from(leases)
+      .where(
+        and(
+          onlyOrganisationId ? eq(leases.organisationId, onlyOrganisationId) : undefined,
+          lte(leases.deleteAfter, today),
+        ),
+      );
+    if (oldLeases.length > 0) {
+      const ids = oldLeases.map((each) => each.id);
+      documentFiles.push(...(await deleteLeasesIn(tx, ids)));
     }
 
     // Emails Gaff couldn't place hold someone's details too: cleared after the same time.

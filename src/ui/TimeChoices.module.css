@@ -1,0 +1,63 @@
+/* Times to pick from: a grid of large buttons under each day, the same at every width. */
+.days {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.fieldset {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  font-weight: var(--type-title-weight);
+}
+
+.times {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.time {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: var(--size-control);
+  background-color: var(--color-surface-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.time:hover {
+  border-color: var(--color-ink-muted);
+}
+
+/* The real radio covers its time: there for the keyboard and screen readers, not drawn. */
+.input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.time:has(.input:checked) {
+  background-color: var(--color-brand-bg);
+  border-width: 2px;
+  border-color: var(--color-brand);
+  font-weight: var(--type-title-weight);
+}
+
+.time:has(.input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}

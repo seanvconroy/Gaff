@@ -5,10 +5,13 @@ import pg from 'pg';
 import { env } from '@/lib/env';
 import { coldMark } from '@/server/ops/cold';
 import { poolConfig } from './connection';
+import { keepValuesOutOfErrors } from './query-errors';
 import * as schema from './schema';
 
 export type Db = NodePgDatabase<typeof schema>;
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+keepValuesOutOfErrors();
 
 // One pool per process, kept across hot reloads in development.
 const cache = globalThis as unknown as { gaffPool?: pg.Pool; gaffDb?: Db };

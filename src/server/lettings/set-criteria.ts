@@ -18,7 +18,7 @@ async function setCriteriaIn(
   lettingId: string,
   criteria: Criteria,
 ): Promise<{ noSmokingIndoors: boolean }> {
-  await assertMayActOn(tx, member, lettingId);
+  await assertMayActOn(tx, member, lettingId, 'listing');
   const [letting] = await tx
     .select({ stage: lettings.stage, noSmokingIndoors: lettings.noSmokingIndoors })
     .from(lettings)

@@ -10,11 +10,16 @@ import {
   sendWaitingReply,
 } from '@/server/enquiries/ask-to-view';
 import { processInboundEmail } from '@/server/enquiries/process';
+import { referenceOverdue } from '@/server/home-checks/referee';
+import { remindChecks } from '@/server/home-checks/reminders';
 import { markReferenceOverdue } from '@/server/checks/checks';
 import { sendMessage } from '@/server/messages/outbox';
 import { checkMailbox, queueMailboxChecks } from '@/server/mailboxes/check';
 import { expireHomeOffer } from '@/server/offers/offer';
 import { sendRtbReminder } from '@/server/tenancy/rtb';
+import { handOverKeys, remindRegister } from '@/server/leases/after';
+import { closeLease, remindLease, sealLease, settleLease } from '@/server/leases/sign';
+import { refreshPriceIndex } from '@/server/rent/price-index';
 import { refreshRegister } from '@/server/register/refresh';
 import { sweepPersonalData } from '@/server/retention/sweep';
 import { sweepDocuments } from '@/server/documents/retention';
@@ -28,6 +33,7 @@ import { purgeListingCases } from '@/server/homes/report';
 import { sendSearchAlerts } from '@/server/saved/alerts';
 import { sendSavedSearchEmail } from '@/server/saved/emails';
 import { expireOffer, offerFreedPlace } from '@/server/viewings/waitlist';
+import { movePlacesAt } from '@/server/home-viewings/places';
 import { redactIdentitySessions, redactSession } from '@/server/identity/redact';
 import { checkParts } from '@/domain/listings/checks';
 import { checkListing } from '@/server/trust/checks';
@@ -38,6 +44,7 @@ import { env } from '@/lib/env';
 const inboundEmailJob = z.object({ organisationId: z.uuid(), inboundEmailId: z.uuid() });
 const messageJob = z.object({ organisationId: z.uuid(), messageId: z.uuid() });
 const mailboxJob = z.object({ organisationId: z.uuid(), mailboxId: z.uuid() });
+const leaseJob = z.object({ organisationId: z.uuid(), leaseId: z.uuid() });
 const waitingJob = z.object({ organisationId: z.uuid(), waitingEnquiryId: z.uuid() });
 
 /**
@@ -55,6 +62,8 @@ export const CRONTAB = [
   '0 7,8 * * * saved_search_alerts ?fill=1d&jobKey=saved_search_alerts',
   // M49: the sweep that keeps live homes fresh, each morning. Running it twice asks nobody twice.
   '0 9 * * * listing_freshness ?fill=1d&jobKey=listing_freshness',
+  // The Consumer Price Index, after the month's figures come out. Each day, so none is missed.
+  '20 4 * * * price_index_refresh ?fill=1d&jobKey=price_index_refresh',
   // BA-4: the test copy's made-up homes, kept available each day. It does nothing anywhere else.
   '45 2 * * * test_copy_upkeep ?fill=1d&jobKey=test_copy_upkeep',
   // Every connected inbox, each minute. On Vercel the minute tick queues the same.
@@ -89,6 +98,9 @@ export const taskList: TaskList = {
   offer_place: async (payload) => {
     const job = z.object({ organisationId: z.uuid(), slotId: z.uuid() }).parse(payload);
     await offerFreedPlace(job.organisationId, job.slotId);
+  },
+  move_places: async (payload) => {
+    await movePlacesAt(z.object({ organisationId: z.uuid(), lettingId: z.uuid() }).parse(payload));
   },
   expire_offer: async (payload) => {
     await expireOffer(z.object({ organisationId: z.uuid(), offerId: z.uuid() }).parse(payload));
@@ -195,6 +207,44 @@ export const taskList: TaskList = {
     await markReferenceOverdue(
       z.object({ organisationId: z.uuid(), checkId: z.uuid() }).parse(payload),
     );
+  },
+  home_reference_overdue: async (payload) => {
+    await referenceOverdue(
+      z.object({ organisationId: z.uuid(), checkId: z.uuid() }).parse(payload),
+    );
+  },
+  remind_checks: async (payload) => {
+    await remindChecks(
+      z
+        .object({
+          organisationId: z.uuid(),
+          applicationId: z.uuid(),
+          round: z.number().int(),
+        })
+        .parse(payload),
+    );
+  },
+  settle_lease: async (payload) => {
+    await settleLease(leaseJob.parse(payload));
+  },
+  seal_lease: async (payload) => {
+    await sealLease(leaseJob.parse(payload));
+  },
+  close_lease: async (payload) => {
+    await closeLease(z.object({ provider: z.string(), ref: z.string() }).parse(payload));
+  },
+  remind_lease: async (payload) => {
+    await remindLease(leaseJob.extend({ round: z.number().int() }).parse(payload));
+  },
+  hand_over_keys: async (payload) => {
+    await handOverKeys(leaseJob.parse(payload));
+  },
+  remind_register: async (payload) => {
+    await remindRegister(leaseJob.parse(payload));
+  },
+  // The Consumer Price Index, which the cap on a rent is worked out from.
+  price_index_refresh: async () => {
+    console.log(`Price index: ${await refreshPriceIndex()} months read.`);
   },
   expire_home_offer: async (payload) => {
     await expireHomeOffer(z.object({ organisationId: z.uuid(), offerId: z.uuid() }).parse(payload));

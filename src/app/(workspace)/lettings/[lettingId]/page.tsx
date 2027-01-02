@@ -5,6 +5,7 @@ import { shareCopy } from '@/copy/owner';
 import { promptFor } from '@/domain/activation/prompts';
 import { readMoreFacts } from '@/domain/lettings/more-facts';
 import { factsLeftOut } from '@/domain/search/left-out';
+import { runsOnCards } from '@/domain/lettings/home';
 import { homePageState } from '@/domain/homes/home-page';
 import { letsOwnHomes } from '@/domain/organisations/kinds';
 import { seeItOnGaffHref } from '@/domain/lettings/links';
@@ -117,7 +118,8 @@ export default async function LettingPage({
   const detail = await loadLetting(params);
   const { member, letting } = detail;
   const query = await searchParams;
-  const view = views.find((each) => each === query.view) ?? 'overview';
+  const onCards = runsOnCards(letting);
+  const view = onCards ? 'home' : (views.find((each) => each === query.view) ?? 'overview');
   const now = new Date();
   const { facts, recent, remindOwner } = await overviewFactsFor(member, detail, now);
   const stage = pageStage(facts);
@@ -190,13 +192,17 @@ export default async function LettingPage({
         stage={stage}
         cover={detail.photos[0]?.href ?? null}
         view={view}
+        onCards={onCards}
         menu={
           <LettingMenu
             lettingId={letting.id}
             address={renterLine(letting)}
             seeOnGaff={seeItOnGaffHref({ publicRef: letting.publicRef, shownOnGaff })}
-            testEnquiry={canSendTestEnquiry({ status: letting.status, enquiries: facts.enquiries })}
-            shareWithOwner={hasOwner}
+            change={!onCards && !canLetAgain(letting)}
+            testEnquiry={
+              !onCards && canSendTestEnquiry({ status: letting.status, enquiries: facts.enquiries })
+            }
+            shareWithOwner={hasOwner && !onCards}
             shareWithColleague={
               hasTeam(member.organisationKind) && may('manage_team', { role: member.role })
             }
@@ -245,7 +251,7 @@ export default async function LettingPage({
         </Notice>
       ) : null}
       {/* UX-OW-1: asked once, just after go-live, where Gaff doesn't know the owner yet. */}
-      {prompt?.code === 'owner_follow_along' ? (
+      {onCards ? null : prompt?.code === 'owner_follow_along' ? (
         <ActionList>
           <ActionRow
             id="share-with-owner"

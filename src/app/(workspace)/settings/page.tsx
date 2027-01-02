@@ -1,6 +1,7 @@
-import { Bot, Building2, Inbox, Landmark, Scale, Users } from 'lucide-react';
+import { Bot, Building2, FileText, Inbox, Landmark, Scale, Users } from 'lucide-react';
 import type { Metadata } from 'next';
 import { forwardingCopy } from '@/copy/forwarding';
+import { leaseCopy } from '@/copy/lease';
 import { settingsCopy as copy } from '@/copy/settings';
 import { formatRatio } from '@/domain/applications/apply';
 import { forwardingInPlace } from '@/domain/enquiries/forwarding';
@@ -10,6 +11,7 @@ import {
   type SettingsRowKey,
 } from '@/domain/organisations/settings';
 import { formatIban } from '@/domain/tenancy/payment';
+import { ownLeaseFor } from '@/server/leases/own';
 import { ActionList, ActionRow } from '@/ui/ActionList';
 import { PageHeader, Stack } from '@/ui/Layout';
 import { loadSettings } from './load';
@@ -21,6 +23,7 @@ const icons = {
   enquiries: Inbox,
   assistant: Bot,
   income: Scale,
+  lease: FileText,
   payment: Landmark,
   agency: Building2,
   team: Users,
@@ -37,13 +40,20 @@ export default async function SettingsPage() {
     kind: organisation.kind,
     role: member.role,
     paymentAccountSet: Boolean(organisation.paymentIban),
+    newLetting: Boolean(organisation.newLettingSince),
   });
+  const ownLease = rows.includes('lease') ? await ownLeaseFor(member) : null;
   const meta: Record<SettingsRowKey, string> = {
     enquiries: forwardingInPlace({ worksAt: organisation.forwardingWorksAt })
       ? forwardingCopy.settings.inPlace
       : forwardingCopy.settings.toDo,
     assistant: organisation.approveBeforeSend ? copy.assistant.rowOn : copy.assistant.rowOff,
     income: copy.income.choice(formatRatio(organisation.incomeRuleTenths)),
+    lease: !ownLease
+      ? leaseCopy.own.rowOurs
+      : ownLease.isReady
+        ? leaseCopy.own.rowOwn
+        : leaseCopy.own.rowNotReady,
     payment: organisation.paymentIban
       ? `${organisation.paymentAccountName ?? ''}, ${formatIban(organisation.paymentIban)}`
       : '',

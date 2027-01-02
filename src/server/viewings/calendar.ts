@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, gte, inArray, lt, max, min, sum } from 'drizzle-orm';
 import { withOrg } from '@/db/client';
-import { addedHomes as lettings, isAdded } from '@/db/added-homes';
+import { addedHomes as lettings, isOnOldSide } from '@/db/added-homes';
 import {
   applications,
   bookings,
@@ -84,7 +84,7 @@ export async function calendarFor(
         leadUserId: lettings.leadUserId,
       })
       .from(lettings)
-      .where(and(inArray(lettings.status, ['draft', 'live']), isAdded))
+      .where(and(inArray(lettings.status, ['draft', 'live']), isOnOldSide))
       .orderBy(asc(lettings.addressLine1));
     const members = await tx
       .select({ userId: users.id, name: users.name })

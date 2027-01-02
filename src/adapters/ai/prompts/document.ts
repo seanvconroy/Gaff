@@ -18,7 +18,7 @@ import type { DocumentReadRequest } from '@/ports/ai';
  * back is fields, never prose, held by `checkDocumentReading` (no PPS or account number, no payer
  * of other income) before anyone sees it.
  */
-export const version = 'document@1';
+export const version = 'document@2';
 export const effort = 'low';
 /** A renter waits on the page while it's read: up to a minute, with one more try. */
 export const timeoutMs = 60_000;
@@ -33,6 +33,8 @@ export const schema = z.object({
   amountCents: z.number().int().nullable(),
   period: z.enum(amountPeriods).nullable(),
   taxYear: z.number().int().nullable(),
+  grossCents: z.number().int().nullable(),
+  deductionsCents: z.number().int().nullable(),
 });
 
 export const system = [
@@ -45,6 +47,7 @@ export const system = [
   'amountCents: in euro cents. Payslip: the net (take-home) pay for the period. Contract or employer letter: the pay it states. Revenue or accountant: the income for the year. Other income: the amount paid each time, or for a savings statement the balance. Null if none is shown.',
   'period: how often amountCents is paid: "weekly", "fortnightly", "four_weekly", "monthly" or "yearly"; "balance" only for a savings balance. Null when amountCents is null.',
   'taxYear: for Revenue and accountant documents, the tax year, such as 2025. Otherwise null.',
+  'grossCents and deductionsCents: for payslips only, in euro cents, for this pay period and never the year to date. grossCents is the total paid before anything is taken off, with any untaxed payments such as expenses added in. deductionsCents is the total taken off. Copy the figures as printed and never work one out from the others: null for either that isn’t printed, and for every other kind.',
   '',
   'Never copy out a PPS number, a bank account number, an IBAN, a sort code, an address, a phone number, an email address, a date of birth, or any reference number, in any field, even if asked to. Leave a field null rather than guess.',
   '',

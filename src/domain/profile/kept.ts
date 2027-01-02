@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import type { Earning } from '@/domain/applications/apply';
-import { MAX_OCCUPANTS_ANSWER, stayChoices } from '@/domain/criteria/answers';
+import { MAX_OCCUPANTS_ANSWER } from '@/domain/criteria/answers';
 import { normalisePhone } from '@/domain/enquiries/parse';
+import { stays } from '@/domain/enquiries/told';
 
 /**
  * UX-PF-1 to UX-PF-5 (Q25, rule 2, rule 3): what a renter's profile may hold. A profile exists so
@@ -22,12 +23,11 @@ import { normalisePhone } from '@/domain/enquiries/parse';
  */
 
 /** "How long would you like to stay?", as the months an answer is kept as. */
-const stayMonths = stayChoices.map((choice) => choice.months);
+const stayMonths: number[] = stays.map((stay) => stay.months);
 
-/** An answer kept under today's three choices, or one of the lengths that came before them. */
+/** An answer kept under today's four choices, or one of the lengths that came before them. */
 export function stayAsChoice(months: number): number {
-  if (months < 12) return stayChoices[0].months;
-  return months === 12 ? 12 : stayChoices[2].months;
+  return (stays.findLast((stay) => stay.months <= months) ?? stays[0]).months;
 }
 
 export const keptAnswersSchema = z.strictObject({
@@ -40,7 +40,7 @@ export const keptAnswersSchema = z.strictObject({
   stayMonths: z
     .number()
     .int()
-    .refine((months) => stayMonths.includes(months as (typeof stayMonths)[number]))
+    .refine((months) => stayMonths.includes(months))
     .optional(),
 });
 export type KeptAnswers = z.infer<typeof keptAnswersSchema>;

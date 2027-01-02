@@ -185,7 +185,7 @@ export const funnels = [
       {
         code: 'first_enquiry_answered',
         label: 'First real enquiry answered',
-        sources: [sent('first_reply', 'organisation')],
+        sources: [sent('first_reply', 'organisation'), sent('first_letter', 'organisation')],
         timedFrom: 'signed_up',
       },
     ],
@@ -212,10 +212,12 @@ export const funnels = [
         code: 'admin_activated',
         label: 'Admin activated',
         sources: [
-          record('message.sent', 'organisation', {
-            where: { kind: 'first_reply' },
-            organisationKind: 'agency',
-          }),
+          ...['first_reply', 'first_letter'].map((kind) =>
+            record('message.sent', 'organisation', {
+              where: { kind },
+              organisationKind: 'agency',
+            }),
+          ),
         ],
       },
       { code: 'invite_sent', label: 'Invite sent', sources: [own], timedFrom: 'admin_activated' },

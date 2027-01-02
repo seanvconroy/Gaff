@@ -10,6 +10,14 @@
   box-shadow: var(--shadow-raised);
 }
 
+.top {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
 .words {
   display: grid;
   gap: var(--space-2);

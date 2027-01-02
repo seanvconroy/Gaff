@@ -5,10 +5,17 @@ import { identityStep } from '@/domain/identity/identity';
 import { formatDate, formatShortDate, irishToday } from '@/lib/format';
 import { homePageFor } from '@/server/answering/page';
 import { documentsForRenter } from '@/server/documents/renter';
+import { checksOpen, checksPerson } from '@/server/home-checks/gate';
+import { papersFor } from '@/server/home-checks/papers';
+import { emailBehind, mayKeepId, renterChecksFor } from '@/server/home-checks/renter';
 import { keptIdentityOf } from '@/server/identity/kept';
 import { keepQuestionFor } from '@/server/identity/renter';
+import { renterLeaseFor } from '@/server/leases/pages';
+import { inboxHint } from '@/server/renter/gate';
 import type { RenterModel } from '@/server/renter/model';
 import { personOnRenterPage } from '@/server/renter/person';
+import { offerOnEnquiry, personOnEnquiry } from '@/server/renter/person-enquiry';
+import type { ChecksOnPage } from './_enquiry/Checks';
 import { EnquiryPage } from './EnquiryPage';
 import { LinkEnded, loadRenter } from './load';
 import type { IdentityView } from './KeptIdentity';
@@ -60,6 +67,27 @@ async function identityView(
     kept: query.kept === 'yes' || query.kept === 'no' ? query.kept : null,
   };
 }
+
+/** A chosen renter's checks. What they've added is read only once the page is open. */
+async function checksOnPage(token: string, q: string | undefined): Promise<ChecksOnPage | null> {
+  const view = await renterChecksFor(token);
+  if (!view) return null;
+  const isOpen = await checksOpen(token);
+  const userId = isOpen ? await checksPerson(token) : null;
+  const kept =
+    userId && view.next === 'identity' && !view.identity.otherName && q !== 'new_id'
+      ? await keptIdentityOf(userId)
+      : null;
+  return {
+    view,
+    isOpen,
+    sentTo: inboxHint((await emailBehind(token)) ?? ''),
+    papers: isOpen && view.next === 'pay' ? await papersFor(token) : null,
+    keptId: kept?.verifiedAt ?? null,
+    offersKeep: userId !== null && q === 'keep_id' && (await mayKeepId(token, userId)),
+  };
+}
+
 export const dynamic = 'force-dynamic';
 
 /**
@@ -82,13 +110,29 @@ export default async function RenterPage({
     id_problem?: string;
     document_problem?: string;
     ask?: string;
+    view?: string;
+    next?: string;
   }>;
 }) {
   const { token } = await params;
   const started = await homePageFor(token);
   if (started) {
+    const { q, ask, view, next, kept, change } = await searchParams;
+    // Somebody added to an application has nothing of their own here for a profile to keep.
+    const person = started.application.email ? await personOnEnquiry(token, started) : null;
     return (
-      <EnquiryPage token={token} page={started} asking={(await searchParams).ask !== undefined} />
+      <EnquiryPage
+        token={token}
+        page={started}
+        asking={ask !== undefined}
+        viewing={view !== undefined}
+        changing={change !== undefined}
+        fromProfile={person ? offerOnEnquiry(person, started, irishToday()) : {}}
+        offersProfile={next === 'profile' && !person}
+        kept={kept === 'yes' || kept === 'no' ? kept : null}
+        checks={await checksOnPage(token, q)}
+        lease={await renterLeaseFor(token)}
+      />
     );
   }
   const { q, change, check_problem, offer_problem, kept, kept_id, id_problem, document_problem } =

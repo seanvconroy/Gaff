@@ -28,6 +28,9 @@ export const readingSchema = z
     amountCents: z.number().int().nullable(),
     period: z.enum(amountPeriods).nullable(),
     taxYear: z.number().int().nullable(),
+    /** A payslip's own sum, to see whether it adds up. Neither figure is kept. */
+    grossCents: z.number().int().nullable().optional(),
+    deductionsCents: z.number().int().nullable().optional(),
   })
   .strict();
 
@@ -42,6 +45,12 @@ export interface DocumentReading {
   amountCents: number | null;
   period: AmountPeriod | null;
   taxYear: number | null;
+  /** What was paid, less what was taken off, isn't the take-home pay it shows. */
+  sumsDiffer?: true;
+  /** The file was last saved by a program for changing pictures or PDFs. */
+  edited?: true;
+  /** They looked at what Gaff asked about, and say it's right as it is. */
+  stands?: true;
 }
 
 /** An Irish PPS number: seven digits and one or two letters, however it's spaced. */
@@ -75,7 +84,7 @@ const MAX_AMOUNT_CENTS = 1_000_000_000;
 /**
  * Holds what the model said to the rules, or refuses it (null): the strict schema; no PPS,
  * account or other long number in any text; no payer on other income; a real date that isn't
- * in the future or more than six years old; a plausible amount with a period that fits the
+ * in the future (a job can start in the next year) or more than six years old; a plausible amount with a period that fits the
  * kind. A refused reading means the document is treated as unread, never as read wrongly.
  */
 export function checkDocumentReading(raw: unknown, today: string): DocumentReading | null {
@@ -90,7 +99,8 @@ export function checkDocumentReading(raw: unknown, today: string): DocumentReadi
   if (reading.date !== null) {
     if (!isRealDate(reading.date)) return null;
     const age = daysBetween(reading.date, today);
-    if (age < -7 || age > 6 * 366) return null;
+    const ahead = reading.kind === 'contract' ? 366 : 7;
+    if (age < -ahead || age > 6 * 366) return null;
   }
   if (reading.amountCents !== null) {
     if (reading.amountCents <= 0 || reading.amountCents > MAX_AMOUNT_CENTS) return null;
@@ -104,11 +114,30 @@ export function checkDocumentReading(raw: unknown, today: string): DocumentReadi
     const year = Number(today.slice(0, 4));
     if (reading.taxYear < year - 6 || reading.taxYear > year) return null;
   }
+  const { grossCents, deductionsCents, ...kept } = reading;
   return {
-    ...reading,
-    name: reading.name?.trim() ?? null,
-    employer: isWorkKind(reading.kind) ? (reading.employer?.trim() ?? null) : null,
+    ...kept,
+    name: kept.name?.trim() ?? null,
+    employer: isWorkKind(kept.kind) ? (kept.employer?.trim() ?? null) : null,
+    ...(kept.kind === 'payslip' &&
+    sumsDiffer({ grossCents, deductionsCents, netCents: kept.amountCents })
+      ? { sumsDiffer: true as const }
+      : {}),
   };
+}
+
+/** Payroll rounds: a euro either way is no difference. */
+const ROUNDING_CENTS = 100;
+
+/** Whether a payslip's figures don't add up. Only where all three are on it. */
+export function sumsDiffer(figures: {
+  grossCents?: number | null;
+  deductionsCents?: number | null;
+  netCents: number | null;
+}): boolean {
+  const { grossCents, deductionsCents, netCents } = figures;
+  if (grossCents == null || deductionsCents == null || netCents === null) return false;
+  return Math.abs(grossCents - deductionsCents - netCents) > ROUNDING_CENTS;
 }
 
 /** An empty reading: nothing read yet, for the renter to fill in themselves (P5). */

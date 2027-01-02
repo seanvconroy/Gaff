@@ -1,8 +1,8 @@
-import { and, eq, inArray, isNull, lte } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lte, notInArray, or } from 'drizzle-orm';
 import { documentStore } from '@/adapters/documents';
 import { withSystem } from '@/db/client';
 import { applications, checkDocuments, renterDocuments, tenancies } from '@/db/schema';
-import { letterCopyDue } from '@/domain/documents/keeping';
+import { letterCopyDue, stillChosen } from '@/domain/documents/keeping';
 import { irishToday } from '@/lib/format';
 import type { DocumentStore } from '@/ports/document-store';
 import { recordEvent } from '@/server/record/events';
@@ -38,7 +38,11 @@ export async function sweepDocuments(
       .innerJoin(applications, eq(applications.id, renterDocuments.applicationId))
       .where(
         and(
-          lte(renterDocuments.deleteAfter, now),
+          or(
+            lte(renterDocuments.deleteAfter, now),
+            // Added for an offer that has since come to nothing, and not kept on a profile.
+            and(isNull(renterDocuments.userId), notInArray(applications.status, [...stillChosen])),
+          ),
           options.onlyOrganisationId
             ? eq(applications.organisationId, options.onlyOrganisationId)
             : undefined,

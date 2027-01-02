@@ -358,3 +358,35 @@ export function mailboxClosedEmail(input: { address: string; homesUrl: string })
     ].join('\n'),
   };
 }
+
+/** Somebody enquired on Gaff about a home whose enquiries a person answers themselves. */
+export function enquiryOnGaffEmail(input: {
+  renterName: string;
+  address: string;
+  /** "2 people, no pets, from 1 February" */
+  told: string | null;
+  question: string | null;
+  homesUrl: string;
+}): AccountEmail {
+  const first = input.renterName.trim().split(/\s+/)[0];
+  return {
+    subject: `${input.renterName} would like to view ${input.address}`,
+    button: 'Open Gaff',
+    text: [
+      'Hello,',
+      '',
+      `${input.renterName} would like to view ${input.address}.`,
+      ...(input.told ? ['', input.told] : []),
+      // On one line, in quotes: a line that is only a web address would become the button.
+      ...(input.question
+        ? ['', `They asked: “${input.question.replace(/\s+/g, ' ').trim()}”`]
+        : []),
+      '',
+      `Reply to this email and it goes straight to ${first}.`,
+      '',
+      input.homesUrl,
+      '',
+      'Gaff',
+    ].join('\n'),
+  };
+}

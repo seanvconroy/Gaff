@@ -29,12 +29,13 @@ export async function closeAction(
   if (outcome !== 'let' && outcome !== 'withdrawn') {
     return invalid({ outcome: lettingPageCopy.close.choose }, values);
   }
+  let onCards: boolean;
   try {
-    await closeLetting(member, lettingId, outcome);
+    ({ onCards } = await closeLetting(member, lettingId, outcome));
   } catch (error) {
     if (!(error instanceof UserFacingError)) throw error;
     return invalid({ form: error.message }, values);
   }
   revalidatePath('/', 'layout');
-  redirect(`/lettings/${lettingId}?saved=closed`);
+  redirect(onCards ? '/my-homes' : `/lettings/${lettingId}?saved=closed`);
 }

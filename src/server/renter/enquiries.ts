@@ -11,7 +11,14 @@ import {
 } from '@/domain/renter/enquiries';
 import type { RenterView } from '@/domain/renter/path';
 import { createAccessLink } from '@/server/access/links';
-import { forgetEnquiries, ownEnquiries, ownEnquiry } from '@/server/accounts/enquiries';
+import { enquiryStanding } from '@/copy/enquiry-page';
+import { homePageOf } from '@/server/answering/page';
+import {
+  type EnquiryPointer,
+  forgetEnquiries,
+  ownEnquiries,
+  ownEnquiry,
+} from '@/server/accounts/enquiries';
 import { type CoverPhoto, coverPhotosFor } from '@/server/lettings/cover-photo';
 import { loadRenterPageFor } from './answers';
 import { renterModelFor } from './model';
@@ -30,13 +37,32 @@ export interface EnquiryRow {
   /** "12 Ranelagh Road" */
   address: string;
   photo: CoverPhoto | null;
-  view: RenterView;
+  /** Null for a home from an enquiry, whose page is worked out on its own side. */
+  view: RenterView | null;
   /** "Book a viewing", "On the waiting list", "An offer: answer by Sunday 22 November, 6pm". */
   line: string;
   needsYou: boolean;
   /** UX-RH-5: let, closed or over for them. It stays, marked, until its details are deleted. */
   over: boolean;
   lastActivity: Date;
+}
+
+/** A home from an enquiry: the same words as its own page. Null for one added to Gaff. */
+async function rowFromEnquiry(pointer: EnquiryPointer): Promise<EnquiryRow | null> {
+  const page = await homePageOf(pointer.organisationId, pointer.applicationId);
+  if (!page) return null;
+  const photo = await withOrg(pointer.organisationId, async (tx) =>
+    (await coverPhotosFor(tx, [pointer.lettingId])).get(pointer.lettingId),
+  );
+  return {
+    applicationId: pointer.applicationId,
+    address: page.home.home.address,
+    photo: photo ?? null,
+    view: null,
+    ...enquiryStanding(page),
+    over: false,
+    lastActivity: pointer.addedAt,
+  };
 }
 
 /**
@@ -50,6 +76,11 @@ export const enquiryRowsFor = cache(async (userId: string): Promise<EnquiryRow[]
   const rows: EnquiryRow[] = [];
   const gone: string[] = [];
   for (const pointer of pointers) {
+    const started = await rowFromEnquiry(pointer);
+    if (started) {
+      rows.push(started);
+      continue;
+    }
     const page = await loadRenterPageFor(pointer.organisationId, pointer.applicationId);
     if (!page) {
       gone.push(pointer.applicationId);

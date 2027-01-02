@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { db, withOrg } from '@/db/client';
 import {
@@ -7,6 +7,7 @@ import {
   decisions,
   events,
   inboundEmails,
+  homeLandlords,
   landlords,
   lettings,
   messages,
@@ -204,6 +205,10 @@ describe('A home starts from its first enquiry', () => {
     const member = await onTheNewSide();
     const { lettingId } = await aHome(member);
     const added = await aLiveLetting(member);
+    // Live before the new letting side was switched on, so its letting is still on the old one.
+    await withOrg(member.organisationId, (tx) =>
+      tx.update(lettings).set({ answering: null }).where(eq(lettings.id, added.lettingId)),
+    );
     expect((await deliverEmail(member, daftEnquiry)).kind).toBe('enquiry');
     expect((await listLettings(member)).map((home) => home.id)).toEqual([added.lettingId]);
     expect(await getLetting(member, lettingId)).toBeNull();
@@ -240,7 +245,8 @@ describe('Gaff’s team switch the new letting side on', () => {
       tx
         .select({ data: events.data, actorType: events.actorType })
         .from(events)
-        .where(eq(events.type, 'organisation.new_letting_set')),
+        .where(eq(events.type, 'organisation.new_letting_set'))
+        .orderBy(asc(events.id)),
     );
     expect(log).toEqual([
       { data: { on: true }, actorType: 'staff' },
@@ -260,7 +266,8 @@ describe('Gaff answers for a home only once someone says so', () => {
       tx
         .select({ data: events.data, actorId: events.actorId })
         .from(events)
-        .where(and(eq(events.lettingId, lettingId), eq(events.type, 'letting.answering_changed'))),
+        .where(and(eq(events.lettingId, lettingId), eq(events.type, 'letting.answering_changed')))
+        .orderBy(asc(events.id)),
     );
     expect(log).toEqual([
       { data: { answering: 'on' }, actorId: member.userId },
@@ -317,12 +324,16 @@ describe('A landlord’s choice on their own link is theirs (rule 1)', () => {
         })
         .returning({ id: landlords.id });
       await tx.update(lettings).set({ landlordId: landlord!.id }).where(eq(lettings.id, lettingId));
+      const [owns] = await tx
+        .insert(homeLandlords)
+        .values({ organisationId: member.organisationId, lettingId, landlordId: landlord!.id })
+        .returning({ id: homeLandlords.id });
       return {
         landlordId: landlord!.id,
         token: await createAccessLink(tx, {
           organisationId: member.organisationId,
           purpose: 'landlord_choice',
-          subjectId: lettingId,
+          subjectId: owns!.id,
         }),
       };
     });

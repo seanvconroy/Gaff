@@ -1,4 +1,5 @@
 import type { Letter } from '@/domain/messages/letter';
+import { type HomePaperKind, paperLabel, paperPath } from '@/domain/home-papers/papers';
 import { topics, type TopicKey } from '@/domain/questions/topics';
 import { formatRent } from '@/lib/format';
 
@@ -9,6 +10,8 @@ import { formatRent } from '@/lib/format';
 export const FIRST_LETTER_TEMPLATE = 'first_letter@1';
 export const QUESTION_ANSWERED_TEMPLATE = 'question_answered@1';
 export const VIEWING_ASKED_TEMPLATE = 'viewing_asked@1';
+export const ASKED_ON_GAFF_TEMPLATE = 'asked_on_gaff@1';
+export const CONFIRM_ENQUIRY_TEMPLATE = 'confirm_enquiry@1';
 
 /** Whoever is letting the home, as a renter meets them. */
 export interface LetterFrom {
@@ -30,6 +33,7 @@ export interface LetterHome {
   monthlyRentCents: number | null;
   berRating: string | null;
   photo: string | null;
+  papers: readonly HomePaperKind[];
 }
 
 /** How they came by the renter's details. */
@@ -47,7 +51,7 @@ const firstName = (fullName: string): string | null => {
   return /^[\p{L}'’-]{2,}$/u.test(first) ? first : null;
 };
 
-const greeting = (fullName: string) => {
+export const greeting = (fullName: string) => {
   const name = firstName(fullName);
   return name ? `Hi ${name},` : 'Hi,';
 };
@@ -72,7 +76,7 @@ function smallPrint(from: LetterFrom, source: DetailsFrom): string {
     .join(' ');
 }
 
-const frame = (from: LetterFrom, home: LetterHome, source: DetailsFrom) => ({
+export const frame = (from: LetterFrom, home: LetterHome, source: DetailsFrom) => ({
   from: { name: from.name, logo: from.logo },
   home: { address: home.address, line: homeLine(home), photo: home.photo },
   small: smallPrint(from, source),
@@ -97,6 +101,16 @@ function passedOnLine(passed: readonly PassedOn[], person: string): string | nul
   return `I’ve passed your ${passed.length === 1 ? 'question' : 'questions'} on to ${person}, and I’ll come back to you.`;
 }
 
+/** The first email says who's writing: an AI assistant (rule 6). */
+const theAssistant = (from: LetterFrom) =>
+  `I’m Gaff, an AI assistant answering for ${from.owner ? `${from.person}, the owner` : from.person}.`;
+
+const papersIn = (home: LetterHome, pageUrl: string) =>
+  home.papers.map((kind) => ({
+    label: paperLabel(kind),
+    url: `${pageUrl}/papers/${paperPath(kind)}`,
+  }));
+
 /** The first email to everyone who asks about a home, once Gaff is switched on for it. */
 export function firstLetter(input: {
   renterName: string;
@@ -108,18 +122,73 @@ export function firstLetter(input: {
   pageUrl: string;
 }): { subject: string; letter: Letter } {
   const { from } = input;
-  const who = `I’m Gaff, an AI assistant answering for ${from.owner ? `${from.person}, the owner` : from.person}.`;
   return {
     subject: `Yes, it’s still available: ${input.home.address}`,
     letter: {
       ...frame(from, input.home, input.source),
       heading: 'Yes, it’s still available',
       greeting: greeting(input.renterName),
-      lines: [[who, passedOnLine(input.passedOn, from.person)].filter(Boolean).join(' ')],
+      lines: [
+        [theAssistant(from), passedOnLine(input.passedOn, from.person)].filter(Boolean).join(' '),
+      ],
       answers: [...input.answers],
       ask: 'Would you like to see it?',
-      button: { label: 'Ask to view', url: input.pageUrl },
+      papers: papersIn(input.home, input.pageUrl),
+      button: { label: 'Ask to view', url: `${input.pageUrl}?view=1` },
       link: { label: 'Ask a question', url: `${input.pageUrl}?ask=1` },
+    },
+  };
+}
+
+/** The first email to someone who asked to view from the home's own page on Gaff. */
+export function askedOnGaff(input: {
+  renterName: string;
+  from: LetterFrom;
+  home: LetterHome;
+  source: DetailsFrom;
+  answers: Letter['answers'];
+  asksMore: boolean;
+  pageUrl: string;
+}): { subject: string; letter: Letter } {
+  const { subject, letter } = viewingAskedFor(input);
+  return {
+    subject,
+    letter: {
+      ...letter,
+      lines: [`${theAssistant(input.from)} ${letter.lines[0]}`],
+      answers: [...input.answers],
+      papers: papersIn(input.home, input.pageUrl),
+    },
+  };
+}
+
+/**
+ * To an email address somebody typed on a home's page: nothing goes any further until its owner
+ * opens it. Nothing they wrote is repeated here, since it may not have been them who wrote it.
+ */
+export function confirmEnquiryLetter(input: {
+  renterName: string;
+  from: LetterFrom;
+  home: LetterHome;
+  /** Gaff answers for this home. Otherwise a person does, and there's no assistant to name. */
+  answering: boolean;
+  pageUrl: string;
+}): { subject: string; letter: Letter } {
+  const { from } = input;
+  return {
+    subject: `Confirm your enquiry: ${input.home.address}`,
+    letter: {
+      ...frame(from, input.home, 'gaff'),
+      heading: 'Confirm your enquiry',
+      greeting: greeting(input.renterName),
+      lines: [
+        ...(input.answering ? [theAssistant(from)] : []),
+        `Confirm within 24 hours and your enquiry goes to ${from.person}. If you didn’t ask, there’s nothing to do.`,
+      ],
+      answers: [],
+      ask: null,
+      button: { label: 'Confirm', url: input.pageUrl },
+      link: null,
     },
   };
 }
@@ -133,6 +202,8 @@ export function viewingAskedFor(input: {
   from: LetterFrom;
   home: LetterHome;
   source: DetailsFrom;
+  /** There's a question or two their enquiry didn't answer. */
+  asksMore: boolean;
   pageUrl: string;
 }): { subject: string; letter: Letter } {
   return {
@@ -143,8 +214,11 @@ export function viewingAskedFor(input: {
       greeting: greeting(input.renterName),
       lines: [`${input.from.person} will send you times.`],
       answers: [],
-      ask: null,
-      button: { label: 'Open your page', url: input.pageUrl },
+      ask: input.asksMore ? 'First, a quick question about your move.' : null,
+      button: {
+        label: input.asksMore ? 'Answer it' : 'Open your page',
+        url: input.pageUrl,
+      },
       link: { label: 'Ask a question', url: `${input.pageUrl}?ask=1` },
     },
   };
@@ -182,7 +256,7 @@ export function questionAnswered(input: {
       ask: input.askedToView ? null : 'Would you like to see it?',
       button: {
         label: input.askedToView ? 'Open your page' : 'Ask to view',
-        url: input.pageUrl,
+        url: input.askedToView ? input.pageUrl : `${input.pageUrl}?view=1`,
       },
       link: { label: 'Ask another question', url: `${input.pageUrl}?ask=1` },
     },

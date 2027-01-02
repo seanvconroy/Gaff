@@ -126,6 +126,8 @@ export async function runDueJobs(
 export async function queueDailyJobs(): Promise<void> {
   await db().execute(sql`
     select graphile_worker.add_job('retention_sweep', '{}'::json, job_key => 'retention_sweep')`);
+  await db().execute(sql`
+    select graphile_worker.add_job('price_index_refresh', '{}'::json, job_key => 'price_index_refresh')`);
   // UX-SR-10, M86: the day's daily alerts for saved searches, at 8am Irish time, which the minute
   // tick runs when it's due. The job itself sends at most one email a day to anyone.
   // Called before 8, it waits for 8; called after, it runs now.

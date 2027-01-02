@@ -4,7 +4,9 @@ import {
   identityStep,
   keptIdentityColumns,
   mayStartPersonCheck,
+  namesAgree,
   namesMatch,
+  nameToSign,
   offerToKeep,
 } from './identity';
 
@@ -111,5 +113,29 @@ describe('UX-PF-13: a person’s own ID check, outside a letting’s checks', ()
     expect(
       mayStartPersonCheck({ purpose: 'name_changed', privateLandlord: false, kept: true }),
     ).toBe(true);
+  });
+});
+
+describe('A name on a document and the name somebody gave', () => {
+  it.each([
+    ['Ana Silva', 'ANA MARIA SILVA', true],
+    ['Ana Silva', 'Silva, Ana', true],
+    ['Luís Costa', 'Luis Costa', true],
+    ['A. Silva', 'Ana Silva', true],
+    ['Ana Silva', 'Ana Pereira', false],
+    ['Ana Silva', 'Helen Silva', false],
+  ])('%s and %s', (given, shown, same) => {
+    expect(namesAgree(given, shown)).toBe(same);
+  });
+});
+
+describe('The name on a lease', () => {
+  it('is their ID’s, written as a name is', () => {
+    expect(nameToSign('Ana Silva', 'ANA SILVA')).toBe('Ana Silva');
+    expect(nameToSign('Seán Ó Briain', 'SEAN O’BRIAIN')).toBe('Seán Ó Briain');
+    expect(nameToSign('Ana Silva', 'ANA MARIA SILVA')).toBe('Ana Maria Silva');
+    expect(nameToSign('Jo Ryan', "JOANNE MCCARTHY-O'NEILL")).toBe("Joanne McCarthy-O'Neill");
+    expect(nameToSign('Jo Ryan', 'Joanne Ryan')).toBe('Joanne Ryan');
+    expect(nameToSign('Jo Ryan', null)).toBe('Jo Ryan');
   });
 });

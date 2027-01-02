@@ -135,7 +135,9 @@ async function Sent({ homeRef, back, typed }: { homeRef: string; back: string; t
           <p>{shown.home.more?.listing ? homeTitle(shown.home) : shown.home.addressLine1}</p>
         ) : null}
         {typed ? <p>{copy.sent.checkEmail}</p> : null}
-        {home ? <p>{copy.sent.text(home.operatorName)}</p> : null}
+        {home ? (
+          <p>{copy.sent[home.answers === 'gaff' ? 'text' : 'person'](home.operatorName)}</p>
+        ) : null}
         <p>
           {firstViewing ? copy.sent.viewings(formatDateTime(firstViewing)) : copy.sent.noViewings}
         </p>

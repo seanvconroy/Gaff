@@ -43,9 +43,12 @@ describe('UX-SI-18: Google’s sign-in script runs on the sign-in screen and now
     expect(GOOGLE_PROMPT_SCRIPT).toBe('https://accounts.google.com/gsi/client');
     const loaders = files.filter(({ text }) => /script\.src = GOOGLE_PROMPT_SCRIPT/.test(text));
     expect(loaders.map(({ file }) => file)).toEqual([prompt]);
-    // Nothing else puts a script from anywhere but Gaff on a page.
+    // Nothing else puts a script from anywhere but Gaff on a page, but DocuSeal's, which only the
+    // pages a lease is signed on are let run (src/lib/signing-pages.ts).
+    const docuSeal = join('src', 'app', '_lease', 'DocuSeal.tsx');
     const others = files.filter(
-      ({ file, text }) => file !== prompt && /createElement\(\s*['"]script['"]\s*\)/.test(text),
+      ({ file, text }) =>
+        file !== prompt && file !== docuSeal && /createElement\(\s*['"]script['"]\s*\)/.test(text),
     );
     expect(others.map(({ file }) => file)).toEqual([]);
   });

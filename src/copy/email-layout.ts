@@ -301,10 +301,15 @@ export function layOutLetter(input: {
         `<p style="margin:0 0 16px;${text}"><span style="${muted}">${escape(question)}</span><br><span style="${strong}">${escape(answer).replace(/\n/g, '<br>')}</span></p>`,
     ),
     letter.ask ? `<p style="${paragraph}">${escape(letter.ask)}</p>` : '',
-    `<table role="presentation" data-email="home" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px;border:1px solid ${s.border};border-radius:${s.radius};"><tr><td style="padding:12px;">${beside(
-      letter.home.photo ? picture(letter.home.photo, 72, 72, '8px') : '',
-      `<p style="margin:0;${strong}">${escape(letter.home.address)}</p>${letter.home.line ? `<p style="margin:0;${muted}">${escape(letter.home.line)}</p>` : ''}`,
-    )}</td></tr></table>`,
+    letter.home
+      ? `<table role="presentation" data-email="home" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px;border:1px solid ${s.border};border-radius:${s.radius};"><tr><td style="padding:12px;">${beside(
+          letter.home.photo ? picture(letter.home.photo, 72, 72, '8px') : '',
+          `<p style="margin:0;${strong}">${escape(letter.home.address)}</p>${letter.home.line ? `<p style="margin:0;${muted}">${escape(letter.home.line)}</p>` : ''}`,
+        )}</td></tr></table>`
+      : '',
+    ...(letter.papers ?? []).map(
+      (paper) => `<p style="margin:0 0 16px;${text}">${link(paper.url, paper.label)}</p>`,
+    ),
     button(letter.button.url, letter.button.label),
     letter.link
       ? `<p style="margin:0 0 16px;text-align:center;${text}">${link(letter.link.url, letter.link.label)}</p>`

@@ -69,6 +69,8 @@ export const askCopy = {
     /** UX-PP-3: the Sent screen says it's an AI assistant, and that a person decides. */
     text: (operator: string) =>
       `${possessive(operator)} AI assistant will reply, and a person there decides who views.`,
+    /** Gaff is switched off for this home, so nobody answers but a person. */
+    person: (operator: string) => `${operator} has your enquiry and will reply by email.`,
     viewings: (date: string) => `Viewings start on ${date}. You’ll hear back either way.`,
     noViewings: 'You’ll hear back either way.',
     /** UX-AV-6: a typed email. */

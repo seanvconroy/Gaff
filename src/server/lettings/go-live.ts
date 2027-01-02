@@ -25,6 +25,8 @@ import { setListerPhoneIn } from '@/server/organisations/phone';
 import { recordEvent } from '@/server/record/events';
 import { queueInstantAlerts } from '@/server/saved/alerts';
 import { type LettingDetail, lettingDetailIn } from './queries';
+import { startsHomesIn } from '@/server/home-cards/start';
+import { putOnCardsIn } from '@/server/home-cards/listed';
 import { assertMayActOn } from '@/server/team/permissions';
 import { checkListing, queueListingCheck } from '@/server/trust/checks';
 
@@ -128,7 +130,7 @@ export async function startTakingEnquiries(
 ): Promise<'live' | 'held'> {
   await checkBeforeShowing(member, lettingId, choices);
   return withOrg(member.organisationId, async (tx) => {
-    await assertMayActOn(tx, member, lettingId);
+    await assertMayActOn(tx, member, lettingId, 'listing');
     let detail = await lettingDetailIn(tx, lettingId);
     if (!detail) throw new UserFacingError('We couldn’t find that letting.');
     if (detail.letting.stage !== 'setup') return 'live';
@@ -229,7 +231,7 @@ async function checkBeforeShowing(
   choices: GoLiveChoices,
 ): Promise<void> {
   const ready = await withOrg(member.organisationId, async (tx) => {
-    await assertMayActOn(tx, member, lettingId);
+    await assertMayActOn(tx, member, lettingId, 'listing');
     const detail = await lettingDetailIn(tx, lettingId);
     if (!detail || detail.letting.stage !== 'setup' || detail.letting.goLiveHeldAt) return null;
     const [organisation] = await tx
@@ -279,6 +281,10 @@ async function goLive(
     subject: { type: 'decision', id: input.decisionId },
     data: { decisionId: input.decisionId },
   });
+  // Published, so Gaff answers: on the new letting side that's its own switch, and it's on.
+  if (await startsHomesIn(tx, input.organisationId)) {
+    await putOnCardsIn(tx, input.lettingId, input.actor);
+  }
   // UX-ME: "On Gaff" counts a live letting that is shown, which needs a BER and a photo too.
   const detail = await lettingDetailIn(tx, input.lettingId);
   if (detail && isShownOnGaff(detail)) {
@@ -358,7 +364,7 @@ export async function releaseHeldLettings(
  */
 export async function setOnGaff(member: Member, lettingId: string, on: boolean): Promise<void> {
   await withOrg(member.organisationId, async (tx) => {
-    await assertMayActOn(tx, member, lettingId);
+    await assertMayActOn(tx, member, lettingId, 'listing');
     const [letting] = await tx
       .select({ onGaff: lettings.onGaff })
       .from(lettings)
@@ -400,7 +406,7 @@ export async function setAdvertisedOn(
 ): Promise<void> {
   const chosen = (Object.keys(portals) as Portal[]).filter((portal) => on.includes(portal));
   await withOrg(member.organisationId, async (tx) => {
-    await assertMayActOn(tx, member, lettingId);
+    await assertMayActOn(tx, member, lettingId, 'listing');
     const updated = await tx
       .update(lettings)
       .set({ advertisedOn: chosen })

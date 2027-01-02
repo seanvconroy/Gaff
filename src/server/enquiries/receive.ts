@@ -60,6 +60,11 @@ export async function receiveInboundEmail(email: InboundEmail): Promise<ReceiveR
   });
 }
 
+/** Longer than any enquiry. */
+const LONGEST_TEXT = 100_000;
+/** Postgres holds no NUL, and refusing one would fail a job over and over. */
+const plain = (words: string, longest = 1000) => words.replaceAll('\0', '').slice(0, longest);
+
 /** Keeps an email and queues it for reading. Null when it's been kept already. */
 export async function keepEmailIn(
   tx: Tx,
@@ -75,11 +80,11 @@ export async function keepEmailIn(
       provider: email.provider,
       providerMessageId: email.providerMessageId,
       recipient: email.recipient,
-      fromAddress: email.from,
+      fromAddress: plain(email.from),
       senderProven: email.senderProven,
-      replyTo: email.replyTo ?? null,
-      subject: email.subject,
-      text: email.text,
+      replyTo: email.replyTo ? plain(email.replyTo) : null,
+      subject: plain(email.subject),
+      text: plain(email.text, LONGEST_TEXT),
       receivedAt: email.receivedAt,
       mailboxId: from?.mailboxId ?? null,
       mailboxRef: from?.ref ?? null,

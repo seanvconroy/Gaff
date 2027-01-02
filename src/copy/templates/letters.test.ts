@@ -23,6 +23,7 @@ const home: LetterHome = {
   address: 'Apartment 14, Linden Mill',
   monthlyRentCents: 215_000,
   berRating: 'B2',
+  papers: [],
   photo: null,
 };
 const first = {
@@ -55,7 +56,7 @@ describe('The first email', () => {
         'Apartment 14, Linden Mill',
         '€2,150 a month · BER B2',
         '',
-        'Ask to view: https://gaff.test/r/abc',
+        'Ask to view: https://gaff.test/r/abc?view=1',
         '',
         'Ask a question: https://gaff.test/r/abc?ask=1',
         '',
@@ -95,7 +96,7 @@ describe('The first email', () => {
       home: { ...home, monthlyRentCents: null, berRating: null },
     });
     expect(letter.greeting).toBe('Hi,');
-    expect(letter.home.line).toBeNull();
+    expect(letter.home!.line).toBeNull();
   });
 });
 

@@ -1,0 +1,1 @@
+ALTER TABLE "waiting_enquiries" ADD COLUMN "reply_letter" jsonb;

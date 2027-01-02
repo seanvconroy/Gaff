@@ -9,7 +9,7 @@ import { assertNoPersonalData } from '@/domain/record/personal-data';
 import { CONFLICT_MESSAGE, memberAppliedIn } from '@/server/accounts/conflict';
 import type { Member } from '@/server/auth/member';
 import { UserFacingError } from '@/server/errors';
-import { assertMayActOn, requirePermission } from '@/server/team/permissions';
+import { assertMayActOn, type HomesActedOn, requirePermission } from '@/server/team/permissions';
 import { assertStillTheirs, type LandlordVisit } from './landlord-visit';
 
 /**
@@ -30,6 +30,8 @@ export async function recordDecision(
     kind: DecisionKind;
     lettingId: string | null;
     basis: Record<string, unknown>;
+    /** Which homes it can be made about: one on the old screens, unless this says otherwise. */
+    homes?: HomesActedOn;
   },
 ): Promise<PersonDecision> {
   assertNoPersonalData(`decision.${input.kind}`, input.basis);
@@ -37,7 +39,7 @@ export async function recordDecision(
   if (input.lettingId && (await memberAppliedIn(tx, input.member, input.lettingId))) {
     throw new UserFacingError(CONFLICT_MESSAGE);
   }
-  if (input.lettingId) await assertMayActOn(tx, input.member, input.lettingId);
+  if (input.lettingId) await assertMayActOn(tx, input.member, input.lettingId, input.homes);
   else await requirePermission(input.member, 'make_decisions', tx);
   const [row] = await tx
     .insert(decisions)

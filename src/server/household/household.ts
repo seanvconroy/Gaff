@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '@/db/client';
 import { applications, householdMembers } from '@/db/schema';
@@ -95,6 +95,8 @@ export async function addHouseholdMemberIn(
       email: parsed.data.email,
       emailNormalised,
       phone: parsed.data.phone || null,
+      // Several are added in one transaction, and keep the order they were given in.
+      createdAt: sql`clock_timestamp()`,
     })
     .returning({ id: householdMembers.id });
   await recordEvent(tx, {

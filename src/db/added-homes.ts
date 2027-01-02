@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import type { PgColumn, PgTableWithColumns } from 'drizzle-orm/pg-core';
 import type { ListingFact } from '@/domain/lettings/home';
 import { lettings } from './schema';
@@ -25,5 +25,20 @@ export const addedHomes = lettings as unknown as PgTableWithColumns<{
   columns: { [K in keyof Columns]: K extends ListingFact ? Known<Columns[K]> : Columns[K] };
 }>;
 
-/** The condition every list of the old screens carries, so a home from an enquiry never shows. */
+/** A home somebody added to Gaff, whichever side runs its letting. What a list of listings shows. */
 export const isAdded = eq(lettings.origin, 'added');
+
+/** Added, and its letting is still run on the old screens. What everything else of theirs reads. */
+export const isOnOldSide = and(isAdded, isNull(lettings.answering))!;
+
+/**
+ * What the lists of homes on the old screens show: theirs, and any other whose letting is over,
+ * which has left the cards and can still be let again from there.
+ */
+export const isInOldLists = and(
+  isAdded,
+  or(isNull(lettings.answering), inArray(lettings.status, ['let', 'withdrawn'])),
+)!;
+
+/** `runsOnCards` (src/domain/lettings/home.ts), for the database. */
+export const isOnCards = or(eq(lettings.origin, 'enquiry'), isNotNull(lettings.answering))!;

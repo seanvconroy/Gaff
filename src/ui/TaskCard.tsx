@@ -15,6 +15,8 @@ export function TaskCard({
   title,
   photo,
   children,
+  more,
+  details,
   actions,
 }: {
   /** Names the card by its heading. */
@@ -26,6 +28,10 @@ export function TaskCard({
   photo?: string | null;
   /** The line under the heading. */
   children?: ReactNode;
+  /** A menu of the rest of what can be done, at the top corner. */
+  more?: ReactNode;
+  /** What the card holds, under its words: a day's times, or who to tick. */
+  details?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
@@ -35,9 +41,12 @@ export function TaskCard({
         // eslint-disable-next-line @next/next/no-img-element
         <img className={styles.photo} src={photo} alt="" />
       ) : null}
-      <StatusPill tone={tone} large>
-        {pill}
-      </StatusPill>
+      <div className={styles.top}>
+        <StatusPill tone={tone} large>
+          {pill}
+        </StatusPill>
+        {more}
+      </div>
       <div className={styles.words}>
         <p className={styles.address}>{address}</p>
         <h2 id={id} className="type-display-mobile">
@@ -45,6 +54,7 @@ export function TaskCard({
         </h2>
         {children ? <p className={styles.line}>{children}</p> : null}
       </div>
+      {details}
       {actions ? <div className={styles.actions}>{actions}</div> : null}
     </article>
   );

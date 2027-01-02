@@ -282,6 +282,9 @@ export const letterDocumentsCopy = {
     kind_differs: (first: string) =>
       `It isn’t the kind of document asked for. Open it, or ask ${first} about it.`,
     not_read: (first: string) => `Gaff couldn’t read it. Open it, or ask ${first} about it.`,
+    figures_differ: (first: string) => `Its figures don’t add up. Ask ${first} about it.`,
+    same_twice: (first: string) => `It’s here twice. Ask ${first} for the other one.`,
+    edited: (first: string) => `It was last saved in a program for editing. Ask ${first} about it.`,
   } satisfies Record<DocumentFlag, unknown>,
   askAbout: (first: string) => `Ask ${first} about this`,
   back: 'Back to the checks',

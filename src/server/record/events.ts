@@ -1,6 +1,8 @@
+import { RENT_RULES } from '@/domain/leases/rent';
 import { z } from 'zod';
 import type { Tx } from '@/db/client';
 import { events } from '@/db/schema';
+import { homePaperKinds } from '@/domain/home-papers/papers';
 import { draftOrigins } from '@/domain/lettings/add-letting';
 import { descriptionProblems } from '@/domain/lettings/drafted-description';
 import { mailboxProviders } from '@/domain/mailboxes/mailboxes';
@@ -153,6 +155,8 @@ export const eventCatalogue = {
     fromUnitTypeId: z.uuid().optional(),
   }),
   /** A letting in set-up had its address, its date or its facts changed. Which step only. */
+  /** An energy paper was added to a home from an enquiry, or taken off it. */
+  'letting.paper_changed': z.object({ kind: z.enum(homePaperKinds), added: z.boolean() }),
   'letting.details_changed': z.object({ step: z.enum(['address', 'rent', 'home', 'ber']) }),
   /**
    * UX-LT-10: photos were added, removed or put in a new order. Counts only. M44: or one was
@@ -363,8 +367,22 @@ export const eventCatalogue = {
   }),
   /** A renter asked to view the home. */
   'viewing.asked_for': z.object({ applicationId: z.uuid() }),
+  /** The new letting side: a person said who may view (an 'invite_to_view' decision). */
+  'viewings.decided': z.object({
+    decisionId: z.uuid(),
+    mayView: z.number().int().min(0),
+    notInvited: z.number().int().min(0),
+  }),
+  /** Places offered to the next in line, in the order they asked. */
+  'viewings.places_offered': z.object({ offered: z.number().int().min(1) }),
+  /** A renter said none of the times suit, or that they can come after all. */
+  'viewing.cant_make': z.object({ applicationId: z.uuid(), canAfterAll: z.boolean() }),
+  /** A renter said themselves whether they made it, where nobody had marked it. */
+  'viewing.said_came': z.object({ bookingId: z.uuid(), came: z.boolean() }),
   /** Another adult joined a household, or is no longer moving in. Never who. */
   'household.member_added': z.object({ applicationId: z.uuid(), memberId: z.uuid() }),
+  /** They had asked about the home themselves, and say they're in this household now. */
+  'household.member_joined': z.object({ applicationId: z.uuid(), memberId: z.uuid() }),
   'household.member_removed': z.object({ applicationId: z.uuid(), memberId: z.uuid() }),
   'email.received': z.object({ inboundEmailId: z.uuid() }),
   /** Someone connected an inbox, or it stopped letting Gaff in, or they disconnected it. */
@@ -436,6 +454,29 @@ export const eventCatalogue = {
       'first_letter',
       'question_answered',
       'viewing_asked',
+      'pick_reminder',
+      'not_invited',
+      'viewing_off',
+      'did_you_come',
+      'application_received',
+      'household_added',
+      'household_changed',
+      'not_chosen',
+      'offer_ended',
+      'available_again',
+      'landlord_choice',
+      'checks_reminder',
+      'reference_missing',
+      'lease_ready',
+      'lease_reminder',
+      'lease_turn',
+      'lease_signed',
+      'account_changed',
+      'money_in',
+      'welcome',
+      'page_added',
+      'home_let',
+      'confirm_enquiry',
       'first_reply',
       'answer',
       'operator_answer',
@@ -526,6 +567,67 @@ export const eventCatalogue = {
   'letting.landlord_link_revoked': z.object({ links: z.number().int() }),
   /** R16: someone who came to view applied (stage 5), or changed their application. */
   'application.submitted': z.object({ applicationId: z.uuid(), changed: z.boolean() }),
+  /** The new letting side: a renter isn't going ahead, before or after they were chosen. */
+  'application.withdrawn': z.object({ applicationId: z.uuid(), wasOffered: z.boolean() }),
+  'application.stays_on_list': z.object({ applicationId: z.uuid() }),
+  /** The applications were sent to whoever owns the home, to choose. */
+  'landlord.asked': z.object({ landlords: z.number().int().min(1), applied: z.number().int() }),
+  /** A person chose who is offered the home (the decision says who, and what they were shown). */
+  'household.chosen': z.object({
+    decisionId: z.uuid(),
+    applicationId: z.uuid(),
+    applied: z.number().int().min(1),
+    told: z.number().int().min(0),
+  }),
+  /** A person chose none of those who applied. */
+  'household.none_chosen': z.object({ decisionId: z.uuid(), told: z.number().int().min(0) }),
+  /** An offer came to nothing, and the home is open to everyone still on its list. */
+  'household.offer_ended': z.object({
+    applicationId: z.uuid(),
+    by: z.enum(['renter', 'person']),
+    backOnList: z.number().int().min(0),
+  }),
+  /** The new letting side: a lease went out, somebody signed, and everyone has. */
+  'lease.sent': z.object({
+    leaseId: z.uuid(),
+    renters: z.number().int().min(1),
+    landlords: z.number().int().min(1),
+    /** It takes the place of one that was out already. */
+    replaces: z.boolean(),
+    onPaper: z.boolean(),
+    rentCents: z.number().int(),
+    depositCents: z.number().int(),
+    /** What the rent was held to (src/domain/leases/rent.ts), and the rules it was read by. */
+    rentBasis: z.enum(['not_let', 'within', 'free']),
+    rentRules: z.literal(RENT_RULES),
+  }),
+  'lease.signed': z.object({
+    leaseId: z.uuid(),
+    signerId: z.uuid(),
+    party: z.enum(['renter', 'landlord', 'agent']),
+    decisionId: z.uuid().nullable(),
+  }),
+  'lease.completed': z.object({ leaseId: z.uuid(), onPaper: z.boolean() }),
+  'lease.ended': z.object({ leaseId: z.uuid(), owesRefund: z.boolean() }),
+  /** Somebody opened a lease or one of the papers kept with it. */
+  'lease.opened': z.object({
+    leaseId: z.uuid(),
+    kind: z.enum(['signed', 'unsigned', 'notice', 'calculator', 'comparables', 'form']),
+  }),
+  /** They say it's on its way; some of it has come; it's all in; it has gone back in full. */
+  'lease.payment': z.object({
+    leaseId: z.uuid(),
+    step: z.enum(['said_paid', 'not_yet', 'part', 'received', 'refunded', 'account_checked']),
+  }),
+  'lease.job_done': z.object({
+    leaseId: z.uuid(),
+    job: z.enum(['notice', 'pack', 'register', 'advert']),
+  }),
+  'lease.keys': z.object({ leaseId: z.uuid() }),
+  /** Everything about it is done, and the home leaves the letter's list. */
+  'lease.finished': z.object({ leaseId: z.uuid() }),
+  'landlord.authority_added': z.object({ landlordId: z.uuid() }),
+  'settings.own_lease': z.object({ step: z.enum(['added', 'ready', 'removed']) }),
   /** R17: a person chose the preferred applicant and maybe a backup (a 'choose_applicants' decision). */
   'applicants.chosen': z.object({
     decisionId: z.uuid(),
@@ -543,6 +645,8 @@ export const eventCatalogue = {
     kind: z.enum(['identity', 'income']),
     attempt: z.number().int().optional(),
   }),
+  /** They'd rather show their ID to whoever lets the home than scan it. */
+  'check.in_person_asked': z.object({ checkId: z.uuid() }),
   /** P39: the renter named a referee. Gaff asks them when the renter shares their checks. */
   'reference.named': z.object({
     checkId: z.uuid(),
@@ -590,6 +694,8 @@ export const eventCatalogue = {
      * keep on their own profile. Absent: the check was done for this letting.
      */
     kept: z.boolean().optional(),
+    /** Somebody letting the home saw the ID themselves, rather than it being scanned. */
+    seen: z.enum(['in_person', 'video']).optional(),
   }),
   /** R19: the operator added (or updated) the landlord's contact details. */
   'letting.landlord_added': z.object({ updated: z.boolean() }),

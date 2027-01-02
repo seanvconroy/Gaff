@@ -55,7 +55,11 @@ async function hasPass(token: string): Promise<boolean> {
  */
 export async function personOnRenterPage(
   token: string,
-  page: Loaded,
+  page: {
+    application: Pick<Loaded['application'], 'id' | 'email'>;
+    organisation: Pick<Loaded['organisation'], 'id'>;
+    letting: Pick<Loaded['letting'], 'id'>;
+  },
   options: { attach?: boolean } = {},
 ): Promise<PagePerson | null> {
   const user = await currentUser();

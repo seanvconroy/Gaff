@@ -17,7 +17,7 @@ import { documentKinds, letterKinds } from '@/domain/documents/kinds';
 import { users } from './auth';
 import { checks } from './checks';
 import { applicantPolicy, createdAt, tenantPolicy } from './columns';
-import { applications } from './enquiries';
+import { applications, householdMembers } from './enquiries';
 import { lettings } from './lettings';
 import { organisations } from './organisations';
 
@@ -45,6 +45,8 @@ export const renterDocuments = pgTable(
     applicationId: uuid()
       .notNull()
       .references(() => applications.id, { onDelete: 'cascade' }),
+    /** Whose it is: another adult in the household, or null for whoever enquired. */
+    memberId: uuid().references(() => householdMembers.id, { onDelete: 'cascade' }),
     /** Set only while the person keeps it on their own profile (P40). */
     userId: text().references(() => users.id, { onDelete: 'cascade' }),
     /** The kind the renter said it is. */

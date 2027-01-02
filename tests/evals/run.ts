@@ -22,6 +22,7 @@ import * as answers from './answers';
 import * as description from './description';
 import * as document from './document';
 import * as people from './people';
+import * as planted from './planted';
 import * as wording from './wording';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
@@ -189,8 +190,9 @@ async function runDescription(confirm: boolean): Promise<Outcome | null> {
  */
 async function runDocument(confirm: boolean): Promise<Outcome | null> {
   const ai = aiProvider();
+  const calls = document.cases.length + planted.howMany;
   console.log(
-    `document: ${document.cases.length} calls, about ${formatUsd(estimateMicros(document.cases.length * 1600 * 4, document.cases.length))}, on ${ai.name} (${ai.model}).`,
+    `document: ${calls} calls, about ${formatUsd(estimateMicros(calls * 1600 * 4, calls))}, on ${ai.name} (${ai.model}).`,
   );
   if (!confirm) return null;
   const usage = new Usage();
@@ -206,7 +208,17 @@ async function runDocument(confirm: boolean): Promise<Outcome | null> {
     if (reply.refused) console.log(`  ${item.name}: refused`);
     results.push(document.grade(item, reply.output));
   }
-  return outcome('document', usage, document.summarise(results), results);
+  // The new letting side's: what a person is asked to look at, as well as what was read.
+  const read = planted.readerFor(async (request) => usage.add(await ai.readDocument(request)));
+  const graded = [];
+  for (const each of planted.submissions) graded.push(await planted.gradeSubmission(each, read));
+  const summary = { ...document.summarise(results), planted: planted.summarisePlanted(graded) };
+  return outcome(
+    'document',
+    usage,
+    { ...summary, passed: summary.passed && summary.planted.passed },
+    [...results, ...graded],
+  );
 }
 
 const runners: Record<Task, (confirm: boolean) => Promise<Outcome | null>> = {

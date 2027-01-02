@@ -18,3 +18,4 @@ export * from './places';
 export * from './mailboxes';
 export * from './map';
 export * from './documents';
+export * from './leases';

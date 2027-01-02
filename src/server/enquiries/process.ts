@@ -8,12 +8,15 @@ import { env } from '@/lib/env';
 import { parseGaffAddress } from '@/ports/inbound-email';
 import { recordEvent } from '@/server/record/events';
 import { needsAnswers, queueDraft } from '@/server/answers/draft';
+import { runsOnCards } from '@/domain/lettings/home';
 import { messageArrivedIn } from '@/server/answering/letters';
 import { queueFirstReply } from './first-reply';
 import { enquiryArrived, takeForwardingTest } from './forwarding';
 import { confirmWaitingIn, waitingByRef } from './ask-to-view';
 import { answerAfterClose } from '@/server/lettings/enquiries-close';
 import { startHomeIn, startsHomesIn } from '@/server/home-cards/start';
+import { toldByEnquiry } from '@/domain/enquiries/told';
+import { carryOverIn } from '@/server/answering/told';
 import { placeEnquiry } from './place';
 
 export { newApplicationRef } from './place';
@@ -270,6 +273,7 @@ export async function processInboundEmailIn(
     });
     const applicationId = placed.applicationId;
     const existing = placed.existing;
+    if (startsHomes) await carryOverIn(tx, applicationId, toldByEnquiry(enquiry));
 
     const [message] = await tx
       .insert(messages)
@@ -337,11 +341,11 @@ export interface ProcessHooks {
 const defaultHooks: ProcessHooks = {
   afterMessage: async (tx, organisationId, outcome) => {
     const [home] = await tx
-      .select({ origin: lettings.origin })
+      .select({ origin: lettings.origin, answering: lettings.answering })
       .from(lettings)
       .where(eq(lettings.id, outcome.lettingId));
-    // A home an enquiry made says nothing to anyone until someone switches Gaff on for it.
-    if (home?.origin === 'enquiry') return messageArrivedIn(tx, organisationId, outcome);
+    // On the new letting side, nothing is said to anyone unless Gaff is switched on for the home.
+    if (home && runsOnCards(home)) return messageArrivedIn(tx, organisationId, outcome);
     if (outcome.kind === 'enquiry') {
       await queueFirstReply(tx, organisationId, outcome.applicationId);
     }

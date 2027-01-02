@@ -5,6 +5,8 @@ import { addedHomes as lettings } from '@/db/added-homes';
 import { applications, messages, organisations, viewingSlots } from '@/db/schema';
 import { FIRST_REPLY_TEMPLATE, firstReply } from '@/copy/templates/first-reply';
 import { questionsFor } from '@/domain/criteria/criteria';
+import { runsOnCards } from '@/domain/lettings/home';
+import { sendWaitingLettersIn } from '@/server/answering/letters';
 import { env } from '@/lib/env';
 import { createAccessLink } from '@/server/access/links';
 import { needsAnswers, queueDraft } from '@/server/answers/draft';
@@ -108,6 +110,12 @@ export async function queueWaitingFirstReplies(
   organisationId: string,
   lettingId: string,
 ): Promise<number> {
+  const [home] = await tx
+    .select({ origin: lettings.origin, answering: lettings.answering })
+    .from(lettings)
+    .where(eq(lettings.id, lettingId));
+  // The new letting side writes its own first email, to whoever hasn't had it.
+  if (home && runsOnCards(home)) return sendWaitingLettersIn(tx, lettingId);
   const waiting = await tx
     .select({ id: applications.id })
     .from(applications)

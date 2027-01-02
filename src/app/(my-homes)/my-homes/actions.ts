@@ -5,6 +5,9 @@ import { formValues, invalid, type FormState } from '@/lib/forms';
 import { answerQuestion, closeQuestion } from '@/server/answering/answer';
 import { requireMember } from '@/server/auth/member';
 import { UserFacingError } from '@/server/errors';
+import { confirmStillAvailable } from '@/server/lettings/freshness';
+import { confirmMoney, moneyNotYet, moneyWentBack } from '@/server/leases/money';
+import { markWhoCame } from '@/server/home-viewings/arrange';
 import { sayWhichHome, setAnswering, setAnswersNewHomes } from '@/server/home-cards/cards';
 
 /**
@@ -25,6 +28,14 @@ export async function answer(lettingId: string, formData: FormData): Promise<voi
   const member = await requireMember();
   const to = formData.get('answering') === 'on' ? 'on' : 'off';
   await then(() => setAnswering(member, lettingId, to));
+}
+
+/** "Still available", for a home that's on Gaff. */
+export async function stillAvailable(lettingId: string): Promise<void> {
+  const member = await requireMember();
+  await then(async () => {
+    await confirmStillAvailable(member, lettingId);
+  });
 }
 
 /** "Yes" or "No" to a question, which is then told to everyone who asks. */
@@ -71,4 +82,30 @@ export async function which(inboundEmailId: string, formData: FormData): Promise
 export async function everyHome(formData: FormData): Promise<void> {
   const member = await requireMember();
   await then(() => setAnswersNewHomes(member, formData.get('every') === 'yes'));
+}
+
+/** Who came to a viewing that's over. */
+export async function whoCame(
+  lettingId: string,
+  sessionId: string,
+  formData: FormData,
+): Promise<void> {
+  const member = await requireMember();
+  await then(() => markWhoCame(member, lettingId, sessionId, formData.getAll('came').map(String)));
+}
+
+/** "Yes, it's in", which opens the keys, or "Not yet", and we ask again tomorrow. */
+export async function money(lettingId: string, leaseId: string, formData: FormData): Promise<void> {
+  const member = await requireMember();
+  await then(() =>
+    formData.get('money') === 'in'
+      ? confirmMoney(member, lettingId, leaseId)
+      : moneyNotYet(member, lettingId, leaseId, null),
+  );
+}
+
+/** It came to nothing, and whatever they had paid has gone back. */
+export async function sentBack(lettingId: string): Promise<void> {
+  const member = await requireMember();
+  await then(() => moneyWentBack(member, lettingId));
 }

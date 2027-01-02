@@ -169,9 +169,12 @@ export function asksForAnAdjustment(text: string): boolean {
 export function answerFromHome(
   question: string,
   home: { monthlyRentCents: number | null; berRating: string | null },
+  offered = false,
 ): string | null {
   const plain = question.replace(/[?!.\s]+$/, '').trim();
-  if (IS_IT_AVAILABLE.test(plain)) return 'Yes, it’s still available.';
+  if (IS_IT_AVAILABLE.test(plain)) {
+    return offered ? 'It has just been offered to someone.' : 'Yes, it’s still available.';
+  }
   if (
     home.monthlyRentCents !== null &&
     /^(?:how much(?: is| does| would)?(?: the| it)?(?: monthly)?(?: rent| cost| a month| per month)*|what(?:['’]?s| is| would)? the(?: monthly)? (?:rent|price)(?: a month| per month| be)?)$/i.test(

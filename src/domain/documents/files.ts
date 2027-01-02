@@ -38,6 +38,31 @@ export function pdfPagesIn(text: string): number {
   return Math.max(pageObjects, tree);
 }
 
+/** What a file says last wrote it: a PDF's Producer and Creator, or a photo's Software. */
+const MADE_WITH = [
+  /\/(?:Producer|Creator)\s*\(((?:\\.|[^\\)])*)\)/g,
+  /<(?:pdf:Producer|xmp:CreatorTool|tiff:Software)>([^<]*)</g,
+  /(?:pdf:Producer|xmp:CreatorTool|tiff:Software)="([^"]*)"/g,
+];
+/**
+ * Programs for changing a picture or the words of a PDF. Not those that only scan, print, join
+ * or shrink one: people use them every day, and a false alarm asks somebody to explain nothing.
+ */
+const EDITORS =
+  /photoshop|illustrator|\bgimp\b|inkscape|canva|figma|affinity|pixelmator|sejda|pdfescape|pdffiller|pdfelement|wondershare|(?:foxit|xchange|master) ?(?:phantom)?pdf ?editor|pdf-xchange editor/i;
+
+/** Whether the file says an editing program last saved it. Plenty of forgeries won't say. */
+export function savedByEditor(file: { text: string; exif?: string }): boolean {
+  // Some are written two bytes a letter.
+  const text = file.text.replaceAll('\0', '');
+  return (
+    EDITORS.test(file.exif ?? '') ||
+    MADE_WITH.some((pattern) =>
+      [...text.matchAll(pattern)].some((found) => EDITORS.test(found[1]!)),
+    )
+  );
+}
+
 export type FileProblem = 'not_a_document' | 'too_big' | 'too_many_pages' | 'empty';
 
 /** P36: whether Gaff takes this file, and if not, why, in a code the page turns into words. */

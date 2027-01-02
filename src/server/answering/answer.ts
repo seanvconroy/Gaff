@@ -14,13 +14,15 @@ import {
   sameWords,
   topics,
 } from '@/domain/questions/topics';
+import type { RenterAnswers } from '@/domain/criteria/answers';
+import { enqueue } from '@/server/jobs/enqueue';
 import { runAi } from '@/server/ai/usage';
 import type { Member } from '@/server/auth/member';
 import { UserFacingError } from '@/server/errors';
 import { recordEvent } from '@/server/record/events';
 import { assertMayActOn } from '@/server/team/permissions';
 import { type AnsweringHome, answeringHomeIn } from './home';
-import { applicationIn, sendAnswersIn, sendViewingAskedIn } from './letters';
+import { applicationIn, sendAnswersIn, sendFirstLetterIn, sendViewingAskedIn } from './letters';
 import {
   type AskedFrom,
   factsOfHomeIn,
@@ -89,7 +91,8 @@ async function askTheAi(
 async function answerMessage(
   organisationId: string,
   messageId: string,
-  from: Extract<AskedFrom, 'reply' | 'page'>,
+  /** By email, or there and then to somebody on their own page. */
+  says: 'by_email' | 'on_page',
 ) {
   const asked = await withOrg(organisationId, async (tx) => {
     const [message] = await tx.select().from(messages).where(eq(messages.id, messageId));
@@ -103,8 +106,10 @@ async function answerMessage(
       .where(eq(operatorQuestions.sourceMessageId, messageId))
       .limit(1);
     if (done) return null;
+    const from: AskedFrom = message.channel === 'page' ? 'page' : 'reply';
     const questions = whatIsAsked(message.body, from, application.fullName);
     return {
+      from,
       message,
       home,
       application,
@@ -122,7 +127,7 @@ async function answerMessage(
     };
   });
   if (!asked) return null;
-  const { home, application, message } = asked;
+  const { home, application, message, from } = asked;
   const { resolved, ai } =
     home.answering === 'on'
       ? await askTheAi(organisationId, home, application.fullName, asked.facts, asked.resolved)
@@ -153,7 +158,7 @@ async function answerMessage(
       if (!logged) return null;
     }
     const byAi = resolved.some((each) => each.by === 'ai');
-    if (from === 'reply') {
+    if (says === 'by_email') {
       if (resolved.length > 0) {
         if (home.answering === 'on' && home.mayWrite) {
           await sendAnswersIn(tx, {
@@ -176,22 +181,23 @@ async function answerMessage(
   });
 }
 
-/** The background job for a reply by email. False: it isn't the new letting side's. */
+/** The background job, for a reply by email or a question sent with an enquiry on Gaff. */
 export async function answerReply(input: {
   organisationId: string;
   messageId: string;
 }): Promise<void> {
-  await answerMessage(input.organisationId, input.messageId, 'reply');
+  await answerMessage(input.organisationId, input.messageId, 'by_email');
 }
 
 /** They asked to view: their place in the order is when they did. Asked again, it stands. */
 export async function askToViewIn(
   tx: Tx,
   application: Pick<typeof applications.$inferSelect, 'id' | 'organisationId' | 'lettingId'>,
+  at: Date = new Date(),
 ): Promise<void> {
   const [first] = await tx
     .update(applications)
-    .set({ askedToViewAt: new Date() })
+    .set({ askedToViewAt: at })
     .where(and(eq(applications.id, application.id), isNull(applications.askedToViewAt)))
     .returning({ id: applications.id });
   if (!first) return;
@@ -203,6 +209,90 @@ export async function askToViewIn(
     subject: { type: 'application', id: application.id },
     data: { applicationId: application.id },
   });
+}
+
+/** Something typed on Gaff, kept as they wrote it. Its ID. */
+async function keepTypedIn(
+  tx: Tx,
+  application: Pick<typeof applications.$inferSelect, 'id' | 'organisationId' | 'lettingId'>,
+  text: string,
+): Promise<string> {
+  const [message] = await tx
+    .insert(messages)
+    .values({
+      organisationId: application.organisationId,
+      lettingId: application.lettingId,
+      applicationId: application.id,
+      direction: 'inbound',
+      channel: 'page',
+      kind: 'question',
+      author: 'renter',
+      body: text,
+      status: 'received',
+    })
+    .returning({ id: messages.id });
+  return message!.id;
+}
+
+/**
+ * Somebody asked to view from the home's own page on Gaff: their answers, their place in the
+ * order, and one email back, with their question answered in it where Gaff knows. Anything else
+ * they asked is answered by a job, since the AI may be needed. What they asked, by its ID.
+ */
+export async function askedOnGaffIn(
+  tx: Tx,
+  input: {
+    applicationId: string;
+    answers: RenterAnswers;
+    question: string | null;
+    at: Date;
+    /** They've had their first email, and opened it. */
+    hasFirstLetter: boolean;
+  },
+): Promise<string | null> {
+  const before = await applicationIn(tx, input.applicationId);
+  const home = before ? await answeringHomeIn(tx, before.lettingId) : null;
+  if (!before || !home) return null;
+  await tx
+    .update(applications)
+    .set({
+      confirmedAt: before.confirmedAt ?? new Date(),
+      ...(Object.keys(input.answers).length > 0
+        ? { answers: { ...before.answers, ...input.answers }, answersAt: new Date() }
+        : {}),
+    })
+    .where(eq(applications.id, before.id));
+  await askToViewIn(tx, before, input.at);
+  const messageId = input.question ? await keepTypedIn(tx, before, input.question) : null;
+  // Switched off, whoever lets the home answers it themselves.
+  if (home.answering !== 'on') return messageId;
+  const questions =
+    messageId && !input.hasFirstLetter
+      ? await resolveKnownIn(tx, home, whatIsAsked(input.question!, 'page'))
+      : [];
+  const known = questions.length > 0 && questions.every((each) => each.answer !== null);
+  if (!input.hasFirstLetter) {
+    const answers = questions.map(({ question, answer }) => ({ question, answer: answer ?? '' }));
+    const sent = await sendFirstLetterIn(tx, home, before.id, known ? answers : []);
+    if (sent && known) {
+      await keepQuestionsIn(tx, {
+        home,
+        applicationId: before.id,
+        messageId: messageId!,
+        from: 'page',
+        questions,
+      });
+      return messageId;
+    }
+  }
+  if (!messageId) return null;
+  await enqueue(
+    tx,
+    'draft_answers',
+    { organisationId: before.organisationId, messageId },
+    { jobKey: `draft:${messageId}` },
+  );
+  return messageId;
 }
 
 /** Something typed on a renter's own page: answered there and then where Gaff can. */
@@ -219,24 +309,10 @@ export async function askOnPage(input: {
   const messageId = await withOrg(input.organisationId, async (tx) => {
     const application = await applicationIn(tx, input.applicationId);
     if (!application) return null;
-    const [message] = await tx
-      .insert(messages)
-      .values({
-        organisationId: input.organisationId,
-        lettingId: application.lettingId,
-        applicationId: application.id,
-        direction: 'inbound',
-        channel: 'page',
-        kind: 'question',
-        author: 'renter',
-        body: input.text,
-        status: 'received',
-      })
-      .returning({ id: messages.id });
-    return message!.id;
+    return keepTypedIn(tx, application, input.text);
   });
   if (!messageId) return null;
-  const kept = await answerMessage(input.organisationId, messageId, 'page');
+  const kept = await answerMessage(input.organisationId, messageId, 'on_page');
   if (!kept) return null;
   return {
     answer: kept.answers.length > 0 ? kept.answers.map((each) => each.answer).join('\n') : null,

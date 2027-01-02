@@ -1,0 +1,39 @@
+/* A day's viewings on a home's card: each time, and who has it. */
+.days {
+  display: grid;
+  gap: var(--space-5);
+  width: 100%;
+}
+
+.heading {
+  margin-bottom: var(--space-1);
+  font-weight: var(--type-title-weight);
+}
+
+.times {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.time {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  min-height: var(--size-target);
+  border-top: 1px solid var(--color-border);
+}
+
+.time:first-child {
+  border-top: 0;
+}
+
+.who {
+  font-weight: var(--type-title-weight);
+  overflow-wrap: anywhere;
+}
+
+.free {
+  color: var(--color-ink-muted);
+}

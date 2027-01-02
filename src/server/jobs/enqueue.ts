@@ -11,6 +11,17 @@ export type TaskName =
   | 'offer_place'
   | 'expire_offer'
   | 'reference_overdue'
+  /** The new letting side: six days and no answer, and whoever still has checks to do. */
+  | 'home_reference_overdue'
+  | 'remind_checks'
+  /** A lease: read who has signed, keep the sealed copy, let a dead one go, and the keys. */
+  | 'settle_lease'
+  | 'seal_lease'
+  | 'close_lease'
+  | 'remind_lease'
+  | 'hand_over_keys'
+  | 'remind_register'
+  | 'price_index_refresh'
   | 'expire_home_offer'
   | 'rtb_reminder'
   | 'send_account_email'
@@ -31,7 +42,9 @@ export type TaskName =
   | 'check_listing'
   /** Looks for new enquiries in every connected inbox, each minute, and in one. */
   | 'check_mailboxes'
-  | 'check_mailbox';
+  | 'check_mailbox'
+  /** The new letting side: places at a home's viewings move on to the next in line. */
+  | 'move_places';
 
 /**
  * Queues a job in the caller's transaction (ADR-0003): the job exists only if the change that

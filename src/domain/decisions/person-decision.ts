@@ -33,7 +33,7 @@ export type Decider =
   | { readonly type: 'landlord'; readonly landlordId: string };
 
 /** What a landlord may decide on their own link. Everything else is a signed-in member's. */
-export const landlordDecisionKinds = ['choose_applicants'] as const;
+export const landlordDecisionKinds = ['choose_applicants', 'sign_agreement'] as const;
 export type LandlordDecisionKind = (typeof landlordDecisionKinds)[number];
 
 export interface PersonDecision {

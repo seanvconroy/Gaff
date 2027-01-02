@@ -43,6 +43,7 @@ export function LettingMenu({
   lettingId,
   address,
   seeOnGaff,
+  change,
   testEnquiry,
   shareWithOwner,
   shareWithColleague,
@@ -55,6 +56,8 @@ export function LettingMenu({
   lettingId: string;
   address: string;
   seeOnGaff: string | null;
+  /** "Change the home's details", unless the page is already those. */
+  change: boolean;
   testEnquiry: boolean;
   shareWithOwner: boolean;
   shareWithColleague: boolean;
@@ -76,11 +79,11 @@ export function LettingMenu({
             {copy.seeOnGaff}
           </MenuItem>
         ) : null}
-        {letAgain ? null : (
+        {change ? (
           <MenuItem icon={Pencil} href={`${here}?view=home`}>
             {copy.change}
           </MenuItem>
-        )}
+        ) : null}
         {testEnquiry ? (
           <MenuItem icon={Send} href={`${here}/test-enquiry`}>
             {addLettingCopy.testEnquiry.menu}

@@ -28,13 +28,22 @@ export const stripeIdentityHost = 'https://verify.stripe.com';
  */
 export const googleMapHosts = 'https://*.googleapis.com https://*.gstatic.com *.google.com';
 
+/**
+ * DocuSeal, on the pages a lease is signed on (src/lib/signing-pages.ts) and nowhere else: its
+ * form's script, and where the form reads the lease from and sends the signature to.
+ */
+export const docuSealHosts = {
+  script: 'https://cdn.docuseal.com',
+  form: 'https://docuseal.eu https://api.docuseal.eu https://cdn.docuseal.com https://cdn.docuseal.eu',
+} as const;
+
 const tourFrames =
   'https://www.youtube-nocookie.com/embed/ https://player.vimeo.com/video/ https://my.matterport.com/show/';
 
 export function contentSecurityPolicy(
   providers: { google: boolean; apple: boolean; stripeIdentity?: boolean; inboxes?: string[] },
   /** `photoUploads` (M43): the photo store's origin, where browsers send photos straight to it. */
-  options: { maps?: boolean; photoUploads?: string | null } = {},
+  options: { maps?: boolean; photoUploads?: string | null; signing?: boolean } = {},
 ): string {
   const formAction = [
     "'self'",
@@ -46,6 +55,7 @@ export function contentSecurityPolicy(
     ),
   ].join(' ');
   const maps = options.maps === true;
+  const signing = options.signing === true;
   // UX-SI-18 (ADR-0034): Google's own prompt on the sign-in screen is Google's script. Once
   // Google sign-in is configured, the policy allows that one script, the frame and requests it
   // makes, and its style sheet: each a path under Google's sign-in host, as Google's guide
@@ -62,16 +72,25 @@ export function contentSecurityPolicy(
           googleMapHosts,
           'https://*.ggpht.com *.googleusercontent.com',
         )
-      : join("script-src 'self' 'unsafe-inline'", prompt ? googlePromptSources.script : ''),
+      : join(
+          "script-src 'self' 'unsafe-inline'",
+          prompt ? googlePromptSources.script : '',
+          signing ? docuSealHosts.script : '',
+        ),
     join("style-src 'self' 'unsafe-inline'", prompt ? googlePromptSources.style : ''),
-    join("img-src 'self' data:", maps ? `${googleMapHosts} *.googleusercontent.com` : ''),
-    "font-src 'self'",
+    join(
+      "img-src 'self' data:",
+      maps ? `${googleMapHosts} *.googleusercontent.com` : '',
+      signing ? `${docuSealHosts.form} blob:` : '',
+    ),
+    join("font-src 'self'", signing ? `${docuSealHosts.form} data:` : ''),
     join(
       "connect-src 'self'",
       options.photoUploads ?? '',
       maps ? `${googleMapHosts} data: blob:` : '',
       // The map's hosts already cover Google's sign-in host.
       prompt && !maps ? googlePromptSources.connect : '',
+      signing ? docuSealHosts.form : '',
     ),
     // A client-side navigation to a listing keeps the original document's policy.
     join(

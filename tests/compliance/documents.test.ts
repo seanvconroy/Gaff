@@ -64,6 +64,8 @@ describe('Compliance, rule 3 (P33): a statement of other income never reaches an
     expect(using(/scopeToApplicant\(/)).toEqual([
       'src/db/client.ts',
       'src/server/documents/renter.ts',
+      // The new letting side: each adult's own, by the same key.
+      'src/server/home-checks/papers.ts',
     ]);
     const client = source('src/db/client.ts');
     const withOrg = client.slice(
@@ -79,19 +81,21 @@ describe('Compliance, rule 3 (P33): a statement of other income never reaches an
       'src/server/accounts/delete-profile.ts',
       'src/server/documents/renter.ts',
       'src/server/documents/retention.ts',
+      'src/server/home-checks/papers.ts',
     ]);
     // No workspace, task or owner page reaches the renter's own documents' use cases.
-    const operatorPages = using(/^import (?!type )[^;]*'@\/server\/documents\/renter'/m).filter(
-      (file) => !file.startsWith('src/app/r/'),
-    );
+    const operatorPages = using(
+      /^import (?!type )[^;]*'@\/server\/(documents\/renter|home-checks\/papers)'/m,
+    ).filter((file) => !file.startsWith('src/app/r/'));
     expect(operatorPages).toEqual([]);
   });
 
-  it('P45: the only route that serves a document serves only what a letter may open', () => {
+  it('P45: the only routes that serve a document serve only what a letter may open', () => {
     const routes = using(/openSharedDocument|readFile\(/).filter((file) =>
       file.endsWith('route.ts'),
     );
     expect(routes).toEqual([
+      'src/app/(task)/my-homes/[lettingId]/documents/[documentId]/route.ts',
       'src/app/(workspace)/lettings/[lettingId]/documents/[documentId]/route.ts',
     ]);
     const letter = source('src/server/documents/letter.ts');
@@ -109,6 +113,9 @@ describe('Compliance, rule 3 (P33): a statement of other income never reaches an
       'amountCents',
       'period',
       'taxYear',
+      // Only to see whether a payslip adds up: neither is kept.
+      'grossCents',
+      'deductionsCents',
     ]);
     expect(Object.keys(modelSchema.shape)).toEqual(fields);
     // The one text field a payer could go in is refused on other income.

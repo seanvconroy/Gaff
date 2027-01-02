@@ -7,6 +7,7 @@ import {
   photoUploadOrigin,
 } from './src/lib/csp';
 import { mapPageSources } from './src/lib/map-pages';
+import { signingPageSources } from './src/lib/signing-pages';
 
 const isProduction = process.env.NODE_ENV === 'production';
 // UX-LS-11: read when the app is built and started; "off" unless set (see src/lib/env.ts).
@@ -42,6 +43,11 @@ const contentSecurityPolicy = policyFor(providers, { photoUploads });
 const googleMaps = googleMapsBuild(process.env);
 const mapPolicy = policyFor(providers, { maps: true, photoUploads });
 
+// The pages a lease is signed on allow DocuSeal's form, once it is the signing service, so going
+// to one is a full page load too (src/lib/signing-pages.ts).
+const docuSeal = process.env.SIGNING_PROVIDER === 'docuseal';
+const signingPolicy = policyFor(providers, { signing: true, photoUploads });
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
@@ -72,8 +78,16 @@ const nextConfig: NextConfig = {
             headers: [{ key: 'Content-Security-Policy', value: mapPolicy }],
           }))
         : [];
+    const withSigning =
+      isProduction && docuSeal
+        ? signingPageSources.map((source) => ({
+            source,
+            headers: [{ key: 'Content-Security-Policy', value: signingPolicy }],
+          }))
+        : [];
     return [
       { source: '/:path*', headers },
+      ...withSigning,
       // Gaff's own font files never change under the same name (a new cut gets a new file), so
       // a browser keeps them and doesn't ask again on every page.
       ...(isProduction

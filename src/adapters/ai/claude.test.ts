@@ -273,6 +273,8 @@ describe('P37: reading a document, through the same adapter', () => {
     amountCents: 148_000,
     period: 'fortnightly',
     taxYear: null,
+    grossCents: null,
+    deductionsCents: null,
   };
   type DocumentSent = [
     {

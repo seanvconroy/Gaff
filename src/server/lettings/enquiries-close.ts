@@ -47,7 +47,7 @@ export async function closeEnquiries(
   now: Date = new Date(),
 ): Promise<CloseOutcome> {
   return withOrg(member.organisationId, async (tx) => {
-    await assertMayActOn(tx, member, lettingId);
+    await assertMayActOn(tx, member, lettingId, 'listing');
     await liveLettingIn(tx, lettingId);
     const parsed = closeEnquiriesSchema(now).safeParse(input);
     if (!parsed.success) {
@@ -77,7 +77,7 @@ export async function reopenEnquiries(
   now: Date = new Date(),
 ): Promise<void> {
   await withOrg(member.organisationId, async (tx) => {
-    await assertMayActOn(tx, member, lettingId);
+    await assertMayActOn(tx, member, lettingId, 'listing');
     const letting = await liveLettingIn(tx, lettingId);
     if (!letting.enquiriesCloseAt) return;
     await tx.update(lettings).set({ enquiriesCloseAt: null }).where(eq(lettings.id, lettingId));

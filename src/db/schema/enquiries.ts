@@ -14,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { RenterAnswers } from '@/domain/criteria/answers';
+import { passedOverReasons } from '@/domain/applying/applying';
 import type { Letter } from '@/domain/messages/letter';
 import { users } from './auth';
 import { createdAt, tenantPolicy, updatedAt } from './columns';
@@ -79,8 +80,13 @@ export const linkPurposes = [
   'landlord',
   'referee',
   'landlord_approval',
-  /** A landlord's own page to choose who is offered the home: their press is their decision. */
+  /**
+   * A landlord's own page to choose who is offered the home: their press is their decision. Its
+   * subject is their row in `home_landlords`, so each of two owners has a link of their own.
+   */
   'landlord_choice',
+  /** Someone moving in with whoever enquired: their row in `household_members`. */
+  'household_member',
 ] as const;
 export type LinkPurpose = (typeof linkPurposes)[number];
 
@@ -165,6 +171,22 @@ export const applications = pgTable(
     confirmedAt: timestamp({ withTimezone: true }),
     /** When they asked to view: their place in the order for viewings. */
     askedToViewAt: timestamp({ withTimezone: true }),
+    /**
+     * The new letting side: invited to pick a time, they keep a place until `viewing_held_until`
+     * while they think about it, and are reminded once at `viewing_remind_at` (then cleared).
+     * Booked, `viewing_remind_at` is when they're asked if they came, if nobody has said.
+     */
+    viewingHeldUntil: timestamp({ withTimezone: true }),
+    viewingRemindAt: timestamp({ withTimezone: true }),
+    /** They said none of the times set by then suit. Times set later are offered to them. */
+    cantMakeViewingsAt: timestamp({ withTimezone: true }),
+    /** The new letting side: a few words with their application, if they like. */
+    words: text(),
+    /** When the home was offered to them. */
+    offeredAt: timestamp({ withTimezone: true }),
+    /** Told no, and why; and when they asked to stay on the list in case that changes. */
+    passedOver: text({ enum: passedOverReasons }),
+    staysOnListAt: timestamp({ withTimezone: true }),
     deleteAfter: date({ mode: 'string' }),
     personalDataDeletedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
@@ -197,6 +219,8 @@ export const householdMembers = pgTable(
     phone: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
+    /** They had asked about the home themselves, and said yes: they're moving in together. */
+    joinedAt: timestamp({ withTimezone: true }),
     /** They're no longer moving in. Kept as a date, so the record still makes sense. */
     removedAt: timestamp({ withTimezone: true }),
     personalDataDeletedAt: timestamp({ withTimezone: true }),
@@ -244,6 +268,8 @@ export const waitingEnquiries = pgTable(
     tokenHash: text().notNull().unique(),
     replySubject: text().notNull(),
     replyBody: text().notNull(),
+    /** The new letting side's: the same words as `replyBody`, in parts, to lay out. */
+    replyLetter: jsonb().$type<Letter>(),
     replySentAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
   },

@@ -173,7 +173,7 @@ function publicRows() {
     inner join ${organisations} on ${organisations.id} = ${lettings.organisationId}
     left join ${developments} on ${developments.id} = ${lettings.developmentId}
     left join ${unitTypes} on ${unitTypes.id} = ${lettings.unitTypeId}
-    where ${lettings.status} = 'live' and ${onGaff} and ${openToEnquiries}`;
+    where ${lettings.status} = 'live' and ${lettings.letAt} is null and ${onGaff} and ${openToEnquiries}`;
 }
 
 /** `distanceMetres(a, b)`, haversine, with `a` and `b` as SQL. */

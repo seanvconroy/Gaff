@@ -372,13 +372,20 @@ Every component the redesign named is built except the map (Q49). Each is on `/d
 | **Private frame** | `PrivateFrame`, `WhatHappensNext`, `FromAssistant` | Every page reached by a private link: the wordmark and "Talk to a person", the home, the page's one task, then what happens next. For an owner or a referee, the agency's frame. What the assistant wrote is marked as its, in words |
 | **Talk to a person** | `TalkToAPerson` | On every renter's page (rule 6): a sheet with replying by email, and the lister's number where they gave one |
 | **Question steps** | `QuestionSteps` | A few questions one per screen inside a page: the pre-viewing questions, applying, referees |
-| **Step list** | `StepList` | Where someone stands in a few steps done in order: done, next, to come |
+| **Step list** | `StepList` | Where someone stands in a few steps done in order: done, next, to come. The next one can hold its own button or fields |
 | **Numbered steps** | `NumberedSteps` | Steps to follow somewhere else, such as forwarding in Gmail |
 | **Option row** | `OptionRow` | Something off until tapped, which then asks for one value (letting details) |
 | **Address search** | `AddressSearch` | Finding an address behind the address-search port, with "Enter it myself" |
 | **Photo uploader and gallery** | `PhotoUploader`, `PhotoField`, `Gallery` | Adding, ordering and showing a home's photos with a cover photo; one photo for an inventory item; a home's gallery, full screen on `Overlay` |
 | **Person card** | `PersonCard` | Applicants to choose between, a radio each: stacked on a phone, three across on a desktop |
 | **Pick list** | `PickList` | Ticking people from the ranked list, with "Why here" for each row and a divider before people who haven't answered |
+| **Time choices** | `TimeChoices` | A renter picking one viewing time |
+| **Check rows** | `CheckRows` | What came back about a household: one row a check, back, worth checking or to come, each opening its details |
+| **Tick, link and copy rows** | `TickRows`, `LinkRows`, `CopyRows` | Who has done something and who hasn't yet; pages to open, with the day each is due; answers to copy somewhere else |
+| **Households** | `Households` | Who is applying for a home: names, what they told us, their own words |
+| **Day times** | `DayTimes` | Who is coming at each time of a viewing |
+| **Answer list** | `AnswerList` | One question answered in one tap |
+| **File slot** | `FileSlot` | One file with a name of its own, added, opened, changed or removed |
 | **Message preview** | `MessagePreview` | A fixed message as it will be sent, to read and not to edit |
 | **Calendar** | `Calendar` | Viewing times: a week strip and the day's rows on a phone, a week grid on a desktop. Overlapping times lead with the home's name |
 | **Time picker for renters** | `TimePicker` | Booking a viewing: days, then times |

@@ -1,0 +1,36 @@
+/* One file with a name of its own: what it is, and the button that adds or changes it. */
+.slot {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--size-control);
+}
+
+.label {
+  font-weight: var(--type-title-weight);
+}
+
+.label a {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--size-target);
+  color: inherit;
+}
+
+.hint {
+  color: var(--color-ink-muted);
+}
+
+.buttons {
+  display: flex;
+  gap: var(--space-2);
+}

@@ -1,6 +1,6 @@
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { type Tx, withOrg } from '@/db/client';
-import { accessLinks, lettings } from '@/db/schema';
+import { accessLinks, homeLandlords } from '@/db/schema';
 import { hashToken, resolveAccessLink } from '@/server/access/links';
 import { UserFacingError } from '@/server/errors';
 
@@ -21,14 +21,14 @@ export async function landlordVisitFrom(token: string): Promise<LandlordVisit | 
   if (!link) return null;
   const [home] = await withOrg(link.organisationId, (tx) =>
     tx
-      .select({ landlordId: lettings.landlordId })
-      .from(lettings)
-      .where(eq(lettings.id, link.subjectId)),
+      .select({ lettingId: homeLandlords.lettingId, landlordId: homeLandlords.landlordId })
+      .from(homeLandlords)
+      .where(eq(homeLandlords.id, link.subjectId)),
   );
-  if (!home?.landlordId) return null;
+  if (!home) return null;
   return {
     organisationId: link.organisationId,
-    lettingId: link.subjectId,
+    lettingId: home.lettingId,
     landlordId: home.landlordId,
     tokenHash: hashToken(token),
   } as LandlordVisit;
@@ -37,9 +37,14 @@ export async function landlordVisitFrom(token: string): Promise<LandlordVisit | 
 /** Refuses unless the link still works and the home is still this landlord's. */
 export async function assertStillTheirs(tx: Tx, visit: LandlordVisit): Promise<void> {
   const [home] = await tx
-    .select({ landlordId: lettings.landlordId })
-    .from(lettings)
-    .where(eq(lettings.id, visit.lettingId))
+    .select({ id: homeLandlords.id })
+    .from(homeLandlords)
+    .where(
+      and(
+        eq(homeLandlords.lettingId, visit.lettingId),
+        eq(homeLandlords.landlordId, visit.landlordId),
+      ),
+    )
     .for('update');
   const [link] = await tx
     .select({ id: accessLinks.id })
@@ -48,13 +53,13 @@ export async function assertStillTheirs(tx: Tx, visit: LandlordVisit): Promise<v
       and(
         eq(accessLinks.tokenHash, visit.tokenHash),
         eq(accessLinks.purpose, 'landlord_choice'),
-        eq(accessLinks.subjectId, visit.lettingId),
+        eq(accessLinks.subjectId, home?.id ?? visit.lettingId),
         isNull(accessLinks.revokedAt),
         gt(accessLinks.expiresAt, new Date()),
       ),
     )
     .for('update');
-  if (!link || home?.landlordId !== visit.landlordId) {
+  if (!link || !home) {
     throw new UserFacingError('This link has stopped working. Ask your agent for a new one.');
   }
 }

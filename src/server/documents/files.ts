@@ -1,15 +1,19 @@
 import { inflateSync } from 'node:zlib';
 import sharp from 'sharp';
+import { z } from 'zod';
 import { documentStore } from '@/adapters/documents';
 import {
+  documentTypes,
   fileProblem,
+  MAX_DOCUMENT_BYTES,
   pdfPagesIn,
+  savedByEditor,
   sniffDocumentType,
   type DocumentType,
   type FileProblem,
 } from '@/domain/documents/files';
 import { openBytes, sealBytes } from '@/lib/crypto';
-import type { DocumentStore } from '@/ports/document-store';
+import type { DocumentStore, DocumentUploadTarget } from '@/ports/document-store';
 
 /**
  * P36, P53 (BA-16): a renter's document as Gaff keeps it. What it is is read from its bytes; a
@@ -23,20 +27,35 @@ export interface PreparedDocument {
   pages: number;
   /** The file as it is read and kept: a PDF as sent, a photo upright with no metadata. */
   bytes: Buffer;
+  /** It was last saved by a program for changing pictures or PDFs. */
+  edited: boolean;
 }
 
+/** Page objects are small. A longer stream is a picture, or a small file made to unpack huge. */
+const MOST_OF_A_STREAM = 4 * 1024 * 1024;
+const MOST_OF_A_FILE = 48 * 1024 * 1024;
+
 /** A PDF's text, with each compressed stream inflated, so pages in object streams count. */
-function pdfText(bytes: Buffer): string {
+export function pdfText(bytes: Buffer): string {
   const raw = bytes.toString('latin1');
   const parts = [raw];
-  for (const found of raw.matchAll(/\/FlateDecode[^]*?stream\r?\n/g)) {
-    const start = (found.index ?? 0) + found[0].length;
-    const end = raw.indexOf('endstream', start);
-    if (end < 0) continue;
+  let left = MOST_OF_A_FILE;
+  let at = 0;
+  while (left > 0) {
+    const filter = raw.indexOf('/FlateDecode', at);
+    const opens = filter < 0 ? -1 : raw.indexOf('stream', filter);
+    const end = opens < 0 ? -1 : raw.indexOf('endstream', opens + 6);
+    if (end < 0) break;
+    at = end + 'endstream'.length;
+    const start = opens + 6 + (raw.startsWith('\r\n', opens + 6) ? 2 : 1);
+    const most = Math.min(MOST_OF_A_STREAM, left);
     try {
-      parts.push(inflateSync(bytes.subarray(start, end)).toString('latin1'));
-    } catch {
-      // A stream that isn't deflated (or is damaged) holds no page objects we can count.
+      const inflated = inflateSync(bytes.subarray(start, end), { maxOutputLength: most });
+      left -= inflated.length;
+      parts.push(inflated.toString('latin1'));
+    } catch (error) {
+      // Too long to be pages, or not deflated (or damaged): nothing in it we can count.
+      if ((error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') left -= most;
     }
   }
   return parts.join('\n');
@@ -48,17 +67,25 @@ export async function prepareDocument(
   input: Buffer,
 ): Promise<{ ok: true; document: PreparedDocument } | { ok: false; problem: FileProblem }> {
   const type = sniffDocumentType(input);
-  const pages = type === 'application/pdf' ? pdfPagesIn(pdfText(input)) : type ? 1 : 0;
+  const text = type === 'application/pdf' ? pdfText(input) : '';
+  const pages = type === 'application/pdf' ? pdfPagesIn(text) : type ? 1 : 0;
   const problem = fileProblem({ bytes: input.length, type, pages });
   if (problem || !type) return { ok: false, problem: problem ?? 'not_a_document' };
-  if (type === 'application/pdf') return { ok: true, document: { type, pages, bytes: input } };
+  if (type === 'application/pdf') {
+    return { ok: true, document: { type, pages, bytes: input, edited: savedByEditor({ text }) } };
+  }
   try {
+    const { exif, xmp } = await sharp(input, reading).metadata();
+    const edited = savedByEditor({
+      text: xmp?.toString('latin1') ?? '',
+      exif: exif?.toString('latin1'),
+    });
     const upright = sharp(input, reading).rotate();
     const bytes =
       type === 'image/png'
         ? await upright.png().toBuffer()
         : await upright.jpeg({ quality: 88, mozjpeg: true }).toBuffer();
-    return { ok: true, document: { type, pages: 1, bytes } };
+    return { ok: true, document: { type, pages: 1, bytes, edited } };
   } catch {
     return { ok: false, problem: 'not_a_document' };
   }
@@ -109,4 +136,49 @@ export async function dropFiles(
 /** P36: where the browser sends a 10 MB document itself, where the store can sign one. */
 export function uploadKey(uploadId: string): string {
   return `uploads/${uploadId}`;
+}
+
+/** Where the browser sends a file, or why it shouldn't. */
+export type UploadStart =
+  | { via: 'server' }
+  | { via: 'store'; uploadId: string; target: DocumentUploadTarget }
+  | { via: 'none'; problem: FileProblem };
+
+/**
+ * P36: a file goes straight to the store where the store can sign an upload (Supabase), so
+ * 10 MB never passes through a function's request limit. Elsewhere it comes through Gaff's own
+ * route. The caller has checked that the link stands.
+ */
+export async function startUpload(
+  file: { contentType: string; bytes: number },
+  store: DocumentStore = documentStore(),
+): Promise<UploadStart> {
+  if (!store.signedUpload) return { via: 'server' };
+  if (!(documentTypes as readonly string[]).includes(file.contentType)) {
+    return { via: 'none', problem: 'not_a_document' };
+  }
+  if (file.bytes <= 0) return { via: 'none', problem: 'empty' };
+  if (file.bytes > MAX_DOCUMENT_BYTES) return { via: 'none', problem: 'too_big' };
+  const uploadId = crypto.randomUUID();
+  return {
+    via: 'store',
+    uploadId,
+    target: await store.signedUpload(uploadKey(uploadId), file.contentType),
+  };
+}
+
+/** What the browser sent to the store, taken out of it: Gaff keeps a copy of its own. */
+export async function takeUpload(
+  uploadId: string,
+  store: DocumentStore = documentStore(),
+): Promise<{ bytes: Buffer } | { problem: FileProblem }> {
+  const key = uploadKey(z.uuid().parse(uploadId));
+  try {
+    const sent = await store.get(key);
+    if (!sent) return { problem: 'empty' };
+    if (sent.bytes.length > MAX_DOCUMENT_BYTES) return { problem: 'too_big' };
+    return { bytes: Buffer.from(sent.bytes) };
+  } finally {
+    await store.remove([key]);
+  }
 }

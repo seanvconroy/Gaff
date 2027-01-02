@@ -1,4 +1,4 @@
-import { and, count, eq } from 'drizzle-orm';
+import { and, count, eq, inArray } from 'drizzle-orm';
 import { withOrg } from '@/db/client';
 import { applications, inboundEmails, lettings, messages, organisations } from '@/db/schema';
 import { stayChoices } from '@/domain/criteria/answers';
@@ -128,7 +128,7 @@ export async function addTestEnquiries(
   const config = env();
   if (!config.DEV_TOOLS) throw new Error('Dev tools are off');
   const found = await withOrg(member.organisationId, async (tx) => {
-    await assertMayActOn(tx, member, lettingId);
+    await assertMayActOn(tx, member, lettingId, 'listing');
     const [letting] = await tx
       .select({
         addressLine1: lettings.addressLine1,
@@ -201,7 +201,12 @@ export async function addTestEnquiries(
       tx
         .select({ body: messages.body })
         .from(messages)
-        .where(and(eq(messages.applicationId, applicationId), eq(messages.kind, 'first_reply'))),
+        .where(
+          and(
+            eq(messages.applicationId, applicationId),
+            inArray(messages.kind, ['first_reply', 'first_letter']),
+          ),
+        ),
     );
     const token = reply ? /\/r\/([A-Za-z0-9_-]{43})/.exec(reply.body)?.[1] : undefined;
     if (!token) continue;

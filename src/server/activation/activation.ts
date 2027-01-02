@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
-import { isAdded } from '@/db/added-homes';
+import { isOnOldSide } from '@/db/added-homes';
 import { type Tx, withOrg } from '@/db/client';
 import {
   applications,
@@ -75,7 +75,7 @@ export async function setupFactsIn(tx: Tx, member: Member): Promise<SetupFacts> 
       advertisedOn: lettings.advertisedOn,
     })
     .from(lettings)
-    .where(isAdded)
+    .where(isOnOldSide)
     .orderBy(desc(lettings.createdAt));
   const enquired = new Set(
     (await tx.selectDistinct({ lettingId: applications.lettingId }).from(applications)).map(
@@ -275,7 +275,11 @@ export async function inboxPromptFactsFor(member: Member): Promise<{
       .from(operatorQuestions)
       .innerJoin(lettings, eq(lettings.id, operatorQuestions.lettingId))
       .where(
-        and(eq(operatorQuestions.status, 'open'), eq(lettings.leadUserId, member.userId), isAdded),
+        and(
+          eq(operatorQuestions.status, 'open'),
+          eq(lettings.leadUserId, member.userId),
+          isOnOldSide,
+        ),
       );
     return { declines: await declinesIn(tx, member), repeatedQuestion: mostRepeatedQuestion(open) };
   });

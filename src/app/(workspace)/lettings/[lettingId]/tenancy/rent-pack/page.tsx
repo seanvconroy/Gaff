@@ -3,7 +3,7 @@ import { formatDate, formatEuro, formatRent } from '@/lib/format';
 import { rentSettingPack } from '@/server/tenancy/rtb';
 import { Stack } from '@/ui/Layout';
 import { Table } from '@/ui/Table';
-import { loadLetting } from '../../letting';
+import { loadStep } from '../../letting';
 
 export const metadata: Metadata = { title: 'Rent-setting pack' };
 export const dynamic = 'force-dynamic';
@@ -16,7 +16,7 @@ const results: Record<string, string> = {
 
 /** R24: how the rent was set: the previous rent, the check, three comparables, the new rent. */
 export default async function RentPackPage({ params }: { params: Promise<{ lettingId: string }> }) {
-  const { member, letting } = await loadLetting(params);
+  const { member, letting } = await loadStep(params);
   const pack = await rentSettingPack(member, letting.id);
   if (!pack) return null;
   return (

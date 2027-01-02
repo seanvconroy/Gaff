@@ -14,9 +14,12 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import type { Criteria } from '@/domain/criteria/criteria';
+import { documentTypes } from '@/domain/documents/files';
+import { homePaperKinds } from '@/domain/home-papers/papers';
 import { reportReasons } from '@/domain/homes/report';
 import { hiddenStages } from '@/domain/trust/cases';
 import { draftOrigins, flowSteps, type DraftAnswers } from '@/domain/lettings/add-letting';
@@ -51,6 +54,12 @@ export const landlords = pgTable(
     name: text().notNull(),
     email: text().notNull(),
     phone: text(),
+    /** As it's written on a lease, which has to give it. Asked once, for their first. */
+    address: text(),
+    /** Their written authority for the agent to sign a lease for them, if they've given one. */
+    authorityKey: text(),
+    authorityType: text(),
+    authorityAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
   },
   () => [tenantPolicy()],
@@ -78,6 +87,8 @@ export const lettings = pgTable(
      */
     answering: text({ enum: answeringStates }),
     answeringChangedAt: timestamp({ withTimezone: true }),
+    /** When its landlord was sent the applications, to choose. Cleared when nobody is chosen. */
+    landlordAskedAt: timestamp({ withTimezone: true }),
     addressLine1: text().notNull(),
     addressLine2: text(),
     area: text(),
@@ -280,6 +291,26 @@ export const lettings = pgTable(
 ).enableRLS();
 
 /**
+ * Who owns a home an agent is letting, on the new letting side. Two people can own one home, and
+ * either can choose who is offered it. `lettings.landlord_id` is the first of them.
+ */
+export const homeLandlords = pgTable(
+  'home_landlords',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    organisationId: organisationId(),
+    lettingId: uuid()
+      .notNull()
+      .references(() => lettings.id, { onDelete: 'cascade' }),
+    landlordId: uuid()
+      .notNull()
+      .references(() => landlords.id),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('home_landlords_once').on(t.lettingId, t.landlordId), tenantPolicy()],
+).enableRLS();
+
+/**
  * UX-AG-8 (section 2's permissions table): an agent who tapped "Help with this letting" on a
  * letting someone else leads, so they can act on it. The record shows who did what. Removed
  * when they leave the team.
@@ -342,6 +373,24 @@ export const lettingDrafts = pgTable(
     tenantPolicy(),
   ],
 ).enableRLS();
+
+/** A home's energy papers, which anyone interested in it is given (S.I. 243/2012). */
+export const homePapers = pgTable(
+  'home_papers',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    organisationId: organisationId(),
+    lettingId: uuid()
+      .notNull()
+      .references(() => lettings.id, { onDelete: 'cascade' }),
+    kind: text({ enum: homePaperKinds }).notNull(),
+    storageKey: text().notNull(),
+    contentType: text({ enum: documentTypes }).notNull(),
+    createdBy: text().references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('home_papers_one_of_each').on(t.lettingId, t.kind), tenantPolicy()],
+);
 
 /**
  * UX-LT-10: a home's photos, in the lister's order; the first is the cover. The picture itself
@@ -441,6 +490,8 @@ export const viewingSessions = pgTable(
     createdBy: text()
       .notNull()
       .references(() => users.id),
+    /** The new letting side: moved or called off. Its times are kept for the bookings they had. */
+    cancelledAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [index('viewing_sessions_letting_idx').on(t.lettingId, t.startsAt), tenantPolicy()],

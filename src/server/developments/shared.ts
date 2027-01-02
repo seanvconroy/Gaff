@@ -94,7 +94,7 @@ export async function assertMayActOnHomes(
   member: Member,
   homes: ReadonlyArray<{ id: string }>,
 ): Promise<void> {
-  for (const home of homes) await assertMayActOn(tx, member, home.id);
+  for (const home of homes) await assertMayActOn(tx, member, home.id, 'listing');
 }
 
 /**

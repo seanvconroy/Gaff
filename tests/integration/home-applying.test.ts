@@ -12,7 +12,7 @@ import {
   organisations,
 } from '@/db/schema';
 import { irishInstant, irishToday } from '@/lib/format';
-import { applyForHome, stayOnList, withdraw } from '@/server/applying/apply';
+import { applyForHome, sayTogether, stayOnList, withdraw } from '@/server/applying/apply';
 import { applicationsFor, landlordChoiceFor, sendToLandlord } from '@/server/applying/landlord';
 import { chooseHousehold, chooseNobody, takeBackOffer } from '@/server/applying/offer';
 import { askToView, homePageFor } from '@/server/answering/page';
@@ -279,11 +279,22 @@ describe('Applying for a home from an enquiry, and choosing', () => {
     expect((await card()).title).not.toContain('offered');
   });
 
-  it('two people who enquired apart are one household once one adds the other', async () => {
+  it('two people who enquired apart are one household once the second says yes', async () => {
     const [ana, tom] = await peopleCame('Ana', 'Tom', 'Zed');
     await apply(ana!, [['Tom Murphy', tom!.email]]);
+    // His own enquiry stands, and he's asked.
+    expect((await homePageFor(tom!.token))!.applying).toMatchObject({
+      standing: null,
+      askedBy: 'Ana',
+      isMember: false,
+    });
+    expect((await letters({ kind: 'household_added' }))[0]!.body).toContain(
+      'Are you moving in with Ana?',
+    );
+    expect(await sayTogether(tom!.token, true)).toBe(tom!.token);
     expect((await homePageFor(tom!.token))!.applying).toMatchObject({
       standing: { at: 'applied' },
+      askedBy: null,
       isMember: true,
       others: 'Ana',
     });
@@ -300,6 +311,48 @@ describe('Applying for a home from an enquiry, and choosing', () => {
       others: null,
     });
     expect(await letters({ id: ana!.id, kind: 'household_changed' })).toHaveLength(1);
+  });
+
+  it('nobody is taken out of the running by being added to somebody else’s application', async () => {
+    const [ana, tom] = await peopleCame('Ana', 'Tom');
+    await apply(ana!, [['Tom Murphy', tom!.email]]);
+    // From the email about Ana's application: no, and his own page is where it was.
+    const [email] = await letters({ kind: 'household_added' });
+    const added = /\/r\/([\w-]+)/.exec(email!.body)![1]!;
+    expect((await homePageFor(added))!.applying.askedBy).toBe('Ana');
+    const own = await sayTogether(added, false);
+    expect(await homePageFor(added)).toBeNull();
+    expect((await homePageFor(own))!.applying).toMatchObject({ standing: null, askedBy: null });
+    expect((await homePageFor(ana!.token))!.applying.others).toBeNull();
+    await apply({ ...tom!, token: own });
+    expect((await card()).title).toBe('2 applications');
+  });
+
+  it('a yes takes back an application of their own, so they’re in one', async () => {
+    const [ana, tom] = await peopleCame('Ana', 'Tom');
+    await apply(tom!);
+    await apply(ana!, [['Tom Murphy', tom!.email]]);
+    expect((await card()).title).toBe('2 applications');
+    await sayTogether(tom!.token, true);
+    expect((await card()).title).toBe('1 application');
+    expect((await homePageFor(tom!.token))!.applying).toMatchObject({ isMember: true });
+  });
+
+  it('chosen before they’ve said: they hear of the offer, and keep their own place', async () => {
+    const [ana, tom] = await peopleCame('Ana', 'Tom');
+    await apply(ana!, [['Tom Murphy', tom!.email]]);
+    await chooseHousehold({ member }, lettingId, {
+      applicationId: ana!.id,
+      shown: await everyone(),
+    });
+    expect(await letters({ id: tom!.id, kind: 'not_chosen' })).toHaveLength(0);
+    expect((await homePageFor(tom!.token))!.applying).toMatchObject({
+      standing: { at: 'offered' },
+      isMember: true,
+    });
+    await withdraw(ana!.token);
+    expect((await homePageFor(tom!.token))!.applying.standing).toBeNull();
+    expect((await homePageFor(tom!.token))!.viewing!.standing.at).toBe('came');
   });
 
   it('either of two owners can choose, and one taken off can’t', async () => {

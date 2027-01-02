@@ -25,6 +25,13 @@ export const applyingCopy = {
     foot: 'No documents now. Only if you’re chosen.',
     failed: 'That didn’t send. Check your connection and try again.',
   },
+  /** Somebody who asked about the home themselves has been added to another's application. */
+  together: {
+    title: (by: string) => `Are you moving in with ${by}?`,
+    line: (by: string) => `${by} has applied with you. Your own enquiry stands until you say yes.`,
+    yes: 'Yes, I am',
+    no: 'No, I’m not',
+  },
   household: 'Applying with',
   applied: {
     title: 'You’ve applied',

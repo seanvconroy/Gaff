@@ -564,7 +564,10 @@ describe('The checks of whoever a home is offered to', () => {
     // The link in it is his own.
     const again = /\/r\/([^\s/?]+)/.exec(toLuis!.body)![1]!;
     expect((await view(again)).isLead).toBe(false);
-    expect((await queuedJobs('remind_checks')).at(-1)).toMatchObject({ round: 2 });
+    const mine = (await queuedJobs('remind_checks')).filter(
+      (each) => each.applicationId === applicationId,
+    );
+    expect(mine.at(-1)).toMatchObject({ round: 2 });
     await takeBackOffer(member, lettingId);
     await remindChecks({ organisationId: member.organisationId, applicationId, round: 2 });
     expect(await reminders('Luís Costa')).toHaveLength(1);

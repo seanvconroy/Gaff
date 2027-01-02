@@ -36,6 +36,7 @@ import {
 } from '@/server/leases/money';
 import { addAuthority, addOwnLease, ownLeaseFor, removeOwnLease } from '@/server/leases/own';
 import { landlordLeaseFor, letHomesFor, renterLeaseFor } from '@/server/leases/pages';
+import { ConfirmationNeeded, findConfirmation, grantConfirmation } from '@/server/auth/confirm';
 import { leaseStartFor, sendLease } from '@/server/leases/send';
 import {
   addSignedCopy,
@@ -149,6 +150,18 @@ describe('From the lease to the keys', () => {
     ...DECLAN,
     ...over,
   });
+  /** As whoever is letting the home, who has just confirmed it's them. */
+  const send = async (values: Record<string, string>) =>
+    sendLease(
+      member,
+      lettingId,
+      values,
+      await findConfirmation(
+        member.userId,
+        'change_payment_account',
+        await grantConfirmation(member.userId, 'change_payment_account', 'email_code'),
+      ),
+    );
   const theLease = async () => {
     const all = await inHome((tx) => tx.select().from(leases).orderBy(asc(leases.createdAt)));
     return all.at(-1)!;
@@ -159,7 +172,7 @@ describe('From the lease to the keys', () => {
   /** Sent, and signed by everyone, with one landlord. */
   async function signed(names = ['Ana Silva'], over: Record<string, string> = {}) {
     const links = await ready(...names);
-    expect(await sendLease(member, lettingId, typed(over))).toBeNull();
+    expect(await send(typed(over))).toBeNull();
     const { id } = await theLease();
     for (const token of links) await signAsRenter(token, id);
     const declan = await linkIn('l', DECLAN.email0, 'lease_turn');
@@ -178,7 +191,7 @@ describe('From the lease to the keys', () => {
   it('two renters and two landlords sign, and the keys wait for the money', async () => {
     const [ana, luis] = (await ready('Ana Silva', 'Luís Costa')) as [string, string];
     expect(await card()).toMatchObject({ title: 'Ana and Luís are ready', primary: 'send_lease' });
-    expect(await sendLease(member, lettingId, typed(NIAMH))).toBeNull();
+    expect(await send(typed(NIAMH))).toBeNull();
     const { id, document } = await theLease();
     const words = JSON.stringify(document);
     // The names on their IDs, and both owners with their addresses.
@@ -249,7 +262,7 @@ describe('From the lease to the keys', () => {
       tx.update(checks).set({ status: 'to_do' }).where(eq(checks.kind, 'income')),
     );
     expect(await leaseStartFor(member, lettingId)).toEqual({ ok: false, why: 'checks' });
-    await expect(sendLease(member, lettingId, typed())).rejects.toThrow('checks');
+    await expect(send(typed())).rejects.toThrow('checks');
     await takeBackOffer(member, lettingId);
     expect(await leaseStartFor(member, lettingId)).toEqual({ ok: false, why: 'not_offered' });
   });
@@ -257,26 +270,24 @@ describe('From the lease to the keys', () => {
   it('holds the rent to the law, and never above the advert', async () => {
     await ready('Ana Silva');
     const last = { notLet: '', lastRent: euro(rentCents - 20_000), lastSetOn: day(-365) };
-    expect(await sendLease(member, lettingId, typed(last))).toEqual({
+    expect(await send(typed(last))).toEqual({
       rent: 'That’s over the most this rent can be.',
     });
     expect(await inHome((tx) => tx.select().from(leases))).toEqual([]);
-    expect(
-      await sendLease(member, lettingId, typed({ rent: euro(rentCents + 100) })),
-    ).toMatchObject({
+    expect(await send(typed({ rent: euro(rentCents + 100) }))).toMatchObject({
       rent: 'It can’t be more than the advert said.',
     });
     // The last tenants left by their own choice, so the cap isn't what holds it.
-    expect(await sendLease(member, lettingId, typed({ ...last, ending: 'left' }))).toBeNull();
+    expect(await send(typed({ ...last, ending: 'left' }))).toBeNull();
     expect(await theLease()).toMatchObject({ lastRentCents: rentCents - 20_000 });
   });
 
   it('something put right is signed again by everyone, and the old one can’t be', async () => {
     const [ana] = (await ready('Ana Silva')) as [string];
-    await sendLease(member, lettingId, typed());
+    await send(typed());
     const first = await theLease();
     await signAsRenter(ana, first.id);
-    expect(await sendLease(member, lettingId, typed({ start: day(25) }))).toBeNull();
+    expect(await send(typed({ start: day(25) }))).toBeNull();
     const second = await theLease();
     expect(second.id).not.toBe(first.id);
     expect(await at(ana)).toEqual({ at: 'sign' });
@@ -288,6 +299,26 @@ describe('From the lease to the keys', () => {
       ok: true,
       start: { needsAccount: false, needsPhone: false, owners: [{ address: '4 Sea Road' }] },
     });
+  });
+
+  it('the first account tenants pay into is kept only once they’ve confirmed it’s them', async () => {
+    await ready('Ana Silva');
+    const asked = await sendLease(member, lettingId, typed()).catch((error: unknown) => error);
+    expect(asked).toBeInstanceOf(ConfirmationNeeded);
+    const kept = () =>
+      inHome(async (tx) => {
+        const [own] = await tx
+          .select({ iban: organisations.paymentIban })
+          .from(organisations)
+          .where(eq(organisations.id, member.organisationId));
+        return own!.iban;
+      });
+    expect(await kept()).toBeNull();
+    expect(await theLease()).toBeUndefined();
+    expect(await send(typed())).toBeNull();
+    expect(await kept()).not.toBeNull();
+    // Once it's there, sending another asks nothing more.
+    expect(await sendLease(member, lettingId, typed({ start: day(25) }))).toBeNull();
   });
 
   it('comes in two parts, and nothing runs out', async () => {
@@ -336,7 +367,7 @@ describe('From the lease to the keys', () => {
         .set({ paymentIban: 'IE64IRCE92050112345678', paymentAccountChangedAt: new Date() })
         .where(eq(organisations.id, member.organisationId)),
     );
-    expect(await sendLease(member, lettingId, typed())).toBeNull();
+    expect(await send(typed())).toBeNull();
     const again = await theLease();
     expect(again).toMatchObject({ status: 'out', arrivedCents: rentCents });
     await signAsRenter(links[0]!, again.id);
@@ -397,7 +428,7 @@ describe('From the lease to the keys', () => {
 
   it('on paper, the signed copy is added and the rest goes on the same', async () => {
     const [ana] = (await ready('Ana Silva')) as [string];
-    await sendLease(member, lettingId, typed({ how: 'paper' }));
+    await send(typed({ how: 'paper' }));
     expect(await card()).toMatchObject({ needsYou: true, primary: 'add_signed' });
     await expect(signAsRenter(ana, (await theLease()).id)).rejects.toThrow();
     expect(await addSignedCopy(member, lettingId, aPdf())).toBeNull();
@@ -406,13 +437,13 @@ describe('From the lease to the keys', () => {
 
   it('the agent signs only with the landlord’s own letter', async () => {
     const [ana] = (await ready('Ana Silva')) as [string];
-    await sendLease(member, lettingId, typed());
-    expect(await sendLease(member, lettingId, typed({ signs: 'me' }))).toMatchObject({
+    await send(typed());
+    expect(await send(typed({ signs: 'me' }))).toMatchObject({
       signs: expect.any(String),
     });
     const [declan] = await inHome((tx) => tx.select().from(landlords));
     expect(await addAuthority(member, lettingId, declan!.id, aPdf())).toBeNull();
-    expect(await sendLease(member, lettingId, typed({ signs: 'me' }))).toBeNull();
+    expect(await send(typed({ signs: 'me' }))).toBeNull();
     const { id } = await theLease();
     await expect(signForHome({ member, lettingId }, id)).rejects.toThrow();
     await signAsRenter(ana, id);
@@ -428,7 +459,7 @@ describe('From the lease to the keys', () => {
       .set({ newLettingSince: new Date() })
       .where(eq(organisations.id, member.organisationId));
     const [ana] = (await ready('Ana Silva')) as [string];
-    await sendLease(member, lettingId, typed());
+    await send(typed());
     const { id } = await theLease();
     await signAsRenter(ana, id);
     expect(await card()).toMatchObject({ primary: 'sign_lease' });
@@ -438,7 +469,7 @@ describe('From the lease to the keys', () => {
 
   it('reminds only whoever it’s waiting for, twice at most', async () => {
     const [ana] = (await ready('Ana Silva', 'Luís Costa')) as [string];
-    await sendLease(member, lettingId, typed());
+    await send(typed());
     const { id } = await theLease();
     await signAsRenter(ana, id);
     const of = { organisationId: member.organisationId, leaseId: id };

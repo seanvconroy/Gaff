@@ -219,6 +219,8 @@ export const householdMembers = pgTable(
     phone: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
+    /** They had asked about the home themselves, and said yes: they're moving in together. */
+    joinedAt: timestamp({ withTimezone: true }),
     /** They're no longer moving in. Kept as a date, so the record still makes sense. */
     removedAt: timestamp({ withTimezone: true }),
     personalDataDeletedAt: timestamp({ withTimezone: true }),

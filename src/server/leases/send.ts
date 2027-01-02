@@ -29,6 +29,7 @@ import { applicationIn } from '@/server/answering/letters';
 import { sendApplyingLetterIn } from '@/server/applying/letters';
 import { type LandlordDetails, readLandlords, setOwnersIn } from '@/server/applying/landlord';
 import { offeredIn } from '@/server/applying/state';
+import { type Confirmation, spendConfirmation } from '@/server/auth/confirm';
 import type { Member } from '@/server/auth/member';
 import { UserFacingError } from '@/server/errors';
 import { adultsIn, checksIn, checksOf, seenIdOf } from '@/server/home-checks/adults';
@@ -199,18 +200,21 @@ interface Made {
 /**
  * "Send the lease", and the same again with something put right. The renters are asked to sign
  * first, and whoever signs for the home after all of them. Returns what to put right, by field.
+ * The first account tenants pay into is kept only once the admin has confirmed it's them, as a
+ * change to it is (UX-SI-10): without that, `ConfirmationNeeded` is thrown and nothing is kept.
  */
 export async function sendLease(
   member: Member,
   lettingId: string,
   typed: Record<string, string>,
+  confirmation: Confirmation | null = null,
   now = new Date(),
 ): Promise<Record<string, string> | null> {
   if (!isId(lettingId)) throw noHome();
   const kept = await keptIdentityOf(member.userId);
   const ownName = nameToSign(member.name, kept?.verifiedName ?? null);
   const made = await withOrg(member.organisationId, (tx) =>
-    makeIn(tx, member, lettingId, typed, { now, ownName }),
+    makeIn(tx, member, lettingId, typed, { now, ownName, confirmation }),
   );
   if ('errors' in made) return made.errors;
   const onPaper = typed.how === 'paper';
@@ -249,7 +253,7 @@ async function makeIn(
   member: Member,
   lettingId: string,
   typed: Record<string, string>,
-  { now, ownName }: { now: Date; ownName: string },
+  { now, ownName, confirmation }: { now: Date; ownName: string; confirmation: Confirmation | null },
 ): Promise<Made | { errors: Record<string, string> }> {
   await lockHomeIn(tx, lettingId);
   await assertMayActOn(tx, member, lettingId, 'any');
@@ -336,6 +340,13 @@ async function makeIn(
     await tx.update(landlords).set({ address: owner.address }).where(eq(landlords.id, owner.id));
   }
   if (form.account) {
+    const confirmedBy = await spendConfirmation(
+      tx,
+      confirmation,
+      'change_payment_account',
+      member.userId,
+      now,
+    );
     await tx
       .update(organisations)
       .set({ paymentAccountName: form.account.name, paymentIban: form.account.iban })
@@ -344,7 +355,7 @@ async function makeIn(
       organisationId: home.organisationId,
       actor: { type: 'person', userId: member.userId },
       type: 'settings.payment_account',
-      data: { changed: false },
+      data: { changed: false, confirmedBy },
     });
   }
   const [organisation] = await tx

@@ -14,7 +14,7 @@ import {
   householdName,
   LONGEST_WORDS,
 } from '@/domain/applying/applying';
-import { resolveAccessLink } from '@/server/access/links';
+import { createAccessLink, resolveAccessLink } from '@/server/access/links';
 import { type AnsweringHome, answeringHomeIn } from '@/server/answering/home';
 import { applicationIn } from '@/server/answering/letters';
 import { UserFacingError } from '@/server/errors';
@@ -30,7 +30,7 @@ import {
 import { recordEvent } from '@/server/record/events';
 import { sendApplyingLetterIn } from './letters';
 import { openAgainIn, putBackIn } from './offer';
-import { joinedIn } from './state';
+import { addedElsewhereIn } from './state';
 
 type Application = NonNullable<Awaited<ReturnType<typeof applicationIn>>>;
 
@@ -40,6 +40,11 @@ export interface PageHolder {
   application: Application;
   /** Their row in it, where they were added by somebody. */
   member: { id: string; fullName: string } | null;
+  /**
+   * Somebody has added them, and they asked about the home themselves. The page asks if they're
+   * together, and their own enquiry stands until they say so.
+   */
+  asked: { memberId: string; by: string } | null;
 }
 
 /** Someone added to an application, if they still are. */
@@ -59,13 +64,23 @@ async function memberIn(tx: Tx, memberId: string): Promise<PageHolder | null> {
       ),
     );
   const application = member ? await applicationIn(tx, member.applicationId) : null;
-  return member && application ? { application, member } : null;
+  return member && application ? { application, member, asked: null } : null;
 }
 
 /** Someone who asked for themselves, and may have been added to another's application since. */
 export async function holderIn(tx: Tx, application: Application): Promise<PageHolder> {
-  const memberId = (await joinedIn(tx, application.lettingId)).get(application.id);
-  return (memberId ? await memberIn(tx, memberId) : null) ?? { application, member: null };
+  const added = (await addedElsewhereIn(tx, application.lettingId)).filter(
+    (each) => each.applicationId === application.id,
+  );
+  const into = added.find((each) => each.isIn);
+  const asked = added.find((each) => each.isAsked);
+  return (
+    (into ? await memberIn(tx, into.memberId) : null) ?? {
+      application,
+      member: null,
+      asked: asked ? { memberId: asked.memberId, by: firstNameOf(asked.by) } : null,
+    }
+  );
 }
 
 /** Whoever a link belongs to, for a link of either kind. */
@@ -80,7 +95,20 @@ export async function holderOfIn(
   tx: Tx,
   link: NonNullable<Awaited<ReturnType<typeof openRenterLink>>>,
 ): Promise<PageHolder | null> {
-  if (link.isMember) return memberIn(tx, link.subjectId);
+  if (link.isMember) {
+    const member = await memberIn(tx, link.subjectId);
+    if (!member) return null;
+    const added = await addedElsewhereIn(tx, member.application.lettingId);
+    const own = added.find((each) => each.memberId === link.subjectId && each.isAsked);
+    const application = own ? await applicationIn(tx, own.applicationId) : null;
+    return application
+      ? {
+          application,
+          member: null,
+          asked: { memberId: link.subjectId, by: firstNameOf(own!.by) },
+        }
+      : member;
+  }
   const application = await applicationIn(tx, link.subjectId);
   return application ? holderIn(tx, application) : null;
 }
@@ -88,6 +116,8 @@ export async function holderOfIn(
 /** What a renter's page shows about applying. */
 export interface RenterApplying {
   standing: ApplyingStanding | null;
+  /** Who added them, where it isn't settled yet whether they're together: "Ana". */
+  askedBy: string | null;
   /** They were added by somebody, rather than asking themselves. */
   isMember: boolean;
   /** Everyone else in the household: "Luís", "Ana and Femi". Null alone. */
@@ -96,7 +126,7 @@ export interface RenterApplying {
 
 export async function renterApplyingIn(
   tx: Tx,
-  { application, member }: PageHolder,
+  { application, member, asked }: PageHolder,
   isOffered: boolean,
 ): Promise<RenterApplying> {
   const everyone = [
@@ -106,6 +136,7 @@ export async function renterApplyingIn(
   const others = everyone.filter((each) => each.id !== (member?.id ?? null));
   return {
     standing: applyingStanding(application, isOffered),
+    askedBy: asked?.by ?? null,
     isMember: member !== null,
     others: others.length > 0 ? householdName(others.map((each) => each.fullName)) : null,
   };
@@ -139,7 +170,8 @@ export async function applyForHome(
   input: { others: ReadonlyArray<{ fullName: string; email: string }>; words: string },
   now = new Date(),
 ): Promise<void> {
-  const done = await onTheirPage(token, async (tx, { application, member, home }) => {
+  const done = await onTheirPage(token, async (tx, { application, member, asked, home }) => {
+    if (asked) return false;
     if (member || application.status === 'applied') return true;
     if (home.offered || application.status !== 'attended') return false;
     const { organisationId, lettingId, id: applicationId } = application;
@@ -171,13 +203,19 @@ export async function applyForHome(
       to: 'applicant',
       write: (to) => appliedLetter(to, others),
     });
+    const added = household.length > 0 ? await addedElsewhereIn(tx, lettingId) : [];
     for (const { id } of household) {
       await sendApplyingLetterIn(tx, {
         home,
         applicationId,
         kind: 'household_added',
         to: { memberId: id },
-        write: (to) => addedLetter(to, firstNameOf(application.fullName)),
+        write: (to) =>
+          addedLetter(
+            to,
+            firstNameOf(application.fullName),
+            added.some((each) => each.memberId === id && each.isAsked),
+          ),
       });
     }
     return true;
@@ -227,51 +265,107 @@ export async function withdraw(token: string): Promise<boolean> {
   const done = await onTheirPage(token, async (tx, { application, member, home }) => {
     const standing = applyingStanding(application, home.offered);
     if (standing?.at !== 'applied' && standing?.at !== 'offered') return false;
-    const { organisationId, lettingId, id: applicationId } = application;
-    const open = await openLeaseIn(tx, lettingId);
+    const open = await openLeaseIn(tx, application.lettingId);
     // Their name is on a lease: one of several can't step off it, and nobody can once it's
     // signed by everyone. That takes a call to whoever lets the home.
     if (open && (member || open.lease.status === 'signed')) return false;
     if (member) {
-      await removeHouseholdMemberIn(tx, applicationId, member.id);
-      await closeChecksIn(tx, application, { memberId: member.id }, new Date());
-      await sendApplyingLetterIn(tx, {
-        home,
-        applicationId,
-        kind: 'household_changed',
-        to: 'applicant',
-        write: (to) => memberLeftLetter(to, firstNameOf(member.fullName)),
-      });
+      await leaveIn(tx, home, application, member);
       return true;
     }
-    const wasOffered = standing.at === 'offered';
-    await tx
-      .update(applications)
-      .set({ status: wasOffered ? 'declined' : 'withdrawn' })
-      .where(eq(applications.id, applicationId));
-    await recordEvent(tx, {
-      organisationId,
-      lettingId,
-      actor: { type: 'renter', applicationId },
-      type: 'application.withdrawn',
-      subject: { type: 'application', id: applicationId },
-      data: { applicationId, wasOffered },
-    });
-    for (const { id } of await householdOf(tx, applicationId)) {
-      await sendApplyingLetterIn(tx, {
-        home,
-        applicationId,
-        kind: 'household_changed',
-        to: { memberId: id },
-        write: (to) => applicationEndedLetter(to, firstNameOf(application.fullName)),
-      });
-    }
-    if (wasOffered) {
-      await endLeaseIn(tx, home, 'renter', new Date());
-      await closeChecksIn(tx, application, 'everyone', new Date());
-      await openAgainIn(tx, home, { applicationId, by: 'renter' });
-    }
+    await takeBackIn(tx, home, application, standing.at === 'offered');
     return true;
   });
   return done ?? false;
+}
+
+/** One adult steps off an application, and whoever made it hears. */
+async function leaveIn(
+  tx: Tx,
+  home: AnsweringHome,
+  application: Application,
+  member: { id: string; fullName: string },
+): Promise<void> {
+  await removeHouseholdMemberIn(tx, application.id, member.id);
+  await closeChecksIn(tx, application, { memberId: member.id }, new Date());
+  await sendApplyingLetterIn(tx, {
+    home,
+    applicationId: application.id,
+    kind: 'household_changed',
+    to: 'applicant',
+    write: (to) => memberLeftLetter(to, firstNameOf(member.fullName)),
+  });
+}
+
+/** An application taken back, and everyone in it told. */
+async function takeBackIn(
+  tx: Tx,
+  home: AnsweringHome,
+  application: Application,
+  wasOffered: boolean,
+): Promise<void> {
+  const { organisationId, lettingId, id: applicationId } = application;
+  await tx
+    .update(applications)
+    .set({ status: wasOffered ? 'declined' : 'withdrawn' })
+    .where(eq(applications.id, applicationId));
+  await recordEvent(tx, {
+    organisationId,
+    lettingId,
+    actor: { type: 'renter', applicationId },
+    type: 'application.withdrawn',
+    subject: { type: 'application', id: applicationId },
+    data: { applicationId, wasOffered },
+  });
+  for (const { id } of await householdOf(tx, applicationId)) {
+    await sendApplyingLetterIn(tx, {
+      home,
+      applicationId,
+      kind: 'household_changed',
+      to: { memberId: id },
+      write: (to) => applicationEndedLetter(to, firstNameOf(application.fullName)),
+    });
+  }
+  if (wasOffered) {
+    await endLeaseIn(tx, home, 'renter', new Date());
+    await closeChecksIn(tx, application, 'everyone', new Date());
+    await openAgainIn(tx, home, { applicationId, by: 'renter' });
+  }
+}
+
+/**
+ * "Are you moving in with Ana?" Somebody who asked about the home themselves, and was added to
+ * another's application, stays in the running until they say yes here. A no takes them off it,
+ * and their own enquiry carries on. Returns the link to their page from now on.
+ */
+export async function sayTogether(token: string, isTogether: boolean): Promise<string> {
+  const link = await openRenterLink(token);
+  const next = await onTheirPage(token, async (tx, { application, asked, home }) => {
+    const into = asked ? await memberIn(tx, asked.memberId) : null;
+    if (!into?.member) return token;
+    const { organisationId, lettingId } = application;
+    const { id: memberId } = into.member;
+    if (!isTogether) {
+      await leaveIn(tx, home, into.application, into.member);
+      // The link they were sent as one of the household ends with it.
+      return link!.isMember
+        ? createAccessLink(tx, { organisationId, purpose: 'renter', subjectId: application.id })
+        : token;
+    }
+    if (application.status === 'applied') await takeBackIn(tx, home, application, false);
+    await tx
+      .update(householdMembers)
+      .set({ joinedAt: new Date() })
+      .where(eq(householdMembers.id, memberId));
+    await recordEvent(tx, {
+      organisationId,
+      lettingId,
+      actor: { type: 'renter', applicationId: application.id },
+      type: 'household.member_joined',
+      subject: { type: 'household_member', id: memberId },
+      data: { applicationId: into.application.id, memberId },
+    });
+    return token;
+  });
+  return next ?? token;
 }

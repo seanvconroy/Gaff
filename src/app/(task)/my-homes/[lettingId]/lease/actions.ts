@@ -8,7 +8,9 @@ import { uploaded } from '@/app/_lease/upload';
 import { leaseCopy } from '@/copy/lease';
 import type { PrintOut } from '@/db/schema/leases';
 import { amountTyped } from '@/domain/leases/form';
-import { formValues, invalid, type FormState } from '@/lib/forms';
+import { formValues, invalid, needsConfirming, type FormState } from '@/lib/forms';
+import { ConfirmationNeeded } from '@/server/auth/confirm';
+import { confirmationFor } from '@/server/auth/confirm-request';
 import { requireMember } from '@/server/auth/member';
 import { UserFacingError } from '@/server/errors';
 import { addPrintOut, jobIsDone, savePack, setLastRegistration } from '@/server/leases/after';
@@ -39,8 +41,16 @@ export async function sendLeaseAction(
   formData: FormData,
 ): Promise<FormState> {
   const member = await requireMember();
-  const problem = await trying(formData, () => sendLease(member, lettingId, formValues(formData)));
-  if (problem) return problem;
+  const confirmation = await confirmationFor(member.userId, 'change_payment_account');
+  try {
+    const problem = await trying(formData, () =>
+      sendLease(member, lettingId, formValues(formData), confirmation),
+    );
+    if (problem) return problem;
+  } catch (error) {
+    if (!(error instanceof ConfirmationNeeded)) throw error;
+    return needsConfirming(error.action, formValues(formData));
+  }
   revalidatePath('/my-homes');
   redirect(formData.get('how') === 'paper' ? leasePage(lettingId) : '/my-homes');
 }

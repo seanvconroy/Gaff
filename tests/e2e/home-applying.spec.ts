@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { justMe, linkIn, onAPhone, peopleWhoCame, PHONE, type Renter } from './homes';
+import { justMe, linkIn, onAPhone, peopleWhoCame, PHONE, type Renter, signsUp } from './homes';
 import {
   expectAccessible,
   expectNoSidewaysScroll,
@@ -209,4 +209,34 @@ test('An owner letting their own home chooses in their own account', async ({ pa
   await expect(page.getByRole('article', { name: 'It’s offered to Femi' })).toBeVisible();
   await latestEmail(femi.email, 'You’ve been chosen for');
   await latestEmail(grace.email, 'About Apartment 9');
+});
+
+test('Somebody added who asked about the home too is asked first, and can say no', async ({
+  page,
+  browser,
+}) => {
+  const to = await signsUp(page, 'Larkfield Lettings');
+  const [ana, luis] = await peopleWhoCame(browser, page, to, ['Ana', 'Luis']);
+  await ana!.page.goto(ana!.link);
+  await ana!.page.getByRole('button', { name: 'Add who’s moving in with you' }).click();
+  await ana!.page.getByLabel('Their name').fill('Luis Costa');
+  await ana!.page.getByLabel('Their email').fill(luis!.email);
+  await ana!.page.getByRole('button', { name: 'Add', exact: true }).click();
+  await ana!.page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(ana!.page.getByRole('heading', { name: 'You’ve applied' })).toBeVisible();
+
+  const email = await latestEmail(luis!.email, 'Ana has applied for');
+  await luis!.page.goto(linkIn(email.text, 'Answer'));
+  await expect(
+    luis!.page.getByRole('heading', { name: 'Are you moving in with Ana?' }),
+  ).toBeVisible();
+  await expectAccessible(luis!.page);
+  await expectNoSidewaysScroll(luis!.page);
+  await screenshot(luis!.page, 'apply-30-together-phone');
+  await luis!.page.getByRole('button', { name: 'No, I’m not' }).click();
+  // His own enquiry is where it was.
+  await expect(
+    luis!.page.getByRole('heading', { name: 'Would you like to live here?' }),
+  ).toBeVisible();
+  await justMe(luis!);
 });

@@ -5,6 +5,7 @@ import { TermsList } from '@/app/_lease/TermsList';
 import { leaseCopy } from '@/copy/lease';
 import { MOST_BYTES } from '@/domain/home-papers/papers';
 import { formatEuro, irishToday } from '@/lib/format';
+import { hasPasskey } from '@/server/auth/confirm-request';
 import { requireMember } from '@/server/auth/member';
 import { homeChecksFor } from '@/server/home-checks/team';
 import { leaseStartFor } from '@/server/leases/send';
@@ -63,7 +64,13 @@ export default async function LeasePage({
         lead={start.replaces ? send.changeLead : null}
       />
       {checks ? <TeamChecks lettingId={lettingId} checks={checks} /> : null}
-      <SendLease lettingId={lettingId} start={start} today={irishToday()} />
+      <SendLease
+        lettingId={lettingId}
+        start={start}
+        today={irishToday()}
+        email={member.email}
+        hasPasskey={start.needsAccount && (await hasPasskey(member.userId))}
+      />
     </FlowShell>
   );
 }

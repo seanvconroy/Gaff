@@ -40,10 +40,10 @@ export async function homePageFor(token: string, now = new Date()): Promise<Home
   return withOrg(link.organisationId, async (tx) => {
     const holder = await holderOfIn(tx, link);
     const home = holder ? await answeringHomeIn(tx, holder.application.lettingId) : null;
-    if (!holder?.member || !home) return null;
+    if (!holder || !home) return null;
     const applying = await renterApplyingIn(tx, holder, home.offered);
-    if (!applying.standing) return null;
-    const { fullName } = holder.member;
+    if (!applying.askedBy && (!holder.member || !applying.standing)) return null;
+    const { fullName } = holder.member ?? holder.application;
     // What the person who applied has asked, and the address they gave, stay theirs.
     return {
       home,

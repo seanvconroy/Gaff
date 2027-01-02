@@ -477,6 +477,13 @@
       "when": 1798907713996,
       "tag": "0067_lease_account_shown",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798911104881,
+      "tag": "0068_household_joined",
+      "breakpoints": true
     }
   ]
 }

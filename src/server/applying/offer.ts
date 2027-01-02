@@ -24,7 +24,7 @@ import { cancelBookingMessages } from '@/server/messages/outbox';
 import { recordEvent } from '@/server/record/events';
 import { assertMayActOn } from '@/server/team/permissions';
 import { sendApplyingLetterIn, sendLandlordLettersIn } from './letters';
-import { joinedIn, offeredIn } from './state';
+import { addedElsewhereIn, offeredIn } from './state';
 
 /** Who is choosing: someone letting the home, or its landlord on their own link. */
 export type Chooser = { member: Member } | { visit: LandlordVisit };
@@ -110,7 +110,14 @@ export async function chooseHousehold(
       'choose_applicants',
       lettingId,
     );
-    const joined = await joinedIn(tx, lettingId);
+    const added = await addedElsewhereIn(tx, lettingId);
+    const joined = new Set(added.filter((each) => each.isIn).map((each) => each.applicationId));
+    // Added to this household, and hasn't said yes yet: they hear of the offer as part of it.
+    const addedHere = new Set(
+      added
+        .filter((each) => each.householdId === input.applicationId)
+        .map((each) => each.applicationId),
+    );
     const others = (
       await tx
         .select({ id: applications.id, appliedAt: applications.appliedAt })
@@ -153,6 +160,14 @@ export async function chooseHousehold(
           ),
         );
     }
+    const inBoth = others.filter((each) => addedHere.has(each.id)).map((each) => each.id);
+    if (inBoth.length > 0) {
+      // If it comes to nothing, their own enquiry is back where it was.
+      await tx
+        .update(applications)
+        .set({ staysOnListAt: now })
+        .where(inArray(applications.id, inBoth));
+    }
     await recordEvent(tx, {
       organisationId: home.organisationId,
       lettingId,
@@ -163,7 +178,7 @@ export async function chooseHousehold(
         decisionId: decision.id,
         applicationId: input.applicationId,
         applied: applied.length,
-        told: others.length,
+        told: others.length - inBoth.length,
       },
     });
     const chosen = await applicationIn(tx, input.applicationId);
@@ -175,6 +190,7 @@ export async function chooseHousehold(
       write: offerLetter,
     });
     for (const other of others) {
+      if (addedHere.has(other.id)) continue;
       await sendApplyingLetterIn(tx, {
         home,
         applicationId: other.id,

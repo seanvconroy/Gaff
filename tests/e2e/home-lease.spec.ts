@@ -12,6 +12,7 @@ import {
 } from './homes';
 import { enterLinkCode } from './renter';
 import {
+  confirmItsYou,
   expectAccessible,
   expectNoSidewaysScroll,
   expectOnePrimary,
@@ -114,6 +115,7 @@ test('Two renters and two landlords sign on four phones, and the keys wait for t
   await looksRight(page, 'lease-04-read-it-all-phone');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Send the lease' }).click();
+  await confirmItsYou(page);
   await expect(page.getByRole('article', { name: 'Out for signing' })).toBeVisible();
   await looksRight(page, 'lease-05-out-for-signing-phone');
 
@@ -256,6 +258,7 @@ test('An owner lets to one person: the lease, a signature, and the money', async
   const ring = page.getByLabel('A number they can ring to check it');
   if (await ring.count()) await ring.fill('087 123 4567');
   await page.getByRole('button', { name: 'Send the lease' }).click();
+  await confirmItsYou(page);
   await expect(page.getByRole('article', { name: 'Out for signing' })).toBeVisible();
 
   // Something to put right, after it went: Grace signs the new one.

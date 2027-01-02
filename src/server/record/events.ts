@@ -381,6 +381,8 @@ export const eventCatalogue = {
   'viewing.said_came': z.object({ bookingId: z.uuid(), came: z.boolean() }),
   /** Another adult joined a household, or is no longer moving in. Never who. */
   'household.member_added': z.object({ applicationId: z.uuid(), memberId: z.uuid() }),
+  /** They had asked about the home themselves, and say they're in this household now. */
+  'household.member_joined': z.object({ applicationId: z.uuid(), memberId: z.uuid() }),
   'household.member_removed': z.object({ applicationId: z.uuid(), memberId: z.uuid() }),
   'email.received': z.object({ inboundEmailId: z.uuid() }),
   /** Someone connected an inbox, or it stopped letting Gaff in, or they disconnected it. */

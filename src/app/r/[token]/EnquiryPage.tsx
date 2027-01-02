@@ -30,7 +30,7 @@ import { ButtonLink, buttonProps } from '@/ui/Button';
 import { EnquiryFrame, Told } from '@/ui/EnquiryFrame';
 import { SubmitButton } from '@/ui/SubmitButton';
 import { frameFrom } from '../../_frame/from';
-import { stayAction, withdrawAction } from './applying-actions';
+import { stayAction, togetherAction, withdrawAction } from './applying-actions';
 import { AnotherDay } from './_enquiry/AnotherDay';
 import { Apply } from './_enquiry/Apply';
 import { Checks, type ChecksOnPage, checksTitle } from './_enquiry/Checks';
@@ -102,6 +102,29 @@ export function EnquiryPage({
     from: frameFrom(from),
     photo: home.home.photo,
   };
+  if (applying.askedBy) {
+    const { title, line, yes, no } = applyingCopy.together;
+    return (
+      <EnquiryFrame
+        {...shared}
+        address={address}
+        title={title(applying.askedBy)}
+        line={line(applying.askedBy)}
+        action={
+          <>
+            <form action={togetherAction.bind(null, token, true)}>
+              <SubmitButton fullWidth>{yes}</SubmitButton>
+            </form>
+            <form action={togetherAction.bind(null, token, false)}>
+              <SubmitButton variant="secondary" fullWidth>
+                {no}
+              </SubmitButton>
+            </form>
+          </>
+        }
+      />
+    );
+  }
   if (applying.standing) {
     const { at } = applying.standing;
     const isLease = at === 'offered' && lease !== null;

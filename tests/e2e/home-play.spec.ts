@@ -3,6 +3,7 @@ import { daftEnquiryAsSent } from '../fixtures/emails';
 import { answers, doesTheirChecks, HOME, linkIn, onAPhone, PHONE, slip } from './homes';
 import { enterLinkCode } from './renter';
 import {
+  confirmItsYou,
   expectAccessible,
   expectNoSidewaysScroll,
   expectOnePrimary,
@@ -39,7 +40,7 @@ const SIZES: ReadonlyArray<[number, number]> = [
  * the agency is typed in once (one tap of the agent's), and a code comes before the checks, the
  * lease and the bank details (three of the renter's, one of the landlord's).
  */
-const MOST = { agent: 12, owner: 14, renter: 22, landlord: 6 } as const;
+const MOST = { agent: 13, owner: 15, renter: 22, landlord: 6 } as const;
 
 const title = (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name });
 const card = (page: Page, name: string | RegExp) => page.getByRole('article', { name });
@@ -296,6 +297,8 @@ for (const mode of ['agent', 'owner'] as const) {
     if ((await ring.inputValue()) === '') await ring.fill('01 234 5678');
     await everySize(page, at('18-send-the-lease'));
     await page.getByRole('button', { name: 'Send the lease' }).click();
+    // The account tenants pay into is new: they confirm it's them, this once.
+    await confirmItsYou(page);
     await expect(card(page, 'Out for signing')).toBeVisible();
     await everySize(page, at('19-out-for-signing'));
 

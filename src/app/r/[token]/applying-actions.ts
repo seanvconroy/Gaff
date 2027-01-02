@@ -1,7 +1,7 @@
 'use server';
 
 import { formValues, invalid, type FormState } from '@/lib/forms';
-import { applyForHome, stayOnList, withdraw } from '@/server/applying/apply';
+import { applyForHome, sayTogether, stayOnList, withdraw } from '@/server/applying/apply';
 import { UserFacingError } from '@/server/errors';
 import { toRenterPage } from './back';
 
@@ -32,4 +32,9 @@ export async function stayAction(token: string): Promise<void> {
 export async function withdrawAction(token: string): Promise<void> {
   await withdraw(token);
   toRenterPage(token);
+}
+
+/** "Are you moving in with Ana?" */
+export async function togetherAction(token: string, isTogether: boolean): Promise<void> {
+  toRenterPage(await sayTogether(token, isTogether));
 }

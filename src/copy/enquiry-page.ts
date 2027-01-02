@@ -1,6 +1,6 @@
 import { type ToldQuestion, stillToAsk } from '@/domain/enquiries/told';
 import type { RenterAnswers } from '@/domain/criteria/answers';
-import { applyingLine } from './applying';
+import { applyingCopy, applyingLine } from './applying';
 import { formatDate, formatDateTime } from '@/lib/format';
 import type { RenterApplying } from '@/server/applying/apply';
 import type { RenterViewing } from '@/server/home-viewings/renter';
@@ -111,6 +111,9 @@ export function enquiryStanding(page: {
   applying: RenterApplying;
 }): { line: string; needsYou: boolean } {
   const { viewing, applying } = page;
+  if (applying.askedBy) {
+    return { line: applyingCopy.together.title(applying.askedBy), needsYou: true };
+  }
   if (applying.standing) return applyingLine(applying.standing);
   if (!viewing) return { line: 'Ask to view', needsYou: true };
   const { standing, booking } = viewing;

@@ -31,15 +31,21 @@ export const appliedLetter = (to: ViewingLetterTo, others: string | null): Writt
     ],
   });
 
-/** To each adult somebody said is moving in with them. */
-export const addedLetter = (to: ViewingLetterTo, by: string): Written =>
+/**
+ * To each adult somebody said is moving in with them. Someone who had asked about the home
+ * themselves is asked if it's so first.
+ */
+export const addedLetter = (to: ViewingLetterTo, by: string, isAsked: boolean): Written =>
   written(to, {
     subject: `${by} has applied for ${to.home.address} with you`,
-    heading: `${by} has applied with you`,
-    lines: [
-      `${by} gave us your name and email as someone moving in with them. ${reads(to.from)} You’ll hear either way.`,
-      'If you’re not moving in, tell us on your page.',
-    ],
+    heading: isAsked ? `Are you moving in with ${by}?` : `${by} has applied with you`,
+    button: isAsked ? 'Answer' : undefined,
+    lines: isAsked
+      ? [`${by} has applied with you. Your own enquiry stands until you say yes.`]
+      : [
+          `${by} gave us your name and email as someone moving in with them. ${reads(to.from)} You’ll hear either way.`,
+          'If you’re not moving in, tell us on your page.',
+        ],
   });
 
 /** Someone they added says they're not moving in. */

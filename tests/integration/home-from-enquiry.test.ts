@@ -205,6 +205,10 @@ describe('A home starts from its first enquiry', () => {
     const member = await onTheNewSide();
     const { lettingId } = await aHome(member);
     const added = await aLiveLetting(member);
+    // Live before the new letting side was switched on, so its letting is still on the old one.
+    await withOrg(member.organisationId, (tx) =>
+      tx.update(lettings).set({ answering: null }).where(eq(lettings.id, added.lettingId)),
+    );
     expect((await deliverEmail(member, daftEnquiry)).kind).toBe('enquiry');
     expect((await listLettings(member)).map((home) => home.id)).toEqual([added.lettingId]);
     expect(await getLetting(member, lettingId)).toBeNull();

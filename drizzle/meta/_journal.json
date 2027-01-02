@@ -484,6 +484,13 @@
       "when": 1798911104881,
       "tag": "0068_household_joined",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798912970754,
+      "tag": "0069_waiting_enquiry_letter",
+      "breakpoints": true
     }
   ]
 }

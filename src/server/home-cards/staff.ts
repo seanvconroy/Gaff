@@ -5,6 +5,7 @@ import { memberships, organisations, users } from '@/db/schema';
 import { normaliseEmail } from '@/domain/enquiries/parse';
 import type { Staff } from '@/server/auth/staff';
 import { UserFacingError } from '@/server/errors';
+import { moveQuietHomesIn } from './listed';
 import { recordEvent } from '@/server/record/events';
 
 /** The organisations on the new letting side, for Gaff's team. */
@@ -41,6 +42,7 @@ async function setNewLetting(staff: Staff, ids: readonly string[], on: boolean):
         type: 'organisation.new_letting_set',
         data: { on },
       });
+      if (on) await moveQuietHomesIn(tx, { type: 'staff', userId: staff.userId });
     });
   }
 }

@@ -268,6 +268,8 @@ export const waitingEnquiries = pgTable(
     tokenHash: text().notNull().unique(),
     replySubject: text().notNull(),
     replyBody: text().notNull(),
+    /** The new letting side's: the same words as `replyBody`, in parts, to lay out. */
+    replyLetter: jsonb().$type<Letter>(),
     replySentAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
   },

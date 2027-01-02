@@ -60,6 +60,11 @@ const beingLet = (now: Date) => sql<boolean>`(
     select 1 from offers o
     where o.letting_id = "lettings"."id" and o.status = 'open'
   )
+  or "lettings"."let_at" is not null
+  or exists (
+    select 1 from applications a
+    where a.letting_id = "lettings"."id" and a.status = 'offered'
+  )
 )`;
 
 const toDate = (value: Date | string | null): Date | null =>
@@ -200,7 +205,7 @@ export async function confirmStillAvailable(
   now: Date = new Date(),
 ): Promise<{ wasStale: boolean }> {
   return withOrg(member.organisationId, async (tx) => {
-    await assertMayActOn(tx, member, lettingId);
+    await assertMayActOn(tx, member, lettingId, 'listing');
     const { wasStale } = await confirmIn(tx, {
       organisationId: member.organisationId,
       lettingId,

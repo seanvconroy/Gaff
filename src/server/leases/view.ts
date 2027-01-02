@@ -252,7 +252,7 @@ export async function registrationFor(
         {
           heading: 'home',
           rows: [
-            { ask: 'address', value: home.home.address },
+            { ask: 'address', value: home.fullAddress },
             { ask: 'bedrooms', value: letting?.bedrooms ? String(letting.bedrooms) : null },
             { ask: 'floor', value: null },
             { ask: 'ber', value: home.home.berRating },
@@ -515,7 +515,7 @@ async function madeIn(tx: Tx, open: OpenLease, kind: LeasePaper): Promise<Buffer
   if (kind !== 'notice' || !lease.noticeAt) return null;
   const home = await answeringHomeIn(tx, lease.lettingId);
   const notice = rentNotice({
-    address: home!.home.address,
+    address: home!.fullAddress,
     landlords: home!.from.owner
       ? signers.filter((each) => each.party === 'landlord').map((each) => each.name)
       : (await ownersOfIn(tx, lease.lettingId)).map((each) => each.name),

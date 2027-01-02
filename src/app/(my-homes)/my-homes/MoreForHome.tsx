@@ -10,12 +10,15 @@ import { Menu, MenuItem } from '@/ui/Menu';
 export function MoreForHome({
   id,
   address,
+  details,
   hasApplications,
   switchOff,
   finish,
 }: {
   id: string;
   address: string;
+  /** Where the home itself is changed. */
+  details: string;
   hasApplications: boolean;
   switchOff: (formData: FormData) => Promise<void>;
   /** Testing only: the viewings have just finished. */
@@ -35,7 +38,7 @@ export function MoreForHome({
       <MenuItem icon={CalendarX} href={`/my-homes/${id}/viewing?change=`}>
         {copy.change}
       </MenuItem>
-      <MenuItem icon={House} href={`/my-homes/${id}`}>
+      <MenuItem icon={House} href={details}>
         {copy.details}
       </MenuItem>
       <MenuItem

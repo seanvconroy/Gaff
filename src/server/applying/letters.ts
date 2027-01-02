@@ -6,7 +6,7 @@ import { homeLandlords, landlords } from '@/db/schema';
 import { letterText } from '@/domain/messages/letter';
 import { env } from '@/lib/env';
 import { createAccessLink } from '@/server/access/links';
-import type { AnsweringHome } from '@/server/answering/home';
+import { type AnsweringHome, shownToIn } from '@/server/answering/home';
 import {
   applicationIn,
   letterParts,
@@ -60,7 +60,7 @@ export async function sendApplyingLetterIn(
     const written = input.write({
       renterName: member.fullName,
       from: input.home.from,
-      home: input.home.home,
+      home: await shownToIn(tx, input.home, application.id),
       source: 'gaff',
       pageUrl: await linkTo(tx, {
         organisationId: application.organisationId,

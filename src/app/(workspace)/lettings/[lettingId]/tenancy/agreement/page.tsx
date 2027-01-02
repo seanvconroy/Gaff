@@ -4,7 +4,7 @@ import { tenancyFor } from '@/server/tenancy/tenancy';
 import { DocumentView } from '@/ui/Document';
 import { Notice } from '@/ui/Notice';
 import { Stack } from '@/ui/Layout';
-import { loadLetting } from '../../letting';
+import { loadStep } from '../../letting';
 
 export const metadata: Metadata = { title: 'Tenancy agreement' };
 export const dynamic = 'force-dynamic';
@@ -15,7 +15,7 @@ export default async function AgreementPage({
 }: {
   params: Promise<{ lettingId: string }>;
 }) {
-  const { member, letting } = await loadLetting(params);
+  const { member, letting } = await loadStep(params);
   const view = await tenancyFor(member, letting.id);
   if (!view) return <p>There’s no tenancy for this home yet.</p>;
   const { tenancy } = view;

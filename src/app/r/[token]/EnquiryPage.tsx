@@ -102,6 +102,11 @@ export function EnquiryPage({
     from: frameFrom(from),
     photo: home.home.photo,
   };
+  // Over, and never theirs: whatever they were waiting for isn't coming.
+  if (home.isClosed && !lease) {
+    const over = home.isWithdrawn ? applyingCopy.withdrawnHome : applyingCopy.let;
+    return <EnquiryFrame {...shared} address={address} {...over} />;
+  }
   if (applying.askedBy) {
     const { title, line, yes, no } = applyingCopy.together;
     return (

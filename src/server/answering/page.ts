@@ -13,9 +13,10 @@ import {
   renterApplyingIn,
 } from '@/server/applying/apply';
 import { resolveAccessLink } from '@/server/access/links';
+import { confirmWaitingEnquiry } from '@/server/enquiries/ask-to-view';
 import { askedFor } from '@/copy/enquiry-page';
 import { askOnPage, askToViewIn } from './answer';
-import { type AnsweringHome, answeringHomeIn } from './home';
+import { type AnsweringHome, answeringHomeIn, shownToIn } from './home';
 import { applicationIn } from './letters';
 import { carryOverIn } from './told';
 
@@ -34,7 +35,10 @@ export interface HomePage {
 
 /** Null where the link has ended, or its home was added to Gaff the old way. */
 export async function homePageFor(token: string, now = new Date()): Promise<HomePage | null> {
-  const link = await openRenterLink(token);
+  // UX-AV-6: the link in the first email of an enquiry made on Gaff. Opening it is the yes.
+  const link =
+    (await openRenterLink(token)) ??
+    ((await confirmWaitingEnquiry(token)) ? await openRenterLink(token) : null);
   if (!link) return null;
   if (!link.isMember) return homePageOf(link.organisationId, link.subjectId, now);
   return withOrg(link.organisationId, async (tx) => {
@@ -46,7 +50,7 @@ export async function homePageFor(token: string, now = new Date()): Promise<Home
     const { fullName } = holder.member ?? holder.application;
     // What the person who applied has asked, and the address they gave, stay theirs.
     return {
-      home,
+      home: { ...home, home: await shownToIn(tx, home, holder.application.id) },
       renter: firstNameOf(fullName),
       application: { id: holder.application.id, fullName, email: '', answers: {} },
       viewing: null,
@@ -78,7 +82,7 @@ export async function homePageOf(
       )
       .orderBy(asc(operatorQuestions.createdAt));
     return {
-      home,
+      home: { ...home, home: await shownToIn(tx, home, application.id) },
       renter: firstNameOf(application.fullName),
       application: {
         id: application.id,

@@ -383,7 +383,10 @@ export function uniqueEmail(prefix = 'ann'): string {
 }
 
 /** Runs statements as the system would: across organisations, for a test's own set-up. */
-async function asSystem<T extends pg.QueryResultRow>(sql: string, params: unknown[]): Promise<T[]> {
+export async function asSystem<T extends pg.QueryResultRow>(
+  sql: string,
+  params: unknown[],
+): Promise<T[]> {
   const client = new pg.Client({ connectionString: E2E_DATABASE_URL });
   await client.connect();
   try {

@@ -421,7 +421,7 @@ async function makeIn(
     form,
     basis: asked.basis,
     facts: {
-      address: home.home.address,
+      address: home.fullAddress,
       landlords: home.from.owner
         ? [{ name: ownName, address: organisation!.postalAddress! }]
         : owners.map((owner) => ({ name: owner.name, address: owner.address! })),

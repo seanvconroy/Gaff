@@ -2,6 +2,8 @@ import { ALREADY_LET_TEMPLATE, alreadyLetLetter } from '@/copy/templates/lease-l
 import { and, asc, desc, eq, isNull, notExists, sql } from 'drizzle-orm';
 import { ALREADY_OFFERED_TEMPLATE, alreadyOfferedLetter } from '@/copy/templates/applying-letters';
 import {
+  askedOnGaff,
+  ASKED_ON_GAFF_TEMPLATE,
   firstLetter,
   FIRST_LETTER_TEMPLATE,
   type PassedOn,
@@ -18,7 +20,7 @@ import { env } from '@/lib/env';
 import { createAccessLink } from '@/server/access/links';
 import { enqueue } from '@/server/jobs/enqueue';
 import { type OutboundKind, queueMessage } from '@/server/messages/outbox';
-import { type AnsweringHome, answeringHomeIn, detailsFrom } from './home';
+import { type AnsweringHome, answeringHomeIn, detailsFrom, shownToIn } from './home';
 import { keepQuestionsIn, resolveKnownIn, saidOf, whatIsAsked } from './questions';
 
 type Application = typeof applications.$inferSelect;
@@ -45,7 +47,7 @@ async function pageUrl(tx: Tx, application: Application): Promise<string> {
 export const letterParts = async (tx: Tx, home: AnsweringHome, application: Application) => ({
   renterName: application.fullName,
   from: home.from,
-  home: home.home,
+  home: await shownToIn(tx, home, application.id),
   source: detailsFrom(application.sources),
   pageUrl: await pageUrl(tx, application),
 });
@@ -130,8 +132,10 @@ export async function sendFirstLetterIn(
   tx: Tx,
   home: AnsweringHome,
   applicationId: string,
+  /** What they asked on the home's page on Gaff, already answered. */
+  answered: Letter['answers'] = [],
 ): Promise<boolean> {
-  if (home.answering !== 'on' || !home.mayWrite) return false;
+  if (home.answering !== 'on' || !home.mayWrite || home.isStale) return false;
   const application = await applicationIn(tx, applicationId);
   if (!application) return false;
   const [already] = await tx
@@ -155,6 +159,20 @@ export async function sendFirstLetterIn(
       templateKey: ALREADY_OFFERED_TEMPLATE,
       author: 'template',
       written: alreadyOfferedLetter(await letterParts(tx, home, application)),
+    });
+    return true;
+  }
+  // Nobody has a page of their own to ask from before this letter: they asked on Gaff.
+  if (application.askedToViewAt) {
+    await queueLetter(tx, application, {
+      kind: 'first_letter',
+      templateKey: ASKED_ON_GAFF_TEMPLATE,
+      author: 'template',
+      written: askedOnGaff({
+        ...(await letterParts(tx, home, application)),
+        answers: answered,
+        asksMore: stillToAsk(application.answers).length > 0,
+      }),
     });
     return true;
   }
@@ -212,7 +230,7 @@ export async function previewFirstLetterIn(
   return firstLetter({
     renterName: newest.fullName,
     from: home.from,
-    home: home.home,
+    home: home.asListed,
     source: detailsFrom(newest.sources),
     pageUrl: '',
     answers: said.flatMap((each) => each.answers),
@@ -220,10 +238,10 @@ export async function previewFirstLetterIn(
   });
 }
 
-/** Switched on, or the agency confirmed: everyone who has been waiting hears now. */
-export async function sendWaitingLettersIn(tx: Tx, lettingId: string): Promise<void> {
+/** Switched on, or the agency confirmed: everyone who has been waiting hears now. How many. */
+export async function sendWaitingLettersIn(tx: Tx, lettingId: string): Promise<number> {
   const home = await answeringHomeIn(tx, lettingId);
-  if (!home) return;
+  if (!home) return 0;
   const waiting = await tx
     .select({ id: applications.id })
     .from(applications)
@@ -235,7 +253,9 @@ export async function sendWaitingLettersIn(tx: Tx, lettingId: string): Promise<v
       ),
     )
     .orderBy(asc(applications.firstEnquiredAt));
-  for (const { id } of waiting) await sendFirstLetterIn(tx, home, id);
+  let sent = 0;
+  for (const { id } of waiting) if (await sendFirstLetterIn(tx, home, id)) sent += 1;
+  return sent;
 }
 
 /** An agency has just been confirmed: every home it had switched on starts answering. */
@@ -243,13 +263,7 @@ export async function sendHeldLettersIn(tx: Tx, organisationId: string): Promise
   const homes = await tx
     .select({ id: lettings.id })
     .from(lettings)
-    .where(
-      and(
-        eq(lettings.organisationId, organisationId),
-        eq(lettings.origin, 'enquiry'),
-        eq(lettings.answering, 'on'),
-      ),
-    );
+    .where(and(eq(lettings.organisationId, organisationId), eq(lettings.answering, 'on')));
   for (const { id } of homes) await sendWaitingLettersIn(tx, id);
 }
 
@@ -330,7 +344,7 @@ export async function messageArrivedIn(
     return;
   }
   const home = await answeringHomeIn(tx, message.lettingId);
-  if (!home || home.answering !== 'on' || !home.mayWrite) return;
+  if (!home || home.answering !== 'on' || !home.mayWrite || home.isStale) return;
   if (await sendFirstLetterIn(tx, home, message.applicationId)) return;
   const application = await applicationIn(tx, message.applicationId);
   const [repeat] = await tx

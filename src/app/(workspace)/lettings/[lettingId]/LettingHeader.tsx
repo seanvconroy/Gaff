@@ -23,6 +23,7 @@ export function LettingHeader({
   cover,
   view,
   menu,
+  onCards = false,
 }: {
   letting: { id: string; addressLine1: string; area: string; status: string; stage: string };
   /** The stage the page is written for. */
@@ -30,13 +31,19 @@ export function LettingHeader({
   cover: string | null;
   view: LettingView;
   menu: ReactNode;
+  /** Its letting runs from its card, so this is the page of its listing and nothing more. */
+  onCards?: boolean;
 }) {
   const progress = progressOf(stage, letting.stage === 'close' || letting.status === 'withdrawn');
   const status = copy.status[letting.status] ?? copy.status.draft;
   const here = `/lettings/${letting.id}`;
   return (
     <div className={styles.top}>
-      <BackLink href="/lettings">Lettings</BackLink>
+      {onCards ? (
+        <BackLink href="/my-homes">Your homes</BackLink>
+      ) : (
+        <BackLink href="/lettings">Lettings</BackLink>
+      )}
       <header className={styles.header}>
         <div className={styles.cover}>
           {cover ? (
@@ -55,20 +62,24 @@ export function LettingHeader({
         </div>
         <div className={styles.menu}>{menu}</div>
       </header>
-      <SegmentedProgress
-        label={copy.progress}
-        segments={progress.segments}
-        current={progress.current}
-        detail={progress.detail}
-      />
-      <ChipLinks
-        label={copy.views.label}
-        items={(['overview', 'people', 'home'] as const).map((key) => ({
-          href: key === 'overview' ? here : `${here}?view=${key}`,
-          label: copy.views[key],
-          current: view === key,
-        }))}
-      />
+      {onCards ? null : (
+        <>
+          <SegmentedProgress
+            label={copy.progress}
+            segments={progress.segments}
+            current={progress.current}
+            detail={progress.detail}
+          />
+          <ChipLinks
+            label={copy.views.label}
+            items={(['overview', 'people', 'home'] as const).map((key) => ({
+              href: key === 'overview' ? here : `${here}?view=${key}`,
+              label: copy.views[key],
+              current: view === key,
+            }))}
+          />
+        </>
+      )}
     </div>
   );
 }

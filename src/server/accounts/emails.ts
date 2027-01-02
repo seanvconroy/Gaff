@@ -7,6 +7,7 @@ import {
   agencyConfirmedEmail,
   agencyInviteEmail,
   colleagueInviteEmail,
+  enquiryOnGaffEmail,
   joinAnsweredEmail,
   licenceLapsedEmail,
   memberLeftEmail,
@@ -31,11 +32,13 @@ import {
 } from '@/copy/trust-emails';
 import { db, withOrg, withSystem } from '@/db/client';
 import {
+  applications,
   lettings,
   listingCases,
   listingReports,
   mailboxes,
   memberships,
+  messages,
   organisationInvites,
   organisations,
   renterProfiles,
@@ -45,7 +48,8 @@ import { env } from '@/lib/env';
 import { shownName } from '@/domain/team/members';
 import { stepsBackAt } from '@/domain/lettings/freshness';
 import { stillAvailablePath } from '@/server/lettings/freshness';
-import { formatDate, formatDateTime } from '@/lib/format';
+import { formatDate, formatDateTime, irishToday } from '@/lib/format';
+import { toldLine } from '@/domain/enquiries/told';
 import { invitePath } from '@/server/team/invite-links';
 import { sendTrustEmail, type TrustEmailJob, trustEmailKinds } from '@/server/trust/emails';
 import { INVITE_LASTS_DAYS } from './invites';
@@ -89,6 +93,13 @@ export const accountEmailJob = z.discriminatedUnion('kind', [
     kind: z.literal('payment_account_changed'),
     organisationId: z.uuid(),
     userId: z.string().min(1),
+  }),
+  /** Somebody enquired on Gaff about a home Gaff doesn't answer for. To whoever looks after it. */
+  z.object({
+    kind: z.literal('enquiry_on_gaff'),
+    organisationId: z.uuid(),
+    applicationId: z.uuid(),
+    messageId: z.uuid().nullable(),
   }),
   /** An inbox: its IT person approved Gaff, or it stopped letting Gaff in. To who connected it. */
   z.object({
@@ -165,7 +176,12 @@ export const accountEmailJob = z.discriminatedUnion('kind', [
 export type AccountEmailJob = z.infer<typeof accountEmailJob> | TrustEmailJob;
 
 /** One email to somebody who runs an agency, laid out as all of Gaff's own are. */
-export async function send(to: string, email: AccountEmail, key: string): Promise<void> {
+export async function send(
+  to: string,
+  email: AccountEmail,
+  key: string,
+  replyTo?: string,
+): Promise<void> {
   const laidOut = layOutGaffEmail({
     subject: email.subject,
     body: email.text,
@@ -174,12 +190,59 @@ export async function send(to: string, email: AccountEmail, key: string): Promis
   });
   await emailSender().send({
     to,
+    replyTo,
     from: gaffSender(),
     subject: email.subject,
     text: laidOut.text,
     html: laidOut.html,
     idempotencyKey: key,
   });
+}
+
+async function sendEnquiryOnGaff(
+  job: { organisationId: string; applicationId: string; messageId: string | null },
+  app: string,
+): Promise<void> {
+  const found = await withOrg(job.organisationId, async (tx) => {
+    const [row] = await tx
+      .select({ renter: applications, letting: lettings, lead: users.email })
+      .from(applications)
+      .innerJoin(lettings, eq(lettings.id, applications.lettingId))
+      .leftJoin(users, eq(users.id, lettings.leadUserId))
+      .where(
+        and(eq(applications.id, job.applicationId), isNull(applications.personalDataDeletedAt)),
+      );
+    const [asked] = job.messageId
+      ? await tx
+          .select({ body: messages.body })
+          .from(messages)
+          .where(eq(messages.id, job.messageId))
+      : [];
+    const admins = await tx
+      .select({ email: users.email })
+      .from(memberships)
+      .innerJoin(users, eq(users.id, memberships.userId))
+      .where(
+        and(eq(memberships.organisationId, job.organisationId), eq(memberships.role, 'admin')),
+      );
+    return row ? { ...row, question: asked?.body ?? null, admins } : null;
+  });
+  if (!found) return;
+  const { renter, letting, lead, admins } = found;
+  for (const to of lead ? [lead] : admins.map((admin) => admin.email)) {
+    await send(
+      to,
+      enquiryOnGaffEmail({
+        renterName: renter.fullName,
+        address: letting.addressLine1,
+        told: toldLine(renter.answers ?? {}, irishToday()),
+        question: found.question,
+        homesUrl: `${app}/my-homes`,
+      }),
+      `account-enquiry_on_gaff-${job.applicationId}-${job.messageId ?? 'none'}-${to}`,
+      renter.email,
+    );
+  }
 }
 
 /** To whoever connected the inbox, or the admins once that person has left the team. */
@@ -313,6 +376,10 @@ export async function sendAccountEmail(payload: unknown, attemptKey = ''): Promi
   }
   if (job.kind === 'payment_account_changed') {
     await sendPaymentAccountChanged(job, app, attemptKey);
+    return;
+  }
+  if (job.kind === 'enquiry_on_gaff') {
+    await sendEnquiryOnGaff(job, app);
     return;
   }
   if (job.kind === 'mailbox_approved' || job.kind === 'mailbox_closed') {

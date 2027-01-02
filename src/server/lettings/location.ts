@@ -315,7 +315,7 @@ export async function setHomePoint(
       const placed: PinHome = { ...home, point };
       return { ok: true as const, pin: await pinState(tx, member, placed, g, {}) };
     } else {
-      await assertMayActOn(tx, member, id);
+      await assertMayActOn(tx, member, id, 'listing');
       if (home.closed) {
         return { ok: false, error: 'This letting is closed. Let the home again to move its pin.' };
       }

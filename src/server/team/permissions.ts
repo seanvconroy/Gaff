@@ -1,4 +1,4 @@
-import type { HomeOrigin } from '@/domain/lettings/home';
+import { type HomeOrigin, runsOnCards } from '@/domain/lettings/home';
 import { and, eq } from 'drizzle-orm';
 import { db, type Tx } from '@/db/client';
 import { lettingHelpers, lettings, memberships } from '@/db/schema';
@@ -64,6 +64,8 @@ export interface LettingStanding {
   role: Role;
   /** How the home came to Gaff: added by someone, or made by its first enquiry. */
   origin: HomeOrigin;
+  /** The new letting side runs its letting. */
+  onCards: boolean;
   leadUserId: string | null;
   leads: boolean;
   helping: boolean;
@@ -84,7 +86,11 @@ export async function standingOn(
   const role = await roleNow(tx, member);
   if (!role) return null;
   const [letting] = await tx
-    .select({ leadUserId: lettings.leadUserId, origin: lettings.origin })
+    .select({
+      leadUserId: lettings.leadUserId,
+      origin: lettings.origin,
+      answering: lettings.answering,
+    })
     .from(lettings)
     .where(eq(lettings.id, lettingId));
   if (!letting) return null;
@@ -95,6 +101,7 @@ export async function standingOn(
   const standing = {
     role,
     origin: letting.origin,
+    onCards: runsOnCards(letting),
     leadUserId: letting.leadUserId,
     leads: letting.leadUserId === member.userId,
     helping: Boolean(helper),
@@ -107,23 +114,31 @@ export async function standingOn(
   };
 }
 
+/** Which homes a use case may act on. */
+export type HomesActedOn = 'old_side' | 'listing' | 'any';
+
 /**
  * UX-AG-8, rule 1: refuses unless the member may act on this letting now: they're still on the
  * team, and they lead it, or they're an admin, or they've chosen "Help with this letting".
  * `recordDecision` and every message a person sends call it, so a decision is only ever made
  * by a member who is allowed to make it.
  *
- * The use cases built for homes people added refuse a home from an enquiry, which may not have
- * the facts they read. Ones built for both say `any`.
+ * `old_side`, which is what a use case gets unless it says otherwise, is a letting run on the old
+ * screens: one the new side runs is refused. `listing` is a home's listing on Gaff, whichever
+ * side runs its letting: a home from an enquiry has none. The new side's use cases say `any`.
  */
 export async function assertMayActOn(
   tx: Reader,
   member: Member,
   lettingId: string,
-  homes: 'added' | 'any' = 'added',
+  homes: HomesActedOn = 'old_side',
 ): Promise<void> {
   const standing = await standingOn(tx, member, lettingId);
-  if (!standing || (homes === 'added' && standing.origin !== 'added')) {
+  const isTheirs =
+    standing &&
+    (homes === 'any' ||
+      (standing.origin === 'added' && (homes === 'listing' || !standing.onCards)));
+  if (!isTheirs) {
     if (!(await roleNow(tx, member))) throw new UserFacingError(NOT_ON_TEAM);
     throw new UserFacingError('We couldn’t find that letting.');
   }

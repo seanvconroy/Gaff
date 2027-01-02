@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { ButtonLink } from '@/ui/Button';
 import { Stack } from '@/ui/Layout';
 import { CalendarView } from '../../../calendar/CalendarView';
-import { loadLetting } from '../letting';
+import { loadStep } from '../letting';
 import { TaskHeader } from '../LettingHeader';
 
 export const metadata: Metadata = { title: 'Viewing times' };
@@ -20,7 +20,7 @@ export default async function ViewingTimesPage({
   params: Promise<{ lettingId: string }>;
   searchParams: Promise<{ day?: string; viewing?: string }>;
 }) {
-  const { member, letting, sessions } = await loadLetting(params);
+  const { member, letting, sessions } = await loadStep(params);
   const query = await searchParams;
   return (
     <Stack gap={6}>

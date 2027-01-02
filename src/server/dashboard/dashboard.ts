@@ -1,4 +1,4 @@
-import { isAdded } from '@/db/added-homes';
+import { isInOldLists, isOnOldSide } from '@/db/added-homes';
 import { isUnplaced } from '@/server/enquiries/unplaced';
 import { displayTitle } from '@/server/lettings/listing-display';
 import { cache } from 'react';
@@ -109,7 +109,7 @@ export async function dashboardFor(member: Member, now: Date = new Date()) {
         developmentId: lettings.developmentId,
       })
       .from(lettings)
-      .where(isAdded)
+      .where(isInOldLists)
       .orderBy(desc(lettings.createdAt));
 
     // The people on the team: who can lead a home, and what an admin's "Everyone" calls them.
@@ -360,8 +360,8 @@ export async function dashboardFor(member: Member, now: Date = new Date()) {
         })
         .from(operatorQuestions)
         .innerJoin(applications, eq(applications.id, operatorQuestions.applicationId))
-        // A home from an enquiry shows its questions on its own card.
-        .innerJoin(lettings, and(eq(lettings.id, operatorQuestions.lettingId), isAdded))
+        // A home on the new letting side shows its questions on its own card.
+        .innerJoin(lettings, and(eq(lettings.id, operatorQuestions.lettingId), isOnOldSide))
         .where(
           and(eq(operatorQuestions.status, 'open'), isNull(applications.personalDataDeletedAt)),
         )
@@ -579,7 +579,11 @@ export async function dashboardFor(member: Member, now: Date = new Date()) {
               ),
             )
             .groupBy(events.lettingId)
-        ).filter((row) => row.answered + row.booked + row.reminded > 0);
+        ).filter(
+          (row) =>
+            row.answered + row.booked + row.reminded > 0 &&
+            (row.lettingId === null || homes.has(row.lettingId)),
+        );
 
     return {
       today: todayIn('mine', everyone, viewer, now),

@@ -5,6 +5,7 @@ import { formValues, invalid, type FormState } from '@/lib/forms';
 import { answerQuestion, closeQuestion } from '@/server/answering/answer';
 import { requireMember } from '@/server/auth/member';
 import { UserFacingError } from '@/server/errors';
+import { confirmStillAvailable } from '@/server/lettings/freshness';
 import { confirmMoney, moneyNotYet, moneyWentBack } from '@/server/leases/money';
 import { markWhoCame } from '@/server/home-viewings/arrange';
 import { sayWhichHome, setAnswering, setAnswersNewHomes } from '@/server/home-cards/cards';
@@ -27,6 +28,14 @@ export async function answer(lettingId: string, formData: FormData): Promise<voi
   const member = await requireMember();
   const to = formData.get('answering') === 'on' ? 'on' : 'off';
   await then(() => setAnswering(member, lettingId, to));
+}
+
+/** "Still available", for a home that's on Gaff. */
+export async function stillAvailable(lettingId: string): Promise<void> {
+  const member = await requireMember();
+  await then(async () => {
+    await confirmStillAvailable(member, lettingId);
+  });
 }
 
 /** "Yes" or "No" to a question, which is then told to everyone who asks. */

@@ -1,8 +1,13 @@
 import { enquiriesClosed } from '@/domain/lettings/enquiries-close';
 import { and, asc, eq, isNull, lte } from 'drizzle-orm';
 import { emailSender, senderAddress } from '@/adapters/email';
-import { layOutEmail } from '@/copy/email-layout';
+import { layOutEmail, layOutLetter } from '@/copy/email-layout';
 import { FIRST_REPLY_TEMPLATE } from '@/copy/templates/first-reply';
+import { CONFIRM_ENQUIRY_TEMPLATE, confirmEnquiryLetter } from '@/copy/templates/letters';
+import { type Letter, letterText } from '@/domain/messages/letter';
+import { runsOnCards } from '@/domain/lettings/home';
+import { askedOnGaffIn } from '@/server/answering/answer';
+import { answeringHomeIn } from '@/server/answering/home';
 import { type Tx, withOrg, withSystem } from '@/db/client';
 import { addedHomes as lettings } from '@/db/added-homes';
 import { applications, messages, organisations, viewingSlots, waitingEnquiries } from '@/db/schema';
@@ -64,6 +69,8 @@ export interface AskHome {
   /** UX-LG-10: the lister's Gaff address, which names their privacy notice (`/privacy/<slug>`). */
   operatorSlug: string;
   criteria: Criteria;
+  /** Gaff, or only the person letting it, where they've switched Gaff off. */
+  answers: 'gaff' | 'person';
   /** When viewings start, if any are set: the Sent screen says so. */
   firstViewing: Date | null;
 }
@@ -78,6 +85,8 @@ export async function askableHome(ref: string): Promise<AskHome | null> {
     const [row] = await tx
       .select({
         criteria: lettings.criteria,
+        origin: lettings.origin,
+        answering: lettings.answering,
         operatorName: organisations.name,
         operatorSlug: organisations.inboundSlug,
       })
@@ -96,7 +105,9 @@ export async function askableHome(ref: string): Promise<AskHome | null> {
       operatorName: row.operatorName,
       operatorSlug: row.operatorSlug,
       criteria: row.criteria ?? { noPets: false },
-      firstViewing: firstSlot?.startsAt ?? null,
+      answers: row.answering === 'off' ? 'person' : 'gaff',
+      // On the new letting side viewings are for the people invited to them.
+      firstViewing: runsOnCards(row) ? null : (firstSlot?.startsAt ?? null),
     };
   });
 }
@@ -255,6 +266,7 @@ async function askableLetting(tx: Tx, lettingId: string) {
   const { letting, organisation } = row;
   const open =
     letting.status === 'live' &&
+    letting.letAt === null &&
     letting.onGaff &&
     letting.hiddenAt === null &&
     // M49: a home that stepped back, unconfirmed, has no page to ask from.
@@ -306,12 +318,7 @@ async function waitForLink(
   if (before && !open) await tx.delete(waitingEnquiries).where(eq(waitingEnquiries.id, before.id));
 
   const { token, tokenHash } = newLinkToken();
-  const reply = await writeFirstReply(tx, {
-    letting: input.letting,
-    organisation: input.organisation,
-    renterName: input.fullName,
-    token,
-  });
+  const reply = await writeConfirmation(tx, { ...input, renterName: input.fullName, token });
   const sentAt = open?.sentAt ?? input.now;
   const values = {
     fullName: input.fullName,
@@ -321,6 +328,7 @@ async function waitForLink(
     tokenHash,
     replySubject: reply.subject,
     replyBody: reply.body,
+    replyLetter: reply.letter,
     replySentAt: null,
   };
   const [row] = open
@@ -356,6 +364,28 @@ async function waitForLink(
   });
 }
 
+/** The email whose link confirms an enquiry, as the side the home is let on writes it. */
+async function writeConfirmation(
+  tx: Tx,
+  input: {
+    letting: typeof lettings.$inferSelect;
+    organisation: typeof organisations.$inferSelect;
+    renterName: string;
+    token: string;
+  },
+): Promise<{ subject: string; body: string; letter: Letter | null }> {
+  const home = await answeringHomeIn(tx, input.letting.id);
+  if (!home) return { ...(await writeFirstReply(tx, input)), letter: null };
+  const { subject, letter } = confirmEnquiryLetter({
+    renterName: input.renterName,
+    from: home.from,
+    home: home.asListed,
+    answering: home.answering === 'on',
+    pageUrl: new URL(`/r/${input.token}`, env().APP_URL).toString(),
+  });
+  return { subject, body: letterText(letter), letter };
+}
+
 /**
  * UX-AV-7: sends a waiting enquiry's first reply: the fixed message, laid out and sent from the
  * lister as every first reply is, with replies threading to the application it will become.
@@ -382,14 +412,21 @@ export async function sendWaitingReply(input: {
   if (!claimed) return 'skipped';
   const { waiting, operatorName, slug } = claimed;
   const config = env();
-  const email = layOutEmail({
-    kind: 'first_reply',
-    author: 'template',
-    subject: waiting.replySubject,
-    body: waiting.replyBody,
-    lister: listerFrom(claimed.organisation),
-    appUrl: config.APP_URL,
-  });
+  const email = waiting.replyLetter
+    ? layOutLetter({
+        subject: waiting.replySubject,
+        text: waiting.replyBody,
+        letter: waiting.replyLetter,
+        appUrl: config.APP_URL,
+      })
+    : layOutEmail({
+        kind: 'first_reply',
+        author: 'template',
+        subject: waiting.replySubject,
+        body: waiting.replyBody,
+        lister: listerFrom(claimed.organisation),
+        appUrl: config.APP_URL,
+      });
   await emailSender().send({
     to: waiting.email,
     from: {
@@ -536,6 +573,7 @@ export async function confirmWaitingIn(
       tokenHash: waiting.tokenHash,
       subject: waiting.replySubject,
       body: waiting.replyBody,
+      letter: waiting.replyLetter,
       sentAt: waiting.replySentAt ?? now,
     },
   });
@@ -579,7 +617,14 @@ async function enquiryInLetting(
     at: Date;
     confirmed: 'signed_in' | 'email_link' | 'reply';
     /** For an enquiry that waited: its reference, its link and the first reply already sent. */
-    waiting?: { ref: string; tokenHash: string; subject: string; body: string; sentAt: Date };
+    waiting?: {
+      ref: string;
+      tokenHash: string;
+      subject: string;
+      body: string;
+      letter: Letter | null;
+      sentAt: Date;
+    };
   },
 ): Promise<{ applicationId: string; existing: boolean }> {
   const { organisationId, letting } = input;
@@ -594,6 +639,7 @@ async function enquiryInLetting(
     ref: input.waiting?.ref,
   });
   const { applicationId, existing } = placed;
+  const onCards = runsOnCards(letting);
 
   // Their answers, as they sent them. An enquiry already in the letting takes them only while
   // answers can still change (R11: until a person decides who to invite).
@@ -603,10 +649,12 @@ async function enquiryInLetting(
     .from(applications)
     .where(eq(applications.id, applicationId));
   if (asked > 0 && (!existing || application?.status === 'enquired')) {
-    await tx
-      .update(applications)
-      .set({ answers: input.answers, answersAt: existing ? new Date() : input.at })
-      .where(eq(applications.id, applicationId));
+    if (!onCards) {
+      await tx
+        .update(applications)
+        .set({ answers: input.answers, answersAt: existing ? new Date() : input.at })
+        .where(eq(applications.id, applicationId));
+    }
     await recordEvent(tx, {
       organisationId,
       lettingId: letting.id,
@@ -629,6 +677,12 @@ async function enquiryInLetting(
       subjectId: applicationId,
       tokenHash: input.waiting.tokenHash,
     });
+    // Only once Gaff answers for the home is this their first letter: until then they wait for it.
+    const kind = !onCards
+      ? 'first_reply'
+      : letting.answering === 'on'
+        ? 'first_letter'
+        : 'confirm_enquiry';
     const [reply] = await tx
       .insert(messages)
       .values({
@@ -637,12 +691,13 @@ async function enquiryInLetting(
         applicationId,
         direction: 'outbound',
         channel: 'email',
-        kind: 'first_reply',
-        templateKey: FIRST_REPLY_TEMPLATE,
+        kind,
+        templateKey: onCards ? CONFIRM_ENQUIRY_TEMPLATE : FIRST_REPLY_TEMPLATE,
         author: 'template',
         toAddress: input.email,
         subject: input.waiting.subject,
         body: input.waiting.body,
+        letter: input.waiting.letter,
         status: 'sent',
         sendAt: input.waiting.sentAt,
         sentAt: input.waiting.sentAt,
@@ -657,14 +712,14 @@ async function enquiryInLetting(
       occurredAt: input.waiting.sentAt,
       data: {
         messageId: reply!.id,
-        kind: 'first_reply',
+        kind,
         channel: 'email',
         author: 'template',
         applicationId,
         checkId: null,
       },
     });
-  } else if (!existing) {
+  } else if (!existing && !onCards) {
     // UX-AV-7: the same fixed first reply a Daft enquiry gets, with the link to the same page.
     await queueFirstReply(tx, organisationId, applicationId, { withLink: true });
   }
@@ -677,6 +732,27 @@ async function enquiryInLetting(
     subject: { type: 'application', id: applicationId },
     data: { applicationId, portal: 'gaff', confirmed: input.confirmed },
   });
+
+  if (onCards) {
+    const messageId = await askedOnGaffIn(tx, {
+      applicationId,
+      answers: input.answers,
+      question: input.question,
+      at: input.at,
+      hasFirstLetter: input.waiting !== undefined,
+    });
+    // Nobody answers for this home but the person letting it, so it reaches them as an enquiry
+    // from any other site does: by email, with a reply that goes straight to the renter.
+    if (letting.answering === 'off') {
+      await enqueue(tx, 'send_account_email', {
+        kind: 'enquiry_on_gaff',
+        organisationId,
+        applicationId,
+        messageId,
+      });
+    }
+    return placed;
+  }
 
   // UX-AV-5: their question goes to the assistant like any enquiry's text: untrusted words,
   // stripped of names and contact details before any model sees them (rule 7).

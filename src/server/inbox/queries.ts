@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { isUnplaced } from '@/server/enquiries/unplaced';
-import { isAdded } from '@/db/added-homes';
+import { isOnOldSide } from '@/db/added-homes';
 import { type Tx, withOrg } from '@/db/client';
 import {
   applications,
@@ -116,7 +116,7 @@ export async function inboxFor(
       })
       .from(lettings)
       .leftJoin(landlords, eq(landlords.id, lettings.landlordId))
-      .where(isAdded);
+      .where(isOnOldSide);
     const homes = homeRows
       .filter((home) => !own.has(home.lettingId))
       .map((home) => {

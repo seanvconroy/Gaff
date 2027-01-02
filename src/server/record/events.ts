@@ -476,6 +476,7 @@ export const eventCatalogue = {
       'welcome',
       'page_added',
       'home_let',
+      'confirm_enquiry',
       'first_reply',
       'answer',
       'operator_answer',

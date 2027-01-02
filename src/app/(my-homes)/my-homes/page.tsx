@@ -5,8 +5,9 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { formatDayAndMonth } from '@/lib/format';
 import { env } from '@/lib/env';
-import { requireMember } from '@/server/auth/member';
+import { type Member, requireMember } from '@/server/auth/member';
 import { type HomeCardOnScreen, myHomes, type WhichHome } from '@/server/home-cards/cards';
+import { homeCardsCopy } from '@/copy/home-cards';
 import { choosingCopy } from '@/copy/choosing';
 import { leaseCopy } from '@/copy/lease';
 import { connectCopy } from '@/copy/connect';
@@ -16,12 +17,21 @@ import { ButtonLink, buttonProps } from '@/ui/Button';
 import { DayTimes } from '@/ui/DayTimes';
 import { EmptyState } from '@/ui/EmptyState';
 import { LinkRows, TickRows } from '@/ui/Rows';
+import { BackLink } from '@/ui/Layout';
 import { PickList } from '@/ui/PickList';
 import { SubmitButton } from '@/ui/SubmitButton';
 import { Pair, TaskCard } from '@/ui/TaskCard';
 import { connect } from '../connect/actions';
 import { Connect } from '../connect/Connect';
-import { answer, everyHome, money, sentBack, which as sayWhich, whoCame } from './actions';
+import {
+  answer,
+  everyHome,
+  money,
+  sentBack,
+  stillAvailable,
+  which as sayWhich,
+  whoCame,
+} from './actions';
 import { finishViewings } from './dev-actions';
 import { MoreForHome } from './MoreForHome';
 import styles from './my-homes.module.css';
@@ -30,9 +40,17 @@ import { Reply } from './Reply';
 
 export const metadata: Metadata = { title: 'Your homes' };
 
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 /** A card for each home, showing the one thing that needs someone. What needs them is first. */
-export default async function MyHomesPage() {
+export default async function MyHomesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ development?: string }>;
+}) {
   const member = await requireMember();
+  const { development } = await searchParams;
+  if (development !== undefined) return <DevelopmentHomes member={member} id={development} />;
   const [{ cards, which, offerEveryHome, unplaced, addedHomes, hasLet }, connection] =
     await Promise.all([myHomes(member), connectionFor(member)]);
   const closed = connection.inboxes.filter((inbox) => inbox.isClosed);
@@ -68,29 +86,7 @@ export default async function MyHomesPage() {
           ) : null}
           {cards.map((card) => (
             <li key={card.id}>
-              <TaskCard
-                id={`home-${card.id}`}
-                pill={card.pill}
-                tone={card.needsYou ? 'accent' : card.pill === 'Answering' ? 'success' : 'neutral'}
-                address={card.address}
-                title={card.title}
-                photo={card.photo}
-                more={
-                  card.mayAct && card.quiet === 'more' ? (
-                    <MoreForHome
-                      id={card.id}
-                      address={card.address}
-                      hasApplications={card.hasApplications}
-                      switchOff={answer.bind(null, card.id)}
-                      finish={env().DEV_TOOLS ? finishViewings.bind(null, card.id) : undefined}
-                    />
-                  ) : undefined
-                }
-                details={detailsOf(card)}
-                actions={card.mayAct ? actionsOf(card, card.id === first) : undefined}
-              >
-                {card.line}
-              </TaskCard>
+              <Card card={card} first={card.id === first} />
             </li>
           ))}
         </ul>
@@ -124,10 +120,86 @@ export default async function MyHomesPage() {
             </Link>
           </li>
         ) : null}
+        <li>
+          <Link className={styles.link} href="/lettings/new">
+            {homeCardsCopy.list}
+          </Link>
+        </li>
       </ul>
     </div>
   );
 }
+
+function Card({ card, first }: { card: HomeCardOnScreen; first: boolean }) {
+  const actions = card.mayAct ? actionsOf(card, first) : null;
+  return (
+    <TaskCard
+      id={`home-${card.id}`}
+      pill={card.pill}
+      tone={card.needsYou ? 'accent' : card.pill === 'Answering' ? 'success' : 'neutral'}
+      address={card.address}
+      title={card.title}
+      photo={card.photo}
+      more={
+        card.mayAct && card.quiet === 'more' ? (
+          <MoreForHome
+            id={card.id}
+            address={card.address}
+            details={changeAt(card)}
+            hasApplications={card.hasApplications}
+            switchOff={answer.bind(null, card.id)}
+            finish={env().DEV_TOOLS ? finishViewings.bind(null, card.id) : undefined}
+          />
+        ) : undefined
+      }
+      details={detailsOf(card)}
+      actions={
+        card.development ? (
+          <>
+            {actions}
+            <ButtonLink
+              href={`/my-homes?development=${card.development.id}`}
+              variant="quiet"
+              fullWidth
+            >
+              {homeCardsCopy.development(card.development)}
+            </ButtonLink>
+          </>
+        ) : (
+          actions
+        )
+      }
+    >
+      {card.line}
+    </TaskCard>
+  );
+}
+
+/** Every home in one development, each with its own card. */
+async function DevelopmentHomes({ member, id }: { member: Member; id: string }) {
+  const { development, cards } = UUID.test(id)
+    ? await myHomes(member, new Date(), id)
+    : { development: null, cards: [] };
+  if (!development) redirect('/my-homes');
+  const first = cards.find((card) => card.needsYou && card.mayAct)?.id;
+  return (
+    <div className={styles.column}>
+      <BackLink href="/my-homes">{homeCardsCopy.back}</BackLink>
+      <h1 className="type-display-mobile">{development}</h1>
+      <ul className={styles.cards}>
+        {cards.map((card) => (
+          <li key={card.id}>
+            <Card card={card} first={card.id === first} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Where the home itself is changed: its listing, if it's on Gaff. */
+const changeAt = (card: HomeCardOnScreen) =>
+  card.isListed ? `/lettings/${card.id}` : `/my-homes/${card.id}`;
 
 /** What a card holds under its words: a day's times, who has signed, or what's left to do. */
 function detailsOf(card: HomeCardOnScreen): ReactNode {
@@ -200,6 +272,27 @@ function actionsOf(card: HomeCardOnScreen, first: boolean): ReactNode {
       </>
     );
   }
+  if (card.primary === 'still_available') {
+    return (
+      <Pair>
+        <form action={stillAvailable.bind(null, card.id)}>
+          <SubmitButton variant={variant} fullWidth>
+            {homeCardsCopy.stillAvailable}
+          </SubmitButton>
+        </form>
+        <ButtonLink href={`/lettings/${card.id}/close`} variant="quiet" fullWidth>
+          {homeCardsCopy.itsLet}
+        </ButtonLink>
+      </Pair>
+    );
+  }
+  if (card.primary === 'see_why') {
+    return (
+      <ButtonLink href={`/lettings/${card.id}/hidden`} variant={variant} fullWidth>
+        {homeCardsCopy.seeWhy}
+      </ButtonLink>
+    );
+  }
   if (card.primary === 'sent_back') {
     return (
       <form action={sentBack.bind(null, card.id)}>
@@ -242,6 +335,10 @@ function actionsOf(card: HomeCardOnScreen, first: boolean): ReactNode {
     ) : card.quiet === 'see_lease' ? (
       <ButtonLink href={lease} variant="quiet" fullWidth>
         {leaseCopy.card.see}
+      </ButtonLink>
+    ) : card.quiet === 'edit' ? (
+      <ButtonLink href={changeAt(card)} variant="quiet" fullWidth>
+        {homeCardsCopy.edit}
       </ButtonLink>
     ) : card.quiet && card.quiet !== 'more' ? (
       <form action={switchTo}>
@@ -303,8 +400,8 @@ function actionsOf(card: HomeCardOnScreen, first: boolean): ReactNode {
         </Pair>
       ) : card.quiet === 'switch_off' ? (
         <Pair>
-          <ButtonLink href={`/my-homes/${card.id}`} variant="quiet" fullWidth>
-            {card.photo ? 'Edit' : 'Add a photo'}
+          <ButtonLink href={changeAt(card)} variant="quiet" fullWidth>
+            {card.photo ? homeCardsCopy.edit : 'Add a photo'}
           </ButtonLink>
           {quiet}
         </Pair>

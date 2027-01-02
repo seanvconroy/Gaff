@@ -177,11 +177,13 @@ describe('A home’s card shows the one thing that needs someone', () => {
     const coming = [day('2027-02-13', [[]])];
     expect(card({ coming, toDecide: 3 })).toMatchObject({
       needsYou: true,
-      title: '3 more people would like to see it',
+      title: '3 people would like to see it',
       primary: 'see_who',
       quiet: 'more',
     });
-    expect(card({ coming, toDecide: 1 }).title).toBe('1 more person would like to see it');
+    expect(card({ coming, toDecide: 1, withoutTime: 1 }).title).toBe(
+      '1 more person would like to see it',
+    );
     const toMark = {
       id: 's1',
       startsAt: new Date('2027-02-06T10:00:00Z'),
@@ -381,5 +383,46 @@ describe('A home’s card, from the lease to the keys', () => {
       toSendBack: { who: 'Ana', amount: '€500' },
     });
     expect(back).toMatchObject({ needsYou: true, primary: 'sent_back' });
+  });
+
+  it('a home on Gaff is asked about only when nothing else needs them, unless it’s come off', () => {
+    const listing = { takenOff: null, stillAvailable: null };
+    const now = new Date('2027-02-01T12:00:00Z');
+    const comesOffOn = new Date('2027-02-04T12:00:00Z');
+    const soon = { ...listing, stillAvailable: { comesOffOn } };
+    const gone = { ...listing, stillAvailable: { comesOffOn: null } };
+    expect(cardFor({ ...on, asked: [], listing }, now)).toMatchObject({
+      pill: 'Answering',
+      title: 'Gaff is answering for this home',
+      needsYou: false,
+    });
+    expect(cardFor({ ...on, listing: soon }, now)).toMatchObject({
+      pill: 'Answering',
+      title: 'Is it still available?',
+      line: 'It comes off Gaff on Thursday 4 February unless you say so.',
+      primary: 'still_available',
+      quiet: 'its_let',
+    });
+    expect(cardFor({ ...on, listing: soon, question: asked() }, now).title).toBe(
+      'Is there parking?',
+    );
+    expect(cardFor({ ...on, listing: gone }, now)).toMatchObject({
+      pill: 'Off Gaff',
+      needsYou: true,
+      primary: 'still_available',
+    });
+    expect(cardFor({ ...on, listing: { ...listing, takenOff: 'decided' } }, now)).toMatchObject({
+      needsYou: true,
+      primary: 'see_why',
+    });
+    expect(cardFor({ ...on, listing: { ...listing, takenOff: 'checking' } }, now)).toMatchObject({
+      needsYou: false,
+      primary: null,
+    });
+    expect(cardFor({ answering: 'off', asked: [], listing }, now)).toMatchObject({
+      line: null,
+      primary: 'switch_on',
+      quiet: 'edit',
+    });
   });
 });

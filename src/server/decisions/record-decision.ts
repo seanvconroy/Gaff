@@ -9,7 +9,7 @@ import { assertNoPersonalData } from '@/domain/record/personal-data';
 import { CONFLICT_MESSAGE, memberAppliedIn } from '@/server/accounts/conflict';
 import type { Member } from '@/server/auth/member';
 import { UserFacingError } from '@/server/errors';
-import { assertMayActOn, requirePermission } from '@/server/team/permissions';
+import { assertMayActOn, type HomesActedOn, requirePermission } from '@/server/team/permissions';
 import { assertStillTheirs, type LandlordVisit } from './landlord-visit';
 
 /**
@@ -30,8 +30,8 @@ export async function recordDecision(
     kind: DecisionKind;
     lettingId: string | null;
     basis: Record<string, unknown>;
-    /** `any`: a home from an enquiry too. Only the new letting side's use cases say it. */
-    homes?: 'added' | 'any';
+    /** Which homes it can be made about: one on the old screens, unless this says otherwise. */
+    homes?: HomesActedOn;
   },
 ): Promise<PersonDecision> {
   assertNoPersonalData(`decision.${input.kind}`, input.basis);

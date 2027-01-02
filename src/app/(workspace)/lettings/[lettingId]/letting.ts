@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
+import { runsOnCards } from '@/domain/lettings/home';
 import { stoppedByConflict } from '@/server/accounts/conflict';
 import { requireMember } from '@/server/auth/member';
 import { getLetting } from '@/server/lettings/queries';
@@ -17,4 +18,11 @@ export async function loadLetting(params: Promise<{ lettingId: string }>) {
   // UX-AC-14: a member who applied for this home as a renter can't open its letting.
   if (await stoppedByConflict(member, lettingId)) redirect('/lettings/yours');
   return { member, ...detail };
+}
+
+/** The same, for a step of the letting itself. One that runs on the cards has no such page. */
+export async function loadStep(params: Promise<{ lettingId: string }>) {
+  const loaded = await loadLetting(params);
+  if (runsOnCards(loaded.letting)) redirect('/my-homes');
+  return loaded;
 }

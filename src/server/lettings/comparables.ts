@@ -17,7 +17,7 @@ export async function recordComparables(
     throw new UserFacingError('Add three comparable rents.');
   }
   await withOrg(member.organisationId, async (tx) => {
-    await assertMayActOn(tx, member, lettingId);
+    await assertMayActOn(tx, member, lettingId, 'listing');
     const [letting] = await tx
       .select({ id: lettings.id })
       .from(lettings)
@@ -65,7 +65,7 @@ export async function recordComparable(
     throw new UserFacingError('There are three comparable rents to add.');
   }
   return withOrg(member.organisationId, async (tx) => {
-    await assertMayActOn(tx, member, lettingId);
+    await assertMayActOn(tx, member, lettingId, 'listing');
     const [letting] = await tx
       .select({ id: lettings.id })
       .from(lettings)

@@ -10,6 +10,8 @@ import { formatRent } from '@/lib/format';
 export const FIRST_LETTER_TEMPLATE = 'first_letter@1';
 export const QUESTION_ANSWERED_TEMPLATE = 'question_answered@1';
 export const VIEWING_ASKED_TEMPLATE = 'viewing_asked@1';
+export const ASKED_ON_GAFF_TEMPLATE = 'asked_on_gaff@1';
+export const CONFIRM_ENQUIRY_TEMPLATE = 'confirm_enquiry@1';
 
 /** Whoever is letting the home, as a renter meets them. */
 export interface LetterFrom {
@@ -99,6 +101,16 @@ function passedOnLine(passed: readonly PassedOn[], person: string): string | nul
   return `I’ve passed your ${passed.length === 1 ? 'question' : 'questions'} on to ${person}, and I’ll come back to you.`;
 }
 
+/** The first email says who's writing: an AI assistant (rule 6). */
+const theAssistant = (from: LetterFrom) =>
+  `I’m Gaff, an AI assistant answering for ${from.owner ? `${from.person}, the owner` : from.person}.`;
+
+const papersIn = (home: LetterHome, pageUrl: string) =>
+  home.papers.map((kind) => ({
+    label: paperLabel(kind),
+    url: `${pageUrl}/papers/${paperPath(kind)}`,
+  }));
+
 /** The first email to everyone who asks about a home, once Gaff is switched on for it. */
 export function firstLetter(input: {
   renterName: string;
@@ -110,22 +122,73 @@ export function firstLetter(input: {
   pageUrl: string;
 }): { subject: string; letter: Letter } {
   const { from } = input;
-  const who = `I’m Gaff, an AI assistant answering for ${from.owner ? `${from.person}, the owner` : from.person}.`;
   return {
     subject: `Yes, it’s still available: ${input.home.address}`,
     letter: {
       ...frame(from, input.home, input.source),
       heading: 'Yes, it’s still available',
       greeting: greeting(input.renterName),
-      lines: [[who, passedOnLine(input.passedOn, from.person)].filter(Boolean).join(' ')],
+      lines: [
+        [theAssistant(from), passedOnLine(input.passedOn, from.person)].filter(Boolean).join(' '),
+      ],
       answers: [...input.answers],
       ask: 'Would you like to see it?',
-      papers: input.home.papers.map((kind) => ({
-        label: paperLabel(kind),
-        url: `${input.pageUrl}/papers/${paperPath(kind)}`,
-      })),
+      papers: papersIn(input.home, input.pageUrl),
       button: { label: 'Ask to view', url: `${input.pageUrl}?view=1` },
       link: { label: 'Ask a question', url: `${input.pageUrl}?ask=1` },
+    },
+  };
+}
+
+/** The first email to someone who asked to view from the home's own page on Gaff. */
+export function askedOnGaff(input: {
+  renterName: string;
+  from: LetterFrom;
+  home: LetterHome;
+  source: DetailsFrom;
+  answers: Letter['answers'];
+  asksMore: boolean;
+  pageUrl: string;
+}): { subject: string; letter: Letter } {
+  const { subject, letter } = viewingAskedFor(input);
+  return {
+    subject,
+    letter: {
+      ...letter,
+      lines: [`${theAssistant(input.from)} ${letter.lines[0]}`],
+      answers: [...input.answers],
+      papers: papersIn(input.home, input.pageUrl),
+    },
+  };
+}
+
+/**
+ * To an email address somebody typed on a home's page: nothing goes any further until its owner
+ * opens it. Nothing they wrote is repeated here, since it may not have been them who wrote it.
+ */
+export function confirmEnquiryLetter(input: {
+  renterName: string;
+  from: LetterFrom;
+  home: LetterHome;
+  /** Gaff answers for this home. Otherwise a person does, and there's no assistant to name. */
+  answering: boolean;
+  pageUrl: string;
+}): { subject: string; letter: Letter } {
+  const { from } = input;
+  return {
+    subject: `Confirm your enquiry: ${input.home.address}`,
+    letter: {
+      ...frame(from, input.home, 'gaff'),
+      heading: 'Confirm your enquiry',
+      greeting: greeting(input.renterName),
+      lines: [
+        ...(input.answering ? [theAssistant(from)] : []),
+        `Confirm within 24 hours and your enquiry goes to ${from.person}. If you didn’t ask, there’s nothing to do.`,
+      ],
+      answers: [],
+      ask: null,
+      button: { label: 'Confirm', url: input.pageUrl },
+      link: null,
     },
   };
 }

@@ -1,5 +1,6 @@
 import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Tx } from '@/db/client';
+import { addedHomes } from '@/db/added-homes';
 import { lettingFacts, operatorQuestions } from '@/db/schema';
 import type { PassedOn } from '@/copy/templates/letters';
 import {
@@ -17,7 +18,10 @@ import {
   saysNothingMore,
   topicOf,
 } from '@/domain/questions/topics';
+import { readMoreFacts } from '@/domain/lettings/more-facts';
+import { answerFromListing } from '@/domain/questions/listed';
 import { formatRent } from '@/lib/format';
+import { factsFor } from '@/server/answers/facts';
 import { recordEvent } from '@/server/record/events';
 import type { AnsweringHome } from './home';
 
@@ -87,7 +91,15 @@ export async function knownAnswerIn(
         ),
       )
       .limit(1);
-    return fact ? { answer: fact.answer, factId: fact.id } : null;
+    if (fact) return { answer: fact.answer, factId: fact.id };
+    const listing = home.isListed ? await listingIn(tx, home.id) : null;
+    const listed =
+      listing &&
+      answerFromListing(topic, {
+        parking: listing.parking,
+        more: readMoreFacts(listing.moreFacts),
+      });
+    return listed ? { answer: listed, factId: null } : null;
   }
   const shared = await tx
     .select({ question: operatorQuestions.question, answer: operatorQuestions.answer })
@@ -103,8 +115,16 @@ export async function knownAnswerIn(
   return same ? { answer: same.answer!, factId: null } : null;
 }
 
+async function listingIn(tx: Tx, lettingId: string) {
+  const [listing] = await tx.select().from(addedHomes).where(eq(addedHomes.id, lettingId));
+  return listing ?? null;
+}
+
 /** Everything the AI may answer from: the home's own record and what has been answered. */
 export async function factsOfHomeIn(tx: Tx, home: AnsweringHome): Promise<Fact[]> {
+  const listing = home.isListed ? await listingIn(tx, home.id) : null;
+  // When viewings are is for the people invited to them.
+  if (listing) return (await factsFor(tx, listing)).filter((fact) => fact.id !== 'core:viewings');
   const { address, monthlyRentCents, berRating } = home.home;
   const added = await tx
     .select({ id: lettingFacts.id, question: lettingFacts.question, answer: lettingFacts.answer })

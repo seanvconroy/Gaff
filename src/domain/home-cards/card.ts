@@ -32,6 +32,16 @@ export interface HomeFacts {
   lease?: LeaseOnCard | null;
   /** An offer came to nothing after money had moved: how much, as far as anyone knows. */
   toSendBack?: { who: string; amount: string | null } | null;
+  /** It's on Gaff too. */
+  listing?: ListingFacts | null;
+}
+
+/** How a home stands on Gaff's own search. */
+export interface ListingFacts {
+  /** Gaff's team took it off: to look at it, or for good. */
+  takenOff: 'checking' | 'decided' | null;
+  /** Nobody has said for a while whether it's still to let, and the day it comes off Gaff. */
+  stillAvailable: { comesOffOn: Date | null } | null;
 }
 
 /** The household a home is offered to, and where their checks have got to. */
@@ -149,9 +159,20 @@ export interface HomeCard {
     | 'add_signed'
     | 'money'
     | 'sent_back'
+    | 'still_available'
+    | 'see_why'
     | null;
   /** `more`: the rest of what can be done is behind the card's menu. */
-  quiet: 'switch_off' | 'not_now' | 'more' | 'see_checks' | 'see_lease' | 'money_in' | null;
+  quiet:
+    | 'switch_off'
+    | 'not_now'
+    | 'more'
+    | 'see_checks'
+    | 'see_lease'
+    | 'money_in'
+    | 'edit'
+    | 'its_let'
+    | null;
   /** The lease its buttons are about. */
   leaseId: string | null;
   /** Who has signed the lease, and who hasn't yet. */
@@ -183,9 +204,11 @@ function whoAsked(asked: readonly string[]): string {
 }
 
 const soFar = (asked: readonly string[]) =>
-  asked.length === 1
-    ? '1 person has asked about it.'
-    : `${asked.length} people have asked about it.`;
+  asked.length === 0
+    ? null
+    : asked.length === 1
+      ? '1 person has asked about it.'
+      : `${asked.length} people have asked about it.`;
 
 const ANSWERING = 'Answering';
 /** The longest question that is read at a glance as a heading. */
@@ -264,11 +287,13 @@ function viewingCard(facts: ViewingFacts, now: Date): Card | null {
       who: who.length > 0 ? who.join(', ') : null,
     })),
   }));
+  const booked = coming.flatMap((day) => day.times).reduce((n, time) => n + time.who.length, 0);
   if (toDecide > 0) {
+    const hasOthers = booked + picking + withoutTime > 0;
     return {
       needsYou: true,
       title:
-        days.length > 0
+        days.length > 0 && hasOthers
           ? `${toDecide === 1 ? '1 more person' : `${toDecide} more people`} would like to see it`
           : `${people(toDecide)} would like to see it`,
       primary: days.length > 0 ? 'see_who' : 'set_viewing',
@@ -278,7 +303,6 @@ function viewingCard(facts: ViewingFacts, now: Date): Card | null {
   }
   const [first] = coming;
   if (first) {
-    const booked = coming.flatMap((day) => day.times).reduce((n, time) => n + time.who.length, 0);
     const line = [
       booked > 0 ? `${booked} booked` : null,
       picking > 0 ? `${picking} picking a time` : null,
@@ -492,6 +516,32 @@ function applyingCard(
   return { now: null, waiting: null };
 }
 
+/** What its place on Gaff needs, or says. Null for a home that isn't on it, or is in order. */
+function listingCard({ takenOff, stillAvailable }: ListingFacts, now: Date): Card | null {
+  if (takenOff) {
+    return {
+      pill: 'Off Gaff',
+      needsYou: takenOff === 'decided',
+      title: takenOff === 'checking' ? 'We’re checking this one' : 'We’ve taken this one off Gaff',
+      line:
+        takenOff === 'checking' ? 'Someone on our team is looking at it. We’ll email you.' : null,
+      primary: takenOff === 'checking' ? null : 'see_why',
+    };
+  }
+  if (!stillAvailable) return null;
+  const { comesOffOn } = stillAvailable;
+  return {
+    ...(comesOffOn ? {} : { pill: 'Off Gaff' }),
+    needsYou: true,
+    title: 'Is it still available?',
+    line: comesOffOn
+      ? `It comes off Gaff on ${formatDate(comesOffOn, now)} unless you say so.`
+      : 'It’s off Gaff until you say so, and nobody new is answered.',
+    primary: 'still_available',
+    quiet: 'its_let',
+  };
+}
+
 export function cardFor(home: HomeFacts, now = new Date()): HomeCard {
   const nothing = {
     needsYou: false,
@@ -537,13 +587,18 @@ export function cardFor(home: HomeFacts, now = new Date()): HomeCard {
     };
   }
   if (home.lease) return { ...nothing, pill: '', ...leaseCard(home.lease, irishToday(now)) };
+  const listing = home.listing ? listingCard(home.listing, now) : null;
+  const isOff = home.listing?.takenOff || home.listing?.stillAvailable?.comesOffOn === null;
+  if (listing && isOff) return { ...nothing, pill: ANSWERING, ...listing };
   if (home.answering === 'off') {
+    if (listing) return { ...nothing, pill: 'Switched off', ...listing };
     return {
       ...nothing,
       pill: 'Switched off',
       title: 'You’re answering this one',
       line: soFar(home.asked),
       primary: 'switch_on',
+      quiet: home.listing ? 'edit' : null,
     };
   }
   if (home.confirming) {
@@ -567,6 +622,8 @@ export function cardFor(home: HomeFacts, now = new Date()): HomeCard {
   const toMark = viewing?.whoCame ? viewing : null;
   const isBusy = viewing && (viewing.needsYou || (viewing.days?.length ?? 0) > 0);
   const card = toMark ?? choosing.now ?? (isBusy ? viewing : null) ?? choosing.waiting ?? viewing;
+  // It can wait for anything that has somebody waiting on it.
+  if (listing && !card?.needsYou) return { ...on, ...listing };
   if (card) return { ...on, quiet: null, ...card };
   const time = home.answered ? quickly(home.answered.seconds) : null;
   return {

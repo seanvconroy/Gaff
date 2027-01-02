@@ -51,6 +51,10 @@ export const applyingCopy = {
   },
   stays: { title: 'You’re on the list', line: 'If the home comes free, we’ll email you.' },
   let: { title: 'This one has been let', line: 'We’ve nothing else to ask you about it.' },
+  withdrawnHome: {
+    title: 'This one isn’t being let now',
+    line: 'We’ve nothing else to ask you about it.',
+  },
   noneChosen: {
     title: 'We can’t offer you this one',
     line: 'The home is being shown to more people.',

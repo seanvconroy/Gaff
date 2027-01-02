@@ -1,5 +1,5 @@
 import { messageArea, renterLine } from '@/domain/lettings/location-visibility';
-import { and, eq, gt, inArray, isNull, ne } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, isNull, ne, notInArray, or } from 'drizzle-orm';
 import { withOrg } from '@/db/client';
 import { addedHomes as lettings } from '@/db/added-homes';
 import {
@@ -16,6 +16,8 @@ import { deletionDateAfterClosing } from '@/domain/retention/retention';
 import { env } from '@/lib/env';
 import { irishToday } from '@/lib/format';
 import type { Member } from '@/server/auth/member';
+import { answeringHomeIn } from '@/server/answering/home';
+import { openLeaseIn } from '@/server/leases/state';
 import { recordDecision } from '@/server/decisions/record-decision';
 import { UserFacingError } from '@/server/errors';
 import { queueMessage } from '@/server/messages/outbox';
@@ -31,9 +33,9 @@ export async function closeLetting(
   member: Member,
   lettingId: string,
   outcome: 'let' | 'withdrawn',
-): Promise<{ told: number; deleteAfter: string }> {
+): Promise<{ told: number; deleteAfter: string; onCards: boolean }> {
   return withOrg(member.organisationId, async (tx) => {
-    await assertMayActOn(tx, member, lettingId);
+    await assertMayActOn(tx, member, lettingId, 'listing');
     const [letting] = await tx
       .select()
       .from(lettings)
@@ -42,6 +44,13 @@ export async function closeLetting(
     if (!letting) throw new UserFacingError('We couldn’t find that letting.');
     if (letting.status !== 'live') {
       throw new UserFacingError('Only a letting that’s taking enquiries can be closed.');
+    }
+    // On the new letting side, a home somebody has been chosen for ends from its card.
+    const home = await answeringHomeIn(tx, lettingId);
+    if (home && (home.offered || home.isLet || (await openLeaseIn(tx, lettingId)))) {
+      throw new UserFacingError(
+        'Somebody has been chosen for this home. Its card says what’s next.',
+      );
     }
     const [organisation] = await tx
       .select({ name: organisations.name })
@@ -56,6 +65,13 @@ export async function closeLetting(
           eq(applications.lettingId, lettingId),
           isNull(applications.personalDataDeletedAt),
           ne(applications.status, 'withdrawn'),
+          // Somebody already told no has heard, unless they asked to stay on the list.
+          home
+            ? or(
+                notInArray(applications.status, ['not_invited', 'not_chosen', 'declined']),
+                isNotNull(applications.staysOnListAt),
+              )
+            : undefined,
         ),
       );
 
@@ -63,6 +79,7 @@ export async function closeLetting(
       member,
       kind: 'close_letting',
       lettingId,
+      homes: 'listing',
       basis: { outcome, applications: people.length, deleteAfter },
     });
     await tx
@@ -71,6 +88,8 @@ export async function closeLetting(
         status: outcome,
         stage: 'close',
         closedAt: new Date(),
+        // Nothing more goes to anyone about it, and its landlord can't choose from it.
+        ...(home ? { answering: 'off' as const } : {}),
         // UX-LS-10: a home's page says it has been let, for 30 days from now.
         ...(outcome === 'let' ? { letAt: new Date() } : {}),
       })
@@ -149,6 +168,6 @@ export async function closeLetting(
       subject: { type: 'decision', id: decision.id },
       data: { decisionId: decision.id, outcome, told: people.length, deleteAfter },
     });
-    return { told: people.length, deleteAfter };
+    return { told: people.length, deleteAfter, onCards: home !== null };
   });
 }

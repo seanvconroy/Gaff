@@ -519,7 +519,7 @@ export async function saveAnswers(
 
     const detail = await lettingDetailIn(tx, id);
     if (!detail) throw new UserFacingError('We couldn’t find that home.');
-    await assertMayActOn(tx, member, id);
+    await assertMayActOn(tx, member, id, 'listing');
     // UX-LP-12: a live home's facts and description can change at any time, and Gaff answers
     // from them as they are from then on. The address and rent are set up once.
     const live = detail.letting.status === 'live';

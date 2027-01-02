@@ -43,7 +43,7 @@ export async function lettingNumbers(
   const { rows } = await withSystem((tx) =>
     tx.execute<Row>(sql`
       with home as (
-        select id from lettings where origin = 'enquiry'
+        select id from lettings where origin = 'enquiry' or answering is not null
       ), happened as (
         select e.* from events e join home on home.id = e.letting_id where ${counted}
       ), renter as (

@@ -5,6 +5,7 @@ import { calledOffLetter, notInvitedLetter, waitingLetter } from '@/copy/templat
 import { type Tx, withOrg } from '@/db/client';
 import { applications, bookings, lettings, viewingSessions, viewingSlots } from '@/db/schema';
 import { toldLine } from '@/domain/enquiries/told';
+import { runsOnCards } from '@/domain/lettings/home';
 import { placesIn, bookableTimes, type ViewingTimes } from '@/domain/viewings/times';
 import { canStillBook, placesFree } from '@/domain/viewings/places';
 import { requireDecision } from '@/domain/decisions/person-decision';
@@ -341,10 +342,10 @@ export async function markWhoCame(
   await withOrg(member.organisationId, async (tx) => {
     await lockHomeIn(tx, lettingId);
     const [home] = await tx
-      .select({ origin: lettings.origin })
+      .select({ origin: lettings.origin, answering: lettings.answering })
       .from(lettings)
       .where(eq(lettings.id, lettingId));
-    if (home?.origin !== 'enquiry') throw notFound();
+    if (!home || !runsOnCards(home)) throw notFound();
     await assertMayActOn(tx, member, lettingId, 'any');
     const places = (await viewingsIn(tx, lettingId)).booked.filter(
       (place) => place.sessionId === sessionId && !place.marked && place.startsAt <= now,

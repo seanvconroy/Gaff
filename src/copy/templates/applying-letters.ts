@@ -95,11 +95,14 @@ export const noneChosenLetter = (to: ViewingLetterTo): Written =>
   });
 
 /** They had been chosen, and the offer has been taken back. */
-export const offerEndedLetter = (to: ViewingLetterTo): Written =>
+export const offerEndedLetter = (to: ViewingLetterTo, hasPaid = false): Written =>
   written(to, {
     subject: `About ${to.home.address}`,
     heading: 'The home is no longer being offered to you',
-    lines: [`If you’d still like it, get in touch with ${to.from.person}.`],
+    lines: [
+      ...(hasPaid ? ['Everything you’ve paid will be sent back to you.'] : []),
+      `If you’d still like it, get in touch with ${to.from.person}.`,
+    ],
   });
 
 /** The home is free again, to everyone who stayed on its list. */

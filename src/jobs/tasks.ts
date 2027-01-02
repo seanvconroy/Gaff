@@ -17,6 +17,9 @@ import { sendMessage } from '@/server/messages/outbox';
 import { checkMailbox, queueMailboxChecks } from '@/server/mailboxes/check';
 import { expireHomeOffer } from '@/server/offers/offer';
 import { sendRtbReminder } from '@/server/tenancy/rtb';
+import { handOverKeys, remindRegister } from '@/server/leases/after';
+import { closeLease, remindLease, sealLease, settleLease } from '@/server/leases/sign';
+import { refreshPriceIndex } from '@/server/rent/price-index';
 import { refreshRegister } from '@/server/register/refresh';
 import { sweepPersonalData } from '@/server/retention/sweep';
 import { sweepDocuments } from '@/server/documents/retention';
@@ -41,6 +44,7 @@ import { env } from '@/lib/env';
 const inboundEmailJob = z.object({ organisationId: z.uuid(), inboundEmailId: z.uuid() });
 const messageJob = z.object({ organisationId: z.uuid(), messageId: z.uuid() });
 const mailboxJob = z.object({ organisationId: z.uuid(), mailboxId: z.uuid() });
+const leaseJob = z.object({ organisationId: z.uuid(), leaseId: z.uuid() });
 const waitingJob = z.object({ organisationId: z.uuid(), waitingEnquiryId: z.uuid() });
 
 /**
@@ -58,6 +62,8 @@ export const CRONTAB = [
   '0 7,8 * * * saved_search_alerts ?fill=1d&jobKey=saved_search_alerts',
   // M49: the sweep that keeps live homes fresh, each morning. Running it twice asks nobody twice.
   '0 9 * * * listing_freshness ?fill=1d&jobKey=listing_freshness',
+  // The Consumer Price Index, after the month's figures come out. Each day, so none is missed.
+  '20 4 * * * price_index_refresh ?fill=1d&jobKey=price_index_refresh',
   // BA-4: the test copy's made-up homes, kept available each day. It does nothing anywhere else.
   '45 2 * * * test_copy_upkeep ?fill=1d&jobKey=test_copy_upkeep',
   // Every connected inbox, each minute. On Vercel the minute tick queues the same.
@@ -217,6 +223,28 @@ export const taskList: TaskList = {
         })
         .parse(payload),
     );
+  },
+  settle_lease: async (payload) => {
+    await settleLease(leaseJob.parse(payload));
+  },
+  seal_lease: async (payload) => {
+    await sealLease(leaseJob.parse(payload));
+  },
+  close_lease: async (payload) => {
+    await closeLease(z.object({ provider: z.string(), ref: z.string() }).parse(payload));
+  },
+  remind_lease: async (payload) => {
+    await remindLease(leaseJob.extend({ round: z.number().int() }).parse(payload));
+  },
+  hand_over_keys: async (payload) => {
+    await handOverKeys(leaseJob.parse(payload));
+  },
+  remind_register: async (payload) => {
+    await remindRegister(leaseJob.parse(payload));
+  },
+  // The Consumer Price Index, which the cap on a rent is worked out from.
+  price_index_refresh: async () => {
+    console.log(`Price index: ${await refreshPriceIndex()} months read.`);
   },
   expire_home_offer: async (payload) => {
     await expireHomeOffer(z.object({ organisationId: z.uuid(), offerId: z.uuid() }).parse(payload));

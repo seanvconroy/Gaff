@@ -26,6 +26,8 @@ export interface AnsweringHome {
   home: LetterHome;
   /** Somebody has been chosen, and it's offered to them. */
   offered: boolean;
+  /** Whoever it was offered to has signed and paid: it's theirs. */
+  isLet: boolean;
 }
 
 const PHOTO_WIDTH = 1200;
@@ -47,6 +49,7 @@ export async function answeringHomeIn(tx: Tx, lettingId: string): Promise<Answer
         addressLine1: lettings.addressLine1,
         monthlyRentCents: lettings.monthlyRentCents,
         berRating: lettings.berRating,
+        letAt: lettings.letAt,
       },
       organisation: organisations,
       lead: users.name,
@@ -91,6 +94,7 @@ export async function answeringHomeIn(tx: Tx, lettingId: string): Promise<Answer
       papers: await papersIn(tx, lettingId),
     },
     offered: (await offeredIn(tx, lettingId)) !== null,
+    isLet: letting.letAt !== null,
   };
 }
 

@@ -18,6 +18,7 @@ import type { LandlordVisit } from '@/server/decisions/landlord-visit';
 import { recordDecision, recordLandlordDecision } from '@/server/decisions/record-decision';
 import { UserFacingError } from '@/server/errors';
 import { closeChecksIn, openChecksIn } from '@/server/home-checks/adults';
+import { endLeaseIn } from '@/server/leases/end';
 import { lockHomeIn } from '@/server/home-viewings/state';
 import { cancelBookingMessages } from '@/server/messages/outbox';
 import { recordEvent } from '@/server/record/events';
@@ -272,6 +273,7 @@ export async function takeBackOffer(member: Member, lettingId: string): Promise<
     const home = await homeToDecide(tx, { member }, lettingId);
     const offered = await offeredIn(tx, lettingId);
     if (!offered) return;
+    const hasPaid = await endLeaseIn(tx, home, { member }, new Date());
     await recordDecision(tx, {
       member,
       kind: 'choose_applicants',
@@ -288,7 +290,7 @@ export async function takeBackOffer(member: Member, lettingId: string): Promise<
       home,
       applicationId: offered,
       kind: 'offer_ended',
-      write: offerEndedLetter,
+      write: (to) => offerEndedLetter(to, hasPaid),
     });
     await openAgainIn(tx, home, { applicationId: offered, by: { member } });
   });

@@ -43,6 +43,7 @@ export const applyingCopy = {
     button: 'Stay on the list',
   },
   stays: { title: 'You’re on the list', line: 'If the home comes free, we’ll email you.' },
+  let: { title: 'This one has been let', line: 'We’ve nothing else to ask you about it.' },
   noneChosen: {
     title: 'We can’t offer you this one',
     line: 'The home is being shown to more people.',

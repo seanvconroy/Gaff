@@ -49,6 +49,22 @@ const schema = z
     STRIPE_SECRET_KEY: z.string().optional(),
     STRIPE_IDENTITY_WEBHOOK_SECRET: z.string().optional(),
     /**
+     * Where the Consumer Price Index comes from, which the cap on a rent is worked out from:
+     * "cso" reads the Central Statistics Office's public figures each night; "none" keeps to the
+     * months Gaff was built with (src/domain/leases/price-index.ts).
+     */
+    PRICE_INDEX: z.enum(['none', 'cso']).default('none'),
+    /**
+     * What a lease is signed with on the new letting side: DocuSeal in the EU, inside Gaff's own
+     * page, or "stand_in", where Gaff's own button signs. Production refuses the stand-in.
+     */
+    SIGNING_PROVIDER: z.enum(['stand_in', 'docuseal']).default('stand_in'),
+    DOCUSEAL_API_KEY: z.string().optional(),
+    /** The email of Gaff's account there, which the screen for placing blanks is opened as. */
+    DOCUSEAL_ACCOUNT_EMAIL: z.string().optional(),
+    /** In the webhook's address. What it says is never believed: the lease is read from DocuSeal. */
+    DOCUSEAL_WEBHOOK_SECRET: z.string().optional(),
+    /**
      * Connecting an Outlook inbox: Gaff's app at Microsoft (docs/deploy.md). Without both, and
      * without the development tools, "Connect Outlook" goes to the forwarding rule.
      */
@@ -303,6 +319,8 @@ const schema = z
         ['SMS_PROVIDER', env.SMS_PROVIDER, 'fake'],
         ['AI_PROVIDER', env.AI_PROVIDER, 'fake'],
         ['IDENTITY_PROVIDER', env.IDENTITY_PROVIDER, 'stand_in'],
+        ['SIGNING_PROVIDER', env.SIGNING_PROVIDER, 'stand_in'],
+        ['PRICE_INDEX', env.PRICE_INDEX, 'none'],
         ['PSRA_REGISTER_SOURCE', env.PSRA_REGISTER_SOURCE, 'sample'],
         ['ADDRESS_SEARCH', env.ADDRESS_SEARCH, 'sample'],
         ['PHOTO_STORE', env.PHOTO_STORE, 'local'],
@@ -368,6 +386,21 @@ const schema = z
             code: 'custom',
             path: [key],
             message: `${key} is required for Stripe Identity`,
+          });
+        }
+      }
+    }
+    if (env.SIGNING_PROVIDER === 'docuseal') {
+      for (const key of [
+        'DOCUSEAL_API_KEY',
+        'DOCUSEAL_ACCOUNT_EMAIL',
+        'DOCUSEAL_WEBHOOK_SECRET',
+      ] as const) {
+        if (!env[key]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: `${key} is required for DocuSeal`,
           });
         }
       }

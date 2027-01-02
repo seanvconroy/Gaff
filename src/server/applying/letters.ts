@@ -16,7 +16,7 @@ import {
 import { householdOf } from '@/server/household/household';
 import { queueMessage } from '@/server/messages/outbox';
 
-const linkTo = async (
+export const linkTo = async (
   tx: Tx,
   input: {
     organisationId: string;
@@ -37,6 +37,8 @@ export async function sendApplyingLetterIn(
     applicationId: string;
     kind: LetterKind;
     to?: 'everyone' | 'applicant' | { memberId: string };
+    /** The wording's version, for letters from another step. */
+    version?: string;
     write: (to: ViewingLetterTo) => Written;
   },
 ): Promise<void> {
@@ -45,7 +47,7 @@ export async function sendApplyingLetterIn(
   const to = input.to ?? 'everyone';
   const shared = {
     kind: input.kind,
-    templateKey: `${input.kind}@${APPLYING_LETTERS_VERSION}`,
+    templateKey: `${input.kind}@${input.version ?? APPLYING_LETTERS_VERSION}`,
     author: 'template' as const,
   };
   if (typeof to === 'string') {

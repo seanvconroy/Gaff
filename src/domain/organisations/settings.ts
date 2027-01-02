@@ -13,12 +13,14 @@ import type { OrganisationKind } from './kinds';
  *   it, so it is the one row an agent has. "Agreement" (Gaff's standard or your own) waits
  *   until an operator's own agreement can be used.
  */
-export type SettingsRowKey = 'enquiries' | 'assistant' | 'income' | 'payment' | 'agency' | 'team';
+export type SettingsRowKey =
+  'enquiries' | 'assistant' | 'income' | 'lease' | 'payment' | 'agency' | 'team';
 
 export const settingsRowHref: Record<SettingsRowKey, string> = {
   enquiries: '/settings/enquiries',
   assistant: '/settings/assistant',
   income: '/settings/income',
+  lease: '/settings/lease',
   payment: '/settings/payment',
   agency: '/settings/agency',
   team: '/settings/team',
@@ -28,10 +30,13 @@ export function settingsRows(input: {
   kind: OrganisationKind;
   role: 'admin' | 'negotiator';
   paymentAccountSet: boolean;
+  /** On the new letting side, where a lease is sent from Gaff. */
+  newLetting?: boolean;
 }): SettingsRowKey[] {
   const team: SettingsRowKey[] = hasTeam(input.kind) ? ['team'] : [];
   if (input.role !== 'admin') return team;
   const rows: SettingsRowKey[] = ['enquiries', 'assistant', 'income'];
+  if (input.newLetting) rows.push('lease');
   if (input.paymentAccountSet) rows.push('payment');
   if (input.kind === 'agency') rows.push('agency');
   return [...rows, ...team];

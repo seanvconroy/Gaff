@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   cardFor,
+  type LeaseOnCard,
   quickly,
   type ApplyingFacts,
   type ViewingFacts,
@@ -30,6 +31,9 @@ describe('A home’s card shows the one thing that needs someone', () => {
       reply: null,
       days: [],
       whoCame: null,
+      leaseId: null,
+      signers: [],
+      jobs: [],
     });
     const title = (names: string[]) => cardFor({ answering: 'waiting', asked: names }).title;
     expect(title(['Priya', 'Tom'])).toBe('Priya and 1 other asked about this home');
@@ -275,11 +279,12 @@ describe('A home’s card shows the one thing that needs someone', () => {
         needsYou: true,
         title: 'Ana and Luís are ready',
         line: 'Every check is back.',
-        primary: 'see_checks',
+        primary: 'send_lease',
       });
       expect(choosing({ offered: { ...ready, who: 'Ana', worthChecking: true } })).toMatchObject({
         title: 'Ana is ready',
         line: 'Something is worth checking.',
+        primary: 'see_checks',
       });
       expect(choosing({ offered: { ...offered, needsOwnId: true } })).toMatchObject({
         needsYou: true,
@@ -295,5 +300,86 @@ describe('A home’s card shows the one thing that needs someone', () => {
       });
       expect(choosing({ noneChosen: true }).title).toBe('Nobody was chosen');
     });
+  });
+});
+
+describe('A home’s card, from the lease to the keys', () => {
+  const lease: LeaseOnCard = {
+    id: 'l',
+    who: 'Ana and Luís',
+    onPaper: false,
+    isMyTurn: false,
+    isSigned: false,
+    saidPaid: false,
+    askedToday: false,
+    hasPart: false,
+    left: '€4,300',
+    isPaid: false,
+    hasKeys: false,
+    startDate: '2027-02-01',
+    signers: [
+      { name: 'Ana Silva', hasSigned: true },
+      { name: 'Declan Roche', hasSigned: false },
+    ],
+    jobs: [],
+  };
+  const card = (over: Partial<LeaseOnCard>) => cardFor({ ...on, lease: { ...lease, ...over } });
+
+  it('waits quietly while it’s out, and asks for a signature only at their turn', () => {
+    expect(card({})).toMatchObject({
+      needsYou: false,
+      title: 'Out for signing',
+      primary: null,
+      signers: lease.signers,
+    });
+    expect(card({ isMyTurn: true })).toMatchObject({
+      needsYou: true,
+      title: 'Your turn to sign',
+      line: 'Ana and Luís have signed.',
+      primary: 'sign_lease',
+    });
+    expect(card({ onPaper: true })).toMatchObject({ needsYou: true, primary: 'add_signed' });
+  });
+
+  it('asks about the money once they say it’s sent, and again tomorrow if it isn’t in', () => {
+    const signed = { isSigned: true };
+    expect(card(signed)).toMatchObject({ needsYou: false, quiet: 'money_in', primary: null });
+    expect(card({ ...signed, saidPaid: true })).toMatchObject({
+      needsYou: true,
+      title: 'Has €4,300 arrived?',
+      line: 'Ana says it’s on the way. The keys wait until it’s in.',
+      primary: 'money',
+    });
+    expect(card({ ...signed, saidPaid: true, askedToday: true }).needsYou).toBe(false);
+    expect(card({ ...signed, saidPaid: true, hasPart: true, left: '€2,150' }).title).toBe(
+      'Has the other €2,150 arrived?',
+    );
+  });
+
+  it('is let once the money is in, and the jobs left are on it', () => {
+    const paid = { isSigned: true, saidPaid: true, isPaid: true };
+    expect(card(paid)).toMatchObject({
+      needsYou: false,
+      pill: 'Let',
+      title: 'It’s let',
+      line: 'Ana and Luís get the keys on Monday 1 February.',
+    });
+    const jobs = [{ job: 'register' as const, due: '2020-01-01' }];
+    expect(card({ ...paid, hasKeys: true, jobs })).toMatchObject({
+      needsYou: true,
+      line: 'Ana and Luís have the keys.',
+      jobs,
+    });
+  });
+
+  it('goes on whether or not Gaff is answering, and money owed back comes first', () => {
+    const off = cardFor({ answering: 'off', asked: [], lease: { ...lease, isMyTurn: true } });
+    expect(off.primary).toBe('sign_lease');
+    const back = cardFor({
+      answering: 'off',
+      asked: [],
+      toSendBack: { who: 'Ana', amount: '€500' },
+    });
+    expect(back).toMatchObject({ needsYou: true, primary: 'sent_back' });
   });
 });

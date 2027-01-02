@@ -47,6 +47,7 @@ import { FormActions, formClass } from '@/ui/Form';
 import { Gallery } from '@/ui/Gallery';
 import { Households } from '@/ui/Households';
 import { CheckRowsExample } from './CheckRowsExample';
+import { RowsExample } from './RowsExample';
 import { HomeCard, HomeGrid } from '@/ui/HomeCard';
 import { Card, CardHeader } from '@/ui/Layout';
 import { Marked } from '@/ui/Marked';
@@ -1269,6 +1270,9 @@ export default function ComponentsPage() {
             </Example>
             <Example label="What came back about a household: back, worth checking, to come">
               <CheckRowsExample />
+            </Example>
+            <Example label="A lease: who has signed, what’s left to do, answers to copy">
+              <RowsExample />
             </Example>
             <Example label="A file with a name of its own">
               <FileSlot

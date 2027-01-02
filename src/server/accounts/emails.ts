@@ -18,6 +18,7 @@ import {
   signInChangedEmail,
   signInRefusedEmail,
 } from '@/copy/account-emails';
+import { accountChangedTeamEmail } from '@/copy/templates/lease-letters';
 import { layOutGaffEmail } from '@/copy/email-layout';
 import { stillAvailableEmail } from '@/copy/freshness';
 import { hiddenReasons } from '@/copy/trust';
@@ -82,6 +83,12 @@ export const accountEmailJob = z.discriminatedUnion('kind', [
     memberUserId: z.uuid(),
     adminUserId: z.uuid(),
     handedOver: z.number().int().min(0),
+  }),
+  /** The account tenants pay into changed. To everyone at the agency, whoever changed it. */
+  z.object({
+    kind: z.literal('payment_account_changed'),
+    organisationId: z.uuid(),
+    userId: z.string().min(1),
   }),
   /** An inbox: its IT person approved Gaff, or it stopped letting Gaff in. To who connected it. */
   z.object({
@@ -157,7 +164,8 @@ export const accountEmailJob = z.discriminatedUnion('kind', [
 ]);
 export type AccountEmailJob = z.infer<typeof accountEmailJob> | TrustEmailJob;
 
-async function send(to: string, email: AccountEmail, key: string): Promise<void> {
+/** One email to somebody who runs an agency, laid out as all of Gaff's own are. */
+export async function send(to: string, email: AccountEmail, key: string): Promise<void> {
   const laidOut = layOutGaffEmail({
     subject: email.subject,
     body: email.text,
@@ -214,6 +222,31 @@ async function sendMailboxEmail(
       person.email,
       email,
       `account-${job.kind}-${job.mailboxId}-${mailbox.closedAt?.getTime() ?? 0}-${person.id}`,
+    );
+  }
+}
+
+async function sendPaymentAccountChanged(
+  job: { organisationId: string; userId: string },
+  app: string,
+  key: string,
+): Promise<void> {
+  const team = await withOrg(job.organisationId, (tx) =>
+    tx
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(memberships)
+      .innerJoin(users, eq(users.id, memberships.userId))
+      .where(eq(memberships.organisationId, job.organisationId)),
+  );
+  const by = team.find((each) => each.id === job.userId);
+  for (const person of team) {
+    await send(
+      person.email,
+      accountChangedTeamEmail({
+        by: by ? shownName(by) : 'Someone on your team',
+        settingsUrl: `${app}/settings/payment`,
+      }),
+      `account-payment_account_changed-${key}-${person.id}`,
     );
   }
 }
@@ -276,6 +309,10 @@ export async function sendAccountEmail(payload: unknown, attemptKey = ''): Promi
       }),
       `account-profile_unused-${job.userId}-${job.deleteOn}`,
     );
+    return;
+  }
+  if (job.kind === 'payment_account_changed') {
+    await sendPaymentAccountChanged(job, app, attemptKey);
     return;
   }
   if (job.kind === 'mailbox_approved' || job.kind === 'mailbox_closed') {

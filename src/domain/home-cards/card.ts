@@ -1,5 +1,6 @@
-import { formatDate, formatTime, formatTimeRange } from '@/lib/format';
+import { formatDate, formatTime, formatTimeRange, irishToday } from '@/lib/format';
 import type { Answering } from '@/domain/lettings/home';
+import type { LeaseJob } from '@/domain/leases/lease';
 import { isAboutTheHome, isYesOrNo } from '@/domain/questions/topics';
 
 /** Something a renter asked, or a renter our email didn't reach: it waits for a person. */
@@ -28,6 +29,9 @@ export interface HomeFacts {
   answered?: { who: string; seconds: number } | null;
   viewings?: ViewingFacts | null;
   applying?: ApplyingFacts | null;
+  lease?: LeaseOnCard | null;
+  /** An offer came to nothing after money had moved: how much, as far as anyone knows. */
+  toSendBack?: { who: string; amount: string | null } | null;
 }
 
 /** The household a home is offered to, and where their checks have got to. */
@@ -65,6 +69,30 @@ export interface ApplyingFacts {
   asked: boolean;
   /** Our email to them failed. */
   unreached: boolean;
+}
+
+/** A lease, from "Send the lease" until everything about it is done. */
+export interface LeaseOnCard {
+  id: string;
+  /** "Ana and Luís". */
+  who: string;
+  onPaper: boolean;
+  signers: Array<{ name: string; hasSigned: boolean }>;
+  /** Whoever is looking signs for the home, and every renter has. */
+  isMyTurn: boolean;
+  isSigned: boolean;
+  /** "Ana" says it's on its way. */
+  saidPaid: boolean;
+  /** "Not yet" was pressed today, so nobody is asked again until tomorrow. */
+  askedToday: boolean;
+  /** What still has to arrive, and whether some of it has. */
+  left: string;
+  hasPart: boolean;
+  isPaid: boolean;
+  startDate: string;
+  hasKeys: boolean;
+  /** Still to do, with the day each is due. */
+  jobs: Array<{ job: LeaseJob; due: string }>;
 }
 
 /** One day's viewings: each time, and who has it. */
@@ -116,9 +144,20 @@ export interface HomeCard {
     | 'own_id'
     | 'check_id'
     | 'see_checks'
+    | 'send_lease'
+    | 'sign_lease'
+    | 'add_signed'
+    | 'money'
+    | 'sent_back'
     | null;
   /** `more`: the rest of what can be done is behind the card's menu. */
-  quiet: 'switch_off' | 'not_now' | 'more' | 'see_checks' | null;
+  quiet: 'switch_off' | 'not_now' | 'more' | 'see_checks' | 'see_lease' | 'money_in' | null;
+  /** The lease its buttons are about. */
+  leaseId: string | null;
+  /** Who has signed the lease, and who hasn't yet. */
+  signers: Array<{ name: string; hasSigned: boolean }>;
+  /** What's left to do about it, each a page of its own. */
+  jobs: Array<{ job: LeaseJob; due: string }>;
   /** There are applications to look at, whatever else the card says. */
   hasApplications: boolean;
   /** The viewings coming up. */
@@ -297,7 +336,8 @@ function offeredCard(offered: OfferedTo): Card {
       needsYou: true,
       title: `${who} ${/ and /.test(who) ? 'are' : 'is'} ready`,
       line: worthChecking ? 'Something is worth checking.' : 'Every check is back.',
-      primary: 'see_checks',
+      primary: worthChecking ? 'see_checks' : 'send_lease',
+      quiet: worthChecking ? null : 'see_checks',
     };
   }
   return {
@@ -310,6 +350,73 @@ function offeredCard(offered: OfferedTo): Card {
       .join(' '),
     quiet: 'see_checks',
   };
+}
+
+const are = (who: string, many: string, one: string) => (/ and /.test(who) ? many : one);
+
+/** From "Out for signing" to "It's let". One thing at a time, and the jobs under it. */
+function leaseCard(lease: LeaseOnCard, today: string): Card {
+  const { who, left, jobs, signers } = lease;
+  const [asked] = who.split(/, | and /);
+  if (lease.isPaid) {
+    const soon = new Date(Date.parse(`${today}T00:00:00Z`) + 7 * 86_400_000);
+    return {
+      needsYou: lease.hasKeys && jobs.some((each) => each.due <= soon.toISOString().slice(0, 10)),
+      pill: 'Let',
+      title: 'It’s let',
+      line: lease.hasKeys
+        ? `${who} ${are(who, 'have', 'has')} the keys.`
+        : `${who} ${are(who, 'get', 'gets')} the keys on ${formatDate(lease.startDate)}.`,
+      jobs,
+      quiet: 'see_lease',
+    };
+  }
+  if (lease.isSigned) {
+    const shared = { pill: 'Signed', jobs };
+    if (!lease.saidPaid) {
+      return {
+        ...shared,
+        title: 'Everyone has signed',
+        line: `${who} ${are(who, 'have', 'has')} been told how to pay.`,
+        quiet: 'money_in',
+      };
+    }
+    if (lease.askedToday) {
+      return {
+        ...shared,
+        title: `Waiting for ${left}`,
+        line: 'We’ll ask you again tomorrow.',
+        quiet: 'money_in',
+      };
+    }
+    return {
+      ...shared,
+      needsYou: true,
+      title: lease.hasPart ? `Has the other ${left} arrived?` : `Has ${left} arrived?`,
+      line: `${asked} says it’s on the way. The keys wait until it’s in.`,
+      primary: 'money',
+    };
+  }
+  const out = { pill: 'Lease sent', jobs };
+  if (lease.onPaper) {
+    return {
+      ...out,
+      needsYou: true,
+      title: 'Sign it together',
+      line: 'Print it, and add the signed copy once everyone has.',
+      primary: 'add_signed',
+    };
+  }
+  if (lease.isMyTurn) {
+    return {
+      ...out,
+      needsYou: true,
+      title: 'Your turn to sign',
+      line: `${who} ${are(who, 'have', 'has')} signed.`,
+      primary: 'sign_lease',
+    };
+  }
+  return { ...out, title: 'Out for signing', signers, quiet: 'see_lease' };
 }
 
 const listed = (names: readonly string[]) =>
@@ -394,6 +501,9 @@ export function cardFor(home: HomeFacts, now = new Date()): HomeCard {
     reply: null,
     days: [],
     whoCame: null,
+    leaseId: home.lease?.id ?? null,
+    signers: [],
+    jobs: [],
     hasApplications: (home.applying?.applied ?? 0) > 0,
   };
   if (home.answering === 'waiting') {
@@ -415,6 +525,18 @@ export function cardFor(home: HomeFacts, now = new Date()): HomeCard {
       needsYou: true,
     };
   }
+  if (home.toSendBack) {
+    const { who, amount } = home.toSendBack;
+    return {
+      ...nothing,
+      pill: ANSWERING,
+      needsYou: true,
+      title: amount ? `Send ${who} back ${amount}` : `Did anything arrive from ${who}?`,
+      line: amount ? 'It didn’t go ahead, so it all goes back.' : 'If it did, it all goes back.',
+      primary: 'sent_back',
+    };
+  }
+  if (home.lease) return { ...nothing, pill: '', ...leaseCard(home.lease, irishToday(now)) };
   if (home.answering === 'off') {
     return {
       ...nothing,

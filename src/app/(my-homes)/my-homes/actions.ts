@@ -5,6 +5,7 @@ import { formValues, invalid, type FormState } from '@/lib/forms';
 import { answerQuestion, closeQuestion } from '@/server/answering/answer';
 import { requireMember } from '@/server/auth/member';
 import { UserFacingError } from '@/server/errors';
+import { confirmMoney, moneyNotYet, moneyWentBack } from '@/server/leases/money';
 import { markWhoCame } from '@/server/home-viewings/arrange';
 import { sayWhichHome, setAnswering, setAnswersNewHomes } from '@/server/home-cards/cards';
 
@@ -82,4 +83,20 @@ export async function whoCame(
 ): Promise<void> {
   const member = await requireMember();
   await then(() => markWhoCame(member, lettingId, sessionId, formData.getAll('came').map(String)));
+}
+
+/** "Yes, it's in", which opens the keys, or "Not yet", and we ask again tomorrow. */
+export async function money(lettingId: string, leaseId: string, formData: FormData): Promise<void> {
+  const member = await requireMember();
+  await then(() =>
+    formData.get('money') === 'in'
+      ? confirmMoney(member, lettingId, leaseId)
+      : moneyNotYet(member, lettingId, leaseId, null),
+  );
+}
+
+/** It came to nothing, and whatever they had paid has gone back. */
+export async function sentBack(lettingId: string): Promise<void> {
+  const member = await requireMember();
+  await then(() => moneyWentBack(member, lettingId));
 }

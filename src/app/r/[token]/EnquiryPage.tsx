@@ -23,16 +23,19 @@ import {
 } from '@/lib/format';
 import type { HomePage } from '@/server/answering/page';
 import { signInProviderModes } from '@/server/auth/auth';
+import type { RenterLeasePage } from '@/server/leases/pages';
 import { AnswerList } from '@/ui/AnswerList';
 import { AskSheet } from '@/ui/AskSheet';
 import { ButtonLink, buttonProps } from '@/ui/Button';
 import { EnquiryFrame, Told } from '@/ui/EnquiryFrame';
 import { SubmitButton } from '@/ui/SubmitButton';
+import { frameFrom } from '../../_frame/from';
 import { stayAction, withdrawAction } from './applying-actions';
 import { AnotherDay } from './_enquiry/AnotherDay';
 import { Apply } from './_enquiry/Apply';
 import { Checks, type ChecksOnPage, checksTitle } from './_enquiry/Checks';
 import { ChangeTold } from './_enquiry/ChangeTold';
+import { leaseSays, ToLease } from './_enquiry/LeaseSays';
 import { KeepProfile } from './_enquiry/KeepProfile';
 import styles from './_enquiry/enquiry.module.css';
 import { Leave } from './_enquiry/Leave';
@@ -68,6 +71,7 @@ export function EnquiryPage({
   offersProfile,
   kept,
   checks,
+  lease,
 }: {
   token: string;
   page: HomePage;
@@ -82,31 +86,24 @@ export function EnquiryPage({
   kept: 'yes' | 'no' | null;
   /** Their checks, once the home is offered to them. */
   checks: ChecksOnPage | null;
+  /** Their lease, from the day it's sent. */
+  lease: RenterLeasePage | null;
 }) {
   const { home, answers, viewing, applying } = page;
   const { from } = home;
   const { address } = home.home;
-  const who = [from.name, from.licence ? `PSRA ${from.licence}` : null].filter(Boolean).join(', ');
   const ask = <AskSheet ask={askAction.bind(null, token)} startsOpen={asking} />;
   const told = answers.map((each) => <Told key={each.question} {...each} />);
   const shared = {
-    from: {
-      name: from.name,
-      logo: from.logo,
-      privacyUrl: from.privacyUrl,
-      small: from.phone ? (
-        <>
-          {who}, <a href={`tel:${from.phone.replace(/[^\d+]/g, '')}`}>{from.phone}</a>
-        </>
-      ) : (
-        `${who}. ${copy.replyToReach}`
-      ),
-    },
+    from: frameFrom(from),
     photo: home.home.photo,
   };
   if (applying.standing) {
     const { at } = applying.standing;
-    const step = { applied: 2, offered: 3 }[at as 'applied' | 'offered'];
+    const isLease = at === 'offered' && lease !== null;
+    const step = isLease
+      ? { sign: 4, signed: 4, pay: 5, said_paid: 5, keys: undefined }[lease.lease.standing.at]
+      : { applied: 2, offered: 3 }[at as 'applied' | 'offered'];
     const says = sayApplying(applying.standing);
     return (
       <EnquiryFrame
@@ -126,6 +123,9 @@ export function EnquiryPage({
         {told}
       </EnquiryFrame>
     );
+  }
+  if (home.isLet) {
+    return <EnquiryFrame {...shared} address={address} {...applyingCopy.let} />;
   }
   if (!viewing) {
     const kept = toldLine(fromProfile, irishToday(), { sayNoPets: true });
@@ -319,6 +319,18 @@ export function EnquiryPage({
           action: leave('applied'),
         };
       case 'offered':
+        if (lease) {
+          return {
+            ...leaseSays(lease),
+            body,
+            action: (
+              <>
+                <ToLease token={token} page={lease} />
+                {isMember || lease.lease.allSigned ? null : leave('offered')}
+              </>
+            ),
+          };
+        }
         return {
           ...(checks ? checksTitle(checks) : applyingCopy.offered),
           body: (
@@ -330,6 +342,7 @@ export function EnquiryPage({
           action: leave('offered'),
         };
       case 'someone_else':
+        if (page.home.isLet) return applyingCopy.let;
         return standing.stays
           ? applyingCopy.stays
           : {

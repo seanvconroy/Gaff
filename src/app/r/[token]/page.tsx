@@ -10,6 +10,7 @@ import { papersFor } from '@/server/home-checks/papers';
 import { emailBehind, mayKeepId, renterChecksFor } from '@/server/home-checks/renter';
 import { keptIdentityOf } from '@/server/identity/kept';
 import { keepQuestionFor } from '@/server/identity/renter';
+import { renterLeaseFor } from '@/server/leases/pages';
 import { inboxHint } from '@/server/renter/gate';
 import type { RenterModel } from '@/server/renter/model';
 import { personOnRenterPage } from '@/server/renter/person';
@@ -128,6 +129,7 @@ export default async function RenterPage({
         offersProfile={next === 'profile' && !person}
         kept={kept === 'yes' || kept === 'no' ? kept : null}
         checks={await checksOnPage(token, q)}
+        lease={await renterLeaseFor(token)}
       />
     );
   }

@@ -5,6 +5,7 @@ import { DECISIONS_SHOWN } from '@/domain/landlord/owner-page';
 import { lettingParts, partReached } from '@/domain/lettings/parts';
 import { landlordChoiceFor } from '@/server/applying/landlord';
 import { landlordView, type OwnerStep } from '@/server/landlord/view';
+import { landlordLeaseFor } from '@/server/leases/pages';
 import { Disclosure } from '@/ui/Disclosure';
 import { Outcome } from '@/ui/Outcome';
 import { PrivateFrame } from '@/ui/PrivateFrame';
@@ -30,7 +31,9 @@ export const dynamic = 'force-dynamic';
 export default async function LandlordPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const choice = await landlordChoiceFor(token);
-  if (choice) return <LandlordChoice token={token} page={choice} />;
+  if (choice) {
+    return <LandlordChoice token={token} page={choice} lease={await landlordLeaseFor(token)} />;
+  }
   const now = new Date();
   const view = await landlordView(token, now);
   if (!view) {

@@ -14,6 +14,14 @@ export type TaskName =
   /** The new letting side: six days and no answer, and whoever still has checks to do. */
   | 'home_reference_overdue'
   | 'remind_checks'
+  /** A lease: read who has signed, keep the sealed copy, let a dead one go, and the keys. */
+  | 'settle_lease'
+  | 'seal_lease'
+  | 'close_lease'
+  | 'remind_lease'
+  | 'hand_over_keys'
+  | 'remind_register'
+  | 'price_index_refresh'
   | 'expire_home_offer'
   | 'rtb_reminder'
   | 'send_account_email'

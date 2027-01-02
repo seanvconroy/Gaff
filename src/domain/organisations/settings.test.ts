@@ -38,4 +38,12 @@ describe('UX-ST-1: Settings is a list of rows, each its own page', () => {
     expect(Object.keys(settingsRowHref)).not.toContain('usual');
     for (const row of all) expect(settingsRowHref[row]).toBe(`/settings/${row}`);
   });
+
+  it('an admin on the new letting side has a row for the lease their homes use', () => {
+    const rows = (role: 'admin' | 'negotiator', newLetting: boolean) =>
+      settingsRows({ kind: 'agency', role, paymentAccountSet: true, newLetting });
+    expect(rows('admin', true)).toContain('lease');
+    expect(rows('admin', false)).not.toContain('lease');
+    expect(rows('negotiator', true)).not.toContain('lease');
+  });
 });

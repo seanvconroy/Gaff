@@ -1,3 +1,4 @@
+import { RENT_RULES } from '@/domain/leases/rent';
 import { z } from 'zod';
 import type { Tx } from '@/db/client';
 import { events } from '@/db/schema';
@@ -464,6 +465,15 @@ export const eventCatalogue = {
       'landlord_choice',
       'checks_reminder',
       'reference_missing',
+      'lease_ready',
+      'lease_reminder',
+      'lease_turn',
+      'lease_signed',
+      'account_changed',
+      'money_in',
+      'welcome',
+      'page_added',
+      'home_let',
       'first_reply',
       'answer',
       'operator_answer',
@@ -574,6 +584,47 @@ export const eventCatalogue = {
     by: z.enum(['renter', 'person']),
     backOnList: z.number().int().min(0),
   }),
+  /** The new letting side: a lease went out, somebody signed, and everyone has. */
+  'lease.sent': z.object({
+    leaseId: z.uuid(),
+    renters: z.number().int().min(1),
+    landlords: z.number().int().min(1),
+    /** It takes the place of one that was out already. */
+    replaces: z.boolean(),
+    onPaper: z.boolean(),
+    rentCents: z.number().int(),
+    depositCents: z.number().int(),
+    /** What the rent was held to (src/domain/leases/rent.ts), and the rules it was read by. */
+    rentBasis: z.enum(['not_let', 'within', 'free']),
+    rentRules: z.literal(RENT_RULES),
+  }),
+  'lease.signed': z.object({
+    leaseId: z.uuid(),
+    signerId: z.uuid(),
+    party: z.enum(['renter', 'landlord', 'agent']),
+    decisionId: z.uuid().nullable(),
+  }),
+  'lease.completed': z.object({ leaseId: z.uuid(), onPaper: z.boolean() }),
+  'lease.ended': z.object({ leaseId: z.uuid(), owesRefund: z.boolean() }),
+  /** Somebody opened a lease or one of the papers kept with it. */
+  'lease.opened': z.object({
+    leaseId: z.uuid(),
+    kind: z.enum(['signed', 'unsigned', 'notice', 'calculator', 'comparables', 'form']),
+  }),
+  /** They say it's on its way; some of it has come; it's all in; it has gone back in full. */
+  'lease.payment': z.object({
+    leaseId: z.uuid(),
+    step: z.enum(['said_paid', 'not_yet', 'part', 'received', 'refunded', 'account_checked']),
+  }),
+  'lease.job_done': z.object({
+    leaseId: z.uuid(),
+    job: z.enum(['notice', 'pack', 'register', 'advert']),
+  }),
+  'lease.keys': z.object({ leaseId: z.uuid() }),
+  /** Everything about it is done, and the home leaves the letter's list. */
+  'lease.finished': z.object({ leaseId: z.uuid() }),
+  'landlord.authority_added': z.object({ landlordId: z.uuid() }),
+  'settings.own_lease': z.object({ step: z.enum(['added', 'ready', 'removed']) }),
   /** R17: a person chose the preferred applicant and maybe a backup (a 'choose_applicants' decision). */
   'applicants.chosen': z.object({
     decisionId: z.uuid(),

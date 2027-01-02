@@ -21,7 +21,7 @@ export interface LandlordDetails {
   email: string;
 }
 
-const ownersIn = (tx: Tx, lettingId: string) =>
+export const ownersIn = (tx: Tx, lettingId: string) =>
   tx
     .select({ id: landlords.id, name: landlords.name, email: landlords.email })
     .from(homeLandlords)
@@ -188,7 +188,7 @@ const detailsSchema = z.object({
 });
 
 /** What was typed, or the field to put right: `name`, `email`, `name2` or `email2`. */
-function readLandlords(typed: readonly LandlordDetails[]): LandlordDetails[] {
+export function readLandlords(typed: readonly LandlordDetails[]): LandlordDetails[] {
   return typed.map((each, i) => {
     const parsed = detailsSchema.safeParse(each);
     if (parsed.success) return parsed.data;
@@ -239,7 +239,7 @@ export async function sendToLandlord(
 }
 
 /** Who owns the home, from now on. Somebody taken off it has no page to choose from any more. */
-async function setOwnersIn(
+export async function setOwnersIn(
   tx: Tx,
   member: Member,
   lettingId: string,

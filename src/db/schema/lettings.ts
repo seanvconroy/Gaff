@@ -54,6 +54,12 @@ export const landlords = pgTable(
     name: text().notNull(),
     email: text().notNull(),
     phone: text(),
+    /** As it's written on a lease, which has to give it. Asked once, for their first. */
+    address: text(),
+    /** Their written authority for the agent to sign a lease for them, if they've given one. */
+    authorityKey: text(),
+    authorityType: text(),
+    authorityAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
   },
   () => [tenantPolicy()],

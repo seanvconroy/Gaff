@@ -33,7 +33,8 @@ export function FileSlot({
   failed: string;
   /** Sends the file, in a form's `file` field. Null, or what was wrong with it. */
   add: (data: FormData) => Promise<string | null>;
-  remove: () => Promise<void>;
+  /** Left out where a file can be changed but not taken away. */
+  remove?: () => Promise<void>;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -72,7 +73,7 @@ export function FileSlot({
           }}
         />
         <div className={styles.buttons}>
-          {href ? (
+          {href && remove ? (
             <Button
               variant="quiet"
               disabled={busy}

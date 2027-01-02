@@ -34,6 +34,16 @@ export type OutboundKind =
   /** The checks: still to do, and a referee who can't or didn't answer. */
   | 'checks_reminder'
   | 'reference_missing'
+  /** The lease, paying, the keys, and everyone still on the list once it's let. */
+  | 'lease_ready'
+  | 'lease_reminder'
+  | 'lease_turn'
+  | 'lease_signed'
+  | 'account_changed'
+  | 'money_in'
+  | 'welcome'
+  | 'page_added'
+  | 'home_let'
   | 'first_reply'
   | 'answer'
   | 'operator_answer'

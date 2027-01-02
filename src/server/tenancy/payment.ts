@@ -14,6 +14,7 @@ import { createAccessLink } from '@/server/access/links';
 import { ConfirmationNeeded, spendConfirmation, type Confirmation } from '@/server/auth/confirm';
 import type { Member } from '@/server/auth/member';
 import { UserFacingError } from '@/server/errors';
+import { accountChangedIn } from '@/server/leases/money';
 import { assertMayActOn, requirePermission } from '@/server/team/permissions';
 import { queueMessage } from '@/server/messages/outbox';
 import { recordEvent } from '@/server/record/events';
@@ -50,10 +51,21 @@ export async function setPaymentAccount(
         'change_payment_account',
         member.userId,
       );
+      const [before] = await tx
+        .select({ iban: organisations.paymentIban })
+        .from(organisations)
+        .where(eq(organisations.id, member.organisationId));
       await tx
         .update(organisations)
-        .set({ paymentAccountName: parsed.data.accountName, paymentIban: parsed.data.iban })
+        .set({
+          paymentAccountName: parsed.data.accountName,
+          paymentIban: parsed.data.iban,
+          paymentAccountChangedAt: new Date(),
+        })
         .where(eq(organisations.id, member.organisationId));
+      if (before?.iban && before.iban !== parsed.data.iban && member.newLettingSince) {
+        await accountChangedIn(tx, member);
+      }
       await recordEvent(tx, {
         organisationId: member.organisationId,
         actor: { type: 'person', userId: member.userId },

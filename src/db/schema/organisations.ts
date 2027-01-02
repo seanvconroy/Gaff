@@ -95,6 +95,10 @@ export const organisations = pgTable(
     /** R23: where the deposit and first month's rent are paid: the operator's own account. */
     paymentAccountName: text(),
     paymentIban: text(),
+    /** When it last changed, so nobody part of the way through paying is shown a new one. */
+    paymentAccountChangedAt: timestamp({ withTimezone: true }),
+    /** An owner letting their own home: their address as it's written on a lease. Asked once. */
+    postalAddress: text(),
     /**
      * Q43: a number renters can call, for anyone who'd rather ring. The lister's own: an
      * agency's office, or a private landlord's (so it is personal data: never in an event, a

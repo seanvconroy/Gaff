@@ -1,3 +1,4 @@
+import { ALREADY_LET_TEMPLATE, alreadyLetLetter } from '@/copy/templates/lease-letters';
 import { and, asc, desc, eq, isNull, notExists, sql } from 'drizzle-orm';
 import { ALREADY_OFFERED_TEMPLATE, alreadyOfferedLetter } from '@/copy/templates/applying-letters';
 import {
@@ -72,6 +73,14 @@ export type LetterKind = Extract<
   | 'available_again'
   | 'checks_reminder'
   | 'reference_missing'
+  | 'lease_ready'
+  | 'lease_reminder'
+  | 'lease_signed'
+  | 'account_changed'
+  | 'money_in'
+  | 'welcome'
+  | 'page_added'
+  | 'home_let'
 >;
 
 export async function queueLetter(
@@ -131,6 +140,15 @@ export async function sendFirstLetterIn(
     .where(and(eq(messages.applicationId, applicationId), eq(messages.kind, 'first_letter')))
     .limit(1);
   if (already) return false;
+  if (home.isLet) {
+    await queueLetter(tx, application, {
+      kind: 'first_letter',
+      templateKey: ALREADY_LET_TEMPLATE,
+      author: 'template',
+      written: alreadyLetLetter(await letterParts(tx, home, application)),
+    });
+    return true;
+  }
   if (home.offered) {
     await queueLetter(tx, application, {
       kind: 'first_letter',

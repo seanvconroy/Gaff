@@ -381,6 +381,7 @@ Every component the redesign named is built except the map (Q49). Each is on `/d
 | **Pick list** | `PickList` | Ticking people from the ranked list, with "Why here" for each row and a divider before people who haven't answered |
 | **Time choices** | `TimeChoices` | A renter picking one viewing time |
 | **Check rows** | `CheckRows` | What came back about a household: one row a check, back, worth checking or to come, each opening its details |
+| **Tick, link and copy rows** | `TickRows`, `LinkRows`, `CopyRows` | Who has done something and who hasn't yet; pages to open, with the day each is due; answers to copy somewhere else |
 | **Households** | `Households` | Who is applying for a home: names, what they told us, their own words |
 | **Day times** | `DayTimes` | Who is coming at each time of a viewing |
 | **Answer list** | `AnswerList` | One question answered in one tap |

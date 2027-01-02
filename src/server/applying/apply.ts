@@ -19,6 +19,8 @@ import { type AnsweringHome, answeringHomeIn } from '@/server/answering/home';
 import { applicationIn } from '@/server/answering/letters';
 import { UserFacingError } from '@/server/errors';
 import { closeChecksIn } from '@/server/home-checks/adults';
+import { endLeaseIn } from '@/server/leases/end';
+import { openLeaseIn } from '@/server/leases/state';
 import { lockHomeIn } from '@/server/home-viewings/state';
 import {
   addHouseholdMemberIn,
@@ -226,6 +228,10 @@ export async function withdraw(token: string): Promise<boolean> {
     const standing = applyingStanding(application, home.offered);
     if (standing?.at !== 'applied' && standing?.at !== 'offered') return false;
     const { organisationId, lettingId, id: applicationId } = application;
+    const open = await openLeaseIn(tx, lettingId);
+    // Their name is on a lease: one of several can't step off it, and nobody can once it's
+    // signed by everyone. That takes a call to whoever lets the home.
+    if (open && (member || open.lease.status === 'signed')) return false;
     if (member) {
       await removeHouseholdMemberIn(tx, applicationId, member.id);
       await closeChecksIn(tx, application, { memberId: member.id }, new Date());
@@ -261,6 +267,7 @@ export async function withdraw(token: string): Promise<boolean> {
       });
     }
     if (wasOffered) {
+      await endLeaseIn(tx, home, 'renter', new Date());
       await closeChecksIn(tx, application, 'everyone', new Date());
       await openAgainIn(tx, home, { applicationId, by: 'renter' });
     }

@@ -12,7 +12,7 @@
  * A vendor is added here when it is approved and before it is switched on, never after.
  */
 export type ProviderKind =
-  'hosting' | 'messages' | 'ai' | 'identity' | 'address' | 'sign-in' | 'inbox';
+  'hosting' | 'messages' | 'ai' | 'identity' | 'address' | 'sign-in' | 'signing' | 'inbox';
 
 /** How the pages name each kind of company. */
 export const providerKinds: Record<ProviderKind, string> = {
@@ -22,6 +22,7 @@ export const providerKinds: Record<ProviderKind, string> = {
   identity: 'an identity check provider, who runs photo ID checks',
   address: 'an address search provider, who finds an address as a lister types it',
   'sign-in': 'sign-in and map providers, where you choose to sign in with them or use the map',
+  signing: 'an e-signature provider, who shows a lease to the people signing it and seals it',
   inbox: 'email providers, where a lister connects the inbox its enquiries arrive in',
 };
 
@@ -81,6 +82,13 @@ export const providers: readonly Provider[] = [
     does: 'Runs photo ID checks',
     where:
       'Stripe Payments Europe in Ireland, and the United States under the EU–US Data Privacy Framework',
+    forListers: true,
+  },
+  {
+    name: 'DocuSeal',
+    kinds: ['signing'],
+    does: 'Shows a lease to the people signing it, and seals it once they have',
+    where: 'The EU',
     forListers: true,
   },
   {

@@ -217,7 +217,7 @@ describe('The checks of whoever a home is offered to', () => {
       needsYou: true,
       title: 'Ana and Luís are ready',
       line: 'Every check is back.',
-      primary: 'see_checks',
+      primary: 'send_lease',
     });
     const { adults, isReady } = await seen();
     expect(isReady).toBe(true);

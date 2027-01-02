@@ -19,6 +19,11 @@ const production = {
   SINCH_FROM: 'Gaff',
   AI_PROVIDER: 'bedrock',
   IDENTITY_PROVIDER: 'none',
+  PRICE_INDEX: 'cso',
+  SIGNING_PROVIDER: 'docuseal',
+  DOCUSEAL_API_KEY: 'k',
+  DOCUSEAL_ACCOUNT_EMAIL: 'team@gaff.example',
+  DOCUSEAL_WEBHOOK_SECRET: 'w'.repeat(32),
   DATA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
   DEV_TOOLS: '0',
   CRON_SECRET: 'c'.repeat(32),
@@ -317,5 +322,22 @@ describe('BA-5: the map’s provider (the live line’s ADR-0027)', () => {
     const preview = { ...testCopy, ...google, VERCEL: '1', VERCEL_ENV: 'preview' };
     expect(readEnvironment(preview).MAP_PROVIDER).toBe('static');
     expect(readEnvironment({ ...preview, VERCEL_ENV: 'production' }).MAP_PROVIDER).toBe('google');
+  });
+});
+
+describe('What a lease is signed with, and the index its rent is held to', () => {
+  it('production refuses the stand-in and an index that stops', () => {
+    expect(environmentProblems({ ...production, SIGNING_PROVIDER: 'stand_in' })).toEqual([
+      'SIGNING_PROVIDER',
+    ]);
+    expect(environmentProblems({ ...production, PRICE_INDEX: 'none' })).toEqual(['PRICE_INDEX']);
+  });
+
+  it('DocuSeal needs its key, its account and its webhook’s secret, anywhere', () => {
+    expect(environmentProblems({ ...base, SIGNING_PROVIDER: 'docuseal' }).sort()).toEqual([
+      'DOCUSEAL_ACCOUNT_EMAIL',
+      'DOCUSEAL_API_KEY',
+      'DOCUSEAL_WEBHOOK_SECRET',
+    ]);
   });
 });

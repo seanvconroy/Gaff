@@ -6,6 +6,7 @@ import {
   mayStartPersonCheck,
   namesAgree,
   namesMatch,
+  nameToSign,
   offerToKeep,
 } from './identity';
 
@@ -125,5 +126,16 @@ describe('A name on a document and the name somebody gave', () => {
     ['Ana Silva', 'Helen Silva', false],
   ])('%s and %s', (given, shown, same) => {
     expect(namesAgree(given, shown)).toBe(same);
+  });
+});
+
+describe('The name on a lease', () => {
+  it('is their ID’s, written as a name is', () => {
+    expect(nameToSign('Ana Silva', 'ANA SILVA')).toBe('Ana Silva');
+    expect(nameToSign('Seán Ó Briain', 'SEAN O’BRIAIN')).toBe('Seán Ó Briain');
+    expect(nameToSign('Ana Silva', 'ANA MARIA SILVA')).toBe('Ana Maria Silva');
+    expect(nameToSign('Jo Ryan', "JOANNE MCCARTHY-O'NEILL")).toBe("Joanne McCarthy-O'Neill");
+    expect(nameToSign('Jo Ryan', 'Joanne Ryan')).toBe('Joanne Ryan');
+    expect(nameToSign('Jo Ryan', null)).toBe('Jo Ryan');
   });
 });

@@ -6,11 +6,13 @@ import {
   applications,
   inboundEmails,
   lettings,
+  leases,
   messages,
   operatorQuestions,
   organisations,
 } from '@/db/schema';
 import { firstNameOf } from '@/domain/accounts/first-run';
+import { householdName } from '@/domain/applying/applying';
 import { matchHome } from '@/domain/enquiries/match';
 import { parseEnquiry } from '@/domain/enquiries/parse';
 import { viewingStanding } from '@/domain/viewings/places';
@@ -24,9 +26,11 @@ import {
 import type { Letter } from '@/domain/messages/letter';
 import { previewFirstLetterIn, sendWaitingLettersIn } from '@/server/answering/letters';
 import { applyingFactsIn } from '@/server/applying/landlord';
+import { leaseOnCardIn, toSendBackIn } from '@/server/leases/view';
 import { coverPhotoHrefsIn } from '@/server/lettings/queries';
 import type { Member } from '@/server/auth/member';
 import { processInboundEmailIn } from '@/server/enquiries/process';
+import { formatEuro } from '@/lib/format';
 import { UserFacingError } from '@/server/errors';
 import { recordEvent } from '@/server/record/events';
 import { movePlacesIn } from '@/server/home-viewings/places';
@@ -60,6 +64,8 @@ export interface MyHomes {
   unplaced: number;
   /** Homes added to Gaff the old way, still on their own screens. */
   addedHomes: number;
+  /** Homes that are let and finished with, each with its lease. */
+  hasLet: boolean;
 }
 
 const OFFER_AFTER = 3;
@@ -109,6 +115,13 @@ function viewingFacts({ people, times, booked }: Viewings, now: Date): ViewingFa
     came: count('came'),
   };
 }
+
+/** What to send back to whom. No amount where nobody has said how much had arrived. */
+const backFor = (owed: Awaited<ReturnType<typeof toSendBackIn>>) =>
+  owed && {
+    who: householdName(owed.who),
+    amount: owed.cents > 0 ? formatEuro(owed.cents) : null,
+  };
 
 /** The new letting side's one screen: a card for each home, what needs someone first. */
 export async function myHomes(member: Member, now = new Date()): Promise<MyHomes> {
@@ -188,6 +201,12 @@ export async function myHomes(member: Member, now = new Date()): Promise<MyHomes
       .select({ n: count() })
       .from(inboundEmails)
       .where(and(eq(inboundEmails.status, 'needs_attention'), isUnplaced));
+    const [finished] = await tx
+      .select({ id: lettings.id })
+      .from(lettings)
+      .innerJoin(leases, eq(leases.lettingId, lettings.id))
+      .where(and(eq(lettings.status, 'let'), isNotNull(leases.keysAt)))
+      .limit(1);
     const cards: HomeCardOnScreen[] = [];
     for (const home of homes) {
       const asked = people.filter((person) => person.lettingId === home.id);
@@ -222,6 +241,9 @@ export async function myHomes(member: Member, now = new Date()): Promise<MyHomes
               answering === 'on'
                 ? await applyingFactsIn(tx, home.id, organisation?.kind === 'private_landlord')
                 : null,
+            // A lease goes on whether or not Gaff answers new enquiries.
+            lease: await leaseOnCardIn(tx, member.userId, home.id, now),
+            toSendBack: backFor(await toSendBackIn(tx, home.id)),
           },
           now,
         ),
@@ -241,6 +263,7 @@ export async function myHomes(member: Member, now = new Date()): Promise<MyHomes
         homes.filter((home) => home.answering === 'on').length >= OFFER_AFTER,
       unplaced: unplaced?.n ?? 0,
       addedHomes: open.length - homes.length,
+      hasLet: finished !== undefined,
     };
   });
 }

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { configuredProviders, contentSecurityPolicy, inboxHosts, photoUploadOrigin } from './csp';
+import { signingPageSources } from './signing-pages';
+import {
+  configuredProviders,
+  contentSecurityPolicy,
+  docuSealHosts,
+  inboxHosts,
+  photoUploadOrigin,
+} from './csp';
 
 const formAction = (policy: string) =>
   policy.split('; ').find((directive) => directive.startsWith('form-action '));
@@ -133,5 +140,19 @@ describe('Connecting an inbox', () => {
     ).toBe(
       "form-action 'self' https://login.microsoftonline.com https://login.live.com https://accounts.google.com",
     );
+  });
+
+  it('the new letting side: DocuSeal’s form loads only on the pages a lease is signed on', () => {
+    const none = { google: false, apple: false };
+    expect(contentSecurityPolicy(none)).not.toContain('docuseal');
+    const signing = contentSecurityPolicy(none, { signing: true });
+    expect(signing).toContain(`script-src 'self' 'unsafe-inline' ${docuSealHosts.script};`);
+    expect(signing).toContain("frame-ancestors 'none'");
+    expect(signingPageSources).toEqual([
+      '/r/:token/lease',
+      '/l/:token/lease',
+      '/my-homes/:lettingId/lease/sign',
+      '/settings/lease/blanks',
+    ]);
   });
 });

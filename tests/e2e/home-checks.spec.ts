@@ -1,6 +1,15 @@
-import { type Browser, expect, type Page, test } from '@playwright/test';
-import { payslipPdf, savedWith } from '../fixtures/documents';
-import { justMe, linkIn, onAPhone, peopleWhoCame, PHONE, type Renter } from './homes';
+import { expect, type Page, test } from '@playwright/test';
+import {
+  answers,
+  justMe,
+  linkIn,
+  onAPhone,
+  peopleWhoCame,
+  PHONE,
+  type Renter,
+  signsUp,
+  slip,
+} from './homes';
 import { enterLinkCode } from './renter';
 import {
   expectAccessible,
@@ -10,63 +19,18 @@ import {
   latestEmail,
   screenshot,
   settled,
-  signedInEmail,
   signUpLandlord,
-  signUpOperator,
   switchOnNewLetting,
 } from './support';
 
 // Its pictures are looked at by people.
 test.use({ deviceScaleFactor: 2, actionTimeout: 10_000 });
 
-const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
-const slip = (name: string, ago: number, producer?: string) => {
-  const made = payslipPdf({
-    name,
-    date: daysAgo(ago),
-    netCents: 341_000,
-    frequency: 'Monthly',
-  });
-  return {
-    name: `payslip-${ago}.pdf`,
-    mimeType: 'application/pdf',
-    buffer: producer ? savedWith(made, producer) : made,
-  };
-};
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
 const files = (page: Page) => page.locator('input[type=file]');
 
 /** "Start", and the code from their own inbox. */
 const opens = (page: Page, email: string) => enterLinkCode(page, email, 'Start');
-
-/** What a landlord is asked, by email, and answers with a tap each. */
-async function answers(browser: Browser, email: string, picture?: string) {
-  const asked = await latestEmail(email, 'A reference for');
-  const referee = await onAPhone(browser, linkIn(asked.text, 'Answer them'));
-  const pick = (question: string, answer: string) =>
-    referee.getByRole('group', { name: question }).getByRole('radio', { name: answer }).check();
-  await pick('Did ', 'Yes');
-  await pick('For how long?', '1 to 3 years');
-  await pick('Was the rent paid on time?', 'Always');
-  await pick('Were there any problems?', 'No');
-  await pick('How did it end?', 'They gave notice');
-  if (picture) {
-    await expectAccessible(referee);
-    await expectNoSidewaysScroll(referee);
-    await screenshot(referee, picture);
-  }
-  await referee.getByRole('button', { name: 'Send my reference' }).click();
-  await expect(title(referee, 'Thank you')).toBeVisible();
-  await expectAccessible(referee);
-}
-
-async function signsUp(page: Page, name: string): Promise<string> {
-  await signUpOperator(page, name);
-  const to = await gaffAddress(page);
-  await switchOnNewLetting(signedInEmail.get(page)!);
-  await page.setViewportSize(PHONE);
-  return to;
-}
 
 test('Two people do their checks on their own phones, and the agent sees what came back', async ({
   page,

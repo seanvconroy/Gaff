@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { Choose } from '@/app/_choosing/Choose';
 import { choosingCopy } from '@/copy/choosing';
 import { teamChecksCopy } from '@/copy/home-checks';
@@ -7,6 +7,8 @@ import { applicationsFor } from '@/server/applying/landlord';
 import { requireMember } from '@/server/auth/member';
 import { homeChecksFor } from '@/server/home-checks/team';
 import { settlePersonIdentity } from '@/server/identity/provider-results';
+import { teamLeaseFor } from '@/server/leases/view';
+import { leaseCopy } from '@/copy/lease';
 import { ButtonLink } from '@/ui/Button';
 import { FlowShell, FlowTitle } from '@/ui/FlowShell';
 import { formClass } from '@/ui/Form';
@@ -42,6 +44,8 @@ export default async function ApplicationsPage({
   const here = `/my-homes/${lettingId}/applications`;
 
   if (view.offered) {
+    // Once a lease is out, where it stands is the page to be on.
+    if (await teamLeaseFor(member, lettingId)) redirect(`/my-homes/${lettingId}/lease`);
     let checks = await homeChecksFor(member, lettingId);
     if (checks?.needsOwnId) {
       // Back from the ID service: its result is read now, in case its own word is on the way.
@@ -49,7 +53,16 @@ export default async function ApplicationsPage({
       checks = await homeChecksFor(member, lettingId);
     }
     return (
-      <FlowShell leave={leave} primary={null}>
+      <FlowShell
+        leave={leave}
+        primary={
+          checks?.isReady ? (
+            <ButtonLink href={`/my-homes/${lettingId}/lease`} variant="primary" fullWidth="phone">
+              {leaseCopy.send.button}
+            </ButtonLink>
+          ) : null
+        }
+      >
         <FlowTitle
           title={
             checks?.isReady

@@ -3,22 +3,25 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { formatDayAndMonth } from '@/lib/format';
 import { env } from '@/lib/env';
 import { requireMember } from '@/server/auth/member';
 import { type HomeCardOnScreen, myHomes, type WhichHome } from '@/server/home-cards/cards';
 import { choosingCopy } from '@/copy/choosing';
+import { leaseCopy } from '@/copy/lease';
 import { connectCopy } from '@/copy/connect';
 import { viewingCardCopy } from '@/copy/set-viewing';
 import { type ConnectedInbox, connectionFor } from '@/server/mailboxes/connect';
-import { ButtonLink } from '@/ui/Button';
+import { ButtonLink, buttonProps } from '@/ui/Button';
 import { DayTimes } from '@/ui/DayTimes';
 import { EmptyState } from '@/ui/EmptyState';
+import { LinkRows, TickRows } from '@/ui/Rows';
 import { PickList } from '@/ui/PickList';
 import { SubmitButton } from '@/ui/SubmitButton';
 import { Pair, TaskCard } from '@/ui/TaskCard';
 import { connect } from '../connect/actions';
 import { Connect } from '../connect/Connect';
-import { answer, everyHome, which as sayWhich, whoCame } from './actions';
+import { answer, everyHome, money, sentBack, which as sayWhich, whoCame } from './actions';
 import { finishViewings } from './dev-actions';
 import { MoreForHome } from './MoreForHome';
 import styles from './my-homes.module.css';
@@ -30,16 +33,14 @@ export const metadata: Metadata = { title: 'Your homes' };
 /** A card for each home, showing the one thing that needs someone. What needs them is first. */
 export default async function MyHomesPage() {
   const member = await requireMember();
-  const [{ cards, which, offerEveryHome, unplaced, addedHomes }, connection] = await Promise.all([
-    myHomes(member),
-    connectionFor(member),
-  ]);
+  const [{ cards, which, offerEveryHome, unplaced, addedHomes, hasLet }, connection] =
+    await Promise.all([myHomes(member), connectionFor(member)]);
   const closed = connection.inboxes.filter((inbox) => inbox.isClosed);
   const isConnected = connection.inboxes.length > 0 || connection.isForwarding;
   const isEmpty = cards.length === 0 && !which;
   // Nothing here yet, and nothing connected to bring it: that's the one thing to do.
   if (isEmpty && connection.started) redirect('/connect');
-  if (isEmpty && !isConnected && unplaced === 0 && addedHomes === 0) return <Connect />;
+  if (isEmpty && !isConnected && unplaced === 0 && addedHomes === 0 && !hasLet) return <Connect />;
   // One primary button on the screen: the first card's that needs someone.
   const first =
     which || closed.length > 0 ? null : cards.find((card) => card.needsYou && card.mayAct)?.id;
@@ -85,11 +86,7 @@ export default async function MyHomesPage() {
                     />
                   ) : undefined
                 }
-                details={
-                  card.days.length > 0 ? (
-                    <DayTimes days={card.days} free={viewingCardCopy.free} />
-                  ) : undefined
-                }
+                details={detailsOf(card)}
                 actions={card.mayAct ? actionsOf(card, card.id === first) : undefined}
               >
                 {card.line}
@@ -113,6 +110,13 @@ export default async function MyHomesPage() {
             </Link>
           </li>
         ) : null}
+        {hasLet ? (
+          <li>
+            <Link className={styles.link} href="/my-homes/let">
+              {leaseCopy.let.link}
+            </Link>
+          </li>
+        ) : null}
         {addedHomes > 0 ? (
           <li>
             <Link className={styles.link} href="/lettings">
@@ -122,6 +126,35 @@ export default async function MyHomesPage() {
         ) : null}
       </ul>
     </div>
+  );
+}
+
+/** What a card holds under its words: a day's times, who has signed, or what's left to do. */
+function detailsOf(card: HomeCardOnScreen): ReactNode {
+  if (card.days.length > 0) return <DayTimes days={card.days} free={viewingCardCopy.free} />;
+  const { card: copy, jobs } = leaseCopy;
+  if (card.signers.length === 0 && card.jobs.length === 0) return undefined;
+  return (
+    <>
+      {card.signers.length > 0 ? (
+        <TickRows
+          label={copy.signers}
+          done={copy.hasSigned}
+          notYet={copy.notSigned}
+          rows={card.signers.map(({ name, hasSigned }) => ({ name, isDone: hasSigned }))}
+        />
+      ) : null}
+      {card.jobs.length > 0 && card.mayAct ? (
+        <LinkRows
+          label={copy.jobs}
+          rows={card.jobs.map(({ job, due }) => ({
+            href: `/my-homes/${card.id}/lease/${job}`,
+            title: jobs[job].title,
+            line: jobs[job].line(formatDayAndMonth(due)),
+          }))}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -149,6 +182,55 @@ function actionsOf(card: HomeCardOnScreen, first: boolean): ReactNode {
       </form>
     );
   }
+  const lease = `/my-homes/${card.id}/lease`;
+  if (card.primary === 'money' && card.leaseId) {
+    return (
+      <>
+        <form action={money.bind(null, card.id, card.leaseId)} className={styles.buttons}>
+          <SubmitButton variant={variant} fullWidth name="money" value="in">
+            {leaseCopy.card.yes}
+          </SubmitButton>
+          <SubmitButton variant="quiet" fullWidth name="money" value="not_yet">
+            {leaseCopy.card.notYet}
+          </SubmitButton>
+        </form>
+        <ButtonLink href={`${lease}?part=1`} variant="quiet" fullWidth>
+          {leaseCopy.team.partLink}
+        </ButtonLink>
+      </>
+    );
+  }
+  if (card.primary === 'sent_back') {
+    return (
+      <form action={sentBack.bind(null, card.id)}>
+        <SubmitButton variant={variant} fullWidth>
+          {leaseCopy.card.sentBack}
+        </SubmitButton>
+      </form>
+    );
+  }
+  if (card.primary === 'sign_lease') {
+    return (
+      // A plain link: the signing page's own policy comes with its document.
+      <a href={`${lease}/sign`} {...buttonProps(variant, true)}>
+        {leaseCopy.card.sign}
+      </a>
+    );
+  }
+  if (card.quiet === 'money_in' && card.leaseId) {
+    return (
+      <Pair>
+        <form action={money.bind(null, card.id, card.leaseId)}>
+          <SubmitButton variant="secondary" fullWidth name="money" value="in">
+            {leaseCopy.card.moneyIn}
+          </SubmitButton>
+        </form>
+        <ButtonLink href={lease} variant="quiet" fullWidth>
+          {leaseCopy.card.see}
+        </ButtonLink>
+      </Pair>
+    );
+  }
   const viewing = `/my-homes/${card.id}/viewing`;
   const applications = `/my-homes/${card.id}/applications`;
   const switchTo = answer.bind(null, card.id);
@@ -156,6 +238,10 @@ function actionsOf(card: HomeCardOnScreen, first: boolean): ReactNode {
     card.quiet === 'see_checks' ? (
       <ButtonLink href={applications} variant="quiet" fullWidth>
         {choosingCopy.card.checks}
+      </ButtonLink>
+    ) : card.quiet === 'see_lease' ? (
+      <ButtonLink href={lease} variant="quiet" fullWidth>
+        {leaseCopy.card.see}
       </ButtonLink>
     ) : card.quiet && card.quiet !== 'more' ? (
       <form action={switchTo}>
@@ -166,7 +252,7 @@ function actionsOf(card: HomeCardOnScreen, first: boolean): ReactNode {
     ) : null;
   return (
     <>
-      {card.primary && card.primary !== 'switch_on' ? (
+      {card.primary && card.primary !== 'switch_on' && card.primary !== 'money' ? (
         <ButtonLink
           href={
             {
@@ -179,6 +265,8 @@ function actionsOf(card: HomeCardOnScreen, first: boolean): ReactNode {
               own_id: applications,
               check_id: applications,
               see_checks: applications,
+              send_lease: lease,
+              add_signed: lease,
             }[card.primary]
           }
           variant={card.primary === 'add_time' ? 'secondary' : variant}
@@ -195,6 +283,8 @@ function actionsOf(card: HomeCardOnScreen, first: boolean): ReactNode {
               own_id: choosingCopy.card.ownId,
               check_id: choosingCopy.card.checkId,
               see_checks: choosingCopy.card.checks,
+              send_lease: leaseCopy.card.send,
+              add_signed: leaseCopy.card.addSigned,
             }[card.primary]
           }
         </ButtonLink>

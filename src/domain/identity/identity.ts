@@ -46,6 +46,20 @@ function comparable(name: string): string {
     .join(' ');
 }
 
+/**
+ * The name for a lease: what their ID says, written as a name is. An ID often has it in capitals.
+ * Where it's the same name as they gave, theirs is the one with its accents and capitals right.
+ */
+export function nameToSign(given: string, onId: string | null): string {
+  const letters = (name: string) => comparable(name.replace(/[^\p{L}]/gu, ''));
+  if (!onId || namesMatch(given, onId) || letters(given) === letters(onId)) return given;
+  if (onId !== onId.toUpperCase()) return onId;
+  return onId
+    .toLowerCase()
+    .replace(/(?<!\p{L})\p{L}/gu, (letter) => letter.toUpperCase())
+    .replace(/(?<!\p{L})Mc\p{L}/gu, (start) => `Mc${start.slice(2).toUpperCase()}`);
+}
+
 /** UX-PF-14: whether a verified name and the name on an application are the same name. */
 export function namesMatch(a: string, b: string): boolean {
   const left = comparable(a);

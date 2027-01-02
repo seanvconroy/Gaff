@@ -1,6 +1,18 @@
 import { type Browser, expect, type Page } from '@playwright/test';
+import { payslipPdf, savedWith } from '../fixtures/documents';
 import { daftEnquiryAsSent } from '../fixtures/emails';
-import { latestEmail, sendTestEmail } from './support';
+import { enterLinkCode } from './renter';
+import {
+  expectAccessible,
+  expectNoSidewaysScroll,
+  gaffAddress,
+  latestEmail,
+  screenshot,
+  sendTestEmail,
+  signedInEmail,
+  signUpOperator,
+  switchOnNewLetting,
+} from './support';
 
 /** What the journeys of a home that starts from an enquiry share. */
 export const PHONE = { width: 390, height: 844 };
@@ -91,4 +103,76 @@ export async function justMe(renter: Renter) {
   await renter.page.getByRole('button', { name: 'It’s just me' }).click();
   await renter.page.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(renter.page.getByRole('heading', { name: 'You’ve applied' })).toBeVisible();
+}
+
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+export const slip = (name: string, ago: number, producer?: string) => {
+  const made = payslipPdf({
+    name,
+    date: daysAgo(ago),
+    netCents: 341_000,
+    frequency: 'Monthly',
+  });
+  return {
+    name: `payslip-${ago}.pdf`,
+    mimeType: 'application/pdf',
+    buffer: producer ? savedWith(made, producer) : made,
+  };
+};
+
+const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
+
+/** What a landlord is asked, by email, and answers with a tap each. */
+export async function answers(browser: Browser, email: string, picture?: string) {
+  const asked = await latestEmail(email, 'A reference for');
+  const referee = await onAPhone(browser, linkIn(asked.text, 'Answer them'));
+  const pick = (question: string, answer: string) =>
+    referee.getByRole('group', { name: question }).getByRole('radio', { name: answer }).check();
+  await pick('Did ', 'Yes');
+  await pick('For how long?', '1 to 3 years');
+  await pick('Was the rent paid on time?', 'Always');
+  await pick('Were there any problems?', 'No');
+  await pick('How did it end?', 'They gave notice');
+  if (picture) {
+    await expectAccessible(referee);
+    await expectNoSidewaysScroll(referee);
+    await screenshot(referee, picture);
+  }
+  await referee.getByRole('button', { name: 'Send my reference' }).click();
+  await expect(title(referee, 'Thank you')).toBeVisible();
+  await expectAccessible(referee);
+}
+
+/** An agency on the new letting side, on a phone. Returns its Gaff address. */
+export async function signsUp(page: Page, name: string): Promise<string> {
+  await signUpOperator(page, name);
+  const to = await gaffAddress(page);
+  await switchOnNewLetting(signedInEmail.get(page)!);
+  await page.setViewportSize(PHONE);
+  return to;
+}
+
+/** Somebody who was chosen does all three of their checks, and their landlord answers. */
+export async function doesTheirChecks(
+  browser: Browser,
+  { email, name }: { email: string; name: string },
+): Promise<Page> {
+  const offer = await latestEmail(email, 'You’ve been chosen for');
+  const phone = await onAPhone(browser, linkIn(offer.text, 'Start'));
+  await enterLinkCode(phone, email, 'Start');
+  await phone.getByRole('button', { name: 'Scan it' }).click();
+  await phone.getByLabel('Name on the ID').fill(name);
+  await phone.getByRole('button', { name: 'The ID and selfie match' }).click();
+  await expect(phone.getByRole('button', { name: 'Add them' })).toBeVisible();
+  await phone
+    .locator('input[type=file]')
+    .setInputFiles([slip(name, 75), slip(name, 45), slip(name, 15)]);
+  await expect(phone.getByRole('button', { name: 'Remove payslip' })).toHaveCount(3);
+  await phone.getByRole('button', { name: 'Send', exact: true }).click();
+  const landlord = `landlord.${email}`;
+  await phone.getByLabel('Their name').fill('Orla Brennan');
+  await phone.getByLabel('Their email').fill(landlord);
+  await phone.getByRole('button', { name: 'Ask them' }).click();
+  await answers(browser, landlord);
+  return phone;
 }

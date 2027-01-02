@@ -36,12 +36,27 @@ async function afterTelling(token: string): Promise<never> {
   toRenterPage(token, offers ? '?next=profile' : '');
 }
 
-/** "Ask to view", with what their profile already holds. Asked twice, the first stands. */
-export async function askToViewAction(token: string): Promise<void> {
+/** Asked twice, the first stands. What their own profile holds fills what the enquiry left out. */
+async function asksToView(token: string): Promise<void> {
   const page = await homePageFor(String(token));
   const person = page ? await personOnEnquiry(token, page) : null;
   await askToView(token, person && page ? offerOnEnquiry(person, page, irishToday()) : {});
+}
+
+/** "Ask to view", on their page. */
+export async function askToViewAction(token: string): Promise<void> {
+  await asksToView(token);
   await afterTelling(token);
+}
+
+/** "Ask to view", pressed in an email: the first thing it left out, answered, is the asking. */
+export async function viewAndTellAction(
+  token: string,
+  question: string,
+  formData: FormData,
+): Promise<void> {
+  await asksToView(token);
+  await tellAction(token, question, formData);
 }
 
 /** A question answered in one tap. */

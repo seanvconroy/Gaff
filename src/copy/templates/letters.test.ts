@@ -56,7 +56,7 @@ describe('The first email', () => {
         'Apartment 14, Linden Mill',
         '€2,150 a month · BER B2',
         '',
-        'Ask to view: https://gaff.test/r/abc',
+        'Ask to view: https://gaff.test/r/abc?view=1',
         '',
         'Ask a question: https://gaff.test/r/abc?ask=1',
         '',

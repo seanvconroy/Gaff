@@ -538,13 +538,16 @@ test('a toast says what happened and offers Undo, bottom left on a desktop and a
       expect(box.x).toBe(24);
       expect(box.y + box.height).toBe(800 - 24);
     }
-    await expectAccessible(page);
     await screenshot(page, `ui-toast-${name}`);
 
-    // The clock is fixed in this test, so the toast is still here: Undo takes the action back.
+    // Undo takes the action back. It's there for ten seconds, and checking so long a page for
+    // accessibility can take longer, so that comes after, with a toast of its own.
     await toast.getByRole('button', { name: 'Undo' }).click();
     await expect(page.getByText(/11am is in the calendar/)).toBeVisible();
     await expect(toast).toBeHidden();
+    await remove.click();
+    await expect(toast).toBeVisible();
+    await expectAccessible(page);
 
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();

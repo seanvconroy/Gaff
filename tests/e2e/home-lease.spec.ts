@@ -49,7 +49,6 @@ async function opensLease(browser: Browser, email: string, page?: Page): Promise
   const link = linkIn(asked.text, 'Read and sign');
   const phone = page ?? (await onAPhone(browser, link));
   if (page) await page.goto(link);
-  await phone.getByRole('link', { name: 'Read and sign' }).click();
   await expect(phone.getByRole('button', { name: /^Sign as / })).toHaveCount(0);
   await enterLinkCode(phone, email);
   return phone;

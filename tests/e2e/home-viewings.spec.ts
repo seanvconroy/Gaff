@@ -58,7 +58,6 @@ async function renterFrom(
 
 /** Each answer in one tap. */
 async function asksToView(renter: Page, stay = 'A year') {
-  await renter.getByRole('button', { name: 'Ask to view' }).click();
   await renter.getByRole('button', { name: stay, exact: true }).click();
   await renter.getByRole('button', { name: 'As soon as possible' }).click();
   await expect(renter.getByRole('heading', { name: 'You’ve asked to view' })).toBeVisible();
@@ -91,6 +90,7 @@ test('From asking to view to who came, on both sides', async ({ page, browser })
 
   // The renter: one tap for each thing their enquiry left out.
   const priya = await renterFrom(browser, page, to, 'Priya');
+  await priya.page.goto(priya.link.split('?')[0]!);
   const paper = await priya.page.request.get(
     (await priya.page.getByRole('link', { name: 'BER certificate' }).getAttribute('href'))!,
   );

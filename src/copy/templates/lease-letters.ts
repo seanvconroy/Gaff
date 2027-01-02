@@ -27,6 +27,7 @@ export const leaseReadyLetter = (
         : 'Read it and sign it on your page. Then it goes to the landlord to sign.',
     ],
     button: input.onPaper ? 'Read it' : 'Read and sign',
+    opens: '/lease',
   });
 
 export const leaseReminderLetter = (to: ViewingLetterTo): Written =>
@@ -35,6 +36,7 @@ export const leaseReminderLetter = (to: ViewingLetterTo): Written =>
     heading: 'Your lease is waiting for you',
     lines: ['Once you’ve signed, it goes to the landlord.'],
     button: 'Read and sign',
+    opens: '/lease',
   });
 
 export const leaseSignedLetter = (to: ViewingLetterTo): Written =>
@@ -46,6 +48,7 @@ export const leaseSignedLetter = (to: ViewingLetterTo): Written =>
       'We never send bank details by email or text.',
     ],
     button: 'See how to pay',
+    opens: '/lease',
   });
 
 /** The account was changed while they were part of the way through paying. */
@@ -136,7 +139,7 @@ export function landlordLeaseLetter(input: {
       ],
       answers: [],
       ask: null,
-      button: { label: isDone ? 'See the lease' : 'Read and sign', url: input.pageUrl },
+      button: { label: isDone ? 'See the lease' : 'Read and sign', url: `${input.pageUrl}/lease` },
       link: null,
       small: [
         from.licence ? `PSRA ${from.licence}` : null,

@@ -25,6 +25,8 @@ export function written(
     heading: string;
     lines: string[];
     button?: string;
+    /** The page of their own the button opens, where it isn't the first: "/lease". */
+    opens?: string;
     link?: { label: string; url: string } | null;
   },
 ): Written {
@@ -37,7 +39,7 @@ export function written(
       lines: says.lines,
       answers: [],
       ask: null,
-      button: { label: says.button ?? 'Open your page', url: to.pageUrl },
+      button: { label: says.button ?? 'Open your page', url: `${to.pageUrl}${says.opens ?? ''}` },
       link:
         says.link === undefined
           ? { label: 'Ask a question', url: `${to.pageUrl}?ask=1` }

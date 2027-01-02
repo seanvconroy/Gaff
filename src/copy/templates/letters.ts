@@ -124,7 +124,7 @@ export function firstLetter(input: {
         label: paperLabel(kind),
         url: `${input.pageUrl}/papers/${paperPath(kind)}`,
       })),
-      button: { label: 'Ask to view', url: input.pageUrl },
+      button: { label: 'Ask to view', url: `${input.pageUrl}?view=1` },
       link: { label: 'Ask a question', url: `${input.pageUrl}?ask=1` },
     },
   };
@@ -193,7 +193,7 @@ export function questionAnswered(input: {
       ask: input.askedToView ? null : 'Would you like to see it?',
       button: {
         label: input.askedToView ? 'Open your page' : 'Ask to view',
-        url: input.pageUrl,
+        url: input.askedToView ? input.pageUrl : `${input.pageUrl}?view=1`,
       },
       link: { label: 'Ask another question', url: `${input.pageUrl}?ask=1` },
     },

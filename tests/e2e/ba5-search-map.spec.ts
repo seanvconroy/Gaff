@@ -1033,7 +1033,7 @@ test('UX-SR-28 (Q69): Search starts nationwide even with a known county and the 
   const everywhere = await browser.newContext({ viewport: desktop, locale: 'en-IE' });
   const all = await everywhere.newPage();
   await all.goto('/');
-  await expect(fits(all).getByRole('link', { name: '€1,550 a month' })).toBeVisible();
+  await expect(fits(all).getByRole('link', { name: '€1,550 a month' }).first()).toBeVisible();
   const every = await fits(all).getByRole('listitem').count();
   expect(every).toBe(total);
   await everywhere.close();

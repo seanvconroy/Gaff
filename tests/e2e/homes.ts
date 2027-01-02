@@ -73,7 +73,6 @@ export async function peopleWhoCame(
     const { text } = await latestEmail(email, 'Yes, it’s still available');
     const link = linkIn(text, 'Ask to view');
     const renter = await onAPhone(browser, link);
-    await renter.getByRole('button', { name: 'Ask to view' }).click();
     await renter.getByRole('button', { name: 'Two years', exact: true }).click();
     await renter.getByRole('button', { name: 'As soon as possible' }).click();
     await expect(renter.getByRole('heading', { name: 'You’ve asked to view' })).toBeVisible();

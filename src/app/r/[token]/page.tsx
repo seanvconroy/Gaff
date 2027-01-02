@@ -110,13 +110,14 @@ export default async function RenterPage({
     id_problem?: string;
     document_problem?: string;
     ask?: string;
+    view?: string;
     next?: string;
   }>;
 }) {
   const { token } = await params;
   const started = await homePageFor(token);
   if (started) {
-    const { q, ask, next, kept, change } = await searchParams;
+    const { q, ask, view, next, kept, change } = await searchParams;
     // Somebody added to an application has nothing of their own here for a profile to keep.
     const person = started.application.email ? await personOnEnquiry(token, started) : null;
     return (
@@ -124,6 +125,7 @@ export default async function RenterPage({
         token={token}
         page={started}
         asking={ask !== undefined}
+        viewing={view !== undefined}
         changing={change !== undefined}
         fromProfile={person ? offerOnEnquiry(person, started, irishToday()) : {}}
         offersProfile={next === 'profile' && !person}

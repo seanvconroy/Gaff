@@ -48,6 +48,7 @@ import {
   cantMakeItAction,
   saidCameAction,
   tellAction,
+  viewAndTellAction,
 } from './enquiry-actions';
 
 /** From asking to view to getting the keys: viewing, applying, checks and the lease follow. */
@@ -66,6 +67,7 @@ export function EnquiryPage({
   token,
   page,
   asking,
+  viewing: wantsToView,
   changing,
   fromProfile,
   offersProfile,
@@ -77,6 +79,8 @@ export function EnquiryPage({
   page: HomePage;
   /** Opened from "Ask a question" in an email. */
   asking: boolean;
+  /** Opened from "Ask to view" in an email: straight to what's still to ask. */
+  viewing: boolean;
   /** Picking another time for a viewing they've booked. */
   changing: boolean;
   /** What their own profile adds to what their enquiry said. */
@@ -128,7 +132,19 @@ export function EnquiryPage({
     return <EnquiryFrame {...shared} address={address} {...applyingCopy.let} />;
   }
   if (!viewing) {
-    const kept = toldLine(fromProfile, irishToday(), { sayNoPets: true });
+    const today = irishToday();
+    const kept = toldLine(fromProfile, today, { sayNoPets: true });
+    const [first] = stillToAsk({ ...fromProfile, ...page.application.answers });
+    if (wantsToView && first) {
+      const { title, line, body } = oneTap(first, viewAndTellAction.bind(null, token, first));
+      return (
+        <EnquiryFrame {...shared} address={address} title={title} line={line} action={ask}>
+          {body}
+          {kept ? <Told question={copy.fromProfile} answer={kept} /> : null}
+          {changeWhatTheyTold()}
+        </EnquiryFrame>
+      );
+    }
     return (
       <EnquiryFrame
         {...shared}
@@ -361,30 +377,28 @@ export function EnquiryPage({
     }
   }
 
-  /** They've asked to view: what's missing, one tap each, and then what happens next. */
-  function asked(): Says {
+  /** What their enquiry or they themselves have said, and a way to put it right. */
+  function changeWhatTheyTold(): ReactNode {
     const today = irishToday();
     const said = page.application.answers;
     const line = toldLine(said, today, { sayNoPets: true });
-    const change = line ? (
+    return line ? (
       <ChangeTold token={token} told={line} questions={changeQuestions(said, today)} />
     ) : null;
+  }
+
+  /** They've asked to view: what's missing, one tap each, and then what happens next. */
+  function asked(): Says {
+    const said = page.application.answers;
+    const change = changeWhatTheyTold();
     const [question] = stillToAsk(said);
     if (question) {
-      const tell = tellAction.bind(null, token, question);
+      const says = oneTap(question, tellAction.bind(null, token, question));
       return {
-        title: copy.questions[question],
-        line: question === 'hasPets' ? copy.petsHint : null,
+        ...says,
         body: (
           <>
-            <form action={tell} key={question}>
-              <AnswerList
-                name="answer"
-                label={copy.questions[question]}
-                answers={choicesFor(question, today)}
-              />
-            </form>
-            {question === 'moveInDate' ? <AnotherDay tell={tell} today={today} /> : null}
+            {says.body}
             {change}
           </>
         ),
@@ -409,6 +423,27 @@ export function EnquiryPage({
       ),
     };
   }
+}
+
+/** One thing their enquiry left out, answered in one tap. */
+function oneTap(question: ToldQuestion, tell: (data: FormData) => Promise<void>): Says {
+  const today = irishToday();
+  return {
+    title: copy.questions[question],
+    line: question === 'hasPets' ? copy.petsHint : null,
+    body: (
+      <>
+        <form action={tell} key={question}>
+          <AnswerList
+            name="answer"
+            label={copy.questions[question]}
+            answers={choicesFor(question, today)}
+          />
+        </form>
+        {question === 'moveInDate' ? <AnotherDay tell={tell} today={today} /> : null}
+      </>
+    ),
+  };
 }
 
 /** Times under their days, as they're picked. */

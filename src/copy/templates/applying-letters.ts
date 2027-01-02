@@ -7,7 +7,7 @@ import { type ViewingLetterTo, type Written, written } from './viewing-letters';
  * The new letting side's emails about applying, from "Would you like to live here?" to who was
  * chosen. Fixed wording, which a solicitor reviews. Every adult in a household gets each one.
  */
-export const APPLYING_LETTERS_VERSION = '1';
+export const APPLYING_LETTERS_VERSION = '2';
 
 /** They came to see it, and can apply. */
 export const applyLetter = (to: ViewingLetterTo): Written =>
@@ -62,8 +62,8 @@ export const offerLetter = (to: ViewingLetterTo): Written =>
   written(to, {
     subject: `You’ve been chosen for ${to.home.address}`,
     heading: 'It’s yours, if you’d like it',
-    lines: [`${to.from.person} will be in touch about the next step.`],
-    button: 'Open your page',
+    lines: ['Three quick checks, then the lease.'],
+    button: 'Start',
   });
 
 /** The home is offered to another household. */

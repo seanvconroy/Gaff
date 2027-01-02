@@ -153,9 +153,9 @@ function actionsOf(card: HomeCardOnScreen, first: boolean): ReactNode {
   const applications = `/my-homes/${card.id}/applications`;
   const switchTo = answer.bind(null, card.id);
   const quiet =
-    card.quiet === 'choose_again' ? (
+    card.quiet === 'see_checks' ? (
       <ButtonLink href={applications} variant="quiet" fullWidth>
-        {choosingCopy.card.someoneElse}
+        {choosingCopy.card.checks}
       </ButtonLink>
     ) : card.quiet && card.quiet !== 'more' ? (
       <form action={switchTo}>
@@ -176,6 +176,9 @@ function actionsOf(card: HomeCardOnScreen, first: boolean): ReactNode {
               choose: applications,
               see_applications: applications,
               check_landlord: applications,
+              own_id: applications,
+              check_id: applications,
+              see_checks: applications,
             }[card.primary]
           }
           variant={card.primary === 'add_time' ? 'secondary' : variant}
@@ -189,6 +192,9 @@ function actionsOf(card: HomeCardOnScreen, first: boolean): ReactNode {
               choose: choosingCopy.card.choose,
               see_applications: choosingCopy.card.see,
               check_landlord: choosingCopy.card.checkEmail,
+              own_id: choosingCopy.card.ownId,
+              check_id: choosingCopy.card.checkId,
+              see_checks: choosingCopy.card.checks,
             }[card.primary]
           }
         </ButtonLink>

@@ -9,6 +9,7 @@ import { type AnsweringHome, answeringHomeIn } from '@/server/answering/home';
 import type { Member } from '@/server/auth/member';
 import { landlordVisitFrom } from '@/server/decisions/landlord-visit';
 import { UserFacingError } from '@/server/errors';
+import { checksOnCardIn } from '@/server/home-checks/team';
 import { lockHomeIn } from '@/server/home-viewings/state';
 import { recordEvent } from '@/server/record/events';
 import { assertMayActOn } from '@/server/team/permissions';
@@ -92,6 +93,7 @@ export async function applyingFactsIn(
       ? {
           who: (await householdsIn(tx, lettingId, 'offered'))[0]?.name ?? '',
           phone: offered.phone,
+          ...(await checksOnCardIn(tx, lettingId)),
         }
       : null,
     saidNo: rows.some((row) => row.status === 'declined'),

@@ -52,6 +52,62 @@ export function namesMatch(a: string, b: string): boolean {
   return left.length > 0 && left === comparable(b);
 }
 
+const TITLES = new Set(['mr', 'mrs', 'ms', 'miss', 'mx', 'dr', 'prof']);
+/** "Ó Briain" and "Mac Giolla" are one surname each, however they're spaced. */
+const PREFIXES = new Set(['o', 'mc', 'mac', 'ni', 'nic', 'de', 'ui', 'van', 'von', 'di', 'da']);
+
+function namePartsOf(name: string): string[] {
+  const words = name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/['’`]/g, '')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word && !TITLES.has(word));
+  const parts: string[] = [];
+  let prefix = '';
+  words.forEach((word, i) => {
+    // "O Byrne" is somebody called Orla: first of two, it's an initial.
+    const isPrefix = PREFIXES.has(word) && i < words.length - 1 && (i > 0 || words.length > 2);
+    if (isPrefix) prefix += word;
+    else {
+      parts.push(prefix + word);
+      prefix = '';
+    }
+  });
+  return parts;
+}
+
+/**
+ * Whether two names could be the same person's as papers write them: a title, a middle name, the
+ * order, an initial or a second surname left out don't count. "Byrne, A.", "Ms Aoife Mary Byrne"
+ * and "Aoife Byrne" agree; "Aoife Byrne" and "Aoife Walsh" don't. Looser than `namesMatch`,
+ * because a false alarm asks somebody to explain their own name.
+ */
+export function namesAgree(a: string, b: string): boolean {
+  const [short, long] = [namePartsOf(a), namePartsOf(b)].sort((x, y) => x.length - y.length) as [
+    string[],
+    string[],
+  ];
+  if (short.length < 2) return namesMatch(a, b);
+  const left = [...long];
+  let whole = 0;
+  // Whole words first, so that an initial never takes the place of one.
+  for (const part of [...short].sort((x, y) => y.length - x.length)) {
+    const same = left.indexOf(part);
+    const at =
+      same >= 0
+        ? same
+        : left.findIndex((each) =>
+            part.length === 1 ? each.startsWith(part) : each.length === 1 && part.startsWith(each),
+          );
+    if (at < 0) return false;
+    if (same >= 0 && part.length > 1) whole += 1;
+    left.splice(at, 1);
+  }
+  return whole > 0;
+}
+
 /**
  * UX-PF-12, UX-PF-14: the renter's ID check, at the checks stage, for someone an operator has
  * chosen.

@@ -49,8 +49,16 @@ export function letterCopyDeleteAfter(sharedAt: Date): Date {
   return new Date(sharedAt.getTime() + LETTER_COPY_DAYS * DAY);
 }
 
-/** Where an application stands that ends the letter's need for the documents (P41). */
-const STILL_DECIDING = ['preferred', 'backup', 'offered'] as const;
+/**
+ * The new letting side: kept until the keys, which ends sooner than this, and gone the night an
+ * offer comes to nothing. This is only for a letting nobody finishes.
+ */
+export const HOME_COPY_DAYS = 90;
+export const homeCopyDeleteAfter = (sharedAt: Date) =>
+  new Date(sharedAt.getTime() + HOME_COPY_DAYS * DAY);
+
+/** Where an application stands while its documents are still needed (P41). */
+export const stillChosen = ['preferred', 'backup', 'offered', 'accepted'] as const;
 
 /**
  * P41: whether the letter's copy is due to go: its date has come, the application is no longer
@@ -70,8 +78,5 @@ export function letterCopyDue(
   if (copy.personalDataDeleted) return true;
   if (copy.deleteAfter.getTime() <= now.getTime()) return true;
   if (copy.tenancyStartDate !== null && copy.tenancyStartDate <= today) return true;
-  return (
-    copy.applicationStatus !== 'accepted' &&
-    !(STILL_DECIDING as readonly string[]).includes(copy.applicationStatus)
-  );
+  return !(stillChosen as readonly string[]).includes(copy.applicationStatus);
 }

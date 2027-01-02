@@ -31,6 +31,7 @@ import { SubmitButton } from '@/ui/SubmitButton';
 import { stayAction, withdrawAction } from './applying-actions';
 import { AnotherDay } from './_enquiry/AnotherDay';
 import { Apply } from './_enquiry/Apply';
+import { Checks, type ChecksOnPage, checksTitle } from './_enquiry/Checks';
 import { ChangeTold } from './_enquiry/ChangeTold';
 import { KeepProfile } from './_enquiry/KeepProfile';
 import styles from './_enquiry/enquiry.module.css';
@@ -66,6 +67,7 @@ export function EnquiryPage({
   fromProfile,
   offersProfile,
   kept,
+  checks,
 }: {
   token: string;
   page: HomePage;
@@ -78,6 +80,8 @@ export function EnquiryPage({
   /** They have just answered the last question, signed out. */
   offersProfile: boolean;
   kept: 'yes' | 'no' | null;
+  /** Their checks, once the home is offered to them. */
+  checks: ChecksOnPage | null;
 }) {
   const { home, answers, viewing, applying } = page;
   const { from } = home;
@@ -316,9 +320,13 @@ export function EnquiryPage({
         };
       case 'offered':
         return {
-          title: applyingCopy.offered.title,
-          line: applyingCopy.offered.line(from.person),
-          body,
+          ...(checks ? checksTitle(checks) : applyingCopy.offered),
+          body: (
+            <>
+              {checks ? <Checks token={token} checks={checks} person={from.person} /> : null}
+              {body}
+            </>
+          ),
           action: leave('offered'),
         };
       case 'someone_else':

@@ -11,13 +11,15 @@ export interface StepListItem {
   stateLabel: string;
   /** One quiet line under the name, where the step needs one. */
   note?: ReactNode;
+  /** What to do about the step now, under it: one button at most, and anything quieter. */
+  body?: ReactNode;
 }
 
 /**
  * A short list of the steps of something done in order (section 8, "Step list"): a renter's
  * three checks, a tenant's three steps. Each row is a step's name and where it stands: done (a
  * tick), next (the one to do now) or to come. It shows where someone is; the page under it holds
- * the one task and its button. It has no buttons of its own.
+ * the one task and its button, or the step holds it itself (`body`).
  *
  * The same on a phone and a desktop: one column of rows, each a line of words.
  */
@@ -47,6 +49,7 @@ export function StepList({
             {step.note ? <span className={styles.note}>{step.note}</span> : null}
           </span>
           <span className={styles.state}>{step.stateLabel}</span>
+          {step.body ? <div className={styles.body}>{step.body}</div> : null}
         </li>
       ))}
     </ol>

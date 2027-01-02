@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { documentStore } from '@/adapters/documents';
 import { withOrg } from '@/db/client';
@@ -191,6 +191,8 @@ export async function openSharedDocument(
           eq(checkDocuments.id, documentId),
           eq(checkDocuments.lettingId, lettingId),
           isNull(checkDocuments.deletedAt),
+          // Out of reach the moment it's due to go, not when the night's job gets to it.
+          gt(checkDocuments.deleteAfter, new Date()),
         ),
       );
     if (!found || !letterMayOpen(found.kind) || !found.storageKey || !found.contentType) {

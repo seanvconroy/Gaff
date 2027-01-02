@@ -31,6 +31,9 @@ export type OutboundKind =
   | 'offer_ended'
   | 'available_again'
   | 'landlord_choice'
+  /** The checks: still to do, and a referee who can't or didn't answer. */
+  | 'checks_reminder'
+  | 'reference_missing'
   | 'first_reply'
   | 'answer'
   | 'operator_answer'

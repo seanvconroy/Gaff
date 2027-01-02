@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { type Tx, withOrg, withSystem } from '@/db/client';
 import { messages, operatorQuestions } from '@/db/schema';
+import { referenceMissedIn } from '@/server/home-checks/referee';
 import { recordEvent } from '@/server/record/events';
 
 /**
@@ -11,10 +12,14 @@ export async function noteUndeliveredIn(
   tx: Tx,
   message: Pick<
     typeof messages.$inferSelect,
-    'id' | 'organisationId' | 'lettingId' | 'applicationId' | 'letter'
+    'id' | 'organisationId' | 'lettingId' | 'applicationId' | 'letter' | 'checkId' | 'toAddress'
   >,
 ): Promise<void> {
   if (!message.letter || !message.applicationId) return;
+  // One to a referee: the renter gave us the address, and can put it right.
+  if (message.checkId) {
+    return referenceMissedIn(tx, message.checkId, 'undelivered', message.toAddress ?? '');
+  }
   const [waiting] = await tx
     .select({ id: operatorQuestions.id })
     .from(operatorQuestions)

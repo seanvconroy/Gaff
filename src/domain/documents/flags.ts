@@ -18,6 +18,12 @@ export const documentFlags = [
   'out_of_date',
   /** Gaff couldn't read it: the renter entered what it says, or a person will look at it. */
   'not_read',
+  /** A payslip's figures don't add up. */
+  'figures_differ',
+  /** The same payslip twice. */
+  'same_twice',
+  /** Last saved by a program for changing pictures or PDFs. */
+  'edited',
 ] as const;
 export type DocumentFlag = (typeof documentFlags)[number];
 

@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { makeChoice } from '@/app/_choosing/choice';
 import { formValues, invalid, type FormState } from '@/lib/forms';
@@ -7,6 +8,9 @@ import { sendToLandlord } from '@/server/applying/landlord';
 import { takeBackOffer } from '@/server/applying/offer';
 import { requireMember } from '@/server/auth/member';
 import { UserFacingError } from '@/server/errors';
+import { goOnWithoutReference, sawId } from '@/server/home-checks/team';
+import { startPersonCheck } from '@/server/identity/person-checks';
+import { settlePersonIdentity } from '@/server/identity/provider-results';
 
 export async function choose(
   lettingId: string,
@@ -55,4 +59,48 @@ export async function takeBack(
     return invalid({ form: error.message }, formValues(formData));
   }
   redirect('/my-homes');
+}
+
+/** They've looked at the ID themselves, and it's whoever applied. */
+export async function sawTheirId(
+  lettingId: string,
+  checkId: string,
+  _state: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const how = formData.get('how') === 'video' ? 'video' : 'in_person';
+  return onChecks(lettingId, async () => sawId(await requireMember(), lettingId, checkId, how));
+}
+
+export async function goOnWithout(
+  lettingId: string,
+  checkId: string,
+  _state: FormState,
+  _formData: FormData,
+): Promise<FormState> {
+  return onChecks(lettingId, async () =>
+    goOnWithoutReference(await requireMember(), lettingId, checkId),
+  );
+}
+
+async function onChecks(lettingId: string, act: () => Promise<void>): Promise<FormState> {
+  try {
+    await act();
+  } catch (error) {
+    if (!(error instanceof UserFacingError)) throw error;
+    return invalid({ form: error.message }, {});
+  }
+  const here = `/my-homes/${lettingId}/applications`;
+  revalidatePath(here);
+  redirect(here);
+}
+
+/** An owner letting their own home: the same check their renters do, once. */
+export async function showWhoYouAre(lettingId: string): Promise<void> {
+  const member = await requireMember();
+  const back = `/my-homes/${lettingId}/applications`;
+  await settlePersonIdentity(member.userId);
+  const started = await startPersonCheck(member.userId, 'go_live', back);
+  if ('redirectUrl' in started) redirect(started.redirectUrl);
+  redirect(started.problem === 'done' ? back : `${back}?id_problem=1`);
 }

@@ -10,6 +10,8 @@ import {
   sendWaitingReply,
 } from '@/server/enquiries/ask-to-view';
 import { processInboundEmail } from '@/server/enquiries/process';
+import { referenceOverdue } from '@/server/home-checks/referee';
+import { remindChecks } from '@/server/home-checks/reminders';
 import { markReferenceOverdue } from '@/server/checks/checks';
 import { sendMessage } from '@/server/messages/outbox';
 import { checkMailbox, queueMailboxChecks } from '@/server/mailboxes/check';
@@ -198,6 +200,22 @@ export const taskList: TaskList = {
   reference_overdue: async (payload) => {
     await markReferenceOverdue(
       z.object({ organisationId: z.uuid(), checkId: z.uuid() }).parse(payload),
+    );
+  },
+  home_reference_overdue: async (payload) => {
+    await referenceOverdue(
+      z.object({ organisationId: z.uuid(), checkId: z.uuid() }).parse(payload),
+    );
+  },
+  remind_checks: async (payload) => {
+    await remindChecks(
+      z
+        .object({
+          organisationId: z.uuid(),
+          applicationId: z.uuid(),
+          round: z.number().int(),
+        })
+        .parse(payload),
     );
   },
   expire_home_offer: async (payload) => {

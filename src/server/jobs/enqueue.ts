@@ -11,6 +11,9 @@ export type TaskName =
   | 'offer_place'
   | 'expire_offer'
   | 'reference_overdue'
+  /** The new letting side: six days and no answer, and whoever still has checks to do. */
+  | 'home_reference_overdue'
+  | 'remind_checks'
   | 'expire_home_offer'
   | 'rtb_reminder'
   | 'send_account_email'

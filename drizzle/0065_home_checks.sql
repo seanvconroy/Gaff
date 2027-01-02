@@ -1,0 +1,5 @@
+ALTER TABLE "checks" ADD COLUMN "referee_is" text;--> statement-breakpoint
+ALTER TABLE "checks" ADD COLUMN "in_person_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "renter_documents" ADD COLUMN "member_id" uuid;--> statement-breakpoint
+ALTER TABLE "renter_documents" ADD CONSTRAINT "renter_documents_member_id_household_members_id_fk" FOREIGN KEY ("member_id") REFERENCES "public"."household_members"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER POLICY "applicant_only" ON "renter_documents" TO public USING (coalesce(member_id, application_id) = nullif(current_setting('app.applicant_id', true), '')::uuid or user_id = nullif(current_setting('app.person_id', true), '') or current_setting('app.rls_bypass', true) = 'on') WITH CHECK (coalesce(member_id, application_id) = nullif(current_setting('app.applicant_id', true), '')::uuid or user_id = nullif(current_setting('app.person_id', true), '') or current_setting('app.rls_bypass', true) = 'on');

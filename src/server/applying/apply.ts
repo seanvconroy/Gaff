@@ -18,6 +18,7 @@ import { resolveAccessLink } from '@/server/access/links';
 import { type AnsweringHome, answeringHomeIn } from '@/server/answering/home';
 import { applicationIn } from '@/server/answering/letters';
 import { UserFacingError } from '@/server/errors';
+import { closeChecksIn } from '@/server/home-checks/adults';
 import { lockHomeIn } from '@/server/home-viewings/state';
 import {
   addHouseholdMemberIn,
@@ -109,7 +110,7 @@ export async function renterApplyingIn(
 }
 
 /** A renter doing something about applying, one at a time for each home. */
-async function onTheirPage<T>(
+export async function onTheirPage<T>(
   token: string,
   act: (tx: Tx, here: PageHolder & { home: AnsweringHome }) => Promise<T>,
 ): Promise<T | null> {
@@ -227,6 +228,7 @@ export async function withdraw(token: string): Promise<boolean> {
     const { organisationId, lettingId, id: applicationId } = application;
     if (member) {
       await removeHouseholdMemberIn(tx, applicationId, member.id);
+      await closeChecksIn(tx, application, { memberId: member.id }, new Date());
       await sendApplyingLetterIn(tx, {
         home,
         applicationId,
@@ -258,7 +260,10 @@ export async function withdraw(token: string): Promise<boolean> {
         write: (to) => applicationEndedLetter(to, firstNameOf(application.fullName)),
       });
     }
-    if (wasOffered) await openAgainIn(tx, home, { applicationId, by: 'renter' });
+    if (wasOffered) {
+      await closeChecksIn(tx, application, 'everyone', new Date());
+      await openAgainIn(tx, home, { applicationId, by: 'renter' });
+    }
     return true;
   });
   return done ?? false;

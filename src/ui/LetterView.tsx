@@ -29,21 +29,23 @@ export function LetterView({ letter }: { letter: Letter }) {
         </p>
       ))}
       {letter.ask ? <p>{letter.ask}</p> : null}
-      <div className={styles.home}>
-        {letter.home.photo ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img className={styles.photo} src={letter.home.photo} alt="" width={72} height={72} />
-        ) : null}
-        <p>
-          <strong>{letter.home.address}</strong>
-          {letter.home.line ? (
-            <>
-              <br />
-              <span className={styles.muted}>{letter.home.line}</span>
-            </>
+      {letter.home ? (
+        <div className={styles.home}>
+          {letter.home.photo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className={styles.photo} src={letter.home.photo} alt="" width={72} height={72} />
           ) : null}
-        </p>
-      </div>
+          <p>
+            <strong>{letter.home.address}</strong>
+            {letter.home.line ? (
+              <>
+                <br />
+                <span className={styles.muted}>{letter.home.line}</span>
+              </>
+            ) : null}
+          </p>
+        </div>
+      ) : null}
       {letter.papers?.map(({ label }) => (
         <p key={label} className={styles.link}>
           {label}

@@ -1,5 +1,5 @@
-import { type Browser, type Page, expect, test } from '@playwright/test';
-import { daftEnquiryAsSent } from '../fixtures/emails';
+import { expect, test } from '@playwright/test';
+import { justMe, linkIn, onAPhone, peopleWhoCame, PHONE, type Renter } from './homes';
 import {
   expectAccessible,
   expectNoSidewaysScroll,
@@ -7,7 +7,6 @@ import {
   gaffAddress,
   latestEmail,
   screenshot,
-  sendTestEmail,
   signedInEmail,
   signUpLandlord,
   signUpOperator,
@@ -17,93 +16,7 @@ import {
 // Its pictures are looked at by people.
 test.use({ deviceScaleFactor: 2, actionTimeout: 10_000 });
 
-const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 800 };
-const HOME = 'Apartment 9, Linden Court';
-
-/** A made-up number of their own: two people with one number would be one person. */
-const phoneOf = (name: string) =>
-  `087${[...name]
-    .reduce((n, letter) => (n * 31 + letter.charCodeAt(0)) % 10_000_000, 7)
-    .toString()
-    .padStart(7, '0')}`;
-
-const linkIn = (text: string, label: string) => new RegExp(`${label}: (\\S+)`).exec(text)![1]!;
-
-interface Renter {
-  page: Page;
-  email: string;
-  link: string;
-}
-
-async function onAPhone(browser: Browser, link: string): Promise<Page> {
-  const context = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 2 });
-  const phone = await context.newPage();
-  await phone.goto(link);
-  return phone;
-}
-
-const enquire = (page: Page, to: string, name: string, email: string) =>
-  sendTestEmail(page, {
-    to,
-    ...daftEnquiryAsSent,
-    text: daftEnquiryAsSent.text
-      .replace('First name: Priya', `First name: ${name}`)
-      .replaceAll('priya.nair@example.ie', email)
-      .replaceAll('0871234567', phoneOf(name)),
-  });
-
-/** People who enquired, were invited, picked a time, and have been ticked as having come. */
-async function peopleWhoCame(
-  browser: Browser,
-  page: Page,
-  to: string,
-  names: readonly string[],
-): Promise<Renter[]> {
-  const renters: Renter[] = [];
-  for (const [i, name] of names.entries()) {
-    const email = `${name.toLowerCase()}.${Date.now()}@example.ie`;
-    await enquire(page, to, name, email);
-    if (i === 0) {
-      await expect(async () => {
-        await page.goto('/my-homes');
-        await page.getByRole('button', { name: 'Switch on' }).click({ timeout: 1000 });
-      }).toPass({ timeout: 20_000 });
-    }
-    const { text } = await latestEmail(email, 'Yes, it’s still available');
-    const link = linkIn(text, 'Ask to view');
-    const renter = await onAPhone(browser, link);
-    await renter.getByRole('button', { name: 'Ask to view' }).click();
-    await renter.getByRole('button', { name: 'Two years', exact: true }).click();
-    await renter.getByRole('button', { name: 'As soon as possible' }).click();
-    await expect(renter.getByRole('heading', { name: 'You’ve asked to view' })).toBeVisible();
-    renters.push({ page: renter, email, link });
-  }
-  await page.goto('/my-homes');
-  await page.getByRole('link', { name: 'Set a viewing' }).click();
-  await page.getByRole('button', { name: `Invite ${names.length} people` }).click();
-  await expect(page).toHaveURL(/\/my-homes$/);
-  for (const renter of renters) {
-    await renter.page.goto(renter.link);
-    await renter.page.getByRole('radio').first().check();
-    await renter.page.getByRole('button', { name: /^Book / }).click();
-    await expect(renter.page.getByRole('link', { name: 'Add to my calendar' })).toBeVisible();
-  }
-  await page.reload();
-  await page.getByRole('button', { name: `More for ${HOME}` }).click();
-  await page.getByRole('menuitem', { name: 'Testing: the viewing’s over' }).click();
-  const came = page.getByRole('article', { name: /^Who came on / });
-  await came.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByRole('article', { name: `${names.length} people came` })).toBeVisible();
-  return renters;
-}
-
-async function justMe(renter: Renter) {
-  await renter.page.goto(renter.link);
-  await renter.page.getByRole('button', { name: 'It’s just me' }).click();
-  await renter.page.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(renter.page.getByRole('heading', { name: 'You’ve applied' })).toBeVisible();
-}
 
 test('A landlord chooses from a link, and again after the first drops out', async ({
   page,
@@ -255,7 +168,7 @@ test('A landlord chooses from a link, and again after the first drops out', asyn
 
   // Tom goes quiet: the agent takes it back.
   await page.reload();
-  await page.getByRole('link', { name: 'Choose someone else' }).click();
+  await page.getByRole('link', { name: 'See their checks' }).click();
   await expect(page.getByRole('heading', { name: 'It’s offered to Tom' })).toBeVisible();
   await expectAccessible(page);
   await screenshot(page, 'apply-16-offered-page-phone');

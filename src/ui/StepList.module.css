@@ -77,3 +77,11 @@
   color: var(--color-ink);
   font-weight: var(--type-title-weight);
 }
+
+/* What to do about a step, as wide as the list. */
+.body {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+}

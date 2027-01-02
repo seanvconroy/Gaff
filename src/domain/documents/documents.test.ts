@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_DOCUMENT_BYTES, fileProblem, pdfPagesIn, sniffDocumentType } from './files';
+import {
+  MAX_DOCUMENT_BYTES,
+  fileProblem,
+  pdfPagesIn,
+  savedByEditor,
+  sniffDocumentType,
+} from './files';
 import { flagsFor, isPersonalEmail, isRecent, newestPayslipDate } from './flags';
 import {
+  homeCopyDeleteAfter,
   keptUntil,
   letterCopyDeleteAfter,
   letterCopyDue,
@@ -244,5 +251,43 @@ describe('P40, P41: every copy carries a deletion date', () => {
     ).toBe(true);
     expect(letterCopyDue(copy, new Date('2026-12-20T10:00:00Z'), '2026-12-20')).toBe(true);
     expect(letterCopyDue({ ...copy, personalDataDeleted: true }, now, TODAY)).toBe(true);
+  });
+});
+
+describe('A document on the new letting side', () => {
+  const reading = (grossCents: number | null, deductionsCents: number | null) =>
+    checkDocumentReading(
+      {
+        kind: 'payslip',
+        name: 'Ana Silva',
+        date: '2026-11-01',
+        employer: 'Acme Ltd',
+        amountCents: 341_000,
+        period: 'monthly',
+        taxYear: null,
+        grossCents,
+        deductionsCents,
+      },
+      '2026-11-20',
+    );
+
+  it('figures that don’t add up are noticed, and neither figure is kept', () => {
+    expect(reading(450_000, 109_000)).not.toHaveProperty('sumsDiffer');
+    expect(reading(450_000, 90_000)).toMatchObject({ sumsDiffer: true });
+    // One it couldn't read says nothing either way.
+    expect(reading(450_000, null)).not.toHaveProperty('sumsDiffer');
+    expect(reading(450_000, 90_000)).not.toHaveProperty('grossCents');
+  });
+
+  it('a file last saved in an editing app is noticed, and a payroll system’s isn’t', () => {
+    const made = (producer: string) => ({ text: `%PDF-1.7 /Producer (${producer})` });
+    expect(savedByEditor(made('Adobe Photoshop 25.0'))).toBe(true);
+    expect(savedByEditor(made('Crystal Reports'))).toBe(false);
+  });
+
+  it('is kept ninety days at most', () => {
+    expect(homeCopyDeleteAfter(new Date('2026-11-01T10:00:00Z')).toISOString()).toBe(
+      '2027-01-30T10:00:00.000Z',
+    );
   });
 });

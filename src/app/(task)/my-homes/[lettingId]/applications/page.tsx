@@ -2,14 +2,20 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Choose } from '@/app/_choosing/Choose';
 import { choosingCopy } from '@/copy/choosing';
+import { teamChecksCopy } from '@/copy/home-checks';
 import { applicationsFor } from '@/server/applying/landlord';
 import { requireMember } from '@/server/auth/member';
+import { homeChecksFor } from '@/server/home-checks/team';
+import { settlePersonIdentity } from '@/server/identity/provider-results';
 import { ButtonLink } from '@/ui/Button';
 import { FlowShell, FlowTitle } from '@/ui/FlowShell';
+import { formClass } from '@/ui/Form';
 import { Households } from '@/ui/Households';
-import { choose } from './actions';
+import { SubmitButton } from '@/ui/SubmitButton';
+import { choose, showWhoYouAre } from './actions';
 import { SendToLandlord, WhoOwnsIt } from './SendToLandlord';
 import { TakeBack } from './TakeBack';
+import { TeamChecks } from './TeamChecks';
 
 export const metadata: Metadata = { title: 'Applications' };
 
@@ -24,21 +30,45 @@ export default async function ApplicationsPage({
   searchParams,
 }: {
   params: Promise<{ lettingId: string }>;
-  searchParams: Promise<{ told?: string }>;
+  searchParams: Promise<{ told?: string; id_problem?: string }>;
 }) {
   const { lettingId } = await params;
-  const { told } = await searchParams;
-  const view = await applicationsFor(await requireMember(), lettingId);
+  const { told, id_problem } = await searchParams;
+  const member = await requireMember();
+  const view = await applicationsFor(member, lettingId);
   if (!view) notFound();
   const { home, households, landlord } = view;
   const leave = { kind: 'close' as const, href: '/my-homes' };
   const here = `/my-homes/${lettingId}/applications`;
 
   if (view.offered) {
+    let checks = await homeChecksFor(member, lettingId);
+    if (checks?.needsOwnId) {
+      // Back from the ID service: its result is read now, in case its own word is on the way.
+      await settlePersonIdentity(member.userId);
+      checks = await homeChecksFor(member, lettingId);
+    }
     return (
       <FlowShell leave={leave} primary={null}>
-        <FlowTitle title={offered.title(view.offered.name)} lead={offered.line} />
-        <Households label={view.offered.name} households={[view.offered]} />
+        <FlowTitle
+          title={
+            checks?.isReady
+              ? teamChecksCopy.ready(view.offered.name)
+              : offered.title(view.offered.name)
+          }
+          lead={
+            checks ? (checks.isReady ? teamChecksCopy.readyLine : teamChecksCopy.underWay) : null
+          }
+        />
+        {checks?.needsOwnId ? (
+          <form action={showWhoYouAre.bind(null, lettingId)} className={formClass}>
+            <p>{id_problem ? teamChecksCopy.ownId.none : teamChecksCopy.ownId.line}</p>
+            {id_problem ? null : (
+              <SubmitButton fullWidth>{teamChecksCopy.ownId.button}</SubmitButton>
+            )}
+          </form>
+        ) : null}
+        {checks ? <TeamChecks lettingId={lettingId} checks={checks} /> : null}
         <TakeBack lettingId={lettingId} who={view.offered.name} />
       </FlowShell>
     );

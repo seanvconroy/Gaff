@@ -35,7 +35,7 @@ export const applyingCopy = {
   },
   offered: {
     title: 'It’s yours, if you’d like it',
-    line: (person: string) => `${person} will be in touch about the next step.`,
+    line: 'Three quick checks, then the lease.',
   },
   someoneElse: {
     title: 'This one went to someone else',

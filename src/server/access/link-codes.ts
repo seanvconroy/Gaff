@@ -4,7 +4,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { senderAddress } from '@/adapters/email';
 import { linkCodeEmail } from '@/copy/sign-in';
 import { withOrg } from '@/db/client';
-import { applications, lettings, organisations } from '@/db/schema';
+import { applications, householdMembers, lettings, organisations } from '@/db/schema';
 import { LINK_CODE_LASTS_MINUTES } from '@/domain/auth/confirm';
 import { env } from '@/lib/env';
 import { sendCode, tryCode, type SendCodeResult } from '@/server/auth/codes';
@@ -56,9 +56,21 @@ export function maskedEmail(email: string): string {
 }
 
 async function applicationBehind(token: string) {
-  const link = await resolveAccessLink(token, 'renter');
+  const own = await resolveAccessLink(token, 'renter');
+  const link = own ?? (await resolveAccessLink(token, 'household_member'));
   if (!link) return null;
   return withOrg(link.organisationId, async (tx) => {
+    // Somebody moving in with whoever enquired has a page, and an inbox, of their own.
+    const [member] = own
+      ? []
+      : await tx
+          .select({
+            email: householdMembers.email,
+            applicationId: householdMembers.applicationId,
+          })
+          .from(householdMembers)
+          .where(and(eq(householdMembers.id, link.subjectId), isNull(householdMembers.removedAt)));
+    if (!own && !member) return null;
     const [row] = await tx
       .select({
         email: applications.email,
@@ -69,8 +81,13 @@ async function applicationBehind(token: string) {
       .from(applications)
       .innerJoin(lettings, eq(lettings.id, applications.lettingId))
       .innerJoin(organisations, eq(organisations.id, applications.organisationId))
-      .where(and(eq(applications.id, link.subjectId), isNull(applications.personalDataDeletedAt)));
-    return row ?? null;
+      .where(
+        and(
+          eq(applications.id, member?.applicationId ?? link.subjectId),
+          isNull(applications.personalDataDeletedAt),
+        ),
+      );
+    return row ? { ...row, email: member?.email ?? row.email } : null;
   });
 }
 

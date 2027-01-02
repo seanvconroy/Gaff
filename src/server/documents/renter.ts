@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { documentStore } from '@/adapters/documents';
 import { scopeToApplicant, scopeToPerson, withOrg, type Tx } from '@/db/client';
 import { applications, checkDocuments, checks, renterDocuments } from '@/db/schema';
-import { MAX_DOCUMENT_BYTES, documentTypes, type FileProblem } from '@/domain/documents/files';
+import type { FileProblem } from '@/domain/documents/files';
 import { flagsFor, newestPayslipDate, type DocumentFlag } from '@/domain/documents/flags';
 import {
   keptUntil,
@@ -23,13 +23,22 @@ import {
 } from '@/domain/documents/requests';
 import { openJson, sealJson } from '@/lib/crypto';
 import { irishToday } from '@/lib/format';
-import type { DocumentStore, DocumentUploadTarget } from '@/ports/document-store';
+import type { DocumentStore } from '@/ports/document-store';
 import type { AiProvider } from '@/ports/ai';
 import { resolveAccessLink } from '@/server/access/links';
 import { aiTaskIsOffered } from '@/server/ai/usage';
 import { askNamedReferees, noteCheckProgress } from '@/server/checks/checks';
 import { recordEvent } from '@/server/record/events';
-import { copyFile, dropFiles, keepFile, prepareDocument, readFile, uploadKey } from './files';
+import {
+  copyFile,
+  dropFiles,
+  keepFile,
+  prepareDocument,
+  readFile,
+  startUpload,
+  takeUpload,
+  type UploadStart,
+} from './files';
 import { readDocument } from './read';
 
 /**
@@ -352,24 +361,9 @@ export async function startDocumentUpload(
   token: string,
   file: { contentType: string; bytes: number },
   store: DocumentStore = documentStore(),
-): Promise<
-  | { via: 'server' }
-  | { via: 'store'; uploadId: string; target: DocumentUploadTarget }
-  | { via: 'none'; problem: AddProblem }
-> {
-  if (!store.signedUpload) return { via: 'server' };
-  if (!(documentTypes as readonly string[]).includes(file.contentType)) {
-    return { via: 'none', problem: 'not_a_document' };
-  }
-  if (file.bytes <= 0) return { via: 'none', problem: 'empty' };
-  if (file.bytes > MAX_DOCUMENT_BYTES) return { via: 'none', problem: 'too_big' };
-  if (!(await resolveAccessLink(token, 'renter'))) return { via: 'none', problem: 'link' };
-  const uploadId = crypto.randomUUID();
-  return {
-    via: 'store',
-    uploadId,
-    target: await store.signedUpload(uploadKey(uploadId), file.contentType),
-  };
+): Promise<UploadStart | { via: 'none'; problem: AddProblem }> {
+  const linkStands = (await resolveAccessLink(token, 'renter')) !== null;
+  return linkStands ? startUpload(file, store) : { via: 'none', problem: 'link' };
 }
 
 /** P36: the browser has sent the document to the store. Gaff reads it, keeps it, deletes the original. */
@@ -380,15 +374,9 @@ export async function finishDocumentUpload(
   options: { now?: Date; ai?: AiProvider; store?: DocumentStore } = {},
 ): Promise<{ ok: true; documentId: string } | { ok: false; problem: AddProblem }> {
   const store = options.store ?? documentStore();
-  const key = uploadKey(z.uuid().parse(input.uploadId));
-  try {
-    const sent = await store.get(key);
-    if (!sent) return { ok: false, problem: 'empty' };
-    if (sent.bytes.length > MAX_DOCUMENT_BYTES) return { ok: false, problem: 'too_big' };
-    return await addDocument(token, userId, { kind: input.kind, bytes: sent.bytes }, options);
-  } finally {
-    await store.remove([key]);
-  }
+  const sent = await takeUpload(input.uploadId, store);
+  if ('problem' in sent) return { ok: false, problem: sent.problem };
+  return addDocument(token, userId, { kind: input.kind, bytes: sent.bytes }, options);
 }
 
 async function ownRow(tx: Tx, documentId: string, applicationId: string, userId: string | null) {

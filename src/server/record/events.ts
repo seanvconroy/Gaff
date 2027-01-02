@@ -462,6 +462,8 @@ export const eventCatalogue = {
       'offer_ended',
       'available_again',
       'landlord_choice',
+      'checks_reminder',
+      'reference_missing',
       'first_reply',
       'answer',
       'operator_answer',
@@ -589,6 +591,8 @@ export const eventCatalogue = {
     kind: z.enum(['identity', 'income']),
     attempt: z.number().int().optional(),
   }),
+  /** They'd rather show their ID to whoever lets the home than scan it. */
+  'check.in_person_asked': z.object({ checkId: z.uuid() }),
   /** P39: the renter named a referee. Gaff asks them when the renter shares their checks. */
   'reference.named': z.object({
     checkId: z.uuid(),
@@ -636,6 +640,8 @@ export const eventCatalogue = {
      * keep on their own profile. Absent: the check was done for this letting.
      */
     kept: z.boolean().optional(),
+    /** Somebody letting the home saw the ID themselves, rather than it being scanned. */
+    seen: z.enum(['in_person', 'video']).optional(),
   }),
   /** R19: the operator added (or updated) the landlord's contact details. */
   'letting.landlord_added': z.object({ updated: z.boolean() }),

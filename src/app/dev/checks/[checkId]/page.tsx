@@ -36,7 +36,7 @@ export default async function StandInCheckPage({
   const own = found ? null : await standInPersonCheck(checkId);
   if (!found && !own) notFound();
   if (found && found.check.kind !== 'identity') notFound();
-  const name = found ? found.application.fullName : own!.name;
+  const name = found ? found.name : own!.name;
   const action = standInResultAction.bind(null, checkId, key, returnUrl);
   return (
     <main className={styles.main}>

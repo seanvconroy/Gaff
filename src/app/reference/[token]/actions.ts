@@ -1,9 +1,11 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { homeRefereeCopy } from '@/copy/home-checks';
 import { refereeCopy } from '@/copy/referee';
 import { formValues, invalid, type FormState } from '@/lib/forms';
 import { declineReference, submitReference } from '@/server/checks/checks';
+import { answerReference, cantGiveReference } from '@/server/home-checks/referee';
 
 /** R18: a referee sends their answers. A question left out is said at that question. */
 export async function referenceAction(
@@ -12,6 +14,15 @@ export async function referenceAction(
   formData: FormData,
 ): Promise<FormState> {
   const values = formValues(formData);
+  // One asked for on the new letting side. Null: it's from the old one, or the link has ended.
+  const missing = await answerReference(token, values);
+  if (missing) {
+    if (missing.length === 0) redirect(`/reference/${token}`);
+    return invalid(
+      Object.fromEntries(missing.map((name) => [name, homeRefereeCopy.problem])),
+      values,
+    );
+  }
   const result = await submitReference(token, values);
   if (!result) return invalid({ form: refereeCopy.ended.title }, values);
   if (!result.ok) {
@@ -29,7 +40,7 @@ export async function cantGiveAction(
   _state: FormState,
   _formData: FormData,
 ): Promise<FormState> {
-  const result = await declineReference(token);
+  const result = (await cantGiveReference(token)) || (await declineReference(token));
   if (!result) return invalid({ cantGive: refereeCopy.ended.title }, {});
   redirect(`/reference/${token}`);
 }

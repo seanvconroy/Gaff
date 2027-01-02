@@ -6,7 +6,9 @@ export const choosingCopy = {
     choose: 'Choose',
     see: 'See them',
     checkEmail: 'Check their email',
-    someoneElse: 'Choose someone else',
+    checks: 'See their checks',
+    checkId: 'Check it',
+    ownId: 'Show who you are',
     applications: 'Applications',
   },
   /** An agent, with applications to bring to the landlord. */

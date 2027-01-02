@@ -3,9 +3,11 @@ import { refereeCopy } from '@/copy/referee';
 import { firstNameOf } from '@/domain/accounts/first-run';
 import { referenceQuestions } from '@/domain/checks/checks';
 import { openReferenceRequest } from '@/server/checks/checks';
+import { homeReferenceFor } from '@/server/home-checks/referee';
 import { Outcome } from '@/ui/Outcome';
 import { PrivateFrame } from '@/ui/PrivateFrame';
 import styles from '../../l/landlord.module.css';
+import { HomeReferencePage } from './HomeReferencePage';
 import { ReferenceForm } from './ReferenceForm';
 
 export const metadata: Metadata = { title: refereeCopy.metaTitle };
@@ -19,6 +21,8 @@ export const dynamic = 'force-dynamic';
  */
 export default async function ReferencePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
+  const asked = await homeReferenceFor(token);
+  if (asked) return <HomeReferencePage token={token} asked={asked} />;
   const request = await openReferenceRequest(token);
   if (!request) {
     return (

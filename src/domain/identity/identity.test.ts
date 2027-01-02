@@ -4,6 +4,7 @@ import {
   identityStep,
   keptIdentityColumns,
   mayStartPersonCheck,
+  namesAgree,
   namesMatch,
   offerToKeep,
 } from './identity';
@@ -111,5 +112,18 @@ describe('UX-PF-13: a person’s own ID check, outside a letting’s checks', ()
     expect(
       mayStartPersonCheck({ purpose: 'name_changed', privateLandlord: false, kept: true }),
     ).toBe(true);
+  });
+});
+
+describe('A name on a document and the name somebody gave', () => {
+  it.each([
+    ['Ana Silva', 'ANA MARIA SILVA', true],
+    ['Ana Silva', 'Silva, Ana', true],
+    ['Luís Costa', 'Luis Costa', true],
+    ['A. Silva', 'Ana Silva', true],
+    ['Ana Silva', 'Ana Pereira', false],
+    ['Ana Silva', 'Helen Silva', false],
+  ])('%s and %s', (given, shown, same) => {
+    expect(namesAgree(given, shown)).toBe(same);
   });
 });

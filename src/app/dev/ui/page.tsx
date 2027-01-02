@@ -46,6 +46,7 @@ import { ChoiceGroup, SelectField, TextArea, TextField } from '@/ui/Field';
 import { FormActions, formClass } from '@/ui/Form';
 import { Gallery } from '@/ui/Gallery';
 import { Households } from '@/ui/Households';
+import { CheckRowsExample } from './CheckRowsExample';
 import { HomeCard, HomeGrid } from '@/ui/HomeCard';
 import { Card, CardHeader } from '@/ui/Layout';
 import { Marked } from '@/ui/Marked';
@@ -1266,6 +1267,9 @@ export default function ComponentsPage() {
                 ]}
               />
             </Example>
+            <Example label="What came back about a household: back, worth checking, to come">
+              <CheckRowsExample />
+            </Example>
             <Example label="A file with a name of its own">
               <FileSlot
                 name="ber"
@@ -1481,6 +1485,31 @@ export default function ComponentsPage() {
                     state: 'to_come',
                     stateLabel: 'To come',
                     note: 'Your last landlord, and an employer if there’s one to ask',
+                  },
+                ]}
+              />
+            </Example>
+            <Example label="Step list: the step to do now holds its own button">
+              <StepList
+                label="What’s left to do"
+                steps={[
+                  { name: 'Show who you are', state: 'done', stateLabel: 'Done' },
+                  {
+                    name: 'Show you can pay the rent',
+                    state: 'next',
+                    stateLabel: '',
+                    note: 'Payslips, pension or HAP',
+                    body: (
+                      <Button variant="secondary" fullWidth>
+                        Add them
+                      </Button>
+                    ),
+                  },
+                  {
+                    name: 'Your last landlord',
+                    state: 'to_come',
+                    stateLabel: '',
+                    note: 'Or someone else who knows you',
                   },
                 ]}
               />

@@ -12,10 +12,12 @@ import { applications, bookings, lettings, viewingSessions, viewingSlots } from 
 import { backTo } from '@/domain/applying/applying';
 import { type PersonDecision, requireDecision } from '@/domain/decisions/person-decision';
 import { type AnsweringHome, answeringHomeIn } from '@/server/answering/home';
+import { applicationIn } from '@/server/answering/letters';
 import type { Member } from '@/server/auth/member';
 import type { LandlordVisit } from '@/server/decisions/landlord-visit';
 import { recordDecision, recordLandlordDecision } from '@/server/decisions/record-decision';
 import { UserFacingError } from '@/server/errors';
+import { closeChecksIn, openChecksIn } from '@/server/home-checks/adults';
 import { lockHomeIn } from '@/server/home-viewings/state';
 import { cancelBookingMessages } from '@/server/messages/outbox';
 import { recordEvent } from '@/server/record/events';
@@ -163,6 +165,8 @@ export async function chooseHousehold(
         told: others.length,
       },
     });
+    const chosen = await applicationIn(tx, input.applicationId);
+    if (chosen) await openChecksIn(tx, chosen, actorOf(decision), now);
     await sendApplyingLetterIn(tx, {
       home,
       applicationId: input.applicationId,
@@ -279,6 +283,7 @@ export async function takeBackOffer(member: Member, lettingId: string): Promise<
       .update(applications)
       .set({ status: 'not_chosen', passedOver: 'someone_else', staysOnListAt: null })
       .where(eq(applications.id, offered));
+    await closeChecksIn(tx, { id: offered }, 'everyone', new Date());
     await sendApplyingLetterIn(tx, {
       home,
       applicationId: offered,

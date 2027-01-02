@@ -30,6 +30,22 @@ export interface HomeFacts {
   applying?: ApplyingFacts | null;
 }
 
+/** The household a home is offered to, and where their checks have got to. */
+export interface OfferedTo {
+  who: string;
+  phone: string | null;
+  /** First names of whoever isn't finished, whoever's fault that is. */
+  waitingFor: string[];
+  /** "Luís", who would rather show their ID than scan it. */
+  showsId: string | null;
+  /** Every check is back. */
+  isReady: boolean;
+  /** Something in them is worth a second look. */
+  worthChecking: boolean;
+  /** Whoever owns the home hasn't shown who they are, as their renters do. */
+  needsOwnId: boolean;
+}
+
 /** Who is applying for a home, and where choosing has got to. */
 export interface ApplyingFacts {
   /** They let their own home, so they choose themselves. */
@@ -38,7 +54,7 @@ export interface ApplyingFacts {
   /** Applied since the landlord was sent them: all of them, before that. */
   fresh: number;
   /** The household it's offered to: "Ana and Luís", and the number of whoever applied. */
-  offered: { who: string; phone: string | null } | null;
+  offered: OfferedTo | null;
   /** Somebody who was chosen turned it down. */
   saidNo: boolean;
   /** Everyone who had applied was passed over. */
@@ -97,9 +113,12 @@ export interface HomeCard {
     | 'choose'
     | 'see_applications'
     | 'check_landlord'
+    | 'own_id'
+    | 'check_id'
+    | 'see_checks'
     | null;
   /** `more`: the rest of what can be done is behind the card's menu. */
-  quiet: 'switch_off' | 'not_now' | 'more' | 'choose_again' | null;
+  quiet: 'switch_off' | 'not_now' | 'more' | 'see_checks' | null;
   /** There are applications to look at, whatever else the card says. */
   hasApplications: boolean;
   /** The viewings coming up. */
@@ -251,6 +270,51 @@ function viewingCard(facts: ViewingFacts, now: Date): Card | null {
     : null;
 }
 
+/** Once it's offered: an ID to look at, everything back, or whose checks are still to come. */
+function offeredCard(offered: OfferedTo): Card {
+  const { who, phone, waitingFor, showsId, isReady, worthChecking, needsOwnId } = offered;
+  // The one number there is came with the enquiry, whoever else is moving in.
+  const ring = phone ? `You can ring ${who.split(/, | and /)[0]} on ${spaced(phone)}.` : null;
+  if (needsOwnId) {
+    return {
+      needsYou: true,
+      title: 'Show who you are',
+      line: `The same check ${who} ${/ and /.test(who) ? 'do' : 'does'}, once for all your homes.`,
+      primary: 'own_id',
+      quiet: 'see_checks',
+    };
+  }
+  if (showsId) {
+    return {
+      needsYou: true,
+      title: `Check ${showsId}’s ID`,
+      line: ['In person or on a video call.', ring].filter(Boolean).join(' '),
+      primary: 'check_id',
+    };
+  }
+  if (isReady) {
+    return {
+      needsYou: true,
+      title: `${who} ${/ and /.test(who) ? 'are' : 'is'} ready`,
+      line: worthChecking ? 'Something is worth checking.' : 'Every check is back.',
+      primary: 'see_checks',
+    };
+  }
+  return {
+    title: `It’s offered to ${who}`,
+    line: [
+      waitingFor.length > 0 ? `Waiting for ${listed(waitingFor)}.` : 'Everyone has been told.',
+      ring,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    quiet: 'see_checks',
+  };
+}
+
+const listed = (names: readonly string[]) =>
+  names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '');
+
 const applications = (n: number) => (n === 1 ? '1 application' : `${n} applications`);
 
 /**
@@ -263,16 +327,7 @@ function applyingCard(
 ): { now: Card | null; waiting: Card | null } {
   const { owner, applied, fresh, offered, saidNo, noneChosen, landlord, asked, unreached } = facts;
   if (offered) {
-    return {
-      now: {
-        title: `It’s offered to ${offered.who}`,
-        line: offered.phone
-          ? `Everyone has been told. You can ring them on ${spaced(offered.phone)}.`
-          : 'Everyone has been told.',
-        quiet: 'choose_again',
-      },
-      waiting: null,
-    };
+    return { now: offeredCard(offered), waiting: null };
   }
   const fell = saidNo ? 'The last offer was turned down.' : null;
   if (applied > 0) {

@@ -70,6 +70,8 @@ export type LetterKind = Extract<
   | 'not_chosen'
   | 'offer_ended'
   | 'available_again'
+  | 'checks_reminder'
+  | 'reference_missing'
 >;
 
 export async function queueLetter(

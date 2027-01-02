@@ -96,7 +96,7 @@ describe('The first email', () => {
       home: { ...home, monthlyRentCents: null, berRating: null },
     });
     expect(letter.greeting).toBe('Hi,');
-    expect(letter.home.line).toBeNull();
+    expect(letter.home!.line).toBeNull();
   });
 });
 

@@ -215,7 +215,7 @@ describe('Applying for a home from an enquiry, and choosing', () => {
     expect((await landlordChoiceFor(await landlordToken()))!.offered!.name).toBe('Ana and Luís');
     expect(await card()).toMatchObject({
       title: 'It’s offered to Ana and Luís',
-      quiet: 'choose_again',
+      quiet: 'see_checks',
     });
   });
 

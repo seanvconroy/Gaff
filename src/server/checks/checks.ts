@@ -2,7 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { identityProvider } from '@/adapters/identity';
 import { withOrg, withSystem, type Tx } from '@/db/client';
 import { addedHomes as lettings } from '@/db/added-homes';
-import { applications, checks, messages, organisations } from '@/db/schema';
+import { applications, checks, householdMembers, messages, organisations } from '@/db/schema';
 import {
   CHECKS_INVITATION_TEMPLATE,
   REFERENCE_REMINDER_TEMPLATE,
@@ -355,12 +355,13 @@ export async function recordProviderResult(
 export async function standInCheck(checkId: string) {
   const [row] = await withSystem((tx) =>
     tx
-      .select({ check: checks, application: applications })
+      .select({ check: checks, application: applications, member: householdMembers })
       .from(checks)
       .innerJoin(applications, eq(applications.id, checks.applicationId))
+      .leftJoin(householdMembers, eq(householdMembers.id, checks.memberId))
       .where(eq(checks.id, checkId)),
   );
-  return row ?? null;
+  return row ? { check: row.check, name: (row.member ?? row.application).fullName } : null;
 }
 
 export type RefereesResult =

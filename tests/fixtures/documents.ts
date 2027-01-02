@@ -56,6 +56,11 @@ export function pdfWith(lines: readonly string[], pages = 1): Buffer {
   return Buffer.from(body, 'latin1');
 }
 
+/** The same document, saying which program last saved it, as real PDFs do. */
+export function savedWith(document: Buffer, producer: string): Buffer {
+  return Buffer.concat([document, Buffer.from(`\n% << /Producer (${producer}) >>\n`, 'latin1')]);
+}
+
 /** "31/10/2026", as Irish documents print a date. */
 function irish(date: string): string {
   const [y, m, d] = date.split('-');

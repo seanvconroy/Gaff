@@ -29,6 +29,23 @@ export async function createAccessLink(
   return token;
 }
 
+/** Ends every link that opens this, such as a referee's once somebody else is asked instead. */
+export async function endAccessLinks(
+  tx: Tx,
+  input: { purpose: LinkPurpose; subjectId: string },
+): Promise<void> {
+  await tx
+    .update(accessLinks)
+    .set({ revokedAt: new Date() })
+    .where(
+      and(
+        eq(accessLinks.purpose, input.purpose),
+        eq(accessLinks.subjectId, input.subjectId),
+        isNull(accessLinks.revokedAt),
+      ),
+    );
+}
+
 /**
  * UX-AV-6: a private link's token made ahead of what it will open, for an enquiry that waits
  * for its renter to open it. Only the hash is kept; `adoptAccessLink` gives it its subject.

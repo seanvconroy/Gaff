@@ -249,13 +249,42 @@ describe('A home’s card shows the one thing that needs someone', () => {
     });
 
     it('says who it’s offered to, and when that came to nothing', () => {
-      expect(
-        choosing({ applied: 0, offered: { who: 'Ana and Luís', phone: '0871234567' } }),
-      ).toMatchObject({
+      const offered = {
+        who: 'Ana and Luís',
+        phone: '0871234567',
+        waitingFor: ['Ana', 'Luís'],
+        showsId: null,
+        isReady: false,
+        worthChecking: false,
+        needsOwnId: false,
+      };
+      expect(choosing({ applied: 0, offered })).toMatchObject({
         needsYou: false,
         title: 'It’s offered to Ana and Luís',
-        line: 'Everyone has been told. You can ring them on 087 123 4567.',
-        quiet: 'choose_again',
+        line: 'Waiting for Ana and Luís. You can ring Ana on 087 123 4567.',
+        primary: null,
+        quiet: 'see_checks',
+      });
+      expect(choosing({ offered: { ...offered, showsId: 'Luís' } })).toMatchObject({
+        needsYou: true,
+        title: 'Check Luís’s ID',
+        primary: 'check_id',
+      });
+      const ready = { ...offered, waitingFor: [], isReady: true };
+      expect(choosing({ offered: ready })).toMatchObject({
+        needsYou: true,
+        title: 'Ana and Luís are ready',
+        line: 'Every check is back.',
+        primary: 'see_checks',
+      });
+      expect(choosing({ offered: { ...ready, who: 'Ana', worthChecking: true } })).toMatchObject({
+        title: 'Ana is ready',
+        line: 'Something is worth checking.',
+      });
+      expect(choosing({ offered: { ...offered, needsOwnId: true } })).toMatchObject({
+        needsYou: true,
+        title: 'Show who you are',
+        primary: 'own_id',
       });
       expect(choosing({ saidNo: true, applied: 1, landlord: 'Declan', asked: true }).line).toBe(
         'The last offer was turned down. 1 application.',

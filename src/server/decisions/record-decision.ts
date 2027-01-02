@@ -1,14 +1,19 @@
 import type { Tx } from '@/db/client';
 import { decisions } from '@/db/schema';
-import type { DecisionKind, PersonDecision } from '@/domain/decisions/person-decision';
+import type {
+  DecisionKind,
+  LandlordDecisionKind,
+  PersonDecision,
+} from '@/domain/decisions/person-decision';
 import { assertNoPersonalData } from '@/domain/record/personal-data';
 import { CONFLICT_MESSAGE, memberAppliedIn } from '@/server/accounts/conflict';
 import type { Member } from '@/server/auth/member';
 import { UserFacingError } from '@/server/errors';
 import { assertMayActOn, requirePermission } from '@/server/team/permissions';
+import { assertStillTheirs, type LandlordVisit } from './landlord-visit';
 
 /**
- * The only place a PersonDecision is created (ADR-0007). It needs a Member, which only
+ * The only file a PersonDecision is created in (ADR-0007). This needs a Member, which only
  * exists for a signed-in person in the request's organisation (src/server/auth/member.ts).
  *
  * UX-AC-14: and that member mustn't have applied for the home themselves. Every decision about
@@ -50,6 +55,38 @@ export async function recordDecision(
     kind: input.kind,
     organisationId: input.member.organisationId,
     lettingId: input.lettingId,
-    decidedByUserId: input.member.userId,
+    decidedBy: { type: 'member', userId: input.member.userId },
+  } as PersonDecision;
+}
+
+/**
+ * A landlord's own decision, made on their private link and recorded as theirs, never as the
+ * agent's. It needs a LandlordVisit, which only their link makes, and the link is checked again
+ * here: stopped a moment ago, or the home given to another landlord since, and it's refused.
+ */
+export async function recordLandlordDecision(
+  tx: Tx,
+  input: { visit: LandlordVisit; kind: LandlordDecisionKind; basis: Record<string, unknown> },
+): Promise<PersonDecision> {
+  const { visit, kind, basis } = input;
+  assertNoPersonalData(`decision.${kind}`, basis);
+  await assertStillTheirs(tx, visit);
+  const [row] = await tx
+    .insert(decisions)
+    .values({
+      organisationId: visit.organisationId,
+      lettingId: visit.lettingId,
+      kind,
+      decidedByLandlordId: visit.landlordId,
+      basis,
+    })
+    .returning({ id: decisions.id });
+  if (!row) throw new Error('Could not record the decision');
+  return {
+    id: row.id,
+    kind,
+    organisationId: visit.organisationId,
+    lettingId: visit.lettingId,
+    decidedBy: { type: 'landlord', landlordId: visit.landlordId },
   } as PersonDecision;
 }

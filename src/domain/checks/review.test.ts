@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { allChecksBack, checkLine, inCheckOrder, waitingTooLong, type CheckView } from './review';
 
 const check = (overrides: Partial<CheckView>): CheckView => ({
@@ -13,6 +13,14 @@ const check = (overrides: Partial<CheckView>): CheckView => ({
 });
 const now = new Date('2026-11-17T12:00:00Z');
 const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
+
+// A date in another year is written with its year, so these hold the clock in theirs.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now });
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 describe('UX-DC-10: each check in words', () => {
   it('says what was found, never a verdict', () => {

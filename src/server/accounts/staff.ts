@@ -5,6 +5,7 @@ import { memberships, organisationInvites, organisations, psraRegister, users } 
 import { type BusinessLicenceType } from '@/domain/register/parse';
 import { agencyNameFrom, licenceNumberSchema } from '@/domain/register/search';
 import type { Staff } from '@/server/auth/staff';
+import { sendHeldLettersIn } from '@/server/answering/letters';
 import { UserFacingError } from '@/server/errors';
 import { enqueue } from '@/server/jobs/enqueue';
 import { releaseHeldLettings } from '@/server/lettings/go-live';
@@ -144,6 +145,7 @@ export async function confirmAgency(
       data: { how: 'checked' },
     });
     const released = await releaseHeldLettings(tx, organisationId);
+    await sendHeldLettersIn(tx, organisationId);
     await enqueue(tx, 'send_account_email', {
       kind: 'agency_confirmed',
       organisationId,

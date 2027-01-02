@@ -58,6 +58,9 @@ describe('UX-MT-3: the letting details line is Gaff’s, in fixed words, and can
     expect(textColumns).toEqual(
       [
         'addressLine1',
+        // Codes of Gaff's own: whether Gaff answers for the home, and how it came to Gaff.
+        'answering',
+        'origin',
         'addressLine2',
         'area',
         'berRating',

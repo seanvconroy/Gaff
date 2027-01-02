@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { rank, reasonFor, type Candidate } from './rank';
 
 const now = new Date('2026-11-05T12:00:00Z');
@@ -8,6 +8,14 @@ const at = (iso: string) => new Date(iso);
 function candidate(id: string, enquiredAt: string, answers: Candidate['answers']): Candidate {
   return { id, enquiredAt: at(enquiredAt), answers, answered: answers !== null };
 }
+
+// A date in another year is written with its year, so these hold the clock in theirs.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now });
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 describe('R10: ranking against the criteria, then by enquiry time (ADR-0008)', () => {
   const people = [

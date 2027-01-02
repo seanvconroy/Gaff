@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { formatDate } from '../../src/lib/format';
 import {
   expectOnePrimary,
   expectRenterPage,
@@ -187,7 +188,7 @@ test('UX-RN-2, UX-RN-4: the questions are one per screen, answered with taps, an
   await page.getByRole('radio', { name: 'Yes', exact: true }).check();
   await next.click();
 
-  await expect(question('Could you move in by Sunday 13 December?')).toBeVisible();
+  await expect(question(`Could you move in by ${formatDate('2026-12-13')}?`)).toBeVisible();
   await page.getByRole('radio', { name: 'No, I’d need later' }).check();
   await expect(page.getByRole('button', { name: /When could you move in\?/ })).toBeVisible();
   await next.click();
@@ -208,7 +209,7 @@ test('UX-RN-2, UX-RN-4: the questions are one per screen, answered with taps, an
 
   // Back, by the button and by the browser, keeps what was answered.
   await page.getByRole('button', { name: 'Back' }).click();
-  await expect(question('Could you move in by Sunday 13 December?')).toBeVisible();
+  await expect(question(`Could you move in by ${formatDate('2026-12-13')}?`)).toBeVisible();
   await page.goBack();
   await expect(question('Do you have any pets?')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Yes', exact: true })).toBeChecked();

@@ -1,12 +1,12 @@
 import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { withOrg, type Tx } from '@/db/client';
+import { addedHomes as lettings } from '@/db/added-homes';
 import {
   accessLinks,
   applications,
   landlordApprovals,
   landlords,
-  lettings,
   organisations,
 } from '@/db/schema';
 import { LANDLORD_APPROVAL_TEMPLATE, landlordApprovalEmail } from '@/copy/templates/offers';

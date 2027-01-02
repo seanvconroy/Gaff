@@ -225,6 +225,7 @@ describe('UX-LG-4, UX-LG-5: the privacy notice', () => {
         'Apple',
         'Autoaddress',
         'Google',
+        'Microsoft',
         'Resend',
         'Sinch',
         'Stripe (Stripe Identity)',

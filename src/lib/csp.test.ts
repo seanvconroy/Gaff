@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { configuredProviders, contentSecurityPolicy, photoUploadOrigin } from './csp';
+import { configuredProviders, contentSecurityPolicy, inboxHosts, photoUploadOrigin } from './csp';
 
 const formAction = (policy: string) =>
   policy.split('; ').find((directive) => directive.startsWith('form-action '));
@@ -116,5 +116,22 @@ describe('UX-SI-18: Google’s prompt on the sign-in screen', () => {
     expect(directive(policy, 'frame-src')).toBe('frame-src *.google.com ' + frames);
     expect(directive(policy, 'connect-src')).not.toContain('accounts.google.com');
     expect(directive(policy, 'script-src')).not.toContain('accounts.google.com');
+  });
+});
+
+describe('Connecting an inbox', () => {
+  it('lets the button go on to Microsoft and Google only once each is set up', () => {
+    const none = { google: false, apple: false };
+    expect(inboxHosts({})).toEqual([]);
+    expect(
+      formAction(
+        contentSecurityPolicy({
+          ...none,
+          inboxes: inboxHosts({ OUTLOOK_CLIENT_ID: 'a', GMAIL_CLIENT_ID: 'b' }),
+        }),
+      ),
+    ).toBe(
+      "form-action 'self' https://login.microsoftonline.com https://login.live.com https://accounts.google.com",
+    );
   });
 });

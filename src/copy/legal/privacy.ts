@@ -26,7 +26,7 @@ export const privacyDocument: LegalDocument = {
   linkLabel: 'Privacy',
   description:
     'What Gaff does with your personal details: what it keeps, why, for how long, who sees it and your rights.',
-  updated: '2026-12-16',
+  updated: '2027-01-01',
   intro: [
     'This says what Gaff does with your personal details: what we keep, why, who sees it, how long we keep it, and your rights.',
   ],

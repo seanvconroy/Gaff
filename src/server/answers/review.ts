@@ -1,10 +1,10 @@
 import { renterLine } from '@/domain/lettings/location-visibility';
 import { and, eq, inArray } from 'drizzle-orm';
 import { type Tx, withOrg } from '@/db/client';
+import { addedHomes as lettings } from '@/db/added-homes';
 import {
   applications,
   lettingFacts,
-  lettings,
   messages,
   operatorQuestions,
   organisations,
@@ -15,7 +15,7 @@ import {
   operatorAnswersEmail,
 } from '@/copy/templates/answers';
 import { protectedGroundProblem } from '@/domain/compliance/protected-grounds';
-import { questionsIn } from '@/domain/answers/guardrails';
+import { questionsIn, redact } from '@/domain/answers/guardrails';
 import { answerField, canRemember } from '@/domain/inbox/thread';
 import { CONFLICT_MESSAGE, memberAppliedIn } from '@/server/accounts/conflict';
 import { assertMayActOn, requirePermission } from '@/server/team/permissions';
@@ -85,6 +85,12 @@ async function recordAnswers(
   if (rows.some((row) => row.applicationId !== applicationId)) {
     throw new UserFacingError('Those questions aren’t all from the same conversation.');
   }
+  const [asker] = applicationId
+    ? await tx
+        .select({ fullName: applications.fullName })
+        .from(applications)
+        .where(eq(applications.id, applicationId))
+    : [];
   const answerTo = new Map(answers.map((a) => [a.questionId, a.answer]));
   const answered: Array<{ question: string; answer: string }> = [];
   for (const row of rows) {
@@ -97,7 +103,8 @@ async function recordAnswers(
         .values({
           organisationId: member.organisationId,
           lettingId: row.lettingId,
-          question: row.question,
+          // Kept for everyone who asks, and read by the model: never who asked it.
+          question: redact(row.question, asker?.fullName ?? ''),
           answer,
           source: 'operator_answer',
           createdBy: member.userId,

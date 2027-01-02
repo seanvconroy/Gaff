@@ -21,7 +21,7 @@ export default async function ForwardingPage({ searchParams }: { searchParams: Q
   return (
     <ServiceStep
       action={chooseServiceAction.bind(null, from)}
-      leaveHref={forwardingLeaveHref(from)}
+      leaveHref={forwardingLeaveHref(from, member.newLettingSince !== null)}
     />
   );
 }

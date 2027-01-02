@@ -1,10 +1,10 @@
 import { messageArea, renterLine } from '@/domain/lettings/location-visibility';
 import { and, asc, eq, gt, inArray, ne } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/db/client';
+import { addedHomes as lettings } from '@/db/added-homes';
 import {
   applications,
   bookings,
-  lettings,
   organisations,
   viewingSessions,
   viewingSlots,

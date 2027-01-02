@@ -28,7 +28,10 @@ export type TaskName =
   /** P26: Stripe deletes the ID and selfie of a session whose check has gone with a profile. */
   | 'redact_identity_session'
   /** BA-10 (M48): a public home's words, photos or rent changed: check it again. */
-  | 'check_listing';
+  | 'check_listing'
+  /** Looks for new enquiries in every connected inbox, each minute, and in one. */
+  | 'check_mailboxes'
+  | 'check_mailbox';
 
 /**
  * Queues a job in the caller's transaction (ADR-0003): the job exists only if the change that

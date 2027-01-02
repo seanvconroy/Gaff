@@ -21,6 +21,7 @@ import { reportReasons } from '@/domain/homes/report';
 import { hiddenStages } from '@/domain/trust/cases';
 import { draftOrigins, flowSteps, type DraftAnswers } from '@/domain/lettings/add-letting';
 import { pointSources } from '@/domain/map/pin';
+import { answeringStates, homeOrigins } from '@/domain/lettings/home';
 import { photoKinds } from '@/domain/lettings/photo-files';
 import type { DraftReading } from '@/domain/lettings/advert-reading';
 import type { MoreFacts } from '@/domain/lettings/more-facts';
@@ -62,10 +63,25 @@ export const lettings = pgTable(
     id: uuid().primaryKey().defaultRandom(),
     organisationId: organisationId(),
     landlordId: uuid().references(() => landlords.id),
+    /**
+     * How the home came to Gaff. Someone `added` it, with everything a listing needs; or its
+     * first `enquiry` made it, from what the portal's email says about it: an address, usually a
+     * rent and the advert's link. The rest is null until a step needs it, so the facts below are
+     * optional here and the database holds an added or live home to all of them
+     * (`lettings_facts_unless_from_enquiry`).
+     */
+    origin: text({ enum: homeOrigins }).notNull().default('added'),
+    /**
+     * "Gaff answers": its own switch, apart from being listed on Gaff. `waiting` until someone
+     * has said yes or no for this home; nothing is sent before a yes. Null for an added home,
+     * whose enquiries are answered while it is live.
+     */
+    answering: text({ enum: answeringStates }),
+    answeringChangedAt: timestamp({ withTimezone: true }),
     addressLine1: text().notNull(),
     addressLine2: text(),
-    area: text().notNull(),
-    county: text().notNull(),
+    area: text(),
+    county: text(),
     eircode: text(),
     /**
      * M38, M125: where the home is, as the lister placed its pin. A private landlord's home is
@@ -78,10 +94,10 @@ export const lettings = pgTable(
     pointSource: text({ enum: pointSources }),
     /** When the lister last placed or moved the pin. */
     pointSetAt: timestamp({ withTimezone: true }),
-    monthlyRentCents: integer().notNull(),
-    availableFrom: date({ mode: 'string' }).notNull(),
-    propertyType: text().notNull(),
-    bedrooms: integer().notNull(),
+    monthlyRentCents: integer(),
+    availableFrom: date({ mode: 'string' }),
+    propertyType: text(),
+    bedrooms: integer(),
     /** UX-LT-14: bathrooms, furnishing and the BER are offered, not required. Null: not said. */
     bathrooms: integer(),
     furnished: text(),
@@ -240,6 +256,16 @@ export const lettings = pgTable(
   (t) => [
     index('lettings_organisation_idx').on(t.organisationId, t.status),
     index('lettings_unit_type_idx').on(t.unitTypeId),
+    // An added home, and any live one, has everything a listing says.
+    check(
+      'lettings_facts_unless_from_enquiry',
+      sql`(${t.origin} = 'enquiry' and ${t.status} <> 'live') or num_nulls(${t.area}, ${t.county}, ${t.monthlyRentCents}, ${t.availableFrom}, ${t.propertyType}, ${t.bedrooms}) = 0`,
+    ),
+    // A home an enquiry made is never one Gaff lists: it can't turn up in search by accident.
+    check(
+      'lettings_from_enquiry_not_listed',
+      sql`${t.origin} <> 'enquiry' or (not ${t.onGaff} and ${t.status} <> 'live')`,
+    ),
     // M125: a point is whole or absent, and in Ireland.
     check(
       'lettings_point_whole',
@@ -388,6 +414,8 @@ export const lettingFacts = pgTable(
       .references(() => lettings.id),
     question: text(),
     answer: text().notNull(),
+    /** The plain topic it answers, if it has one (`src/domain/questions`). */
+    topic: text(),
     source: text({ enum: ['setup', 'operator_answer'] }).notNull(),
     createdBy: text().references(() => users.id),
     createdAt: createdAt(),

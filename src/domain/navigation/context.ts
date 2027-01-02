@@ -26,6 +26,8 @@ export type PersonContext =
       organisationId: string;
       kind: OrganisationKind;
       label: string;
+      /** It's on the new letting side: a card for each home. */
+      newLetting?: boolean;
     };
 
 export type LettingContext = Extract<PersonContext, { side: 'letting' }>;
@@ -42,7 +44,12 @@ export interface LastUsed {
  */
 export function contextsFor(person: {
   /** The organisations they belong to, in the order they joined them. */
-  organisations: ReadonlyArray<{ id: string; name: string; kind: OrganisationKind }>;
+  organisations: ReadonlyArray<{
+    id: string;
+    name: string;
+    kind: OrganisationKind;
+    newLetting?: boolean;
+  }>;
   /** Whether they've said they're looking for a home. */
   renting: boolean;
 }): PersonContext[] {
@@ -52,6 +59,7 @@ export function contextsFor(person: {
     organisationId: organisation.id,
     kind: organisation.kind,
     label: organisation.kind === 'private_landlord' ? contextLabels.ownHomes : organisation.name,
+    ...(organisation.newLetting ? { newLetting: true } : {}),
   }));
   return [
     ...letting.filter((context) => context.kind !== 'private_landlord'),
@@ -142,9 +150,16 @@ export function addableContexts(contexts: readonly PersonContext[]): AddableCont
   ];
 }
 
-/** Where each side opens, and where its wordmark leads. */
-export function homeFor(side: Side): '/today' | '/' {
-  return side === 'letting' ? '/today' : '/';
+export type LettingHome = '/today' | '/my-homes';
+
+/** Where letting opens: a card for each home on the new side, else Today. */
+export function lettingHome(context: { newLetting?: boolean }): LettingHome {
+  return context.newLetting ? '/my-homes' : '/today';
+}
+
+/** Where each context opens, and where its wordmark leads. */
+export function homeFor(context: { side: Side; newLetting?: boolean }): LettingHome | '/' {
+  return context.side === 'letting' ? lettingHome(context) : '/';
 }
 
 /**
@@ -176,7 +191,7 @@ export function rentingOpensOn(needsThem: number): '/enquiries' | '/' {
  * `/` is the public site's first screen, Search on the renting side, and where sign-in lands. So
  * it sends people on:
  *
- * - someone letting goes to Today (UX-HM-1);
+ * - someone letting goes to Today (UX-HM-1), or to their homes on the new letting side;
  * - someone renting stays: this is Search (UX-NV-19). Unless they are opening Gaff (`opening`)
  *   and a home needs them: then Enquiries (UX-RH-2);
  * - someone signed in with no context yet goes to first run (UX-SI-8), unless they left it to
@@ -184,13 +199,13 @@ export function rentingOpensOn(needsThem: number): '/enquiries' | '/' {
  * - a signed-out visitor stays (UX-NV-20).
  */
 export function firstScreenRedirect(
-  person: { side: Side | null } | null,
+  person: { side: Side | null; newLetting?: boolean } | null,
   query: { rent?: string | string[] },
   /** The page is being loaded afresh, not reached from the bar: how many homes need the renter. */
   opening?: { needsThem: number } | null,
-): '/today' | '/welcome' | '/enquiries' | null {
+): LettingHome | '/welcome' | '/enquiries' | null {
   if (person === null) return null;
-  if (person.side === 'letting') return '/today';
+  if (person.side === 'letting') return lettingHome(person);
   if (person.side === 'renting') {
     return opening && rentingOpensOn(opening.needsThem) === '/enquiries' ? '/enquiries' : null;
   }

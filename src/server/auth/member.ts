@@ -33,6 +33,8 @@ export interface Member {
   readonly organisationId: string;
   readonly organisationName: string;
   readonly organisationKind: OrganisationKind;
+  /** When the organisation moved to the new letting side, or null. */
+  readonly newLettingSince: Date | null;
   readonly role: 'admin' | 'negotiator';
   readonly [memberBrand]: true;
 }
@@ -66,6 +68,7 @@ export async function membersOf(userId: string): Promise<Member[]> {
       organisationId: organisations.id,
       organisationName: organisations.name,
       organisationKind: organisations.kind,
+      newLettingSince: organisations.newLettingSince,
       role: memberships.role,
     })
     .from(memberships)
@@ -94,6 +97,7 @@ export async function holdingsOf(userId: string): Promise<Holdings> {
       id: member.organisationId,
       name: member.organisationName,
       kind: member.organisationKind,
+      newLetting: member.newLettingSince !== null,
     })),
     renting: profile.rentingSince !== null,
   });

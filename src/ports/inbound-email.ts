@@ -4,6 +4,12 @@ export interface InboundEmail {
   providerMessageId: string;
   recipient: string;
   from: string;
+  /**
+   * The service that received it checked that the domain it says it's from really sent it (a
+   * DKIM or DMARC pass). Never read from the email's own headers, which anyone can write. SPF
+   * doesn't count: it fails on any forwarded email. False when the service doesn't say.
+   */
+  senderProven: boolean;
   replyTo?: string;
   subject: string;
   text: string;

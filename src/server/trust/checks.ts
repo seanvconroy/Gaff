@@ -1,7 +1,8 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { aiProvider } from '@/adapters/ai';
 import { type Tx, withSystem } from '@/db/client';
-import { lettingFacts, lettings, listingCases, organisations } from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { lettingFacts, listingCases, organisations } from '@/db/schema';
 import { reportDeleteAfter } from '@/domain/homes/report';
 import { listerMayShowHomes, placeOf } from '@/domain/homes/home-page';
 import { DUPLICATE_DISTANCE } from '@/domain/lettings/photo-files';

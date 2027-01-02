@@ -1,14 +1,8 @@
 import { renterLine } from '@/domain/lettings/location-visibility';
 import { and, eq } from 'drizzle-orm';
 import { withOrg, type Tx } from '@/db/client';
-import {
-  aiDrafts,
-  applications,
-  lettings,
-  messages,
-  operatorQuestions,
-  organisations,
-} from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { aiDrafts, applications, messages, operatorQuestions, organisations } from '@/db/schema';
 import { ANSWER_TEMPLATE, answersEmail } from '@/copy/templates/answers';
 import {
   asksForAPerson,
@@ -21,6 +15,7 @@ import {
 } from '@/domain/answers/guardrails';
 import { asASentence } from '@/domain/answers/sentences';
 import { runAi } from '@/server/ai/usage';
+import { answerReply } from '@/server/answering/answer';
 import { enqueue } from '@/server/jobs/enqueue';
 import { queueMessage } from '@/server/messages/outbox';
 import { recordEvent } from '@/server/record/events';
@@ -47,6 +42,8 @@ export async function queueDraft(tx: Tx, organisationId: string, messageId: stri
  * in the worker, in three steps, so no database transaction is held open during the AI call.
  */
 export async function draftAnswersFor(input: { organisationId: string; messageId: string }) {
+  // The new letting side answers its own; each ignores the other's homes.
+  await answerReply(input);
   // 1. Read what we need.
   const context = await withOrg(input.organisationId, async (tx) => {
     const [row] = await tx

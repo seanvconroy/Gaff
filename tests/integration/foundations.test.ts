@@ -175,7 +175,10 @@ describe('ADR-0007: decisions', () => {
     const decision = await withOrg(member.organisationId, (tx) =>
       recordDecision(tx, { member, kind: 'confirm_setup', lettingId: null, basis: { checks: 3 } }),
     );
-    expect(decision).toMatchObject({ kind: 'confirm_setup', decidedByUserId: member.userId });
+    expect(decision).toMatchObject({
+      kind: 'confirm_setup',
+      decidedBy: { type: 'member', userId: member.userId },
+    });
     const [row] = await withOrg(member.organisationId, (tx) =>
       tx
         .select()

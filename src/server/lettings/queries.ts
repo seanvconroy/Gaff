@@ -1,11 +1,11 @@
 import { displayTitle } from '@/server/lettings/listing-display';
 import { and, asc, count, desc, eq, inArray, isNull, sql, sum } from 'drizzle-orm';
 import { type Tx, withOrg } from '@/db/client';
+import { addedHomes as lettings, isAdded } from '@/db/added-homes';
 import {
   landlords,
   lettingFacts,
   lettingPhotos,
-  lettings,
   rentChecks,
   rentComparables,
   viewingSessions,
@@ -124,6 +124,7 @@ export async function listLettings(member: Member) {
         createdAt: lettings.createdAt,
       })
       .from(lettings)
+      .where(isAdded)
       .orderBy(desc(lettings.createdAt)),
   );
 }
@@ -135,7 +136,10 @@ export async function getLetting(member: Member, lettingId: string) {
 
 /** The same, in a transaction already scoped to the letting's organisation. */
 export async function lettingDetailIn(tx: Tx, lettingId: string) {
-  const [letting] = await tx.select().from(lettings).where(eq(lettings.id, lettingId));
+  const [letting] = await tx
+    .select()
+    .from(lettings)
+    .where(and(eq(lettings.id, lettingId), isAdded));
   if (!letting) return null;
 
   const [landlord] = letting.landlordId

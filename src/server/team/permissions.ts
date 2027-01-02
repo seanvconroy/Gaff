@@ -1,3 +1,4 @@
+import type { HomeOrigin } from '@/domain/lettings/home';
 import { and, eq } from 'drizzle-orm';
 import { db, type Tx } from '@/db/client';
 import { lettingHelpers, lettings, memberships } from '@/db/schema';
@@ -61,6 +62,8 @@ export async function requirePermission(
 /** Where the member stands on one letting: whether they lead it, help with it, or neither. */
 export interface LettingStanding {
   role: Role;
+  /** How the home came to Gaff: added by someone, or made by its first enquiry. */
+  origin: HomeOrigin;
   leadUserId: string | null;
   leads: boolean;
   helping: boolean;
@@ -81,7 +84,7 @@ export async function standingOn(
   const role = await roleNow(tx, member);
   if (!role) return null;
   const [letting] = await tx
-    .select({ leadUserId: lettings.leadUserId })
+    .select({ leadUserId: lettings.leadUserId, origin: lettings.origin })
     .from(lettings)
     .where(eq(lettings.id, lettingId));
   if (!letting) return null;
@@ -91,6 +94,7 @@ export async function standingOn(
     .where(and(eq(lettingHelpers.lettingId, lettingId), eq(lettingHelpers.userId, member.userId)));
   const standing = {
     role,
+    origin: letting.origin,
     leadUserId: letting.leadUserId,
     leads: letting.leadUserId === member.userId,
     helping: Boolean(helper),
@@ -108,10 +112,18 @@ export async function standingOn(
  * team, and they lead it, or they're an admin, or they've chosen "Help with this letting".
  * `recordDecision` and every message a person sends call it, so a decision is only ever made
  * by a member who is allowed to make it.
+ *
+ * The use cases built for homes people added refuse a home from an enquiry, which may not have
+ * the facts they read. Ones built for both say `any`.
  */
-export async function assertMayActOn(tx: Reader, member: Member, lettingId: string): Promise<void> {
+export async function assertMayActOn(
+  tx: Reader,
+  member: Member,
+  lettingId: string,
+  homes: 'added' | 'any' = 'added',
+): Promise<void> {
   const standing = await standingOn(tx, member, lettingId);
-  if (!standing) {
+  if (!standing || (homes === 'added' && standing.origin !== 'added')) {
     if (!(await roleNow(tx, member))) throw new UserFacingError(NOT_ON_TEAM);
     throw new UserFacingError('We couldn’t find that letting.');
   }

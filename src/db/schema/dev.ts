@@ -37,3 +37,15 @@ export const devPhotoStore = pgTable('dev_photo_store', {
   size: integer().notNull(),
   createdAt: createdAt(),
 });
+
+/** What the stand-in for Outlook and Gmail holds: made-up email, put there at /dev/inbound. */
+export const devMailboxEmails = pgTable('dev_mailbox_emails', {
+  id: uuid().primaryKey().defaultRandom(),
+  inbox: text().notNull(),
+  fromAddress: text().notNull(),
+  replyTo: text(),
+  subject: text().notNull(),
+  text: text().notNull(),
+  messageId: text().notNull(),
+  createdAt: createdAt(),
+});

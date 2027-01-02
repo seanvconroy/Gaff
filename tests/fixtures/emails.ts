@@ -27,6 +27,62 @@ export const daftEnquiry = {
   ].join('\n'),
 };
 
+/**
+ * The layout of a real Daft enquiry, as an agency's mailbox shows it in plain text (October
+ * 2026), with a made-up person, home and advert: links in angle brackets, pictures in square
+ * ones, the address twice over, and "Message" as a heading with no colon.
+ */
+export const daftEnquiryAsSent = {
+  from: 'Daft.ie <noreply@daft.ie>',
+  replyTo: undefined,
+  subject:
+    'Enquiry from Priya Nair on Daft.ie | For Rent | Apartment 9, Linden Court, Linden Court, Dublin 8, Dublin 8',
+  text: [
+    '[Daft]',
+    '',
+    'Ad Reply',
+    '',
+    '[Sponsor Banner]<https://www.insurer.example/landlords?utm_source=Daft>',
+    '',
+    "There's a new enquiry for the below property",
+    '',
+    '[Apartment 9, Linden Court, Linden Court, Dublin 8, Dublin 8]<https://www.daft.ie/for-rent/apartment-9-linden-court-linden-court-dublin-8-dublin-8/7654321?utm_campaign=ad_reply_email_aa_&utm_medium=email&ea=1>',
+    '',
+    'Apartment 9, Linden Court, Linden Court, Dublin 8, Dublin 8',
+    '',
+    'From €2,400 per month',
+    '[BER Rating A3]',
+    '',
+    "Here's a summary of your enquiry:",
+    '',
+    'Enquiry details',
+    '',
+    'First name: Priya',
+    '',
+    'Last name: Nair',
+    '',
+    'Email: priya.nair@example.ie<mailto:priya.nair@example.ie>',
+    '',
+    'Phone: 0871234567<tel:0871234567>',
+    '',
+    'Number of adults: 2',
+    '',
+    'Has pets: no',
+    '',
+    'Message',
+    '',
+    'Hi, is this still available? We could move in January.',
+    '',
+    'VIEW ALL ENQUIRIES<https://daftagentsystem.daft.ie/enquiries/?utm_source=AdReplyEmailS>',
+    '',
+    'Kind regards,',
+    '',
+    'Daft.ie',
+    '',
+    '[Daft]',
+  ].join('\n'),
+};
+
 export const myhomeEnquiry = {
   from: 'MyHome.ie <enquiries@myhome.ie>',
   replyTo: undefined,

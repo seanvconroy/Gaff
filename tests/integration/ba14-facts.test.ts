@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { withOrg } from '@/db/client';
-import { lettings } from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
 import { homeHighlights } from '@/domain/homes/home-page';
 import { factsFor } from '@/server/answers/facts';
 import { publicHomePage } from '@/server/homes/public-homes';

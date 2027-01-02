@@ -1,7 +1,7 @@
 /**
  * ADR-0007: a person makes every decision about a renter. Domain functions that change a
  * renter's chances take a PersonDecision. Only src/server/decisions can create one, from a
- * signed-in member's request; a lint rule rejects `as PersonDecision` anywhere else.
+ * signed-in member's request, or from a landlord's press on their own link; a lint rule rejects `as PersonDecision` anywhere else.
  */
 
 declare const personDecisionBrand: unique symbol;
@@ -27,12 +27,21 @@ export const decisionKinds = [
 
 export type DecisionKind = (typeof decisionKinds)[number];
 
+/** Who decided: a signed-in member, or the home's landlord on their own private link. */
+export type Decider =
+  | { readonly type: 'member'; readonly userId: string }
+  | { readonly type: 'landlord'; readonly landlordId: string };
+
+/** What a landlord may decide on their own link. Everything else is a signed-in member's. */
+export const landlordDecisionKinds = ['choose_applicants'] as const;
+export type LandlordDecisionKind = (typeof landlordDecisionKinds)[number];
+
 export interface PersonDecision {
   readonly id: string;
   readonly kind: DecisionKind;
   readonly organisationId: string;
   readonly lettingId: string | null;
-  readonly decidedByUserId: string;
+  readonly decidedBy: Decider;
   readonly [personDecisionBrand]: true;
 }
 

@@ -63,11 +63,33 @@ describe('R5 (ADR-0014): reading an email received by Resend', () => {
       providerMessageId: '<abc@daft.ie>',
       recipient: 'halcyon-lettings@in.gaff.test',
       from: daftEnquiry.from,
+      senderProven: false,
       replyTo: daftEnquiry.replyTo,
       subject: daftEnquiry.subject,
       text: daftEnquiry.text,
       receivedAt: new Date('2026-11-04T17:59:00.000Z'),
     });
+  });
+
+  it('takes the sender as proven only on a DKIM or DMARC pass, as Resend found it', () => {
+    const proven = (authentication: { dkim?: string; dmarc?: string; spf?: string } | null) =>
+      fromResendEmail({ ...received, authentication }, 'in.gaff.test')?.senderProven;
+    expect(proven({ dkim: 'pass', dmarc: 'pass', spf: 'fail' })).toBe(true);
+    expect(proven({ dkim: 'pass', dmarc: 'unknown' })).toBe(true);
+    // DKIM passed for another domain than the one it says it's from: anyone can do that.
+    expect(proven({ dkim: 'pass', dmarc: 'fail', spf: 'fail' })).toBe(false);
+    expect(proven({ dkim: 'gray', dmarc: 'pass' })).toBe(true);
+    expect(proven({ dkim: 'fail', dmarc: 'fail', spf: 'pass' })).toBe(false);
+    expect(proven({ dkim: 'gray', dmarc: 'unknown' })).toBe(false);
+    expect(proven(null)).toBe(false);
+  });
+
+  it('keeps an advert’s address from an email with only HTML, and no other link’s', () => {
+    expect(
+      htmlToText(
+        '<p><a class="x" href="https://www.daft.ie/for-rent/a-home/123456">9 Elm Park</a></p><a href="https://example.com/track">Unsubscribe</a>',
+      ),
+    ).toBe('9 Elm Park <https://www.daft.ie/for-rent/a-home/123456>\n\nUnsubscribe');
   });
 
   it('reads a renter reply to a thread address from To', () => {

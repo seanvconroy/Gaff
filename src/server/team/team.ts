@@ -28,6 +28,7 @@ import { type Confirmation, ConfirmationNeeded, spendConfirmation } from '@/serv
 import { countTry, room, windowOf } from '@/server/auth/limits';
 import type { Member } from '@/server/auth/member';
 import { UserFacingError } from '@/server/errors';
+import { closeMailboxesOf } from '@/server/mailboxes/check';
 import { enqueue } from '@/server/jobs/enqueue';
 import { addMemberIn } from '@/server/organisations/create-organisation';
 import { recordFunnelStep } from '@/server/funnels/steps';
@@ -457,6 +458,8 @@ async function handOverIn(
       data: { leadUserId, reason: 'handover' },
     });
   }
+  // An inbox they connected is theirs to open: an admin signs in to it again, or lets it go.
+  await closeMailboxesOf(tx, organisationId, leaving);
   // What they were helping with ends with them; anything they did stays in the record.
   await tx.delete(lettingHelpers).where(eq(lettingHelpers.userId, leaving));
   await tx

@@ -3,6 +3,7 @@ import type { Tx } from '@/db/client';
 import { events } from '@/db/schema';
 import { draftOrigins } from '@/domain/lettings/add-letting';
 import { descriptionProblems } from '@/domain/lettings/drafted-description';
+import { mailboxProviders } from '@/domain/mailboxes/mailboxes';
 import { enquirySources } from '@/domain/enquiries/sources';
 import { reportReasons } from '@/domain/homes/report';
 import { caseDecisions, caseFacts } from '@/domain/trust/cases';
@@ -27,6 +28,8 @@ export const eventCatalogue = {
    * UX-AG-4, UX-AG-5 (Q32): someone at Gaff confirmed that the agency's first admin works there
    * (`checked`), or a founder set the agency up for a pilot and invited its admin (`invited`).
    */
+  /** Gaff's team switched the new letting side on or off for an organisation (`staff`). */
+  'organisation.new_letting_set': z.object({ on: z.boolean() }),
   'organisation.confirmed': z.object({ how: z.enum(['checked', 'invited']) }),
   /** UX-AG-2: an agency that was applying for its licence found it on the register. */
   'organisation.licence_found': z.object({ registerEntryId: z.uuid() }),
@@ -150,7 +153,7 @@ export const eventCatalogue = {
     fromUnitTypeId: z.uuid().optional(),
   }),
   /** A letting in set-up had its address, its date or its facts changed. Which step only. */
-  'letting.details_changed': z.object({ step: z.enum(['address', 'rent', 'home']) }),
+  'letting.details_changed': z.object({ step: z.enum(['address', 'rent', 'home', 'ber']) }),
   /**
    * UX-LT-10: photos were added, removed or put in a new order. Counts only. M44: or one was
    * marked as a floor plan, or as a photo again.
@@ -337,12 +340,53 @@ export const eventCatalogue = {
     previousRentSetOn: z.iso.date().optional(),
   }),
   'letting.rent_changed': z.object({ fromCents: z.number().int(), toCents: z.number().int() }),
+  /** The first enquiry about a home Gaff didn't know made the home (actor `system`). */
+  'letting.started_from_enquiry': z.object({
+    inboundEmailId: z.uuid(),
+    portal: z.enum(enquirySources),
+    withRent: z.boolean(),
+  }),
+  /** Someone switched "Gaff answers" on or off for a home. */
+  'letting.answering_changed': z.object({ answering: z.enum(['on', 'off']) }),
+  /** Whether Gaff answers for every new home, or the offer to was turned down. */
+  'organisation.answers_new_homes': z.object({ on: z.boolean() }),
+  /**
+   * The new letting side: a renter asked something, by email or on their own page. Who could
+   * answer it, and never the question: Gaff's own fixed words or the home's record, the AI from
+   * the home's facts, or a person.
+   */
+  'question.asked': z.object({
+    applicationId: z.uuid(),
+    questionId: z.uuid(),
+    from: z.enum(['enquiry', 'reply', 'page']),
+    answer: z.enum(['known', 'ai', 'person']),
+  }),
+  /** A renter asked to view the home. */
+  'viewing.asked_for': z.object({ applicationId: z.uuid() }),
+  /** Another adult joined a household, or is no longer moving in. Never who. */
+  'household.member_added': z.object({ applicationId: z.uuid(), memberId: z.uuid() }),
+  'household.member_removed': z.object({ applicationId: z.uuid(), memberId: z.uuid() }),
   'email.received': z.object({ inboundEmailId: z.uuid() }),
+  /** Someone connected an inbox, or it stopped letting Gaff in, or they disconnected it. */
+  'mailbox.connected': z.object({ mailboxId: z.uuid(), provider: z.enum(mailboxProviders) }),
+  'mailbox.closed': z.object({ mailboxId: z.uuid() }),
+  'mailbox.disconnected': z.object({ mailboxId: z.uuid(), renters: z.number().int().min(0) }),
+  /** Their IT person is asked to approve Gaff, and has. */
+  'mailbox.approval_needed': z.object({ mailboxId: z.uuid() }),
+  'mailbox.approved': z.object({ mailboxId: z.uuid() }),
+  /** Gaff opened an email in a connected inbox. Each one it ever opens is here. */
+  'mailbox.email_opened': z.object({
+    mailboxId: z.uuid(),
+    inboundEmailId: z.uuid().nullable(),
+  }),
+  'organisation.website_sender_set': z.object({ on: z.boolean() }),
   'email.needs_attention': z.object({
     inboundEmailId: z.uuid(),
     problem: z.enum([
       'not_from_a_portal',
       'no_contact_email',
+      'sender_unproven',
+      'which_home',
       'no_matching_letting',
       'unknown_thread',
       'details_deleted',
@@ -389,6 +433,9 @@ export const eventCatalogue = {
   'message.sent': z.object({
     messageId: z.uuid(),
     kind: z.enum([
+      'first_letter',
+      'question_answered',
+      'viewing_asked',
       'first_reply',
       'answer',
       'operator_answer',
@@ -440,6 +487,8 @@ export const eventCatalogue = {
   'message.approved': z.object({ messageId: z.uuid(), decisionId: z.uuid(), edited: z.boolean() }),
   'message.discarded': z.object({ messageId: z.uuid() }),
   'question.answered': z.object({ questionId: z.uuid(), remembered: z.boolean() }),
+  /** The new letting side: someone settled it with nothing to send. */
+  'question.closed': z.object({ questionId: z.uuid() }),
   'settings.approve_before_send': z.object({ on: z.boolean() }),
   'viewing.booked': z.object({ bookingId: z.uuid(), slotId: z.uuid(), rescheduled: z.boolean() }),
   'viewing.cancelled': z.object({ bookingId: z.uuid(), slotId: z.uuid() }),

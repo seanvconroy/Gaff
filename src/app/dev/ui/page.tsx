@@ -23,6 +23,11 @@ import type { ReactNode } from 'react';
 import { env } from '@/lib/env';
 import { typeStyles } from '@/styles/tokens';
 import { ActionCard } from '@/ui/ActionCard';
+import { Told } from '@/ui/EnquiryFrame';
+import { LetterView } from '@/ui/LetterView';
+import { connectCopy } from '@/copy/connect';
+import { Exchange } from '@/ui/Exchange';
+import { Pair, TaskCard } from '@/ui/TaskCard';
 import { ActionList, ActionRow } from '@/ui/ActionList';
 import { Avatar, Badge } from '@/ui/Avatar';
 import { Button, ButtonLink } from '@/ui/Button';
@@ -87,6 +92,7 @@ import {
   PickerDemos,
   QuestionStepsDemo,
   RangeSliderDemo,
+  AskSheetDemo,
   AnchoredSheetDemo,
   SheetDemo,
   ThemeSwitch,
@@ -1103,6 +1109,104 @@ export default function ComponentsPage() {
               line="Let in 21 days · saved 9 days and 4 hours 20 minutes"
             />
           </HomeGrid>
+        </Section>
+
+        <Section
+          id="exchange"
+          title="Exchange"
+          lead="What someone asks and what they're told: always an example."
+        >
+          <Exchange {...connectCopy.example} />
+        </Section>
+
+        <Section
+          id="task-card"
+          title="Task card"
+          lead="One home and the one thing it needs: at most one button, with a quiet one under it."
+        >
+          <div className={styles.columns}>
+            <Example label="Something needs them">
+              <TaskCard
+                id="task-card-new"
+                pill="New enquiry"
+                tone="accent"
+                address="Apartment 9, Linden Court"
+                title="Priya just asked about this home"
+                actions={
+                  <>
+                    <Button fullWidth>Switch on</Button>
+                    <Button variant="quiet" fullWidth>
+                      Not for this home
+                    </Button>
+                  </>
+                }
+              >
+                Let Gaff answer?
+              </TaskCard>
+            </Example>
+            <Example label="Nothing needs them">
+              <TaskCard
+                id="task-card-on"
+                pill="Switched on"
+                tone="success"
+                address="12 Elm Park"
+                title="Gaff is on for this home"
+              >
+                3 people have asked about it.
+              </TaskCard>
+            </Example>
+            <Example label="Two answers to one question">
+              <TaskCard
+                id="task-card-question"
+                pill="Answering"
+                tone="accent"
+                address="12 Elm Park"
+                title="Is there parking?"
+                actions={
+                  <Pair>
+                    <Button fullWidth>Yes</Button>
+                    <Button fullWidth>No</Button>
+                  </Pair>
+                }
+              >
+                Priya asked. Answer once, and Gaff tells anyone else who asks.
+              </TaskCard>
+            </Example>
+          </div>
+        </Section>
+
+        <Section
+          id="letter"
+          title="Letter, question sheet and answer"
+          lead="What a renter gets on the new letting side: the email as they’ll see it, a question asked like a conversation, and its answer on their own page."
+        >
+          <div className={styles.columns}>
+            <Example label="Letter">
+              <LetterView
+                letter={{
+                  from: { name: 'Larkfield Lettings', logo: null },
+                  heading: 'Yes, it’s still available',
+                  greeting: 'Hi Priya,',
+                  lines: ['I’m Gaff, an AI assistant answering for Ann.'],
+                  answers: [{ question: 'Is there a lift?', answer: 'Yes, there is.' }],
+                  ask: 'Would you like to see it?',
+                  home: {
+                    address: 'Apartment 9, Linden Court',
+                    line: '€2,400 a month · BER A3',
+                    photo: null,
+                  },
+                  button: { label: 'Ask to view', url: '' },
+                  link: { label: 'Ask a question', url: '' },
+                  small: 'PSRA 000000, 020 910 0142.',
+                  privacyUrl: '',
+                }}
+              />
+            </Example>
+            <Example label="Question sheet, and an answer">
+              <AskSheetDemo />
+              <Told question="Is there parking?" answer="Yes, there is." />
+            </Example>
+          </div>
         </Section>
 
         <Section

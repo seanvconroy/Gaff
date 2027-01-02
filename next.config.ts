@@ -2,6 +2,7 @@ import type { NextConfig } from 'next';
 import {
   configuredProviders,
   googleMapsBuild,
+  inboxHosts,
   contentSecurityPolicy as policyFor,
   photoUploadOrigin,
 } from './src/lib/csp';
@@ -28,6 +29,7 @@ const securityHeaders = [
 const providers = {
   ...configuredProviders(process.env),
   stripeIdentity: process.env.IDENTITY_PROVIDER === 'stripe',
+  inboxes: inboxHosts(process.env),
 };
 const photoUploads = photoUploadOrigin(process.env);
 const contentSecurityPolicy = policyFor(providers, { photoUploads });

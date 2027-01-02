@@ -1,7 +1,8 @@
 import { messageArea, renterLine } from '@/domain/lettings/location-visibility';
 import { asc, eq, inArray } from 'drizzle-orm';
 import { withOrg } from '@/db/client';
-import { applications, lettings, organisations, viewingSessions } from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { applications, organisations, viewingSessions } from '@/db/schema';
 import {
   HOLDING_TEMPLATE,
   INVITATION_TEMPLATE,

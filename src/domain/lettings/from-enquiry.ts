@@ -7,7 +7,10 @@ import {
   stripPersonalDetails,
   tidy,
 } from './advert-reading';
-import { counties, normaliseEircode } from './new-letting';
+import { berRatings, counties, normaliseEircode } from './new-letting';
+
+/** A first part that only says which one: "Apartment 9", "Apt. 4B", "Flat 2", "12". */
+const BARE_UNIT = /^(?:(?:apartment|apt\.?|flat|unit|studio|house|no\.?)\s*)?[a-z]?\d+[a-z]?$/i;
 
 /**
  * UX-LT-16: a home started from an enquiry Gaff couldn't match. What the portal's email says
@@ -40,7 +43,10 @@ export function homeFromEnquiry(
       .filter(Boolean);
     const eircode = parts.map(normaliseEircode).find(Boolean);
     const places = parts.filter((part) => !normaliseEircode(part));
-    const [line1, ...rest] = places;
+    // "Apartment 9" alone is no address: with the building or street it's in, it is.
+    const unit = BARE_UNIT.test(places[0] ?? '') && places.length > 1;
+    const line1 = unit ? `${places[0]}, ${places[1]}` : places[0];
+    const rest = places.slice(unit ? 2 : 1);
     if (line1 && line1.length >= 3 && line1.length <= 120) {
       keep({ addressLine1: line1 }, hint);
       const county = counties.find((each) =>
@@ -60,4 +66,10 @@ export function homeFromEnquiry(
 
   reading.found = Object.keys(reading.sources).length;
   return { answers, reading };
+}
+
+/** The BER a portal prints beside its advert ("[BER Rating B2]"), where its email has one. */
+export function berIn(emailText: string): (typeof berRatings)[number] | null {
+  const said = /\bBER(?: rating)?:?\s+([A-G][1-3]?|exempt)\b/i.exec(emailText)?.[1];
+  return berRatings.find((rating) => rating.toLowerCase() === said?.toLowerCase()) ?? null;
 }

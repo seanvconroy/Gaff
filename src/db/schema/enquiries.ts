@@ -14,9 +14,11 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { RenterAnswers } from '@/domain/criteria/answers';
+import type { Letter } from '@/domain/messages/letter';
 import { users } from './auth';
 import { createdAt, tenantPolicy, updatedAt } from './columns';
 import { lettingFacts, lettings, viewingSlots } from './lettings';
+import { mailboxes } from './mailboxes';
 import { organisations } from './organisations';
 
 const organisationId = () =>
@@ -41,6 +43,12 @@ export const inboundEmails = pgTable(
     subject: text().notNull(),
     text: text().notNull(),
     receivedAt: timestamp({ withTimezone: true }).notNull(),
+    /**
+     * The address it says it's from is vouched for by that address's own domain, as the service
+     * that received it found (`senderProven` in src/ports/inbound-email.ts). Anyone can write
+     * "Daft.ie" in an email: one that isn't proven waits for a person.
+     */
+    senderProven: boolean().notNull().default(false),
     status: text({ enum: ['received', 'processed', 'needs_attention', 'ignored'] })
       .notNull()
       .default('received'),
@@ -48,6 +56,9 @@ export const inboundEmails = pgTable(
     problem: text(),
     lettingId: uuid().references(() => lettings.id),
     applicationId: uuid().references((): AnyPgColumn => applications.id),
+    /** The connected inbox it was read from, and the inbox's own ID for it. */
+    mailboxId: uuid().references(() => mailboxes.id, { onDelete: 'set null' }),
+    mailboxRef: text(),
     createdAt: createdAt(),
   },
   (t) => [
@@ -57,12 +68,20 @@ export const inboundEmails = pgTable(
       t.providerMessageId,
     ),
     index('inbound_emails_status_idx').on(t.organisationId, t.status),
+    index('inbound_emails_mailbox_idx').on(t.mailboxId, t.receivedAt),
     tenantPolicy(),
   ],
 ).enableRLS();
 
 /** What a private link opens (ADR-0013): a renter's page, a landlord's, a referee's form. */
-export const linkPurposes = ['renter', 'landlord', 'referee', 'landlord_approval'] as const;
+export const linkPurposes = [
+  'renter',
+  'landlord',
+  'referee',
+  'landlord_approval',
+  /** A landlord's own page to choose who is offered the home: their press is their decision. */
+  'landlord_choice',
+] as const;
 export type LinkPurpose = (typeof linkPurposes)[number];
 
 export const applicationStatus = pgEnum('application_status', [
@@ -139,6 +158,13 @@ export const applications = pgTable(
     waitlistPosition: integer(),
     answers: jsonb().$type<RenterAnswers>(),
     answersAt: timestamp({ withTimezone: true }),
+    /**
+     * The new letting side: when they first used their own page, or wrote back. From then on
+     * what Gaff holds is what they gave it themselves, whoever passed their details on first.
+     */
+    confirmedAt: timestamp({ withTimezone: true }),
+    /** When they asked to view: their place in the order for viewings. */
+    askedToViewAt: timestamp({ withTimezone: true }),
     deleteAfter: date({ mode: 'string' }),
     personalDataDeletedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
@@ -147,6 +173,39 @@ export const applications = pgTable(
   (t) => [
     uniqueIndex('applications_letting_email_idx').on(t.lettingId, t.emailNormalised),
     index('applications_letting_idx').on(t.organisationId, t.lettingId, t.firstEnquiredAt),
+    tenantPolicy(),
+  ],
+).enableRLS();
+
+/**
+ * The other adults in a household. The person who enquired is the application itself; each adult
+ * moving in with them is a row here, so each has their own checks and their own signature.
+ * Renting one home is the household's together. Cleared with the application (rule 9).
+ */
+export const householdMembers = pgTable(
+  'household_members',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    organisationId: organisationId(),
+    applicationId: uuid()
+      .notNull()
+      .references(() => applications.id),
+    /** Given by whoever enquired, or by the person themselves. Empty once deleted. */
+    fullName: text().notNull(),
+    email: text().notNull(),
+    emailNormalised: text().notNull(),
+    phone: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    /** They're no longer moving in. Kept as a date, so the record still makes sense. */
+    removedAt: timestamp({ withTimezone: true }),
+    personalDataDeletedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    // One person once in a household. Someone who also enquired themselves is still welcome in it.
+    uniqueIndex('household_members_application_email_idx')
+      .on(t.applicationId, t.emailNormalised)
+      .where(sql`${t.removedAt} is null`),
     tenantPolicy(),
   ],
 ).enableRLS();
@@ -209,7 +268,8 @@ export const messages = pgTable(
       .references(() => lettings.id),
     applicationId: uuid().references(() => applications.id),
     direction: text({ enum: ['inbound', 'outbound'] }).notNull(),
-    channel: text({ enum: ['email', 'sms'] }).notNull(),
+    /** `page` is something typed on a renter's own page: nothing was sent. */
+    channel: text({ enum: ['email', 'sms', 'page'] }).notNull(),
     kind: text().notNull(),
     templateKey: text(),
     author: text({ enum: ['renter', 'template', 'ai', 'person'] }).notNull(),
@@ -218,6 +278,8 @@ export const messages = pgTable(
     toAddress: text(),
     subject: text(),
     body: text().notNull(),
+    /** The new letting side's emails: the same words as `body`, in parts, to lay out. */
+    letter: jsonb().$type<Letter>(),
     status: text({
       enum: [
         'received',
@@ -297,6 +359,15 @@ export const operatorQuestions = pgTable(
       .notNull()
       .default('open'),
     answerFactId: uuid().references(() => lettingFacts.id),
+    /**
+     * The new letting side, where this is everything a renter has asked: the plain topic it is
+     * about, if it has one (`src/domain/questions`), and what they were told. Answered with
+     * nobody in `answeredBy`, Gaff knew it already.
+     */
+    topic: text(),
+    answer: text(),
+    /** Whether the answer may be told to anyone else who asks. */
+    shared: boolean().notNull().default(false),
     answeredBy: text().references(() => users.id),
     answeredAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),

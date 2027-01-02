@@ -34,6 +34,12 @@ export const emailReceivedEvent = z.object({
   data: z.object({ email_id: z.string().min(1) }),
 });
 
+/** An email Gaff sent was turned away for good by the address it went to. */
+export const emailBouncedEvent = z.object({
+  type: z.literal('email.bounced'),
+  data: z.object({ email_id: z.string().min(1) }),
+});
+
 const addresses = z.array(z.string()).nullish();
 
 /** GET /emails/receiving/{id}: the parts of a received email that Gaff reads. */
@@ -49,6 +55,8 @@ export const receivedEmailSchema = z.object({
   html: z.string().nullish(),
   message_id: z.string().nullish(),
   created_at: z.string().nullish(),
+  // What Resend's receiving server found, so the sender can't write it.
+  authentication: z.object({ dkim: z.string().nullish(), dmarc: z.string().nullish() }).nullish(),
 });
 export type ReceivedEmail = z.infer<typeof receivedEmailSchema>;
 
@@ -65,10 +73,15 @@ function bareAddress(value: string): string {
   return (/<([^>]+)>/.exec(value)?.[1] ?? value).trim().toLowerCase();
 }
 
+/** A link to an advert on a portal: its address says which home an enquiry is about. */
+const ADVERT_LINK =
+  /<a\b[^>]*\bhref=["'](https?:\/\/(?:[\w-]+\.)*(?:daft|myhome)\.ie\/[^"'<>\s]*)["'][^>]*>([\s\S]*?)<\/a>/gi;
+
 /** A plain-text version of an HTML-only email, good enough for reading an enquiry. */
 export function htmlToText(html: string): string {
   return html
     .replace(/<(style|script)[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(ADVERT_LINK, '$2 &lt;$1&gt;')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>/gi, '\n\n')
     .replace(/<\/(div|tr|li|h[1-6])>/gi, '\n')
@@ -103,6 +116,10 @@ export function fromResendEmail(email: ReceivedEmail, inboundDomain: string): In
     providerMessageId: email.message_id || email.id,
     recipient,
     from: email.from ?? '',
+    // DKIM can pass for another domain than the one it says it's from; DMARC then fails.
+    senderProven:
+      email.authentication?.dmarc === 'pass' ||
+      (email.authentication?.dkim === 'pass' && email.authentication.dmarc !== 'fail'),
     replyTo: email.reply_to?.[0] || undefined,
     subject: email.subject ?? '',
     text: email.text || (email.html ? htmlToText(email.html) : ''),

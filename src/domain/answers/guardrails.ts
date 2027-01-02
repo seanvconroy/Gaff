@@ -16,6 +16,24 @@ export interface DraftItem {
   factIds: string[];
 }
 
+/**
+ * Who someone is, never what a home is like: "Am I too old?", not "How old is the boiler?".
+ * "Family bathroom", "a couple of questions" and "disabled parking" are about the home.
+ */
+const ABOUT_PEOPLE = new RegExp(
+  [
+    String.raw`\b(?:child|children|kids?|bab(?:y|ies)|toddlers?)\b(?!['’]?s?\s+(?:play\w*|park|school|cr[eè]che|bedroom|room))`,
+    String.raw`\bfamil(?:y|ies)\b(?!\s+(?:bath\w*|room|home|house|area|kitchen))`,
+    String.raw`\b(?:a|as|unmarried|married|young|gay|same-sex)\s+couple\b(?!\s+of\b)|\bcouples\b`,
+    String.raw`\bpregnan\w*|\bsingle (?:parent|mother|father|mum|dad)\b|\bmarried\b`,
+    String.raw`\bnationalit\w*|\bforeign(?:er|ers| national\w*)\b|\bvisa\b|\bimmigra\w*|\breligio\w*|\btravellers?\b`,
+    String.raw`\b(?:gay|lesbian|bisexual|trans|transgender)\b`,
+    String.raw`\b(?:my|our|his|her|their|your|any|what|minimum|maximum)\s+age\b|\bage\s+(?:limit|group|range|restriction)s?\b|\btoo (?:old|young)\b|\b\d{1,3}\s*(?:years?|yrs?)[\s-]old\b(?=.*\b(?:apply|accept|ok|okay|welcome|allowed)\b)|\b(?:old|older|elderly) (?:person|people|tenants?|renters?)\b`,
+    String.raw`\b(?:i|we|she|he|they)(?:['’](?:m|re|s)| am| are| is)(?:\s+\w+)?\s+disabled\b|\bdisabled (?:person|people|tenants?|renters?|applicants?)\b|\b(?:my|a|our) disabilit\w+`,
+  ].join('|'),
+  'i',
+);
+
 /** Questions about protected grounds get fixed, lawful answers that nobody can change (Q7). */
 const fixedAnswers: Array<{ test: RegExp; answer: string }> = [
   {
@@ -28,7 +46,7 @@ const fixedAnswers: Array<{ test: RegExp; answer: string }> = [
     answer: 'Yes. Assistance dogs are always welcome, and they never count as pets.',
   },
   {
-    test: /\b(child|children|kids?|baby|babies|famil(y|ies)|pregnan\w*|single parent|married|couple|nationality|foreign\w*|visa|religio\w*|age|old|gay|disab\w*|traveller\w*)\b/i,
+    test: ABOUT_PEOPLE,
     answer:
       'Everyone is welcome to apply, and everyone is considered the same way, against the same criteria for this home.',
   },
@@ -45,12 +63,19 @@ export function asksForAPerson(text: string): boolean {
   );
 }
 
-/** The questions in a message: sentences ending in a question mark. */
+/** How a question starts when nobody bothers with the question mark. */
+const ASKS =
+  /^(?:(?:and|also|just|please|so)\s+)*(?:is|are|does|do|did|can|could|would|will|what|what['’]?s|when|where|which|who|how|has|have)\s+(?:it|there|this|that|the|you|we|i|they|much|many|long|far|soon|about|is|are|does|do|type|time|size|floor|date|kind|any)\b|\b(?:wondering|let me know|can you tell me|tell me|like to know|want to know|know)\s+(?:if|whether|what|when|where|which|who|how)\b/i;
+
+/** The questions in a message: sentences ending in a question mark, or that plainly ask. */
 export function questionsIn(text: string): string[] {
-  return (text.match(/[^.?!\n]*\?/g) ?? [])
-    .map((q) =>
-      q.trim().replace(/^(hi|hello|hey|dear|good (morning|afternoon|evening))\b[^,]*,\s*/i, ''),
+  return (text.match(/[^.?!\n]+[.?!]?/g) ?? [])
+    .map((sentence) =>
+      sentence
+        .trim()
+        .replace(/^(hi|hello|hey|dear|good (morning|afternoon|evening))\b[^,]*,\s*/i, ''),
     )
+    .filter((sentence) => sentence.endsWith('?') || ASKS.test(sentence))
     .map((q) => q.charAt(0).toUpperCase() + q.slice(1))
     .filter((q) => q.length > 3)
     .slice(0, 10);

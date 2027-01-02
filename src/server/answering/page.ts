@@ -1,0 +1,101 @@
+import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import { withOrg } from '@/db/client';
+import { applications, operatorQuestions } from '@/db/schema';
+import { firstNameOf } from '@/domain/accounts/first-run';
+import { resolveAccessLink } from '@/server/access/links';
+import { askedFor } from '@/copy/enquiry-page';
+import { askOnPage, askToViewIn } from './answer';
+import { type AnsweringHome, answeringHomeIn } from './home';
+import { applicationIn } from './letters';
+
+/** What a renter's own page shows on the new letting side. */
+export interface HomePage {
+  home: AnsweringHome;
+  renter: string;
+  askedToView: boolean;
+  /** What they've asked that has an answer, oldest first. */
+  answers: Array<{ question: string; answer: string }>;
+}
+
+/** Null where the link has ended, or its home was added to Gaff the old way. */
+export async function homePageFor(token: string): Promise<HomePage | null> {
+  const link = await resolveAccessLink(token, 'renter');
+  if (!link) return null;
+  return withOrg(link.organisationId, async (tx) => {
+    const application = await applicationIn(tx, link.subjectId);
+    const home = application ? await answeringHomeIn(tx, application.lettingId) : null;
+    if (!application || !home) return null;
+    const answers = await tx
+      .select({ question: operatorQuestions.question, answer: operatorQuestions.answer })
+      .from(operatorQuestions)
+      .where(
+        and(
+          eq(operatorQuestions.applicationId, application.id),
+          eq(operatorQuestions.reason, 'no_facts'),
+          isNotNull(operatorQuestions.answer),
+        ),
+      )
+      .orderBy(asc(operatorQuestions.createdAt));
+    return {
+      home,
+      renter: firstNameOf(application.fullName),
+      askedToView: application.askedToViewAt !== null,
+      answers: answers.map(({ question, answer }) => ({ question, answer: answer! })),
+    };
+  });
+}
+
+/** From here on, what Gaff holds is what they gave it themselves. */
+const confirmed = { confirmedAt: sql`coalesce(${applications.confirmedAt}, now())` };
+
+/** "Ask to view", from their own page. */
+export async function askToView(token: string): Promise<boolean> {
+  const link = await resolveAccessLink(token, 'renter');
+  if (!link) return false;
+  return withOrg(link.organisationId, async (tx) => {
+    const application = await applicationIn(tx, link.subjectId);
+    if (!application || !(await answeringHomeIn(tx, application.lettingId))) return false;
+    await tx.update(applications).set(confirmed).where(eq(applications.id, application.id));
+    await askToViewIn(tx, application);
+    return true;
+  });
+}
+
+/** A day's questions from one person: well past what anyone asks, and short of a flood. */
+const MOST_A_DAY = 30;
+const LONGEST = 500;
+
+export type PageAnswer = { ok: true; said: string } | { ok: false };
+
+/** A question typed on their own page. */
+export async function askFromPage(token: string, text: string): Promise<PageAnswer> {
+  const question = text.trim().slice(0, LONGEST);
+  const link = question ? await resolveAccessLink(token, 'renter') : null;
+  if (!link) return { ok: false };
+  const room = await withOrg(link.organisationId, async (tx) => {
+    const application = await applicationIn(tx, link.subjectId);
+    if (!application) return false;
+    await tx.update(applications).set(confirmed).where(eq(applications.id, application.id));
+    const [today] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(operatorQuestions)
+      .where(
+        and(
+          eq(operatorQuestions.applicationId, application.id),
+          sql`${operatorQuestions.createdAt} > now() - interval '1 day'`,
+        ),
+      );
+    return (today?.n ?? 0) < MOST_A_DAY;
+  });
+  if (!room) return { ok: false };
+  const said = await askOnPage({
+    organisationId: link.organisationId,
+    applicationId: link.subjectId,
+    text: question,
+  });
+  if (!said) return { ok: false };
+  return {
+    ok: true,
+    said: said.answer ?? askedFor(said.person, said.isMessage),
+  };
+}

@@ -71,7 +71,14 @@ export default async function FirstScreen({ searchParams }: { searchParams: Prom
       ? { needsThem: await enquiriesNeedingThem(person.userId) }
       : null;
   const rent = query.rent === '1' ? '1' : undefined;
-  const onwards = firstScreenRedirect(person ? { side: person.side } : null, { rent }, opening);
+  const onwards = firstScreenRedirect(
+    person && {
+      side: person.side,
+      newLetting: person.context?.side === 'letting' && person.context.newLetting,
+    },
+    { rent },
+    opening,
+  );
   if (onwards) redirect(onwards);
 
   // A place the index doesn't know is left out of the search (UX-SR-12).

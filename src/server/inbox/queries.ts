@@ -1,4 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import { isUnplaced } from '@/server/enquiries/unplaced';
+import { isAdded } from '@/db/added-homes';
 import { type Tx, withOrg } from '@/db/client';
 import {
   applications,
@@ -113,7 +115,8 @@ export async function inboxFor(
         ownerName: landlords.name,
       })
       .from(lettings)
-      .leftJoin(landlords, eq(landlords.id, lettings.landlordId));
+      .leftJoin(landlords, eq(landlords.id, lettings.landlordId))
+      .where(isAdded);
     const homes = homeRows
       .filter((home) => !own.has(home.lettingId))
       .map((home) => {
@@ -159,7 +162,7 @@ export async function inboxFor(
         receivedAt: inboundEmails.receivedAt,
       })
       .from(inboundEmails)
-      .where(eq(inboundEmails.status, 'needs_attention'));
+      .where(and(eq(inboundEmails.status, 'needs_attention'), isUnplaced));
 
     const waiting = [...drafts, ...questions].flatMap((w) =>
       w.applicationId ? [{ applicationId: w.applicationId, since: w.since }] : [],
@@ -277,28 +280,28 @@ export async function threadFor(
       if (!email) return null;
       const name = senderName(email.fromAddress);
       // Only an email Gaff can read as an enquiry can be matched to a home (R6).
-      const homes =
-        email.problem === 'no_matching_letting'
-          ? (
-              await tx
-                .select({ lettingId: lettings.id, address: lettings.addressLine1 })
-                .from(lettings)
-                .where(eq(lettings.status, 'live'))
-                .orderBy(asc(lettings.addressLine1))
-            ).filter((home) => !own.has(home.lettingId))
-          : [];
-      const [started] =
-        email.problem === 'no_matching_letting'
-          ? await tx
-              .select({ id: lettingDrafts.id })
-              .from(lettingDrafts)
-              .where(eq(lettingDrafts.inboundEmailId, email.id))
-          : [];
+      const readable =
+        email.problem === 'no_matching_letting' || email.problem === 'sender_unproven';
+      const homes = readable
+        ? (
+            await tx
+              .select({ lettingId: lettings.id, address: lettings.addressLine1 })
+              .from(lettings)
+              .where(eq(lettings.status, 'live'))
+              .orderBy(asc(lettings.addressLine1))
+          ).filter((home) => !own.has(home.lettingId))
+        : [];
+      const [started] = readable
+        ? await tx
+            .select({ id: lettingDrafts.id })
+            .from(lettingDrafts)
+            .where(eq(lettingDrafts.inboundEmailId, email.id))
+        : [];
       return {
         kind: 'email',
         key,
         emailId: email.id,
-        newHome: email.problem === 'no_matching_letting' ? { draftId: started?.id ?? null } : null,
+        newHome: readable ? { draftId: started?.id ?? null } : null,
         name,
         firstName: name,
         subject: email.subject,

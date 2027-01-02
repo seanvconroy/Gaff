@@ -101,7 +101,8 @@ async function homeFor(tx: Tx, id: string): Promise<(Home & { closed: boolean })
 async function openHome(tx: Tx, member: Member, homeId: string): Promise<Home | PhotoProblem> {
   const home = await homeFor(tx, homeId);
   if (!home) throw new UserFacingError('We couldn’t find that home.');
-  if (home.kind === 'letting') await assertMayActOn(tx, member, home.id);
+  // A home from an enquiry has photos too: they go on its letters and its renters' pages.
+  if (home.kind === 'letting') await assertMayActOn(tx, member, home.id, 'any');
   // BA-15: shared photos reach the development's homes, so the person must be able to act on them.
   if (home.kind === 'development' || home.kind === 'unit_type') {
     const homes = await openHomesOf(

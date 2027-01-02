@@ -83,7 +83,7 @@ export default async function WelcomePage({
   const nameKnown = nameIsKnown(user.name);
   const fromNext = purposeFromNext(next);
   const adding = open !== null;
-  const home = open ? homeFor(open.side) : lookAroundHref;
+  const home = open ? homeFor(open) : lookAroundHref;
 
   // What is known, and so which screen is next.
   const purpose = adding

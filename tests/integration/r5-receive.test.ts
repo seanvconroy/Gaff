@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { db, withOrg } from '@/db/client';
 import { inboundEmails, organisations } from '@/db/schema';
-import { receiveInboundEmail } from '@/server/enquiries/receive';
+import { receiveInboundEmail, UNPROVEN_AN_HOUR } from '@/server/enquiries/receive';
 import { createTestMember, queuedJobs } from './helpers';
 
 async function gaffAddressOf(organisationId: string) {
@@ -15,6 +15,7 @@ async function gaffAddressOf(organisationId: string) {
 
 const anEmail = (recipient: string, id = crypto.randomUUID()) => ({
   provider: 'dev' as const,
+  senderProven: true,
   providerMessageId: `<${id}@daft.ie>`,
   recipient,
   from: 'Daft.ie <noreply@daft.ie>',
@@ -45,6 +46,29 @@ describe('R5: receiving at a Gaff address', () => {
   it('refuses addresses that aren’t an organisation’s Gaff address', async () => {
     expect(await receiveInboundEmail(anEmail('nobody@in.gaff.test'))).toBe('unknown_recipient');
     expect(await receiveInboundEmail(anEmail('someone@elsewhere.ie'))).toBe('unknown_recipient');
+  });
+
+  it('stops taking unproven mail past its limit, and always takes proven mail', async () => {
+    const member = await createTestMember();
+    const address = await gaffAddressOf(member.organisationId);
+    await withOrg(member.organisationId, (tx) =>
+      tx.insert(inboundEmails).values(
+        Array.from({ length: UNPROVEN_AN_HOUR }, () => ({
+          organisationId: member.organisationId,
+          provider: 'dev',
+          providerMessageId: crypto.randomUUID(),
+          recipient: address,
+          fromAddress: 'someone@example.com',
+          subject: 'Hello',
+          text: 'Synthetic test email',
+          receivedAt: new Date(),
+        })),
+      ),
+    );
+    expect(await receiveInboundEmail({ ...anEmail(address), senderProven: false })).toBe(
+      'too_many',
+    );
+    expect(await receiveInboundEmail(anEmail(address))).toBe('stored');
   });
 
   it('accepts replies to a thread address (slug+ref) for the same organisation', async () => {

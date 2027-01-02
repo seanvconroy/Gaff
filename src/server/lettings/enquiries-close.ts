@@ -1,7 +1,8 @@
 import { displayLine } from '@/server/lettings/listing-display';
 import { and, eq, isNull } from 'drizzle-orm';
 import { type Tx, withOrg } from '@/db/client';
-import { applications, inboundEmails, lettings, organisations } from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { applications, inboundEmails, organisations } from '@/db/schema';
 import { ENQUIRIES_CLOSED_TEMPLATE, enquiriesClosedReply } from '@/copy/templates/enquiries-closed';
 import {
   closeEnquiriesSchema,

@@ -169,14 +169,16 @@ describe('UX-AC-13, UX-AC-8: the contexts a person can still add', () => {
 
 describe('UX-NV-19: where each side opens', () => {
   it('letting opens on Today, and renting on Search, the public site’s first screen', () => {
-    expect(homeFor('letting')).toBe('/today');
-    expect(homeFor('renting')).toBe('/');
+    expect(homeFor({ side: 'letting' })).toBe('/today');
+    expect(homeFor({ side: 'renting' })).toBe('/');
+    expect(homeFor({ side: 'letting', newLetting: true })).toBe('/my-homes');
   });
 });
 
 describe('the public site’s first screen, which is also where sign-in lands', () => {
   it('UX-HM-1: someone letting is sent on to Today', () => {
     expect(firstScreenRedirect({ side: 'letting' }, {})).toBe('/today');
+    expect(firstScreenRedirect({ side: 'letting', newLetting: true }, {})).toBe('/my-homes');
   });
 
   it('UX-NV-19, UX-AC-6: someone renting stays: this screen is Search', () => {

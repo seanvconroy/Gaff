@@ -1,9 +1,9 @@
 import { asc, desc, eq } from 'drizzle-orm';
 import { withOrg } from '@/db/client';
+import { addedHomes as lettings } from '@/db/added-homes';
 import {
   applications,
   bookings,
-  lettings,
   organisations,
   tenancies,
   viewingSlots,

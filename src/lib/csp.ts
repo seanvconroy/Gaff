@@ -32,7 +32,7 @@ const tourFrames =
   'https://www.youtube-nocookie.com/embed/ https://player.vimeo.com/video/ https://my.matterport.com/show/';
 
 export function contentSecurityPolicy(
-  providers: { google: boolean; apple: boolean; stripeIdentity?: boolean },
+  providers: { google: boolean; apple: boolean; stripeIdentity?: boolean; inboxes?: string[] },
   /** `photoUploads` (M43): the photo store's origin, where browsers send photos straight to it. */
   options: { maps?: boolean; photoUploads?: string | null } = {},
 ): string {
@@ -41,6 +41,9 @@ export function contentSecurityPolicy(
     ...(providers.google ? [providerHosts.google] : []),
     ...(providers.apple ? [providerHosts.apple] : []),
     ...(providers.stripeIdentity ? [stripeIdentityHost] : []),
+    ...(providers.inboxes ?? []).filter(
+      (host) => !(providers.google && host === providerHosts.google),
+    ),
   ].join(' ');
   const maps = options.maps === true;
   // UX-SI-18 (ADR-0034): Google's own prompt on the sign-in screen is Google's script. Once
@@ -83,6 +86,19 @@ export function contentSecurityPolicy(
     `form-action ${formAction}`,
     "object-src 'none'",
   ].join('; ');
+}
+
+/**
+ * "Connect Outlook" is a form whose answer sends the browser on to Microsoft, and so is Gmail's
+ * to Google: each host is allowed once Gaff's app there is set up.
+ */
+export function inboxHosts(source: Record<string, string | undefined>): string[] {
+  return [
+    ...(source.OUTLOOK_CLIENT_ID
+      ? ['https://login.microsoftonline.com', 'https://login.live.com']
+      : []),
+    ...(source.GMAIL_CLIENT_ID ? [providerHosts.google] : []),
+  ];
 }
 
 /** Which providers are configured, from the settings (both of a provider's values, as in env). */

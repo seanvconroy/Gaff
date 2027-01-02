@@ -1,7 +1,8 @@
 import { renterLine, messageArea, withArea } from '@/domain/lettings/location-visibility';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { Tx } from '@/db/client';
-import { lettingFacts, type lettings, viewingSessions } from '@/db/schema';
+import type { addedHomes as lettings } from '@/db/added-homes';
+import { lettingFacts, viewingSessions } from '@/db/schema';
 import type { Fact } from '@/domain/answers/guardrails';
 import { lettingDetailsParts, NO_SMOKING_INDOORS } from '@/domain/criteria/criteria';
 import {

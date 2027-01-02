@@ -5,11 +5,14 @@ import {
   activityMinutes,
   applications,
   checks,
+  householdMembers,
+  tenancySignatures,
   decisions,
   events,
   inboundEmails,
   messages,
   inventoryItems,
+  lettingFacts,
   operatorQuestions,
   renterEnquiries,
   tenancies,
@@ -96,7 +99,7 @@ export async function sweepPersonalData(
         .where(eq(applications.id, application.id));
       await tx
         .update(messages)
-        .set({ subject: null, body: '', toAddress: null })
+        .set({ subject: null, body: '', toAddress: null, letter: null })
         .where(eq(messages.applicationId, application.id));
       await tx
         .update(messages)
@@ -111,9 +114,32 @@ export async function sweepPersonalData(
         .update(inboundEmails)
         .set({ fromAddress: '', replyTo: null, subject: '', text: '' })
         .where(eq(inboundEmails.applicationId, application.id));
+      // An answer kept for everyone carries the words of whoever asked: those go, and with them
+      // the answer, which means nothing alone. One kept under a topic ("Is there a lift?") is in
+      // Gaff's words, so it stays for the next person who asks.
+      await tx
+        .update(lettingFacts)
+        .set({ question: null, retiredAt: sql`coalesce(${lettingFacts.retiredAt}, ${now})` })
+        .where(
+          and(
+            isNull(lettingFacts.topic),
+            inArray(
+              lettingFacts.id,
+              tx
+                .select({ id: sql<string>`${operatorQuestions.answerFactId}` })
+                .from(operatorQuestions)
+                .where(
+                  and(
+                    eq(operatorQuestions.applicationId, application.id),
+                    isNotNull(operatorQuestions.answerFactId),
+                  ),
+                ),
+            ),
+          ),
+        );
       await tx
         .update(operatorQuestions)
-        .set({ question: '' })
+        .set({ question: '', answer: null, shared: false })
         .where(eq(operatorQuestions.applicationId, application.id));
       await tx
         .update(accessLinks)
@@ -137,6 +163,29 @@ export async function sweepPersonalData(
             inArray(
               inventoryItems.tenancyId,
               theirTenancies.map((t) => t.id),
+            ),
+          );
+      }
+      // Everyone moving in with them goes too, with what they signed.
+      const theirHousehold = await tx
+        .update(householdMembers)
+        .set({
+          fullName: DELETED,
+          email: sql`'deleted-' || ${householdMembers.id}`,
+          emailNormalised: sql`'deleted-' || ${householdMembers.id}`,
+          phone: null,
+          personalDataDeletedAt: now,
+        })
+        .where(eq(householdMembers.applicationId, application.id))
+        .returning({ id: householdMembers.id });
+      if (theirHousehold.length > 0) {
+        await tx
+          .update(tenancySignatures)
+          .set({ signedName: null })
+          .where(
+            inArray(
+              tenancySignatures.memberId,
+              theirHousehold.map((each) => each.id),
             ),
           );
       }

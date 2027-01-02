@@ -1,0 +1,61 @@
+/* One home and the one thing it needs: a single object, so a box with the page's softest edge. */
+.card {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background-color: var(--color-surface-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-raised);
+}
+
+.words {
+  display: grid;
+  gap: var(--space-2);
+  text-wrap: balance;
+}
+
+.address,
+.line {
+  color: var(--color-ink-muted);
+}
+
+.actions {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+/* Edge to edge at the top of the card, whatever the card's padding is. */
+.photo {
+  display: block;
+  width: calc(100% + 2 * var(--space-5));
+  margin: calc(var(--space-5) * -1) calc(var(--space-5) * -1) 0;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+}
+
+/* Side by side while both fit on a line each, and one under the other when they don't. */
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.pair > * {
+  flex: 1 1 0;
+  min-width: max-content;
+}
+
+@media (width > 900px) {
+  .card {
+    padding: var(--space-8);
+  }
+
+  .photo {
+    width: calc(100% + 2 * var(--space-8));
+    margin: calc(var(--space-8) * -1) calc(var(--space-8) * -1) 0;
+  }
+}

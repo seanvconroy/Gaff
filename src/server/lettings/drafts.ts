@@ -1,6 +1,7 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { type Tx, withOrg } from '@/db/client';
-import { inboundEmails, lettingDrafts, lettingFacts, lettingPhotos, lettings } from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { inboundEmails, lettingDrafts, lettingFacts, lettingPhotos } from '@/db/schema';
 import {
   type CoreStep,
   type DraftAnswers,

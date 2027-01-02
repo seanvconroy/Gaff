@@ -93,6 +93,7 @@ describe('UX-LT-17, UX-LT-20: the flow’s addresses', () => {
       `/lettings/${lettingId}?saved=live`,
     );
     expect(forwardingLeaveHref({})).toBe('/settings/enquiries');
+    expect(forwardingLeaveHref({}, true)).toBe('/my-homes');
   });
 
   it('UX-LT-17: only a letting’s ID is read from the address; anything else is ignored', () => {

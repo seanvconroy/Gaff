@@ -10,7 +10,7 @@ import { receiveInboundEmail } from '@/server/enquiries/receive';
 import { createLetting } from '@/server/lettings/create-letting';
 import { daftEnquiry, gmailForwardingConfirmation, myhomeEnquiry } from '../fixtures/emails';
 import { aLetting } from '../fixtures/lettings';
-import { createTestMember } from './helpers';
+import { aLiveLetting, createTestMember } from './helpers';
 
 async function slugOf(member: Member) {
   const [org] = await db()
@@ -23,7 +23,13 @@ async function slugOf(member: Member) {
 /** Receives a synthetic email at the member's Gaff address and processes it, as the worker would. */
 async function deliver(
   member: Member,
-  email: { from: string; replyTo?: string; subject: string; text: string },
+  email: {
+    from: string;
+    replyTo?: string;
+    subject: string;
+    text: string;
+    senderProven?: boolean;
+  },
   to?: string,
 ) {
   const recipient = to ?? `${await slugOf(member)}@in.gaff.test`;
@@ -31,6 +37,7 @@ async function deliver(
   expect(
     await receiveInboundEmail({
       provider: 'dev',
+      senderProven: email.senderProven ?? true,
       providerMessageId,
       recipient,
       from: email.from,
@@ -60,6 +67,36 @@ async function setUp() {
   );
   return { member, lettingId };
 }
+
+describe('R5: only an email its own domain vouches for is read as an enquiry', () => {
+  it('sets aside one that only says it’s from Daft, and a person can still place it', async () => {
+    const member = await createTestMember();
+    const { lettingId } = await aLiveLetting(member);
+    expect(await deliver(member, { ...daftEnquiry, senderProven: false })).toEqual({
+      kind: 'needs_attention',
+    });
+    const [email] = await withOrg(member.organisationId, (tx) => tx.select().from(inboundEmails));
+    expect(email).toMatchObject({ problem: 'sender_unproven', senderProven: false });
+    expect(await withOrg(member.organisationId, (tx) => tx.select().from(messages))).toEqual([]);
+    const thread = await threadFor(member, { kind: 'email', id: email!.id });
+    expect(thread).toMatchObject({ problem: 'sender_unproven', homes: [{ lettingId }] });
+
+    const { applicationId } = await assignInboundEmail(member, email!.id, lettingId);
+    expect(applicationId).not.toBeNull();
+  });
+
+  it('never gives one flat’s enquiry to another in the same building', async () => {
+    const { member } = await setUp();
+    const outcome = await deliver(member, {
+      ...daftEnquiry,
+      subject: daftEnquiry.subject.replace('12 Ranelagh Road', 'Apartment 4, 12 Ranelagh Road'),
+      text: daftEnquiry.text
+        .replaceAll('12 Ranelagh Road', 'Apartment 4, 12 Ranelagh Road')
+        .replace(/https:\/\/www\.daft\.ie\S*/g, ''),
+    });
+    expect(outcome.kind).toBe('needs_attention');
+  });
+});
 
 describe('R6: reading and merging enquiries', () => {
   it('turns a Daft enquiry into an application for the right home, with the message kept', async () => {

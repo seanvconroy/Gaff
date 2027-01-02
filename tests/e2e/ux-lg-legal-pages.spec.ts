@@ -22,16 +22,16 @@ import {
 const widths = [390, 1280] as const;
 const viewport = (width: number) => ({ width, height: width === 390 ? 844 : 900 });
 
-const pages = [
+const pages: readonly { path: string; title: string; section: string; updated?: string }[] = [
   { path: '/terms', title: 'Terms of use', section: 'How search results are ordered' },
-  { path: '/privacy', title: 'Privacy notice', section: 'Your rights' },
+  { path: '/privacy', title: 'Privacy notice', section: 'Your rights', updated: '1 January 2027' },
   { path: '/cookies', title: 'Cookies', section: 'Turning cookies off' },
   {
     path: '/terms/data-processing',
     title: 'Data processing terms',
     section: 'If something goes wrong',
   },
-] as const;
+];
 
 async function asSystem<T extends pg.QueryResultRow>(sql: string, params: unknown[]): Promise<T[]> {
   const client = new pg.Client({ connectionString: E2E_DATABASE_URL });
@@ -57,13 +57,13 @@ test('UX-LG-1, UX-LG-3, UX-LG-5 to UX-LG-7: the terms, the privacy notice, the c
   page,
 }) => {
   test.slow();
-  for (const { path, title, section } of pages) {
+  for (const { path, title, section, updated = '16 December 2026' } of pages) {
     for (const width of widths) {
       await page.setViewportSize(viewport(width));
       const response = await page.goto(path);
       expect(response?.status()).toBe(200);
       await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
-      await expect(page.getByText('Last updated 16 December 2026')).toBeVisible();
+      await expect(page.getByText(`Last updated ${updated}`)).toBeVisible();
       await expect(
         page.getByRole('heading', { level: 2, name: 'The short version' }),
       ).toBeVisible();

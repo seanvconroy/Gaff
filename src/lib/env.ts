@@ -48,6 +48,15 @@ const schema = z
     /** Stripe's secret key (sk_test_… on the test copy), and the identity webhook's secret. */
     STRIPE_SECRET_KEY: z.string().optional(),
     STRIPE_IDENTITY_WEBHOOK_SECRET: z.string().optional(),
+    /**
+     * Connecting an Outlook inbox: Gaff's app at Microsoft (docs/deploy.md). Without both, and
+     * without the development tools, "Connect Outlook" goes to the forwarding rule.
+     */
+    OUTLOOK_CLIENT_ID: z.string().optional(),
+    OUTLOOK_CLIENT_SECRET: z.string().optional(),
+    /** The same for Gmail. Set only once Google has approved Gaff to read a Gmail inbox. */
+    GMAIL_CLIENT_ID: z.string().optional(),
+    GMAIL_CLIENT_SECRET: z.string().optional(),
     /** ADR-0005: key for check results, encrypted in the application. 32 bytes, base64. */
     DATA_ENCRYPTION_KEY: z
       .string()
@@ -240,6 +249,16 @@ const schema = z
         path: [env.GOOGLE_CLIENT_ID ? 'GOOGLE_CLIENT_SECRET' : 'GOOGLE_CLIENT_ID'],
         message: 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set together, or not at all',
       });
+    }
+    for (const name of ['OUTLOOK', 'GMAIL'] as const) {
+      const [id, secret] = [`${name}_CLIENT_ID`, `${name}_CLIENT_SECRET`] as const;
+      if (Boolean(env[id]) !== Boolean(env[secret])) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [env[id] ? secret : id],
+          message: `${id} and ${secret} are set together, or not at all`,
+        });
+      }
     }
     // BA-8: Apple's Services ID, with a static secret or the three things one is made from.
     const makers = [env.APPLE_TEAM_ID, env.APPLE_KEY_ID, env.APPLE_PRIVATE_KEY];

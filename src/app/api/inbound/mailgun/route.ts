@@ -26,5 +26,6 @@ export async function POST(request: Request): Promise<Response> {
   if (!email) return new Response('Not an email', { status: 406 });
   const result = await receiveInboundEmail(email);
   if (result === 'unknown_recipient') return new Response('Unknown address', { status: 406 });
+  if (result === 'too_many') return new Response('Too many', { status: 406 });
   return Response.json({ ok: true, result });
 }

@@ -11,6 +11,7 @@ import {
   setApproveBeforeSend,
 } from '@/server/answers/review';
 import { inboxFor, threadFor } from '@/server/inbox/queries';
+import { sweepPersonalData } from '@/server/retention/sweep';
 import { daftEnquiry } from '../fixtures/emails';
 import { aLiveLetting, createTestMember, deliverEmail, type Member } from './helpers';
 
@@ -161,6 +162,31 @@ describe('R8 and R29: answers from the facts, approved by a person', () => {
     const second = await ask(member, 'Does it have a garden?', 'ciaran@example.ie', '086 765 4321');
     const [answer] = await answerMessages(member, second.applicationId);
     expect(answer!.body).toContain('Yes, a small back garden.');
+  });
+
+  it('remembers the question without the name or number of whoever asked it, and only while they’re on Gaff', async () => {
+    const member = await createTestMember();
+    const { lettingId } = await aLiveLetting(member);
+    const { applicationId } = await ask(
+      member,
+      'Is there a garden for Aoife Byrne to ring 087 123 4567 about?',
+    );
+    const [question] = await openQuestions(member, applicationId);
+    await answerQuestion(member, question!.id, 'Yes, a small back garden.', true);
+    const kept = () =>
+      withOrg(member.organisationId, (tx) =>
+        tx
+          .select()
+          .from(lettingFacts)
+          .where(
+            and(eq(lettingFacts.lettingId, lettingId), eq(lettingFacts.source, 'operator_answer')),
+          ),
+      );
+    const [fact] = await kept();
+    expect(fact!.question).toBe('Is there a garden for [name] [name] to ring [phone] about?');
+    await sweepPersonalData(new Date(Date.now() + 400 * 86_400_000), member.organisationId);
+    const [after] = await kept();
+    expect(after).toMatchObject({ question: null, retiredAt: expect.any(Date) });
   });
 
   it('won’t remember or send an operator answer that touches a protected ground', async () => {

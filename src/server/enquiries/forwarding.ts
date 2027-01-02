@@ -1,9 +1,10 @@
-import { and, desc, eq, gte, inArray, isNull } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { emailSender, forwardingTestSender } from '@/adapters/email';
 import { testEnquiryEmail } from '@/copy/forwarding';
 import { type Tx, withOrg } from '@/db/client';
-import { inboundEmails, lettings, organisations } from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { inboundEmails, organisations } from '@/db/schema';
 import {
   type ForwardingConfirmation,
   readForwardingConfirmation,
@@ -18,6 +19,7 @@ import {
   TEST_RENTER,
   testRefLine,
 } from '@/domain/enquiries/forwarding';
+import { forwardingSlugFor } from '@/domain/organisations/gaff-address';
 import { env } from '@/lib/env';
 import type { Member } from '@/server/auth/member';
 import { UserFacingError } from '@/server/errors';
@@ -45,20 +47,31 @@ export interface ForwardingStatus extends ForwardingFacts {
 
 /** Where the organisation's forwarding stands, from what has arrived. */
 export async function forwardingFor(member: Member): Promise<ForwardingStatus> {
-  const [row] = await withOrg(member.organisationId, (tx) =>
-    tx
+  const row = await withOrg(member.organisationId, async (tx) => {
+    const [found] = await tx
       .select({
         inboundSlug: organisations.inboundSlug,
+        forwardingSlug: organisations.forwardingSlug,
         worksAt: organisations.forwardingWorksAt,
         testSentAt: organisations.forwardingTestSentAt,
         testArrivedAt: organisations.forwardingTestArrivedAt,
       })
       .from(organisations)
-      .where(eq(organisations.id, member.organisationId)),
-  );
+      .where(eq(organisations.id, member.organisationId));
+    if (!found || !member.newLettingSince || found.forwardingSlug) return found;
+    // The new side's rule has an address of its own, made once. Whoever gets there first wins.
+    const made = forwardingSlugFor(found.inboundSlug, crypto.randomUUID());
+    const [kept] = await tx
+      .update(organisations)
+      .set({ forwardingSlug: sql`coalesce(${organisations.forwardingSlug}, ${made})` })
+      .where(eq(organisations.id, member.organisationId))
+      .returning({ forwardingSlug: organisations.forwardingSlug });
+    return { ...found, forwardingSlug: kept!.forwardingSlug };
+  });
   if (!row) throw new Error('The member’s organisation has gone');
+  const slug = (member.newLettingSince && row.forwardingSlug) || row.inboundSlug;
   return {
-    gaffAddress: `${row.inboundSlug}@${env().INBOUND_DOMAIN}`,
+    gaffAddress: `${slug}@${env().INBOUND_DOMAIN}`,
     testSender: forwardingTestSender().address,
     worksAt: row.worksAt,
     testSentAt: row.testSentAt,

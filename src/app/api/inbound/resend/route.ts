@@ -1,10 +1,12 @@
 import {
+  emailBouncedEvent,
   emailReceivedEvent,
   fetchReceivedEmail,
   fromResendEmail,
   verifyResendWebhook,
 } from '@/adapters/email/resend-inbound';
 import { env } from '@/lib/env';
+import { emailBounced } from '@/server/answering/undelivered';
 import { receiveInboundEmail } from '@/server/enquiries/receive';
 
 export const dynamic = 'force-dynamic';
@@ -38,7 +40,12 @@ export async function POST(request: Request): Promise<Response> {
     return new Response('Not JSON', { status: 400 });
   }
   const received = emailReceivedEvent.safeParse(event);
-  // Other events (sent, delivered, bounced) aren't used yet.
+  const bounced = emailBouncedEvent.safeParse(event);
+  if (bounced.success) {
+    await emailBounced(bounced.data.data.email_id);
+    return Response.json({ ok: true, result: 'bounced' });
+  }
+  // Other events (sent, delivered) aren't used.
   if (!received.success) return Response.json({ ok: true, result: 'ignored' });
 
   const email = await fetchReceivedEmail(config.RESEND_API_KEY!, received.data.data.email_id);

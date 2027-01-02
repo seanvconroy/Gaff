@@ -1,14 +1,8 @@
 import { messageArea, renterLine } from '@/domain/lettings/location-visibility';
 import { and, asc, count, eq } from 'drizzle-orm';
 import { withOrg } from '@/db/client';
-import {
-  applications,
-  bookings,
-  lettings,
-  organisations,
-  viewingSlots,
-  waitlistOffers,
-} from '@/db/schema';
+import { addedHomes as lettings } from '@/db/added-homes';
+import { applications, bookings, organisations, viewingSlots, waitlistOffers } from '@/db/schema';
 import { PLACE_OFFERED_TEMPLATE, placeOfferedEmail } from '@/copy/templates/viewings';
 import { placesLeft } from '@/domain/viewings/booking';
 import { chooseOffers, planOffer } from '@/domain/viewings/waitlist';

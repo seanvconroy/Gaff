@@ -2,9 +2,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { agenciesWaitingFor } from '@/server/accounts/staff';
 import { requireStaff } from '@/server/auth/staff';
+import { onNewLetting } from '@/server/home-cards/staff';
+import { SubmitButton } from '@/ui/SubmitButton';
 import { Card, CardHeader, PageHeader, Stack } from '@/ui/Layout';
 import { Notice } from '@/ui/Notice';
 import { AgenciesWaiting } from '../AgenciesWaiting';
+import { switchOffNewLettingAction } from './actions';
+import { NewLettingForm } from './NewLettingForm';
 import { PilotAgencyForm } from './PilotAgencyForm';
 
 export const metadata: Metadata = { title: 'Agencies' };
@@ -30,7 +34,11 @@ export default async function AgenciesPage({
   searchParams: Promise<{ done?: string; problem?: string }>;
 }) {
   const staff = await requireStaff();
-  const [waiting, query] = await Promise.all([agenciesWaitingFor(staff), searchParams]);
+  const [waiting, switched, query] = await Promise.all([
+    agenciesWaitingFor(staff),
+    onNewLetting(staff),
+    searchParams,
+  ]);
   return (
     <Stack gap={8}>
       <PageHeader
@@ -64,6 +72,28 @@ export default async function AgenciesPage({
           description="For an agency you’ve invited: it arrives confirmed, and its first admin answers no set-up questions. The invitation is the confirmation."
         />
         <PilotAgencyForm />
+      </Card>
+
+      <Card labelledBy="new-letting">
+        <CardHeader
+          id="new-letting"
+          title="New letting side"
+          description="Homes start from enquiries, with a card for each. Everyone else is on the screens they know."
+        />
+        <Stack gap={6}>
+          {switched.map((organisation) => (
+            <form
+              key={organisation.organisationId}
+              action={switchOffNewLettingAction.bind(null, organisation.organisationId)}
+            >
+              <Stack gap={2}>
+                <p>{organisation.name}</p>
+                <SubmitButton variant="secondary">Switch off for {organisation.name}</SubmitButton>
+              </Stack>
+            </form>
+          ))}
+          <NewLettingForm />
+        </Stack>
       </Card>
     </Stack>
   );

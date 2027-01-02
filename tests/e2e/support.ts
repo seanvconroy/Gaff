@@ -306,6 +306,23 @@ export async function latestLinkFor(email: string): Promise<string> {
   return link;
 }
 
+/** The newest email "sent" to this address whose subject starts this way, once it has gone. */
+export async function latestEmail(
+  email: string,
+  subject: string,
+): Promise<{ subject: string; text: string; html: string }> {
+  let found: { subject: string; text: string; html: string } | undefined;
+  await expect(async () => {
+    [found] = await query<{ subject: string; text: string; html: string }>(
+      `select subject, text, html from dev_outbox
+       where to_address = $1 and starts_with(subject, $2) order by created_at desc limit 1`,
+      [email, subject],
+    );
+    expect(found, `“${subject}…” to ${email}`).toBeDefined();
+  }).toPass({ timeout: 20_000 });
+  return found!;
+}
+
 /**
  * The newest six-digit code the development outbox "sent" to this address: to sign in, or (with
  * `about: 'confirm'`) to confirm it's you. The code is the start of the email's subject.
@@ -405,6 +422,23 @@ export async function confirmAgencyOf(email: string): Promise<void> {
      where kind = 'agency' and confirmed_at is null and id in (
        select m.organisation_id from memberships m join users u on u.id = m.user_id where u.email = $1)`,
     [email],
+  );
+}
+
+/** Test only: the new letting side, as Gaff's team switch it on from /internal/agencies. */
+export async function switchOnNewLetting(email: string): Promise<void> {
+  await asSystem(
+    `update organisations set new_letting_since = now() where id in (
+       select m.organisation_id from memberships m join users u on u.id = m.user_id where u.email = $1)`,
+    [email],
+  );
+}
+
+/** Test only: a connected inbox stops letting Gaff in, as after a new password. */
+export async function closeInbox(address: string): Promise<void> {
+  await asSystem(
+    `update mailboxes set status = 'closed', key = null, closed_at = now() where address = $1`,
+    [address],
   );
 }
 
@@ -807,7 +841,7 @@ export async function sendTestEmail(
   email: { to: string; from: string; replyTo?: string; subject: string; text: string },
 ): Promise<void> {
   await page.goto('/dev/inbound');
-  await page.getByLabel('To (a Gaff address)').fill(email.to);
+  await page.getByLabel(/^To \(a Gaff address/).fill(email.to);
   await page.getByLabel('From', { exact: true }).fill(email.from);
   await page.getByLabel('Reply-To').fill(email.replyTo ?? '');
   await page.getByLabel('Subject').fill(email.subject);

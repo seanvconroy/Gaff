@@ -111,6 +111,11 @@
   color: var(--color-ink-muted);
 }
 
+/* A number to ring is one thing. */
+.footer p a {
+  white-space: nowrap;
+}
+
 .privacy {
   display: flex;
   align-items: center;
